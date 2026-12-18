@@ -86,6 +86,11 @@ export function evaluateChecks(spec,model,inventory){
   return {results:results.sort(byId),diagnostics}
 }
 
+// The check report a baseline records (src/core/baseline.mjs), evaluated here
+// so that the editor and MCP never take one from a caller. Nothing when the
+// companion declares no checks or did not read cleanly: no checks, no claim.
+export const checkReport=(spec,model,inventory)=>spec?.checks?.length&&!spec.diagnostics?.length?evaluateChecks(spec,model,inventory):undefined
+
 // How each requirement stands, in companion order, from the results above:
 //   not-applicable  the requirement is retired
 //   missing-check   verification is model and no check names the requirement

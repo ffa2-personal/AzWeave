@@ -209,7 +209,7 @@ The four goals above stay in the source. Customer requirements that need an iden
 
 In **Intelligence → Requirements**, choose **Select companion file**. AzWeave reads the file once, lists the requirements by status with each resolved goal, and lists goals that no requirement references. It never changes or stores the file; after editing it, select it again. The selection lasts while the diagram stays open. Requirements can come first: an empty `.azweave` file still lists them.
 
-A problem is reported with a JSON pointer to the record and field, such as `/requirements/1/priority`, and that record is left out of the list. Unknown keys, a `schemaVersion` other than 1 and sections this version does not read yet (`blockingQuestions`, `policyBindings`, `exclusions`) are rejected instead of skipped. A `goalRef` to a goal the source no longer declares is reported as `broken-goal-ref`. Listing a requirement does not show that the design meets it.
+A problem is reported with a JSON pointer to the record and field, such as `/requirements/1/priority`, and that record is left out of the list. Unknown keys, a `schemaVersion` other than 1 and sections this version does not read yet (`policyBindings`, `exclusions`) are rejected instead of skipped. A `goalRef` to a goal the source no longer declares is reported as `broken-goal-ref`. Listing a requirement does not show that the design meets it.
 
 ### Links
 
@@ -323,6 +323,66 @@ A check reads only what the `.azweave` source declares on the base diagram: the 
 | `missing-target` at `/checks/…/target` | The target is not in the base diagram. The check is `unknown` and its link is reported as well. |
 
 These are problems in the companion, except the last: until they are corrected, nothing is evaluated.
+
+### Baselines
+
+A baseline is a record of the design a named reviewer approved: the compiled design with its requirements and links, the digests that identify it, who approved it and when. It lets a team reconstruct what it agreed to and see what changed since. AzWeave returns the record and you keep it, beside the source or wherever you store review evidence. AzWeave stores no baseline and never changes or overwrites one. See the [schema](../schemas/architecture-baseline-v1.schema.json).
+
+| State | Meaning |
+| --- | --- |
+| `draft` | The current design and companion. It lists every blocker. |
+| `in-review` | A draft without blockers that the user submitted for review. |
+| `approved` | A reviewer approved that exact candidate. The record carries the `approval` and a `baselineDigest`. |
+| `superseded` | A later approved record names this one in `supersedes`. The state is read from the chain and is never written into the earlier record. |
+
+In **Intelligence → Baseline**, with the companion selected under Requirements:
+
+1. Resolve each item under **Blockers**. Every blocker names the requirement, link, question or input it is about.
+2. Enter the evaluation time in UTC, such as `2026-12-18T09:30:00Z`, and choose **Set time**. **Use current time** fills it from the device clock; nothing else reads the clock.
+3. Choose **Submit for review**. Tick each acceptance criterion the reviewer accepts, enter the reviewer's name and the approval time, and choose **Approve baseline**.
+4. Choose **Export approved baseline** and keep the downloaded `<stem>.baseline-<digest>.json`. The record exists only in the open dialog until it is exported.
+
+To review a later revision, choose **Select previous baseline file**. The tab shows whether the design still matches that baseline, the changes since, the linked requirements to review again and the links that no longer resolve. Approving the new candidate records the earlier `baselineDigest` in `supersedes`. The earlier file is read once and is never changed.
+
+| Blocker | Action |
+| --- | --- |
+| `invalid-companion` | The companion has a problem at the given pointer. Correct it; nothing is evaluated from a companion that did not read cleanly. |
+| `broken-link` | A link does not resolve. Edit the link or restore its target. |
+| `uncovered` | An agreed mandatory requirement has no resolved node, connection or agreed decision. Link it. |
+| `blocking-question` | A question listed in `blockingQuestions` is not answered. Record its answer in the source. |
+| `no-mandatory-requirement` | Nothing is agreed and mandatory, so there is nothing to approve. The draft can still be exported. |
+| `evaluation-time-required` | Supply the evaluation time in UTC. |
+| `invalid-predecessor` | The previous record is not an intact approved baseline. Select the file as it was exported. |
+| `stale-candidate` | The inputs changed after the candidate was reviewed. Review the new candidate. |
+| `reviewer-required`, `approval-time-required`, `approval-action-required` | Approval needs a reviewer name, a UTC time and the explicit approval. |
+| `acceptance-required`, `acceptance-mismatch`, `unexpected-acceptance` | Each agreed mandatory requirement verified by review needs the reviewer's acceptance of its exact `acceptance` criterion, and no other acceptance is taken. |
+| `check-violated`, `check-unknown` | A [check](#checks) of an agreed mandatory requirement is violated, or the model cannot answer it. Declare the expected value in the source, or change the requirement or the check. Unknown is not a pass, and a decision or question does not clear either. |
+| `check-required` | A requirement with `"verification": "model"` has no applicable check. Add one. |
+| `check-diagnostic`, `check-not-evaluated`, `unexpected-check`, `invalid-check-report` | The check report does not cover the checks the companion declares. A missing evaluation is never read as a clean one. |
+| `evidence-required`, `unsupported-verification` | A requirement asks for a verification method that is not supported yet. |
+
+An optional `blockingQuestions` array in the companion lists the IDs of [questions](#questions) in the source that must be answered before approval:
+
+```json
+"blockingQuestions": ["sql-network"]
+```
+
+Each ID is listed once and must be a question in the source, otherwise `unknown-question` or `duplicate-id` is reported. A listed question blocks until its `status` is `answered`; dropping it does not clear it. Other open questions are shown in the record and do not block.
+
+A record carries four kinds of digest, each 64 hexadecimal characters:
+
+| Digest | Changes with |
+| --- | --- |
+| `designDigest` | The design: services, connections, goals, decisions, questions, requirements, links, checks and blocking questions. Comments, formatting, positions and other layout metadata leave it unchanged. |
+| `sourceDigests` | The exact text of the source and of the companion. A formatting-only edit changes these and nothing else. |
+| `candidateDigest` | The design, the evaluation time and any check report. Approval is refused as `stale-candidate` when it differs from the candidate that was reviewed. |
+| `baselineDigest` | The whole approved record. Any edit to an exported record changes it, so the record no longer verifies. |
+
+The same inputs and times give the same record, byte for byte.
+
+**What a baseline is not.** The reviewer is a name as it was typed: AzWeave verifies no identity and signs nothing, and anyone who edits a record can compute a new digest for it. A digest shows that a record is intact, not who wrote it. A baseline covers the declared design in the source and the companion, not what is deployed. Its `scope` is `traceability only` when the companion has no checks: links show where each requirement is addressed, and the reviewer's recorded acceptance of each criterion is a person's judgement, not a check AzWeave made. With checks the scope is `traceability and checks`, the record carries the check report, and a satisfied check still describes only what the source declares. Approval is a single named reviewer; there is no multi-party approval and no automatic acceptance of risk.
+
+Assistants use the MCP tools [`prepare_baseline`, `verify_baseline` and `approve_baseline`](MCP.md#review-and-baseline-a-revision), which give the same records from the same inputs.
 
 ## Check the result
 

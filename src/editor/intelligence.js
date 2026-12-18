@@ -9,6 +9,7 @@ import {upsertRecord} from '../core/azweave-records.mjs'
 import {parseSpec,maxSpecSource} from '../core/architecture-spec.mjs'
 import {trace,coverageText,describe} from '../core/traceability.mjs'
 import {evaluateChecks,verificationSummary,checksText,fitnessScope} from '../intelligence/fitness.mjs'
+import {setupBaseline} from './baseline.js'
 
 const $=s=>document.querySelector(s)
 function add(parent,tag,text){
@@ -356,7 +357,14 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     }
     if(!list.children.length)card('Start with a service','Use Services to add a component, or declare one in Code: api: API {service: azure.app-service}')
   }
+  // The Baseline tab reads the companion selected under Requirements.
+  const baselines=setupBaseline({picker:$('#baselineFile'),add,card,action,message,isOpen:()=>dialog.open,requirements:()=>show('requirements'),async refresh(){
+    const top=$('#ideaBody').scrollTop
+    await show('baseline')
+    $('#ideaBody').scrollTop=top
+  }})
   function showReview(data,view){
+    if(view==='baseline')return baselines.show({file,source:original,data,companion:companion?.file===file?companion:null})
     if(view==='model')return showModel(data)
     if(view==='questions')return showQuestions(data)
     if(view==='requirements')return showRequirements(data)
@@ -441,6 +449,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
       suggest:'Optional additions based on service icons. Check the proposed data flow before applying.',
       changes:'What changed in the architecture since this file was opened here. Moving shapes and other layout edits are left out.',
       catalog:'Search services or Bicep resource types, e.g. Microsoft.Web/sites. Versions come from a local snapshot, not your subscription.',
+      baseline:'Review this design against its requirements, approve it under a reviewer\'s name and export the record. AzWeave keeps no copy and never changes a baseline file.',
       guidance:'AzWeave design guidance based on Microsoft documentation. Open a source to read the full article online.'})[view]
     message('')
     try{
@@ -463,6 +472,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     original=source()
     file=current()
     $('[data-view=model]').hidden=$('[data-view=questions]').hidden=$('[data-view=requirements]').hidden=!isAzWeave(file)
+    $('[data-view=baseline]').hidden=!isAzWeave(file)
     if(companion?.file!==file)companion=null
     report=changes=null
     opened=baseline()

@@ -8,6 +8,11 @@ import net from 'node:net'
 import {once} from 'node:events'
 import {spawn} from 'node:child_process'
 import {chromium} from 'playwright-core'
+import {prepareBaseline,approve,verifyBaseline,readBaseline,baselineText} from '../src/core/baseline.mjs'
+import {parseSpec} from '../src/core/architecture-spec.mjs'
+import {checkReport} from '../src/intelligence/fitness.mjs'
+import {inspect} from '../src/core/inspect.mjs'
+import {disposeD2} from '../src/core/d2-engine.mjs'
 
 const root=new URL('../',import.meta.url)
 const candidates=[process.env.AZWEAVE_BROWSER,
@@ -66,6 +71,7 @@ try{
   await page.locator('#intelligence').click()
   await page.locator('#ideaList').getByText(/Reliability/).first().waitFor()
   assert.equal(await page.locator('[data-view=requirements]').isVisible(),false)
+  assert.equal(await page.locator('[data-view=baseline]').isVisible(),false)
   await page.locator('#ideaList summary').first().click()
   await page.locator('#ideaList .guidanceNote a').first().waitFor()
   await page.locator('[data-view="guidance"]').click()
@@ -684,9 +690,120 @@ try{
   await selectSpec(checked)
   await page.locator('#ideaList [data-diagnostic=invalid-operator]').waitFor()
   assert.equal(await page.locator('#ideaList [data-checks],#ideaList [data-check],#ideaList [data-coverage]').count(),0)
+  await selectSpec(spec)
+  await page.locator('#ideaList [data-diagnostic=broken-goal-ref]').waitFor()
+  // Baseline: a draft names what blocks it. Once nothing does it is submitted, approved under a name and exported.
+  const blockers=()=>page.locator('#ideaList [data-blocker]').evaluateAll(cards=>cards.map(card=>[card.dataset.blocker,card.querySelector('b').textContent]))
+  const candidateFields=()=>page.locator('#ideaList [data-baseline]').evaluate(card=>Object.fromEntries(Array.from(card.querySelectorAll('dt'),dt=>[dt.textContent,dt.nextElementSibling.textContent])))
+  const baselineView=async state=>{
+    await page.locator('[data-view=baseline]').click()
+    await page.locator(`#ideaList [data-baseline=${state}]`).waitFor()
+  }
+  const evaluatedAt='2026-12-18T09:30:00Z',approvedAt='2026-12-18T10:00:00Z'
+  await baselineView('draft')
+  assert.equal(await page.locator('#ideaStatus').textContent(),'Draft · 3 blockers')
+  // The clock is never read: the evaluation time is typed and set.
+  await page.getByLabel('Evaluated at (UTC)').fill(evaluatedAt)
+  await page.locator('#ideaList button:text-is("Set time")').click()
+  await page.locator('#ideaStatus:text-is("Draft · 2 blockers")').waitFor()
+  assert.deepEqual(await blockers(),[['invalid-companion','/requirements/0/priority'],['invalid-companion','/requirements/2/goalRef']])
+  assert.equal(await page.locator('#ideaList button:text-is("Submit for review"),#ideaList [data-review]').count(),0)
+  // An agreed mandatory requirement without coverage blocks approval and is named.
+  spec.requirements[0].priority='mandatory'
+  spec.requirements[2].goalRef='recovery-point'
+  spec.links[1].target={decision:'sql-network'}
+  await selectSpec(spec)
+  await page.locator('#ideaList [data-coverage="1/2"]').waitFor()
+  await baselineView('draft')
+  assert.deepEqual([await blockers(),await page.locator('#ideaStatus').textContent()],[[['uncovered','audit-owner']],'Draft · 1 blocker'])
+  assert.match(await page.locator('#ideaList [data-blocker=uncovered] p').first().textContent(),/^Requirement audit-owner is agreed and mandatory, but no node, connection or agreed decision is linked to it\./)
+  assert.match(await page.locator('#ideaList [data-baseline] p').first().textContent(),/^Scope: traceability only\. A baseline covers the declared design, not what is deployed\.$/)
+  const blocked=await candidateFields()
+  assert.deepEqual([blocked.Traced,blocked['Mandatory requirements'],blocked['Open questions']],['1/2 (50%)','2','capacity, private-access'])
+  assert.equal(await page.locator('#ideaList button:text-is("Submit for review"),#ideaList [data-review]').count(),0)
+  // Resolving it enables review.
+  spec.links[1].target={decision:'sql-auth'}
+  await selectSpec(spec)
+  await page.locator('#ideaList [data-coverage="2/2"]').waitFor()
+  await baselineView('draft')
+  assert.deepEqual([await blockers(),await page.locator('#ideaStatus').textContent()],[[],'Draft · no blockers. Submit it for review.'])
+  assert.notEqual((await candidateFields())['Design digest'],blocked['Design digest'])
+  assert.equal(await page.locator('#ideaList [data-review]').count(),0)
+  await page.locator('#ideaList button:text-is("Submit for review")').click()
+  await page.locator('#ideaList [data-baseline=in-review] ~ [data-review]').waitFor()
+  // Approval needs the reviewer's acceptance of each criterion, a name and a time.
+  const approveBaseline=()=>page.locator('#ideaList button:text-is("Approve baseline")').click()
+  await approveBaseline()
+  await page.locator('#ideaList [data-blocker]').first().waitFor()
+  assert.deepEqual(await blockers(),[['reviewer-required','reviewer'],['approval-time-required','approvedAt'],['acceptance-required','audit-owner'],['acceptance-required','sql-private']])
+  assert.deepEqual(await page.locator('#ideaList [data-review] label').allTextContents(),[' audit-owner: Record an agreed decision naming the responsible team.',' sql-private: The API to SQL connection declares private-endpoint.'])
+  for(const id of ['audit-owner','sql-private'])await page.locator(`#ideaList [data-accept=${id}]`).check()
+  await page.getByLabel('Reviewer name').fill('A. Reviewer')
+  await approveBaseline()
+  await page.waitForFunction(()=>document.querySelectorAll('#ideaList [data-blocker]').length===1)
+  assert.deepEqual(await blockers(),[['approval-time-required','approvedAt']])
+  await page.getByLabel('Approved at (UTC)').fill(approvedAt)
+  await approveBaseline()
+  await page.locator('#ideaList [data-baseline=approved]').waitFor()
+  assert.equal(await page.locator('#ideaStatus').textContent(),'Approved by A. Reviewer · 2026-12-18T10:00:00.000Z. Export the record to keep it.')
+  const exportBaseline=async()=>{
+    const done=page.waitForEvent('download')
+    await page.locator('#ideaList button:text-is("Export approved baseline")').click()
+    const download=await done
+    return [download.suggestedFilename(),fs.readFileSync(await download.path(),'utf8')]
+  }
+  const [firstName,firstText]=await exportBaseline(),first=JSON.parse(firstText)
+  assert.equal(firstName,`Dated.baseline-${first.baselineDigest.slice(0,12)}.json`)
+  assert.deepEqual([first.state,first.approval.reviewer,first.coverage.traced,first.supersedes,first.baselineDigest],['approved','A. Reviewer',2,null,(await candidateFields())['Baseline digest']])
+  // The exported record verifies against its own digests, and is the one MCP builds from the same inputs, byte for byte.
+  assert.deepEqual(readBaseline(firstText).problems,[])
+  const baselineInputs=async text=>{
+    const {shapes,edges,model}=await inspect(text,{format:'azweave'})
+    return {source:text,model,inventory:{shapes,edges},companion:JSON.stringify(spec),evaluatedAt}
+  }
+  const signed=(inputs,previous)=>baselineText(approve(prepareBaseline(inputs,previous),{reviewer:'A. Reviewer',action:'approve',approvedAt,inputs,previous,
+    acceptances:prepareBaseline(inputs,previous).requirements.acceptance}).record)
+  const reviewed=await baselineInputs(dated)
+  assert.equal(firstText,signed(reviewed))
+  // A previous baseline is compared with the current design; a record edited after approval is refused.
+  const selectBaseline=text=>page.locator('#baselineFile').setInputFiles({name:'Dated.baseline.json',mimeType:'application/json',buffer:Buffer.from(text)})
+  await selectBaseline(firstText.replace('A. Reviewer','B. Reviewer'))
+  await page.locator('#ideaList [data-previous=invalid]').waitFor()
+  assert.deepEqual(await blockers(),[['invalid-predecessor','previous']])
+  const earlier=signed(await baselineInputs(dated.replace('  identity: system-assigned\n',''))),since=verifyBaseline(earlier,reviewed)
+  assert.ok(since.valid&&since.diff.summary.length)
+  await selectBaseline(earlier)
+  await page.locator('#ideaList [data-previous=approved]').waitFor()
+  assert.deepEqual(await page.locator('#ideaList [data-previous] [data-change]').allTextContents(),since.diff.summary)
+  assert.deepEqual(await blockers(),[])
+  // Approving the successor names the baseline it supersedes. The earlier file is only read.
+  await approveBaseline()
+  await page.locator('#ideaList [data-previous=superseded]').waitFor()
+  const [,secondText]=await exportBaseline(),second=JSON.parse(secondText)
+  assert.deepEqual([second.supersedes,second.predecessor.baselineDigest,second.diff.summary],[JSON.parse(earlier).baselineDigest,JSON.parse(earlier).baselineDigest,since.diff.summary])
+  assert.equal(secondText,signed(reviewed,earlier))
+  assert.deepEqual(readBaseline(earlier).problems,[])
+  // The checks of the companion are evaluated for the candidate. This file declares no connectivity, so sql-path is unknown and blocks.
+  spec.checks=[{id:'sql-auth',requirement:'sql-private',target:sqlEdge,field:'authentication',op:'eq',expected:'managed-identity'},
+    {id:'sql-path',requirement:'sql-private',target:sqlEdge,field:'connectivity',op:'eq',expected:'private-endpoint'}]
+  await selectSpec(spec)
+  await page.locator('#ideaList [data-checks="2"]').waitFor()
+  await baselineView('draft')
+  assert.deepEqual([await blockers(),await page.locator('#ideaStatus').textContent(),(await candidateFields()).Checks],[[['check-unknown','sql-path']],'Draft · 1 blocker','1 satisfied · 0 violated · 1 unknown'])
+  assert.match(await page.locator('#ideaList [data-baseline] p').first().textContent(),/^Scope: traceability and checks\. /)
+  assert.equal(await page.locator('#ideaList button:text-is("Submit for review"),#ideaList [data-review]').count(),0)
+  // Without the check that cannot be answered, the candidate is the one MCP prepares from the same inputs.
+  spec.checks.pop()
+  await selectSpec(spec)
+  await page.locator('#ideaList [data-checks="1"]').waitFor()
+  await baselineView('draft')
+  const evaluated=await baselineInputs(dated),read=parseSpec(evaluated.companion,evaluated.model)
+  const expected=prepareBaseline({...evaluated,parsed:read,checks:checkReport(read,evaluated.model,evaluated.inventory)},earlier)
+  assert.deepEqual([await blockers(),(await candidateFields())['Candidate digest'],(await candidateFields()).Checks],[[],expected.candidateDigest,'1 satisfied · 0 violated · 0 unknown'])
+  assert.deepEqual(expected.report.results.map(({id,outcome})=>[id,outcome]),[['sql-auth','satisfied']])
   await page.keyboard.press('Escape')
   assert.equal(fs.readFileSync(join(dir,'Dated.azweave'),'utf8'),dated)
-  assert.deepEqual(fs.readdirSync(dir,{recursive:true}).filter(name=>/spec\.json$/i.test(name)),[])
+  assert.deepEqual(fs.readdirSync(dir,{recursive:true}).filter(name=>/(spec|baseline|candidate).*\.json$/i.test(name)),[])
   await page.locator('#new').click()
   await page.locator('#starter').selectOption('azweave')
   await page.getByLabel('Diagram name').fill('Workshop')
@@ -1526,6 +1643,7 @@ west: { apps: Apps { c } }`
   console.log('PASS: Mermaid migration; D2 templates, references, canvas, stories and exports; AzWeave editing, model, exports, reimport and rename.')
 }finally{
   await browser?.close()
+  await disposeD2()
   if(server.exitCode===null&&server.signalCode===null){
     const stopped=once(server,'exit')
     server.kill()

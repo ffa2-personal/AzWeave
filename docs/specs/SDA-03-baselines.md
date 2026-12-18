@@ -1,6 +1,6 @@
 # SDA-03 Review and baseline an architecture revision
 
-**Priority** P0 · **Size** M · **Depends on** SDA-02, AW-04, AW-06 · **Status** Proposed
+**Priority** P0 · **Size** M · **Depends on** SDA-02, AW-04, AW-06 · **Status** Done on `feature/sda-03-baselines`
 
 Follow the [track contract](SDA.md) and [repository spec rules](README.md#rules-for-every-spec).
 

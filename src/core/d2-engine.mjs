@@ -1,7 +1,8 @@
 import {D2} from '@d2lang/d2'
 import {canvasState,d2Fragments} from './canvas-source.mjs'
-import {layoutOf,pins} from './d2-source.mjs'
+import {layoutOf,pins,routingOf} from './d2-source.mjs'
 import {route,readPorts} from './routing.mjs'
+import {routeConnectors,routingInput} from './connector-router.mjs'
 import {moveD2,remapPorts,groupKey} from './group-source.mjs'
 import {compileAzWeave,modelSignature} from './azweave.mjs'
 import {layoutOptions} from './layout-options.mjs'
@@ -80,10 +81,15 @@ async function compile({text,format=false,check=false,move,sourceFormat='d2',inc
       moved.add(id)
     }
     const ports=readPorts(text),manual=Object.keys(positions).length>0
+    const sequence=graph.root.attributes?.shape?.value?.startsWith('sequence')
+    // The clear router owns every path and caption; boxes stay where they are.
+    const clear=routingOf(text,semantic)==='clear'&&!check&&!sequence
+    if(clear)extra.routing=routeBoard(diagram,ports)
     const obstacles=diagram.shapes.filter(s=>!children.has(s.id))
     for(const edge of diagram.connections){
       const a=nodes.get(edge.src),b=nodes.get(edge.dst)
-      if(!a||!b||(!manual&&!ports.has(edge.id)))continue
+      // With no clear path, a moved box still needs a line that reaches it.
+      if(!a||!b||(clear?!manual||!extra.routing.unrouted.includes(edge.id):!manual&&!ports.has(edge.id)))continue
       edge.borderRadius=Math.min(edge.borderRadius||0,4)
       if(a===b){
         const x=a.pos.x+a.width,y=a.pos.y+a.height/2
@@ -95,7 +101,6 @@ async function compile({text,format=false,check=false,move,sourceFormat='d2',inc
       icon:icon?(icon.Scheme==='data'?'embedded':`${icon.Scheme}:${icon.Opaque}`):undefined
     }))
     const edges=diagram.connections.map(({id,src,dst,label,srcArrow,dstArrow})=>({id,src,dst,label,srcArrow,dstArrow}))
-    const sequence=graph.root.attributes?.shape?.value?.startsWith('sequence')
     if(compare){
       if(sequence||['layers','scenarios','steps'].some(key=>diagram[key]?.length))
         throw Error('Compare layouts on a single architecture diagram without boards or sequences.')
@@ -109,6 +114,7 @@ async function compile({text,format=false,check=false,move,sourceFormat='d2',inc
       for(const kind of ['layers','scenarios','steps']){
         for(const child of parent[kind]||[]){
           const keys=[...path,kind,child.name]
+          if(clear)routeBoard(child,ports)
           if(child.shapes.length)boards.push({key:JSON.stringify(keys),title:keys.filter((_,i)=>i%2).join(' / '),
             kind:kind.slice(0,-1),svg:await engine.render(child,renderOptions)})
           await collect(child,keys)
@@ -123,6 +129,31 @@ async function compile({text,format=false,check=false,move,sourceFormat='d2',inc
     try{message=JSON.parse(message).map(e=>e.errmsg).join('\n')}catch{}
     throw Error(message)
   }
+}
+
+// D2 centres an UNLOCKED_MIDDLE caption at labelPercentage of the route's
+// length, so the router's choice of place is drawn exactly. A connector with
+// no clear path keeps the layout engine's route.
+function routeBoard(board,ports){
+  const input=routingInput(board)
+  // A sequence diagram is D2's to draw.
+  if(!input)return {engine:'clear',unrouted:[],boxes:[],walls:[],edges:[]}
+  const {routes,unrouted}=routeConnectors({...input,ports})
+  for(const edge of board.connections){
+    const route=routes.get(edge.id)
+    if(!route)continue
+    edge.route=route.points
+    edge.isCurve=false
+    // Tracks are at least 12 apart, so a crossing stays clear of a rounded bend.
+    edge.borderRadius=Math.min(edge.borderRadius||0,6)
+    if(!route.caption)continue
+    edge.labelPosition='UNLOCKED_MIDDLE'
+    edge.labelPercentage=route.caption.percentage
+  }
+  return {engine:'clear',unrouted,boxes:input.boxes,walls:input.walls,edges:input.edges.map(e=>{
+    const route=routes.get(e.id),{x,y,width,height}=route?.caption||{}
+    return {...e,route:route?.points,box:route?.caption?{x,y,width,height}:undefined}
+  })}
 }
 
 // Structural edits slice the author's source, not the transient D2 projection.

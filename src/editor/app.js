@@ -76,7 +76,7 @@ function state(doc){
     })]})
 }
 const editor=new EditorView({parent:$('#editor'),state:state('')})
-const d2=setupD2(editor,api,notify)
+const d2=setupD2(editor,api,notify,()=>{auto=true;focused=null})
 const iconLibrary=setupAzure(editor,d2.icon,(...args)=>visual.insertGroup(...args))
 setupPanels(editor,api)
 setupIntelligence({editor,api,source,current:()=>name})
@@ -181,10 +181,15 @@ function outline(svg){
   const tree=$('#tree')
   tree.replaceChildren()
   const clusters=[...svg.querySelectorAll('g.cluster')].reverse()
-  select.hidden=$('#treeTab').hidden=!clusters.length
-  const previous=focused?.title
+  select.hidden=!clusters.length
+  $('#treeTab').hidden=!svg.d2.nodes.size
+  const previous=focused?.element.dataset.id
   focused=null
-  if(!clusters.length){$('#codeTab').click();return}
+  const search=document.createElement('input')
+  search.type='search'
+  search.placeholder='Find a group, service or ID'
+  search.setAttribute('aria-label','Search outline')
+  tree.append(search)
   const items=[]
   const palette=[['#f2f0ff','#8671d5'],['#eaf6ff','#508cc4'],['#edfaf5','#489a82'],['#fff5e7','#c48a47']]
   for(const [index,group] of clusters.entries()){
@@ -198,20 +203,20 @@ function outline(svg){
       rect.setAttribute('rx',12)
     }
     if(label)label.querySelectorAll('text,tspan').forEach(t=>t.style.fontWeight='bold')
-    const title=label?.textContent.trim()||group.id
+    const title=group.d2Shape?.label?.replaceAll('\n',' ')||label?.textContent.trim()||group.dataset.id
     select.add(new Option(title,String(index)))
     items.push({element:group,title,group:true,id:String(index)})
   }
   const groups=items.slice()
   for(const node of svg.querySelectorAll('g.node')){
     const label=node.querySelector('.nodeLabel p,.nodeLabel,.label .row')||node.querySelector('.label')
-    const title=label?.innerText?.split('\n')[0]||label?.textContent.trim()||node.textContent.trim()||node.dataset.id||node.id
+    const title=node.d2Shape?.label?.replaceAll('\n',' ')||label?.innerText?.split('\n')[0]||label?.textContent.trim()||node.textContent.trim()||node.dataset.id||node.id
     items.push({element:node,title})
   }
-  // Use the rendered bounds so chained edges and implicit nodes work too.
+  // D2 IDs preserve membership even when a layout overlaps unrelated groups.
   for(const item of items){
-    item.rect=item.element.getBoundingClientRect()
     item.button=document.createElement('button')
+    item.button.title=item.element.dataset.id
     item.button.textContent=item.title
     item.button.onclick=e=>{e.preventDefault();focusItem(item)}
     if(item.group){
@@ -226,13 +231,23 @@ function outline(svg){
       if(shape)item.row.style.setProperty('--swatch',getComputedStyle(shape).fill)
     }
   }
-  const area=g=>g.rect.width*g.rect.height
+  const byDepth=groups.sort((a,b)=>b.element.dataset.id.length-a.element.dataset.id.length)
   for(const item of items){
-    const r=item.rect
-    item.parent=groups.filter(g=>area(g)>area(item)&&g.rect.left<=r.left+1&&g.rect.right>=r.right-1&&g.rect.top<=r.top+1&&g.rect.bottom>=r.bottom-1)
-      .sort((a,b)=>area(a)-area(b))[0]
+    item.parent=byDepth.find(g=>item.element.dataset.id.startsWith(g.element.dataset.id+'.'))
     const branch=item.parent?.row.lastChild||tree
     branch.append(item.row)
+  }
+  search.oninput=()=>{
+    const query=search.value.trim().toLowerCase()
+    for(const item of items)item.row.hidden=true
+    for(const item of items){
+      const shape=item.element.d2Shape
+      if(!`${item.title} ${shape.id} ${shape.icon||''}`.toLowerCase().includes(query))continue
+      for(let row=item;row;row=row.parent){
+        row.row.hidden=false
+        if(row.group&&query)row.row.open=true
+      }
+    }
   }
   select.onchange=()=>{
     if(select.value==='')return fit()
@@ -240,7 +255,7 @@ function outline(svg){
     focusItem(item)
     item.button.scrollIntoView({block:'nearest'})
   }
-  const match=items.find(i=>i.title===previous)
+  const match=items.find(i=>i.element.dataset.id===previous)
   if(match)focusItem(match)
 }
 function schedule(reset=false){

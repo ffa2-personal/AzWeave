@@ -4,6 +4,7 @@ import {layoutOf,pins} from './d2-source.mjs'
 import {route,readPorts} from './routing.mjs'
 import {moveD2,remapPorts,groupKey} from './group-source.mjs'
 import {compileAzWeave} from './azweave.mjs'
+import {layoutOptions} from './layout-options.mjs'
 
 let engine,queue=Promise.resolve()
 export async function disposeD2(){
@@ -16,7 +17,7 @@ export function runD2(request){
   queue=job.catch(()=>{})
   return job
 }
-async function compile({text,format=false,check=false,move,sourceFormat='d2',includeD2=false}){
+async function compile({text,format=false,check=false,move,sourceFormat='d2',includeD2=false,compare=false}){
   if(typeof text!=='string')throw Error('D2 source is required.')
   const semantic=sourceFormat==='azweave'
   const compiled=semantic?compileAzWeave(text):null
@@ -37,7 +38,7 @@ async function compile({text,format=false,check=false,move,sourceFormat='d2',inc
     }
     const layout=layoutOf(text)
     const {diagram,renderOptions,graph}=await engine.compile(d2,{layout,pad:32})
-    if(semantic&&(!check||move))remapRanges(graph.ast,compiled.mapOffset)
+    if(semantic&&(!check||move||compare))remapRanges(graph.ast,compiled.mapOffset)
     if(move){
       if(move.target&&!groupKey.test(move.target))throw Error('Invalid target group.')
       const {code,names}=moveD2(text,graph.ast,diagram.shapes,move.ids,move.target)
@@ -92,6 +93,12 @@ async function compile({text,format=false,check=false,move,sourceFormat='d2',inc
     }))
     const edges=diagram.connections.map(({id,src,dst,label,srcArrow,dstArrow})=>({id,src,dst,label,srcArrow,dstArrow}))
     const sequence=graph.root.attributes?.shape?.value?.startsWith('sequence')
+    if(compare){
+      if(sequence||['layers','scenarios','steps'].some(key=>diagram[key]?.length))
+        throw Error('Compare layouts on a single architecture diagram without boards or sequences.')
+      if(canvasState(text).locks.size)throw Error('Unlock fixed nodes before comparing automatic layouts.')
+      extra.comparison=layoutOptions(text,graph.ast,diagram,graph.root.attributes?.direction?.value||'down')
+    }
     if(check)return {...extra,layout,shapes,edges,direction:graph.root.attributes?.direction?.value||'down',sequence,
       boards:['layers','scenarios','steps'].flatMap(kind=>(diagram[kind]||[]).map(b=>({kind,name:b.name})))}
     const boards=[]

@@ -134,6 +134,16 @@ article{flex:1;min-height:0;display:flex}
 #source:has(#tree[hidden]) #codeTab,#source:has(#tree:not([hidden])) #treeTab{color:var(--accent);background:var(--selected)}
 #source:has(#tree:not([hidden])) :is(#editor,footer,#undo,#redo,#copy){display:none}
 #tree{overflow:auto;flex:1;padding:12px;scrollbar-width:thin}
+#tree input{position:sticky;top:0;z-index:1;background:white;width:100%;margin-bottom:10px}
+#compareLayouts{width:min(1160px,96vw);max-height:94dvh;overflow:auto}
+#compareStatus{color:#375068;font-size:14px}
+#layoutCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px}
+#layoutCards>div{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:13px}
+#layoutCards img{width:100%;height:150px;object-fit:contain;background:#f8fafc}
+#layoutCards span{color:#53657b}
+#layoutCards button{justify-content:center;background:#edf5fb;color:#075c83}
+#layoutCards .bestFit{border-color:#088279;background:#f4fcfa}
+#layoutCards .bestFit button{background:#007369;color:white}
 #tree details{margin-bottom:6px}
 #tree summary{display:flex;align-items:center;list-style:none;gap:3px}
 #tree summary:before{content:'›';cursor:pointer;color:#787d93;font-size:20px;display:grid;place-items:center;width:21px;flex:none}

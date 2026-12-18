@@ -94,6 +94,10 @@ Flowcharts support nodes, nested groups, labeled connections, common shapes, loc
 
 ## D2 canvas tools
 
+**Large diagrams:** select **Compare layouts…** in the layout menu above Code. It previews ELK and Dagre in two directions, wrapping long plain captions. TALA is included automatically for small diagrams and available separately for larger ones. The first alternative gives the largest fit on a 16:9 screen. Check crossings and labels before applying. Close to keep your original, or use Undo after applying. Applying resets manual positions. Locked diagrams, sequences and boards are excluded.
+
+Use **Outline** to search labels, dotted IDs or icon codes and click a result to zoom to it. **Fit** returns to the whole design.
+
 Click **Edit** in Preview. Use **Toggle full preview** for more room.
 
 - **Snap**: choose **Guides** to line up edges and centers with nearby nodes, or **Grid** for 16-unit steps. Hold **Alt** while dragging to bypass snapping. The setting starts off and is remembered on this browser.

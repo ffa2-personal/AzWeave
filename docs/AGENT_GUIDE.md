@@ -28,6 +28,8 @@ Use `get_template` with `{"template":"azweave"}` for a complete working starter.
 
 ## Learn D2 before drafting
 
+For large architectures, keep labels short and move qualifications into references or presenter notes. Organize related components into named groups with stable IDs. Separate distinct flows into scenes when a single view is crowded. The editor's **Compare layouts…** previews six arrangements without saving, and **Outline** can focus a group or node by ID. Compilation checks topology; review the rendered labels and crossings separately.
+
 Start with the [D2 field guide](D2.md), MCP resource `azweave://docs/d2`, or `d2_reference` in clients that expose only tools. `d2_reference({})` lists topics. Use `{"topic":"basics"}` for grammar, `{"topic":"containers"}` for scope, `{"query":"styles classes"}` for patterns, or `{"topic":"troubleshooting"}` after a failure. Each topic includes runnable code and the mistakes to avoid. `learn_d2` and `repair_d2` are prompt shortcuts.
 
 Think in **keys, scopes and edges**. A declaration `api: "Orders"` names a shape; `api -> db: "Write order"` creates any missing endpoints. Inside `cloud: { ... }`, the ID for `api` is `cloud.api`. An external edge `api -> db` will silently create different nodes. Always check topology, not just syntax. Avoid external imports; this is a single-file renderer.

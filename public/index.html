@@ -53,7 +53,7 @@
         <button id="copy" title="Copy code"><i data-lucide="copy"></i></button>
       </div>
       <div id="d2Tools">
-        <select id="d2Layout" aria-label="D2 layout"><option value="tala">TALA</option><option value="elk">ELK</option><option value="dagre">Dagre</option></select>
+        <select id="d2Layout" aria-label="D2 layout"><option value="tala">TALA</option><option value="elk">ELK</option><option value="dagre">Dagre</option><option value="compare">Compare layouts…</option></select>
         <select id="d2Insert" aria-label="Insert D2 snippet"><option value="">+ Insert snippet</option></select>
         <button id="d2Format" title="Format D2 source">Format</button>
       </div>
@@ -138,6 +138,12 @@
 </select><input required maxlength="140" aria-label="Diagram name"><p></p>
   <div><button type="button" class="outline">Cancel</button><button class="primary">Create</button></div>
 </form></dialog>
+<dialog id="compareLayouts" aria-labelledby="compareTitle">
+  <div class="panelHead"><h2 id="compareTitle">Compare layouts</h2><button type="button" title="Close" data-close><i data-lucide="x"></i></button></div>
+  <p id="compareStatus" role="status"></p>
+  <div id="layoutCards"></div>
+  <p class="fine">Ranked by scale at fit on a 16:9 screen. Applying updates the layout, wraps long captions, and resets manual positions. Undo restores the previous source.</p>
+</dialog>
 <dialog id="legacyDialog" class="panel">
   <div class="panelHead"><h2>Convert Mermaid to D2</h2><button title="Close" data-close><i data-lucide="x"></i></button></div>
   <p>Choose a local file to import as a new D2 diagram. Your original stays on disk.</p>

@@ -24,7 +24,10 @@ export function snapshotDigest({sourceDigest,...snapshot}){
 }
 
 function readSnapshot(value,services){
-  const snapshot=typeof value==='string'?JSON.parse(value):value
+  let snapshot=value
+  if(typeof value==='string'){
+    try{snapshot=JSON.parse(value.replace(/^\uFEFF/,''))}catch{throw Error('Invalid implementation comparison: invalid snapshot JSON.')}
+  }
   shape(snapshot,['schemaVersion','sourceKind','environment','capturedAt','sourceDigest','scope','resources','mappings'],'snapshot')
   const {schemaVersion,sourceKind,environment,capturedAt,sourceDigest,scope,resources,mappings}=snapshot
   check(schemaVersion===1&&['iac','observed'].includes(sourceKind),'expected a version 1 iac or observed snapshot')

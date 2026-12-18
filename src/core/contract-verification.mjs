@@ -17,6 +17,10 @@ const exact=(value,keys)=>object(value)&&Object.keys(value).length===keys.length
 function requireThat(ok,reason){
   if(!ok)throw Error(`Invalid implementation contract: ${reason}.`)
 }
+function readJson(text,name){
+  // Native parser errors can include excerpts of the private input.
+  try{return JSON.parse(text)}catch{throw Error(`Invalid implementation contract: invalid JSON in ${name}.`)}
+}
 
 // The index counts all drawn connections in the ordered pair, even those
 // without semantic fields. Keep the engine ID as well as the stable target.
@@ -133,7 +137,7 @@ function verifyContents({manifest,model,records,spec,traceability,report,brief})
 // Throws on any mismatch. An independently supplied digest pins the package;
 // without it, integrity checks alone cannot authenticate a publisher.
 export function verifyContract(value,{expectedDigest,baselineDigest}={}){
-  const envelope=typeof value==='string'?JSON.parse(value):value
+  const envelope=typeof value==='string'?readJson(value.replace(/^\uFEFF/,''),'package'):value
   requireThat(exact(envelope,['manifest','entries']),'expected manifest and entries')
   const {manifest,entries}=envelope
   requireThat(exact(manifest,['contractVersion','state','designDigest','baselineDigest','toolVersion','catalogRevision','asOf','files'])&&
@@ -154,7 +158,7 @@ export function verifyContract(value,{expectedDigest,baselineDigest}={}){
   const [model,records,brief,spec,traceability,report]=contractPaths.map((path,i)=>{
     const {text}=entries[i]
     if(path.endsWith('.md'))return text
-    const data=JSON.parse(text)
+    const data=readJson(text,path)
     requireThat(object(data)&&canonicalJson(data)===text,`invalid JSON entry ${path}`)
     return data
   })

@@ -94,7 +94,7 @@ test('4. require an approved intact manifest, trusted baseline, matching environ
   bad.entries[0].text+=' '
   assert.throws(()=>compareImplementation(bad,iac,pins),/hash mismatch/)
   assert.throws(()=>compareImplementation({...contract,manifest:{}},iac,pins),/manifest/)
-  assert.throws(()=>compare('orders.iac.json'))
+  assert.throws(()=>compare('orders.iac.json'),{message:'Invalid implementation comparison: invalid snapshot JSON.'})
   assert.throws(()=>compareImplementation('https://example.invalid/contract',iac,pins))
 })
 

@@ -165,6 +165,9 @@ test('3. AW-05 tables, every criterion, owner and method, verifiable links and o
 test('4. source, intro, links, notes, paths and raw evidence are absent even from the brief and failure reasons',async()=>{
   const clean=value=>assert.doesNotMatch(JSON.stringify(value),/PRIVATE_|private-record|1738529|example\.invalid|# azweave:|sourceRef|measuredMs/)
   clean(await buildContract(snapshot,approved))
+  clean(parseSpec('PRIVATE_COMPANION'))
+  clean(readBaseline('PRIVATE_BASELINE'))
+  assert.throws(()=>verifyContract('PRIVATE_CONTRACT'),{message:'Invalid implementation contract: invalid JSON in package.'})
   const edited=structuredClone(snapshot)
   edited.evidence.records[0].measuredMs=9999999
   clean(await buildContract(edited,draft))

@@ -78,8 +78,8 @@ export function parseSpec(json,model){
       report('too-large',[],'The companion is too large.')
       return result()
     }
-    try{spec=JSON.parse(json.replace(/^﻿/,''))}catch(e){
-      report('invalid-json',[],`The companion is not valid JSON. ${e.message}`)
+    try{spec=JSON.parse(json.replace(/^\uFEFF/,''))}catch{
+      report('invalid-json',[],'The companion is not valid JSON.')
       return result()
     }
   }

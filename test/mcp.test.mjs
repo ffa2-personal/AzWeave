@@ -340,7 +340,7 @@ test('inline policy packs: MCP checks, conflicts, exclusions, summary, approval 
     }
   }
   const evaluatedAt='2026-12-18T09:30:00Z',target={edge:{src:'api',dst:'db',index:0}}
-  const text='# azweave: 0.2\napi: "API" {service: azure.app-service}\ndb: "DB" {service: azure.sql-database}\napi -> db: "Insert" {connectivity: private-endpoint}\n'
+  const text='# azweave: 0.2\napi: "API" {service: azure.app-service; region: westeurope}\ndb: "DB" {service: azure.sql-database}\napi -> db: "Insert" {connectivity: private-endpoint}\n'
   const pin=pack=>({pack:pack.id,version:pack.version,digest:parsePolicy(pack).digest})
   const binding=pack=>({...pin(pack),rule:'sql-private',id:pack.id,requirement:'private',target})
   const spec={schemaVersion:1,requirements:[{id:'private',statement:'Private access.',kind:'constraint',priority:'mandatory',status:'agreed',acceptance:'Private endpoint.',verification:'model'}],
@@ -358,11 +358,18 @@ test('inline policy packs: MCP checks, conflicts, exclusions, summary, approval 
   const approval={...args,evaluatedAt,reviewer:'Reviewer',approvedAt:evaluatedAt,candidateDigest:candidate.candidateDigest,acceptances:[]}
   const {record}=await call('approve_baseline',approval,editor)
   assert.deepEqual(record.report,evaluated.report)
-  const handoff=verifyContract(await call('build_contract',{...args,baseline:record,state:'approved',asOf:evaluatedAt}))
+  const contract=await call('build_contract',{...args,baseline:record,state:'approved',asOf:evaluatedAt})
+  const handoff=verifyContract(contract)
   assert.equal(handoff.manifest.designDigest,evaluated.report.designDigest)
   assert.deepEqual(handoff.spec.policyBindings,spec.policyBindings)
   assert.deepEqual(handoff.spec.exclusions,spec.exclusions)
   assert.equal(handoff.report.results[0].id,'orders:sql-private:orders')
+  const drift=await call('compare_implementation',{contract,expectedDigest:handoff.contractDigest,
+    baselineDigest:record.baselineDigest,snapshot:fs.readFileSync(join(examples,'drift','orders.observed.json'),'utf8'),
+    environment:'pilot',asOf:'2026-12-18T10:00:00Z',maxAgeMs:0})
+  const region=drift.items.find(item=>item.target.node==='api'&&item.field==='region')
+  // A connection constraint must not become a service-region obligation.
+  assert.deepEqual([region.status,region.requirements],['different',[]])
   assert.equal((await call('verify_baseline',{...args,baseline:record})).designMatches,true)
   for(const [policies,code] of [[[],'missing-pack'],[['orders.json'],'invalid-json'],[['https://example.invalid/a'],'invalid-json'],[[{...ordersPolicy,source:'Changed'}],'digest-mismatch']]){
     const invalid=await call('evaluate_architecture',{...args,policies})

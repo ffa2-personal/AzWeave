@@ -227,7 +227,7 @@ export function readBaseline(value){
   const problems=[],fail=(code,message)=>{problems.push({code,message})}
   let document=value
   if(typeof value==='string'){
-    try{document=JSON.parse(value.replace(/^﻿/,''))}catch(e){fail('invalid-json',`The baseline is not valid JSON. ${e.message}`)}
+    try{document=JSON.parse(value.replace(/^\uFEFF/,''))}catch{fail('invalid-json','The baseline is not valid JSON.')}
   }
   if(!problems.length&&(!isMap(document)||document.schemaVersion!==baselineSchemaVersion||!states.slice(0,3).includes(document.state)))
     fail('unsupported-baseline',`Use a baseline record with "schemaVersion": ${baselineSchemaVersion}, as AzWeave exported it.`)

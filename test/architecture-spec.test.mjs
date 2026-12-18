@@ -36,7 +36,7 @@ test('the Orders companion parses before any service is modelled',()=>{
   // Text, a parsed value and a file saved with a byte order mark read the same.
   assert.deepEqual(parseSpec(JSON.parse(orders)),parseSpec(orders))
   assert.deepEqual(parseSpec('﻿'+orders),parseSpec(orders))
-  assert.deepEqual(parseSpec({schemaVersion:1,requirements:[]}),{requirements:[],links:[],goals:[],diagnostics:[]})
+  assert.deepEqual(parseSpec({schemaVersion:1,requirements:[]}),{requirements:[],links:[],blockingQuestions:[],goals:[],diagnostics:[]})
 })
 
 test('invalid records are rejected with the record index and field',()=>{
@@ -102,8 +102,9 @@ test('a malformed or newer companion is rejected, never read in part',()=>{
   const later=parseSpec(edit((records,spec)=>{
     Object.assign(spec,{links:[],blockingQuestions:[],checks:[],policyBindings:[],exclusions:[],notes:'x'})
   }))
-  assert.deepEqual(found(later),[...['blockingQuestions','checks','policyBindings','exclusions'].map(key=>['unsupported-section','/'+key]),['unknown-key','/notes']])
-  assert.match(later.diagnostics[0].message,/not supported yet\. Only requirements and links are read/)
+  assert.deepEqual(found(later),[...['checks','policyBindings','exclusions'].map(key=>['unsupported-section','/'+key]),['unknown-key','/notes']])
+  assert.match(later.diagnostics[0].message,/not supported yet\. Only requirements, links and blockingQuestions are read/)
+  assert.match(later.diagnostics[3].message,/^Unknown key "notes"\. Use schemaVersion, requirements, links and blockingQuestions\.$/)
   assert.deepEqual(found(parseSpec(edit(records=>{
     records[0].verification='model'
     records[1].verification='inspection'
@@ -229,6 +230,32 @@ test('a link names one requirement and exactly one target',()=>{
   }))),[['invalid-field','/requirements/1/priority']])
 })
 
+test('a blocking question is the unique ID of a question in the source',()=>{
+  const source='# azweave: 0.2\nquestions: {\n  sql-network: "Who owns the private DNS zone?"\n  sku: "Which SKU covers the peak?" {status: answered; answer: "P1v3."}\n}\n'
+  const {model}=compileAzWeave(source)
+  const read=(blockingQuestions,against=model)=>parseSpec(edit((records,spec)=>{spec.blockingQuestions=blockingQuestions}),against)
+  const listed=read(['sql-network','sku'])
+  assert.deepEqual([listed.diagnostics,listed.blockingQuestions],[[],['sql-network','sku']])
+  // The section is optional, and an empty one reads the same as none. Its status is read at approval, not here.
+  assert.deepEqual([read([]).blockingQuestions,parseSpec(orders,model).blockingQuestions,read([]).diagnostics],[[],[],[]])
+  assert.deepEqual(found(read(['sql-network','dns','sql-network','Sql Network',7,null,'sku'])),[
+    ['unknown-question','/blockingQuestions/1'],
+    ['duplicate-id','/blockingQuestions/2'],
+    ['invalid-field','/blockingQuestions/3'],
+    ['invalid-field','/blockingQuestions/4'],
+    ['invalid-field','/blockingQuestions/5']
+  ])
+  const invalid=read(['sql-network','dns','sql-network'])
+  assert.match(invalid.diagnostics[0].message,/^No question "dns" in the architecture source\. Record it under questions there, or remove it from blockingQuestions\.$/)
+  assert.match(invalid.diagnostics[1].message,/"sql-network" is already listed at \/blockingQuestions\/0/)
+  assert.equal(invalid.requirements.length,2)
+  // Like a goal, a question resolves only from the model: a decision ID or a missing model does not.
+  for(const against of [null,compileAzWeave('').model,compileAzWeave('# azweave: 0.2\ndecisions: {sql-network: "Keep SQL public" {status: proposed}}\n').model])
+    assert.deepEqual(found(read(['sql-network'],against)),[['unknown-question','/blockingQuestions/0']])
+  for(const [value,code] of [[{},'invalid-field'],['sql-network','invalid-field'],[null,'invalid-field'],[Array(10_001).fill('sql-network'),'too-large']])
+    assert.deepEqual(found(read(value)),[[code,'/blockingQuestions']])
+})
+
 // Captured before the companion existed. A change here means existing sources
 // compile differently, which this track must never cause.
 const compiled={
@@ -301,4 +328,15 @@ test('the published schema and the parser agree',()=>{
   }
   for(const end of ['src','dst'])assert.equal(edge.properties[end].pattern,target.properties.node.pattern)
   assert.deepEqual([edge.properties.index.type,edge.properties.index.minimum],['integer',0])
+  // Blocking questions: optional unique IDs with the pattern of a question target.
+  const blocking=schema.properties.blockingQuestions
+  assert.ok(!schema.required.includes('blockingQuestions'))
+  assert.deepEqual([blocking.type,blocking.uniqueItems,blocking.items.type,blocking.items.pattern],['array',true,'string',target.properties.question.pattern])
+  // Every section of the schema is read, and nothing else is.
+  assert.deepEqual(Object.keys(schema.properties),['schemaVersion','requirements','links','blockingQuestions'])
+  const asked={questions:[{id:'q-1',text:'Why?',status:'open'}]}
+  for(const [id,valid] of [['q-1',true],['Q-1',false],['',false]]){
+    assert.equal(new RegExp(blocking.items.pattern).test(id),valid,id)
+    assert.equal(!parseSpec({schemaVersion:1,requirements:[],blockingQuestions:[id]},asked).diagnostics.length,valid,id)
+  }
 })

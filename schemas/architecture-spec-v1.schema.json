@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "azweave://schemas/architecture-spec-v1",
   "title": "AzWeave architecture spec companion, version 1",
-  "description": "Requirements and their links kept beside one .azweave source as <stem>.spec.json. Sections other than requirements and links are rejected until their specs land.",
+  "description": "Requirements, their links and the questions that block approval, kept beside one .azweave source as <stem>.spec.json. Other sections are rejected until their specs land.",
   "type": "object",
   "required": ["schemaVersion", "requirements"],
   "additionalProperties": false,
@@ -68,6 +68,12 @@
           }
         }
       }
+    },
+    "blockingQuestions": {
+      "type": "array",
+      "description": "IDs of questions in the architecture source that must be answered before a baseline is approved. Optional. Other open questions stay visible without blocking.",
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[a-z0-9-]+$"}
     }
   }
 }

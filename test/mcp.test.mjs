@@ -592,6 +592,144 @@ test('read-only clients get a design summary by name or draft text without write
   assert.equal(fs.readFileSync(join(dir,name),'utf8'),text)
 })
 
+test('baselines are prepared and verified read-only and approved only in a write session, from inline content, without writing',async t=>{
+  const {dir,connect}=library(t)
+  const name='Orders.azweave'
+  const text='# azweave: 0.2\nrequirements: {recovery-point: 15m}\napi: "Orders API" {service: azure.app-service}\ndb: "Orders database" {service: azure.sql-database}\napi -> db: "Insert order" {connectivity: private-endpoint}\n'+
+    'decisions: {audit-team: "The operations team reviews audit logs weekly" {status: agreed}}\n'
+  const unlinked=fs.readFileSync(join(examples,'Orders API.spec.json'),'utf8'),linked=JSON.parse(unlinked)
+  linked.links.push({requirement:'audit-owner',target:{decision:'audit-team'}})
+  const spec=JSON.stringify(linked),evaluatedAt='2026-12-18T09:30:00Z',approvedAt='2026-12-18T10:00:00Z'
+  fs.writeFileSync(join(dir,name),text)
+  // Neither a companion nor a baseline lying in the library is ever picked up.
+  fs.writeFileSync(join(dir,'Orders.spec.json'),spec)
+  fs.writeFileSync(join(dir,'Orders.baseline.json'),'{}')
+  const before=fs.readdirSync(dir)
+  const viewer=await connect('--read-only'),editor=await connect()
+  const readable=(await viewer.listTools()).tools,writable=(await editor.listTools()).tools
+  assert.ok(readable.every(t=>t.annotations.readOnlyHint))
+  const ids=['prepare_baseline','verify_baseline','approve_baseline']
+  assert.deepEqual([readable,writable].map(tools=>ids.map(id=>tools.some(t=>t.name===id))),[[true,true,false],[true,true,true]])
+  for(const tools of [readable,writable])for(const id of ids.slice(0,2)){
+    const tool=tools.find(t=>t.name===id)
+    assert.deepEqual([tool.annotations.readOnlyHint,tool.annotations.destructiveHint],[true,false])
+    assert.match(tool.description,/inline[\s\S]+[Dd]eclared design only[\s\S]+as data[\s\S]+No writes/)
+  }
+  assert.match(readable.find(t=>t.name==='prepare_baseline').description,/never read from a path, a URL or the library[\s\S]+A candidate is not an approval/)
+  const approval=writable.find(t=>t.name==='approve_baseline')
+  assert.deepEqual([approval.annotations.readOnlyHint,approval.annotations.destructiveHint],[false,false])
+  assert.match(approval.description,/Call ONLY when the user explicitly tells you to approve, with the reviewer the user named[\s\S]+Never call it on your own initiative[\s\S]+Writes nothing to the library[\s\S]+No identity is verified/)
+  assert.deepEqual(approval.inputSchema.required.toSorted(),['acceptances','approvedAt','candidateDigest','evaluatedAt','reviewer'])
+  assert.doesNotMatch(viewer.getInstructions(),/approve_baseline/)
+  assert.match(editor.getInstructions(),/Call approve_baseline only when the user explicitly asks for an approval and names the reviewer\./)
+  // 4. No prompt approves or tells the assistant to: approval is only ever the user's instruction.
+  const samples={brief:'Private API with Azure SQL',format:'azweave',topic:'containers',text:'a -> b',audience:'CIO'}
+  for(const session of [viewer,editor]){
+    const {prompts}=await session.listPrompts()
+    assert.ok(prompts.length>=7)
+    for(const prompt of prompts){
+      const {messages}=await session.getPrompt({name:prompt.name,arguments:Object.fromEntries((prompt.arguments??[]).map(argument=>[argument.name,samples[argument.name]??name]))})
+      assert.doesNotMatch([prompt.name,prompt.description,...messages.map(message=>message.content.text)].join('\n'),/approv|_baseline/i,prompt.name)
+    }
+    const {guide}=(await session.callTool({name:'get_agent_guide',arguments:{}})).structuredContent
+    assert.match(guide,/prepare_baseline[\s\S]+verify_baseline[\s\S]+approve_baseline[\s\S]+[Nn]ever approve/)
+  }
+  const call=session=>async(tool,args)=>{
+    const result=await session.callTool({name:tool,arguments:args})
+    assert.ok(!result.isError,result.content[0].text)
+    return result.structuredContent
+  }
+  const refused=async(session,tool,args)=>{
+    const result=await session.callTool({name:tool,arguments:args}).catch(e=>({isError:true,content:[{text:e.message}]}))
+    assert.equal(result.isError,true,JSON.stringify(args).slice(0,80))
+    return result.content[0].text
+  }
+  const read=call(viewer),write=call(editor)
+  const found=result=>result.blockers.map(({code,id})=>[code,id])
+  // 1. The uncovered mandatory requirement blocks by ID, and linking it enables review.
+  const blocked=await read('prepare_baseline',{name,spec:unlinked,evaluatedAt,submit:true})
+  assert.deepEqual([blocked.state,blocked.scope,found(blocked),blocked.coverage.untraced],['draft','traceability only',[['uncovered','audit-owner']],['audit-owner']])
+  assert.equal(blocked.revision,(await read('read_diagram',{name})).revision)
+  const candidate=await read('prepare_baseline',{name,spec,evaluatedAt,submit:true})
+  assert.deepEqual([candidate.state,candidate.blockers,candidate.requirements.mandatory,candidate.predecessor,candidate.diff],['in-review',[],2,null,null])
+  assert.match(candidate.candidateDigest,/^[\da-f]{64}$/)
+  // The same inputs give the same candidate, saved or inline, companion as text or as an object.
+  const {revision,...saved}=candidate,inline=await read('prepare_baseline',{text,spec,evaluatedAt,submit:true})
+  assert.deepEqual(inline,saved)
+  const parsed=await read('prepare_baseline',{text,format:'azweave',spec:linked,evaluatedAt,submit:true})
+  assert.deepEqual([parsed.designDigest,parsed.candidateDigest,parsed.sourceDigests.companion],[candidate.designDigest,candidate.candidateDigest,null])
+  assert.deepEqual([(await read('prepare_baseline',{name,spec,evaluatedAt})).state,found(await read('prepare_baseline',{name,spec,submit:true}))],['draft',[['evaluation-time-required','evaluatedAt']]])
+  // A filename is content that does not parse, never a file to open.
+  assert.deepEqual(found(await read('prepare_baseline',{name,spec:'Orders.spec.json',evaluatedAt})),[['invalid-companion','companion']])
+  assert.deepEqual(found(await read('prepare_baseline',{name,spec,evaluatedAt,previous:'Orders.baseline.json'})),[['invalid-predecessor','previous']])
+  assert.deepEqual(found(await read('prepare_baseline',{name,evaluatedAt})),[['no-mandatory-requirement','requirements']])
+  // 5. Declared checks without their evaluation, or a report nobody asked for, never give a clean candidate.
+  const unchecked=await read('prepare_baseline',{name,evaluatedAt,submit:true,spec:{...linked,checks:[{id:'sql-path',requirement:'sql-private',target:linked.links[0].target,field:'connectivity',op:'eq',expected:'private-endpoint'}]}})
+  assert.equal(unchecked.state,'draft')
+  assert.ok(unchecked.blockers.some(blocker=>['invalid-companion','check-not-evaluated'].includes(blocker.code)))
+  const stray={results:[{id:'sql-path',requirement:'sql-private',outcome:'satisfied',gating:true}],diagnostics:[]}
+  assert.deepEqual(found(await read('prepare_baseline',{name,spec,evaluatedAt,submit:true,checks:stray})),[['unexpected-check','sql-path']])
+  // 4. Approval needs the reviewer, the time and the acceptances, and is not offered to a read-only session.
+  const acceptances=candidate.requirements.acceptance,reviewed={name,spec,evaluatedAt,candidateDigest:candidate.candidateDigest,reviewer:'A. Reviewer',approvedAt,acceptances}
+  assert.match(await refused(viewer,'approve_baseline',reviewed),/approve_baseline/)
+  for(const key of ['reviewer','approvedAt','acceptances','candidateDigest','evaluatedAt']){
+    const {[key]:removed,...rest}=reviewed
+    await refused(editor,'approve_baseline',rest)
+  }
+  await refused(editor,'approve_baseline',{...reviewed,reviewer:'  '})
+  const untimed=await write('approve_baseline',{...reviewed,approvedAt:'2026-12-18 10:00'})
+  assert.deepEqual([untimed.approved,untimed.record,found(untimed)],[false,null,[['approval-time-required','approvedAt']]])
+  assert.deepEqual(found(await write('approve_baseline',{...reviewed,acceptances:[acceptances[0]]})),[['acceptance-required','sql-private']])
+  assert.deepEqual(found(await write('approve_baseline',{...reviewed,spec:unlinked})),[['uncovered','audit-owner'],['stale-candidate',candidate.candidateDigest]])
+  // 2. A goal changed after review is stale. A formatting-only change is the same design with a new source hash.
+  const stale=await write('approve_baseline',{...reviewed,name:undefined,text:text.replace('15m','5m')})
+  assert.deepEqual([stale.approved,stale.state,stale.record,found(stale)],[false,'in-review',null,[['stale-candidate',candidate.candidateDigest]]])
+  const formatted=await write('approve_baseline',{...reviewed,name:undefined,text:text.replace('\n','\n# Reviewed with the customer.\n')})
+  assert.deepEqual([formatted.approved,formatted.record.designDigest,formatted.record.candidateDigest],[true,candidate.designDigest,candidate.candidateDigest])
+  assert.notEqual(formatted.record.sourceDigests.architecture,candidate.sourceDigests.architecture)
+  const {approved,state,record:first,blockers}=await write('approve_baseline',reviewed)
+  assert.deepEqual([approved,state,blockers,first.state,first.supersedes],[true,'approved',[],'approved',null])
+  assert.deepEqual(first.approval,{reviewer:'A. Reviewer',action:'approve',approvedAt:'2026-12-18T10:00:00.000Z',acceptances})
+  assert.match(first.baselineDigest,/^[\da-f]{64}$/)
+  assert.deepEqual((await write('approve_baseline',reviewed)).record,first)
+  // Verification: a moved node is no semantic change; a removed connection breaks a link and names sql-private.
+  const kept=JSON.stringify(first)
+  const moved=await read('verify_baseline',{baseline:first,text:text+'# @azweave {"version":1,"positions":{"api":[400,40]}}\n',spec})
+  assert.deepEqual([moved.valid,moved.state,moved.designMatches,moved.sourceMatches,moved.companionMatches,moved.diff,moved.impact.requirements],[true,'approved',true,false,true,{summary:[],changes:{}},[]])
+  const cut=await read('verify_baseline',{baseline:kept,text:text.replace(/^api -> db.*\n/m,''),spec})
+  assert.deepEqual([cut.designMatches,cut.diff.summary,cut.impact.requirements,cut.brokenReferences.map(({code,pointer,requirement})=>[code,pointer,requirement])],
+    [false,['Removed connection api -> db'],['sql-private'],[['missing-target','/links/0/target','sql-private']]])
+  const same=await read('verify_baseline',{baseline:first,name,spec})
+  assert.deepEqual([same.designMatches,same.sourceMatches,same.revision],[true,true,revision])
+  // 3. A successor names the baseline it supersedes; the earlier record is only ever read.
+  const next={...reviewed,name:undefined,text:text.replace('private-endpoint','public'),evaluatedAt:'2027-01-08T09:00:00Z',previous:first}
+  const draft=await read('prepare_baseline',{text:next.text,spec,evaluatedAt:next.evaluatedAt,previous:kept,submit:true})
+  assert.deepEqual([draft.state,draft.predecessor.baselineDigest,draft.diff.summary],['in-review',first.baselineDigest,['Connection api -> db: connectivity private-endpoint → public']])
+  const second=(await write('approve_baseline',{...next,candidateDigest:draft.candidateDigest,reviewer:'B. Reviewer',approvedAt:'2027-01-08T10:00:00Z'})).record
+  assert.deepEqual([second.supersedes,second.predecessor.baselineDigest,second.approval.reviewer],[first.baselineDigest,first.baselineDigest,'B. Reviewer'])
+  assert.equal(JSON.stringify(first),kept)
+  const superseded=await read('verify_baseline',{baseline:first,name,spec,others:[second]})
+  assert.deepEqual([superseded.valid,superseded.state,superseded.supersededBy,superseded.designMatches],[true,'superseded',[second.baselineDigest],true])
+  assert.equal((await read('verify_baseline',{baseline:second,name,spec,others:[first]})).state,'approved')
+  // A record edited after approval, a candidate or a path does not verify and cannot be superseded.
+  const edited={...first,approval:{...first.approval,reviewer:'C. Reviewer'}}
+  for(const baseline of [edited,candidate,'Orders.baseline.json'])assert.equal((await read('verify_baseline',{baseline,name,spec})).valid,false)
+  assert.deepEqual(found(await write('approve_baseline',{...next,previous:edited,candidateDigest:draft.candidateDigest})),[['invalid-predecessor','previous']])
+  for(const args of [{text:'api -> db'},{text,format:'d2'},{name,text},{name:'../Orders.azweave'},{name:'Orders.spec.json'},{}]){
+    await refused(viewer,'prepare_baseline',{spec,evaluatedAt,...args})
+    await refused(viewer,'verify_baseline',{baseline:first,spec,...args})
+  }
+  assert.match(await refused(viewer,'prepare_baseline',{text:'api -> db',spec}),/Baselines are prepared from \.azweave sources/)
+  const published=JSON.parse(fs.readFileSync(join(import.meta.dirname,'..','schemas','architecture-baseline-v1.schema.json'),'utf8'))
+  for(const session of [viewer,editor]){
+    assert.equal((await session.listResources()).resources.find(r=>r.uri===published.$id).mimeType,'application/schema+json')
+    assert.deepEqual(JSON.parse((await session.readResource({uri:'azweave://schemas/architecture-baseline-v1'})).contents[0].text),published)
+  }
+  // Nothing was written: not the source, not a baseline, in either session.
+  assert.deepEqual(fs.readdirSync(dir),before)
+  assert.deepEqual([fs.readFileSync(join(dir,name),'utf8'),fs.readFileSync(join(dir,'Orders.baseline.json'),'utf8')],[text,'{}'])
+})
+
 const acceptance=direction=>`# @layout elk
 direction: ${direction}
 client: Client

@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "azweave://schemas/architecture-baseline-v1",
+  "title": "AzWeave architecture baseline, version 1",
+  "description": "A review record for one .azweave design and its requirements companion: a draft or in-review candidate, or the approved baseline. It describes a declared design and a named reviewer. It verifies no identity, carries no signature and says nothing about what is deployed. An approved record is never edited; a successor names it in supersedes.",
+  "type": "object",
+  "required": ["schemaVersion", "state", "scope", "candidateDigest", "designDigest", "sourceDigests", "versions", "evaluatedAt", "evidenceDigests", "report", "requirements", "coverage", "questions", "blockers", "predecessor", "diff", "design"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "state": {"type": "string", "enum": ["draft", "in-review", "approved"], "description": "in-review means submitted with no blockers. Superseded is never written: it is read from a successor's supersedes."},
+    "scope": {"type": "string", "enum": ["traceability only", "traceability and checks"], "description": "What the evaluation covered. Traceability only when the companion declares no checks."},
+    "candidateDigest": {"$ref": "#/$defs/optionalDigest", "description": "SHA-256 of the canonical JSON of {designDigest, evidenceDigests, report, evaluatedAt}. Null without an evaluation time or a design."},
+    "designDigest": {"$ref": "#/$defs/optionalDigest", "description": "SHA-256 of the canonical JSON of design. Null when the companion was rejected."},
+    "sourceDigests": {
+      "type": "object",
+      "description": "SHA-256 of the exact inputs. Not part of the design: a formatting-only edit changes these and nothing else.",
+      "required": ["architecture", "companion"],
+      "additionalProperties": false,
+      "properties": {
+        "architecture": {"$ref": "#/$defs/digest"},
+        "companion": {"$ref": "#/$defs/optionalDigest", "description": "Null when the companion was absent or supplied as a parsed value."}
+      }
+    },
+    "versions": {
+      "type": "object",
+      "required": ["tool", "baselineSchema", "companionSchema", "language", "catalog", "evaluator"],
+      "additionalProperties": false,
+      "properties": {
+        "tool": {"type": "string", "pattern": "\\S"},
+        "baselineSchema": {"const": 1},
+        "companionSchema": {"type": ["integer", "null"]},
+        "language": {"type": ["string", "null"]},
+        "catalog": {"type": ["string", "null"], "description": "Service catalog revision the source was compiled with."},
+        "evaluator": {"type": "integer", "minimum": 1}
+      }
+    },
+    "evaluatedAt": {"$ref": "#/$defs/optionalTime", "description": "Supplied by the caller. The clock is never read."},
+    "evidenceDigests": {"type": "array", "items": {"$ref": "#/$defs/digest"}},
+    "report": {
+      "type": ["object", "null"],
+      "description": "The check report as supplied, or null when no evaluation ran. Null is never a clean report.",
+      "required": ["results", "diagnostics"],
+      "properties": {
+        "results": {"type": "array", "items": {"type": "object"}},
+        "diagnostics": {"type": "array", "items": {"type": "object"}}
+      }
+    },
+    "requirements": {
+      "type": "object",
+      "required": ["mandatory", "linked", "acceptance"],
+      "additionalProperties": false,
+      "properties": {
+        "mandatory": {"type": "integer", "minimum": 0, "description": "Agreed mandatory requirements. An approved baseline has at least one."},
+        "linked": {"type": "array", "items": {"type": "string"}, "description": "IDs of requirements with at least one resolved link."},
+        "acceptance": {"type": "array", "items": {"$ref": "#/$defs/acceptance"}, "description": "Agreed mandatory requirements verified by review, each with the criterion the reviewer must accept."}
+      }
+    },
+    "coverage": {
+      "type": ["object", "null"],
+      "required": ["traced", "eligible", "fraction", "untraced"],
+      "additionalProperties": false,
+      "properties": {
+        "traced": {"type": "integer", "minimum": 0},
+        "eligible": {"type": "integer", "minimum": 0},
+        "fraction": {"type": ["number", "null"]},
+        "untraced": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "questions": {
+      "type": "object",
+      "required": ["open", "blocking"],
+      "additionalProperties": false,
+      "properties": {
+        "open": {"type": "array", "items": {"type": "string"}, "description": "IDs of open questions. They stay visible and block only when listed in blocking."},
+        "blocking": {"type": "array", "items": {"type": "string"}, "description": "The companion's blockingQuestions."}
+      }
+    },
+    "blockers": {
+      "type": "array",
+      "description": "Everything that blocks approval. Empty in an approved record.",
+      "items": {
+        "type": "object",
+        "required": ["code", "id", "message"],
+        "properties": {
+          "code": {"type": "string", "enum": ["invalid-companion", "broken-link", "uncovered", "invalid-check-report", "check-diagnostic", "unexpected-check", "check-violated", "check-unknown", "check-not-evaluated", "check-required", "evidence-required", "unsupported-verification", "blocking-question", "no-mandatory-requirement", "evaluation-time-required", "invalid-predecessor"]},
+          "id": {"type": "string", "description": "The requirement, check or question, or a JSON pointer into the input."},
+          "message": {"type": "string"},
+          "pointer": {"type": "string"},
+          "requirement": {"type": "string"},
+          "problem": {"type": "string"}
+        }
+      }
+    },
+    "predecessor": {
+      "type": ["object", "null"],
+      "description": "The approved baseline this record was compared with.",
+      "required": ["baselineDigest", "designDigest"],
+      "additionalProperties": false,
+      "properties": {
+        "baselineDigest": {"$ref": "#/$defs/digest"},
+        "designDigest": {"$ref": "#/$defs/digest"}
+      }
+    },
+    "diff": {
+      "type": ["object", "null"],
+      "description": "What changed in the design since the predecessor. Sections without a change are left out.",
+      "required": ["summary", "changes"],
+      "additionalProperties": false,
+      "properties": {
+        "summary": {"type": "array", "items": {"type": "string"}},
+        "changes": {"type": "object"}
+      }
+    },
+    "design": {
+      "type": ["object", "null"],
+      "description": "The normalized design the designDigest covers: graph, goals, decisions, questions, companion, policy digests, catalog revision and evaluator version. No source text, comments, positions or presenter notes.",
+      "required": ["catalogRevision", "companion", "decisions", "evaluatorVersion", "goals", "graph", "policyDigests", "questions"],
+      "additionalProperties": false,
+      "properties": {
+        "catalogRevision": {"type": "string"},
+        "companion": {"type": ["object", "null"]},
+        "decisions": {"type": "array", "items": {"type": "object"}},
+        "evaluatorVersion": {"type": "integer", "minimum": 1},
+        "goals": {"type": "object"},
+        "graph": {"type": "object", "required": ["language", "nodes", "edges", "services", "boundaries", "connections"]},
+        "policyDigests": {"type": "array", "items": {"$ref": "#/$defs/digest"}},
+        "questions": {"type": "array", "items": {"type": "object"}}
+      }
+    },
+    "approval": {
+      "type": "object",
+      "description": "Present only in an approved record. The reviewer is a name as typed, not a verified identity.",
+      "required": ["reviewer", "action", "approvedAt", "acceptances"],
+      "additionalProperties": false,
+      "properties": {
+        "reviewer": {"type": "string", "pattern": "\\S"},
+        "action": {"const": "approve"},
+        "approvedAt": {"$ref": "#/$defs/time"},
+        "acceptances": {"type": "array", "items": {"$ref": "#/$defs/acceptance"}}
+      }
+    },
+    "supersedes": {"$ref": "#/$defs/optionalDigest", "description": "baselineDigest of the approved record this one replaces. The earlier record stays as it was."},
+    "baselineDigest": {"$ref": "#/$defs/digest", "description": "SHA-256 of the canonical JSON of this record without this property."}
+  },
+  "if": {"required": ["state"], "properties": {"state": {"const": "approved"}}},
+  "then": {
+    "required": ["approval", "supersedes", "baselineDigest"],
+    "properties": {
+      "candidateDigest": {"$ref": "#/$defs/digest"},
+      "designDigest": {"$ref": "#/$defs/digest"},
+      "evaluatedAt": {"$ref": "#/$defs/time"},
+      "blockers": {"maxItems": 0},
+      "design": {"type": "object"},
+      "requirements": {"properties": {"mandatory": {"minimum": 1}}}
+    }
+  },
+  "else": {"properties": {"approval": false, "supersedes": false, "baselineDigest": false}},
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "optionalDigest": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+    "time": {"type": "string", "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z$"},
+    "optionalTime": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z$"},
+    "acceptance": {
+      "type": "object",
+      "required": ["requirement", "criterion"],
+      "additionalProperties": false,
+      "properties": {
+        "requirement": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+        "criterion": {"type": "string", "pattern": "\\S"}
+      }
+    }
+  }
+}

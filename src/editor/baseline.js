@@ -1,0 +1,162 @@
+import {prepareBaseline,approve,verifyBaseline,baselineText} from '../core/baseline.mjs'
+import {coverageText} from '../core/traceability.mjs'
+import {stem} from '../core/formats.mjs'
+
+const maxBaseline=8_000_000,sample='2026-12-18T09:30:00Z'
+function download(name,text){
+  const link=document.createElement('a')
+  link.download=name
+  link.href=URL.createObjectURL(new Blob([text],{type:'application/json'}))
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}
+
+// Intelligence → Baseline: prepare a review candidate from the open .azweave
+// file and the companion selected under Requirements, compare it with a
+// previous baseline file, record an approval and download the record. All of
+// it is kept in memory for the open diagram. Nothing is saved or stored.
+export function setupBaseline({picker,add,card,action,message,refresh,requirements,isOpen}){
+  const list=document.querySelector('#ideaList')
+  let session
+  function table(box,rows){
+    const items=add(box,'dl','')
+    for(const [key,value] of rows){
+      if(value==null)continue
+      add(items,'dt',key)
+      add(items,'dd',String(value))
+    }
+  }
+  function field(box,label,value,placeholder=label){
+    const input=add(box,'input','')
+    input.setAttribute('aria-label',label)
+    input.placeholder=placeholder
+    input.value=value
+    return input
+  }
+  // A time is typed, or filled from the device clock only when asked. It
+  // applies when set, so the candidate on screen is the one that is exported.
+  function evaluated(box){
+    const panel=add(box,'div','')
+    panel.className='recordForm'
+    const input=field(panel,'Evaluated at (UTC)',session.evaluatedAt,`Evaluated at (UTC), e.g. ${sample}`)
+    const set=value=>{
+      session.evaluatedAt=value.trim()
+      return refresh()
+    }
+    input.onkeydown=e=>{if(e.key==='Enter')set(input.value)}
+    action(panel,'Set time',()=>set(input.value))
+    action(panel,'Use current time',()=>set(new Date().toISOString()))
+  }
+  function blockers(items){
+    for(const {code,id,message} of items){
+      const box=card(id,message)
+      box.dataset.blocker=code
+      add(box,'p',code).className='fine'
+    }
+  }
+  function previous(inputs){
+    const {previous:file,approved}=session
+    if(!file){
+      const box=card('No previous baseline selected','To see what changed since an approved baseline and to supersede it, select its file. The file is read once and never changed.')
+      return action(box,'Select previous baseline file',()=>picker.click())
+    }
+    const found=verifyBaseline(file.text,inputs,approved?[approved]:[])
+    const box=card(found.valid?`Previous baseline · ${found.state}`:file.name,found.valid?`Approved by ${found.reviewer} · ${found.approvedAt}`:found.problems.map(problem=>problem.message).join(' '))
+    box.dataset.previous=found.valid?found.state:'invalid'
+    if(found.valid){
+      table(box,[['Baseline digest',found.baselineDigest],['Design digest',found.designDigest.baseline]])
+      const changes=found.diff?.summary??[]
+      add(box,'p',found.designMatches?found.sourceMatches?'The design and its source are unchanged since this baseline.':'The design is unchanged since this baseline. The source text differs in formatting or layout only.':
+        found.diff?`Design changes since this baseline: ${changes.length}`:'The current companion has problems, so it cannot be compared.')
+      for(const line of changes)add(box,'p',line).dataset.change=''
+      if(found.impact?.requirements.length)add(box,'p',`Review again: ${found.impact.requirements.join(', ')}`).dataset.impact=''
+      for(const {requirement,message:text} of found.brokenReferences)add(box,'p',`Broken link${requirement?` of ${requirement}`:''}: ${text}`).dataset.broken=''
+    }
+    action(box,'Select another',()=>picker.click())
+    action(box,'Remove',()=>{
+      session.previous=session.approved=null
+      return refresh()
+    })
+  }
+  function review(candidate,inputs){
+    if(candidate.blockers.length)return
+    if(candidate.state==='draft'){
+      const box=card('Ready for review','No blockers. Submit this candidate for review to record the reviewer\'s acceptance and approval. Nothing is saved.')
+      return action(box,'Submit for review',()=>{
+        session.submitted=candidate.candidateDigest
+        return refresh()
+      })
+    }
+    const box=card('Approve','The reviewer accepts each criterion below, then approves. AzWeave records the name as typed: it verifies no identity and signs nothing.')
+    box.dataset.review=''
+    for(const {requirement,criterion} of candidate.requirements.acceptance){
+      const label=add(box,'label',''),check=document.createElement('input')
+      check.type='checkbox'
+      check.dataset.accept=requirement
+      check.checked=session.accepted.has(requirement)
+      check.onchange=()=>session.accepted[check.checked?'add':'delete'](requirement)
+      label.append(check,` ${requirement}: ${criterion}`)
+    }
+    const panel=add(box,'div','')
+    panel.className='recordForm'
+    const reviewer=field(panel,'Reviewer name',session.reviewer),at=field(panel,'Approved at (UTC)',session.approvedAt,`Approved at (UTC), e.g. ${sample}`)
+    reviewer.oninput=()=>{session.reviewer=reviewer.value}
+    at.oninput=()=>{session.approvedAt=at.value}
+    add(panel,'button','Use current time').onclick=()=>{at.value=session.approvedAt=new Date().toISOString()}
+    action(box,'Approve baseline',()=>{
+      const result=approve(candidate,{reviewer:session.reviewer,action:'approve',approvedAt:session.approvedAt,inputs,previous:session.previous?.text,
+        acceptances:candidate.requirements.acceptance.filter(({requirement})=>session.accepted.has(requirement))})
+      session.approved=result.record
+      session.refused=result.blockers
+      return refresh()
+    })
+    blockers(session.refused??[])
+  }
+  function show({file,source,data,companion}){
+    if(session?.file!==file)session={file,evaluatedAt:'',reviewer:'',approvedAt:'',accepted:new Set()}
+    const inputs={source,model:data.model,inventory:{shapes:data.nodes,edges:data.flows},companion:companion?.text,evaluatedAt:session.evaluatedAt}
+    let candidate=prepareBaseline(inputs,session.previous?.text)
+    // Submission, acceptances and an approval belong to one candidate digest.
+    if(!candidate.candidateDigest||session.submitted!==candidate.candidateDigest){
+      session.submitted=session.approved=session.refused=null
+      session.accepted.clear()
+    }else candidate=session.approved??prepareBaseline({...inputs,submit:true},session.previous?.text)
+    const {state,blockers:found,requirements,coverage}=candidate,approval=candidate.approval
+    message(approval?`Approved by ${approval.reviewer} · ${approval.approvedAt}. Export the record to keep it.`:state==='in-review'?'In review · record the acceptances and the reviewer to approve.':
+      found.length?`Draft · ${found.length} ${found.length>1?'blockers':'blocker'}`:'Draft · no blockers. Submit it for review.')
+    if(!companion){
+      const box=card('No companion selected','A baseline is reviewed against the requirements companion. Select the file under Requirements, then return here.')
+      action(box,'Open Requirements',requirements)
+    }
+    const box=card(approval?'Approved baseline':`Candidate · ${state}`,`Scope: ${candidate.scope}. A baseline covers the declared design, not what is deployed.`)
+    box.dataset.baseline=state
+    table(box,[['Baseline digest',candidate.baselineDigest],['Supersedes',candidate.supersedes],['Design digest',candidate.designDigest],['Source digest',candidate.sourceDigests.architecture],
+      ['Companion digest',candidate.sourceDigests.companion],['Candidate digest',candidate.candidateDigest],['Traced',coverage&&coverageText(coverage)],
+      ['Mandatory requirements',requirements.mandatory],['Open questions',candidate.questions.open.join(', ')||null],
+      ['Versions',`AzWeave ${candidate.versions.tool} · catalog ${candidate.versions.catalog} · evaluator ${candidate.versions.evaluator}`]])
+    if(!approval)evaluated(box)
+    const digest=candidate.baselineDigest??candidate.candidateDigest??candidate.designDigest
+    action(box,approval?'Export approved baseline':'Export candidate',()=>
+      download(`${stem(file)}.${approval?'baseline':'candidate'}${digest?'-'+digest.slice(0,12):''}.json`,baselineText(candidate)))
+    if(found.length){
+      add(list,'h3',`Blockers (${found.length})`)
+      blockers(found)
+    }
+    if(!approval)review(candidate,inputs)
+    previous(inputs)
+  }
+  picker.onchange=async()=>{
+    const [chosen]=picker.files
+    picker.value=''
+    if(!chosen||!isOpen()||!session)return
+    try{
+      if(chosen.size>maxBaseline)throw Error('The baseline file is too large.')
+      const target=session,text=await chosen.text()
+      if(target!==session||!isOpen())return
+      session.previous={name:chosen.name,text}
+      session.approved=session.refused=null
+      await refresh()
+    }catch(e){message(e.message,true)}
+  }
+  return {show}
+}

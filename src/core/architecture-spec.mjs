@@ -1,16 +1,18 @@
-// Architecture spec companion: requirements and their links kept beside one
-// .azweave source as <stem>.spec.json (docs/specs/SDA.md). Pure: callers supply
-// the content, and no path, import or URL inside it is ever resolved.
+// Architecture spec companion: requirements, their links and the questions that
+// block approval, kept beside one .azweave source as <stem>.spec.json
+// (docs/specs/SDA.md). Pure: callers supply the content, and no path, import or
+// URL inside it is ever resolved.
 
 export const kinds=['objective','functional','quality','constraint','principle','assumption']
 export const priorities=['mandatory','recommended','optional']
 export const statuses=['proposed','agreed','retired']
 // A link target has exactly one of these keys.
 export const targetKinds=['node','decision','question','edge']
-const sections=['schemaVersion','requirements','links']
+const sections=['schemaVersion','requirements','links','blockingQuestions']
+const readable=sections.slice(1,-1).join(', ')+' and '+sections.at(-1)
 // Sections and verification methods that arrive with later SDA specs. Reject
 // them by name so a companion is never accepted with part of it unread.
-const laterSections=['blockingQuestions','checks','policyBindings','exclusions']
+const laterSections=['checks','policyBindings','exclusions']
 const verifications=['review'],laterVerifications=['model','observation']
 const enums={kind:kinds,priority:priorities,status:statuses,verification:verifications}
 const fields=['id','statement','kind','priority','status','verification','owner','source','acceptance','goalRef']
@@ -27,17 +29,18 @@ const pointerOf=path=>path.map(part=>'/'+String(part).replaceAll('~','~0').repla
 
 // `json` is the companion as text or as a parsed value. `model` is the compiled
 // model of the paired source, or nothing while requirements precede the design.
-// Returns the records and links that passed every check, each goal of the model
-// with the active requirements that reference it, and one diagnostic per
-// problem. Any diagnostic means the companion must not be evaluated further.
-// Links are checked for shape only; traceability.mjs resolves their targets.
+// Returns the records, links and blocking question IDs that passed every check,
+// each goal of the model with the active requirements that reference it, and
+// one diagnostic per problem. Any diagnostic means the companion must not be
+// evaluated further. Links are checked for shape only; traceability.mjs
+// resolves their targets. A blocking question must be a question of the model.
 export function parseSpec(json,model){
-  const diagnostics=[],requirements=[],links=[],declared=isMap(model?.requirements)?model.requirements:{}
+  const diagnostics=[],requirements=[],links=[],blockingQuestions=[],declared=isMap(model?.requirements)?model.requirements:{}
   const report=(code,path,message)=>{diagnostics.push({code,pointer:pointerOf(path),message})}
   function result(){
     const linked=new Map(Object.keys(declared).map(key=>[key,[]]))
     for(const {id,status,goalRef} of requirements)if(status!=='retired')linked.get(goalRef)?.push(id)
-    return {requirements,links,goals:Array.from(linked,([key,ids])=>({key,value:declared[key],requirements:ids})),diagnostics}
+    return {requirements,links,blockingQuestions,goals:Array.from(linked,([key,ids])=>({key,value:declared[key],requirements:ids})),diagnostics}
   }
   let spec=json
   if(typeof json==='string'){
@@ -60,8 +63,8 @@ export function parseSpec(json,model){
   }
   for(const key of Object.keys(spec)){
     if(sections.includes(key))continue
-    if(laterSections.includes(key))report('unsupported-section',[key],`"${key}" is not supported yet. Only requirements and links are read; remove this section.`)
-    else report('unknown-key',[key],`Unknown key "${key}". Use schemaVersion, requirements and links.`)
+    if(laterSections.includes(key))report('unsupported-section',[key],`"${key}" is not supported yet. Only ${readable} are read; remove this section.`)
+    else report('unknown-key',[key],`Unknown key "${key}". Use schemaVersion, ${readable}.`)
   }
   const records=Object.hasOwn(spec,'requirements')?spec.requirements:undefined
   if(!Array.isArray(records)||records.length>maxRecords){
@@ -139,6 +142,21 @@ export function parseSpec(json,model){
       report('unknown-requirement',[...at,'requirement'],`requirement: no requirement "${item.requirement}" in this file. Use the id of a record under requirements.`)
     const target=Object.hasOwn(item,'target')?readTarget(item.target,[...at,'target']):undefined
     if(diagnostics.length===before)links.push({requirement:item.requirement,target})
+  })
+  const blocking=Object.hasOwn(spec,'blockingQuestions')?spec.blockingQuestions:[]
+  if(!Array.isArray(blocking)||blocking.length>maxRecords){
+    if(Array.isArray(blocking))report('too-large',['blockingQuestions'],`Keep at most ${maxRecords} blocking questions.`)
+    else report('invalid-field',['blockingQuestions'],'blockingQuestions: provide an array of question IDs, or leave the section out.')
+    return result()
+  }
+  const questions=new Set((Array.isArray(model?.questions)?model.questions:[]).map(question=>question.id))
+  blocking.forEach((id,index)=>{
+    const at=['blockingQuestions',index]
+    if(typeof id!=='string'||!/^[a-z0-9-]+$/.test(id))return report('invalid-field',at,'Use the ID of a question in the architecture source, e.g. sql-network.')
+    if(blockingQuestions.includes(id))return report('duplicate-id',at,`"${id}" is already listed at ${pointerOf(['blockingQuestions',blockingQuestions.indexOf(id)])}. List each question once.`)
+    blockingQuestions.push(id)
+    // Like a goal, the question is read from the model each time.
+    if(!questions.has(id))report('unknown-question',at,`No question "${id}" in the architecture source. Record it under questions there, or remove it from blockingQuestions.`)
   })
   return result()
 }

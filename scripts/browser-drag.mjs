@@ -496,6 +496,30 @@ try{
   await page.locator('[data-view=model]').click()
   await page.locator('#ideaList dd:text-is("managed-identity")').waitFor()
   await page.keyboard.press('Escape')
+  // Changes compares the buffer with the text the file had when it was opened.
+  const changeLines=async()=>{
+    await page.locator('#intelligence').click()
+    await page.locator('[data-view=changes]').click()
+    await page.locator('#ideaStatus:text-matches("rchitecture changes since")').waitFor()
+    const shown=[await page.locator('#ideaStatus').textContent(),...await page.locator('#ideaList [data-change] b').allTextContents()]
+    await page.keyboard.press('Escape')
+    return shown
+  }
+  const workshopFile=join(dir,'Workshop.azweave'),workshopSource=fs.readFileSync(workshopFile,'utf8')
+  const replaceSource=async edit=>{
+    const next=edit(fs.readFileSync(workshopFile,'utf8'))
+    await page.locator('#editor .cm-content').fill(next)
+    await waitForReady()
+    assert.equal(fs.readFileSync(workshopFile,'utf8'),next)
+  }
+  const unchanged='No architecture changes since this file was opened.'
+  assert.deepEqual(await changeLines(),[unchanged])
+  await replaceSource(text=>text+'\n# @azweave {"version":1,"positions":{"api":[40,200],"db":[400,20]}}\n')
+  assert.deepEqual(await changeLines(),[unchanged])
+  await replaceSource(text=>text.replace('recovery-point: "15m"','recovery-point: "5m"').replace('protocol: TDS','protocol: TDS\n  connectivity: private'))
+  assert.deepEqual(await changeLines(),['Architecture changes since this file was opened: 2','Recovery point: 15m → 5m','api → db: connectivity added (private)'])
+  await replaceSource(()=>workshopSource)
+  assert.deepEqual(await changeLines(),[unchanged])
   await page.locator('#editMode').click()
   await page.locator('#drawing [data-id="api"] image').click()
   await page.keyboard.press('Control+d')

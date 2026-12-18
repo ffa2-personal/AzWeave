@@ -52,6 +52,8 @@ const highlight=EditorView.decorations.compute(['doc'],state=>{
   return Decoration.set(marks)
 })
 let names=[],name='',revision,saved='',saveTimer,pending,renderTimer,sequence=0
+// Edits save within a moment, so Changes compares with the text the file had when it was opened.
+let opened=''
 const source=()=>editor.state.doc.toString()
 function position(state){
   const pos=state.selection.main.head,line=state.doc.lineAt(pos)
@@ -98,7 +100,7 @@ const explorer=setupExplorer({api,notify,applyGeometry(xml){
 $('#exploreBtn').onclick=()=>explorer.open()
 const iconLibrary=setupAzure(editor,d2.icon,(...args)=>visual.insertGroup(...args))
 setupPanels(editor,api)
-const intelligence=setupIntelligence({editor,api,source,current:()=>name,locate})
+const intelligence=setupIntelligence({editor,api,source,current:()=>name,locate,baseline:()=>opened})
 function status(text){
   $('#status span').textContent=text||'Saved locally'
   $('#status').classList.toggle('busy',!!text)
@@ -451,7 +453,7 @@ async function load(n){
   name=n||''
   revision=doc.revision
   editor.setState(state(doc.text))
-  saved=source()
+  saved=opened=source()
   position(editor.state)
   historyButtons(editor.state)
   localStorage.setItem('last',name)

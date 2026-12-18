@@ -81,7 +81,8 @@ control. Record the initial compile time separately from interaction latency.
 - For each interaction, assert unchanged source bytes, revision, undo history
   and full graph IDs. Test `.d2` and `.azweave` in a disposable library.
 
-`npm run test:browser` prints the timings; it never fails on them. It runs
+`npm run test:browser` prints the timings. It fails on one of them only:
+**Improve connectors** on `Nested.d2` must finish within 1 second. It runs
 headless Chrome or Edge at 1440 × 900 with a device scale factor of 1.25
 against a local server and the `Nested.d2` fixture. Each import line is the
 time from confirming the import to the first saved preview. The two
@@ -90,7 +91,8 @@ unmeasured warm-up runs: **Collapse all** and **Expand all** alternately, then
 Executive, Logical and Full in turn. *Feedback* is the time from the input to
 the next animation frame. *Settled* is the time until the export buttons are
 enabled again and one more frame has been drawn. Both are the 19th of 20
-sorted samples.
+sorted samples. The `Improve connectors` line is a single run, from the click
+until the improved routes are shown, with the conflict counts before and after.
 
 There is no shared reference machine. Record the processor, memory, operating
 system, browser version and Node.js version beside any numbers you report,

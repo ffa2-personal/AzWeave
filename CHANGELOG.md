@@ -10,6 +10,7 @@
 - MCP clients can complete diagram names and prompt arguments, read diagrams as `azweave://diagrams/{name}` resources, read a `.azweave` model with its JSON schema, and, over stdio, subscribe to file changes.
 - **Improve connectors** can detour straight spans between rounded corners without flattening the curves.
 - **Improve connectors** also reroutes straight lines that a layout draws as curves, keeps a caption on or beside the span it moves, and runs faster on large diagrams. Layout checks now measure arcs and relative path commands.
+- Explore views explain each inclusion with the node or connection ID and the matching field or catalog profile, and count omitted shapes and flows. A declared service is matched by its catalog ID alone, so an overriding icon no longer places it in Network or Security. Network also recognizes gateway services, boundaries with an `address-space` and boundary names such as `Virtual Network`. Executive and Logical leave out unconnected text notes. View exports show the view name below the drawing, in PNG as well as SVG.
 
 - Explore nested groups, inspect bundled connections, check layout conflicts and export selected architecture views. Optional layout comparisons use a separate compiler queue.
 

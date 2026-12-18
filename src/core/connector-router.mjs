@@ -87,7 +87,7 @@ function tracks(base,{gap,lane,lanes}){
 }
 
 const defaults={clear:10,gap:12,lane:22,lanes:6,margin:26,bend:40,cross:300,shared:4000,covered:1500,
-  near:1,hug:2,foreign:.25,offCentre:.2,weight:1,passes:2,stub:6,detours:2}
+  near:1,hug:2,along:6,band:16,aside:22,foreign:.25,offCentre:.2,weight:1,passes:2,stub:6,detours:4}
 
 // boxes: {id,x,y,width,height,group,parent,round}. A round box takes lines at
 // the middle of a side only. walls: titles and other text to keep off.
@@ -130,6 +130,11 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
     if(b.group){
       xb.push({v:b.x+o.clear,rank},{v:b.x+b.width-o.clear,rank})
       yb.push({v:b.y+o.clear,rank},{v:b.y+b.height-o.clear,rank})
+      // Tracks a visible gap away from each border, for lines that run beside it.
+      for(const d of [-o.aside,o.aside]){
+        xb.push({v:b.x+d,rank:4},{v:b.x+b.width+d,rank:4})
+        yb.push({v:b.y+d,rank:4},{v:b.y+b.height+d,rank:4})
+      }
     }
     xb.push({v:b.x-o.clear,rank},{v:b.x+b.width+o.clear,rank},{v:b.x+b.width/2,rank:middle})
     yb.push({v:b.y-o.clear,rank},{v:b.y+b.height+o.clear,rank},{v:b.y+b.height/2,rank:middle})
@@ -187,9 +192,12 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
   for(const w of walls)grown(w,5,at=>hBlock[at]=1,at=>vBlock[at]=1)
   groups.forEach((b,index)=>{
     grown(b,0,at=>hGroup[at]=index,at=>vGroup[at]=index)
-    // Running along a border costs; crossing it at a right angle does not.
-    for(const y of [b.y,b.y+b.height])zone(b.x-o.stub,y-o.stub,b.x+b.width+o.stub,y+o.stub,at=>hRate[at]=Math.max(hRate[at],o.hug))
-    for(const x of [b.x,b.x+b.width])zone(x-o.stub,b.y-o.stub,x+o.stub,b.y+b.height+o.stub,null,at=>vRate[at]=Math.max(vRate[at],o.hug))
+    // Running beside a border costs, and on it costs more; crossing it at a
+    // right angle does not. A line keeps a visible gap wherever it has room.
+    for(const [pad,rate] of [[o.band,o.hug],[o.stub,o.along]]){
+      for(const y of [b.y,b.y+b.height])zone(b.x-pad,y-pad,b.x+b.width+pad,y+pad,at=>hRate[at]=Math.max(hRate[at],rate))
+      for(const x of [b.x,b.x+b.width])zone(x-pad,b.y-pad,x+pad,b.y+b.height+pad,null,at=>vRate[at]=Math.max(vRate[at],rate))
+    }
   })
   const cover=(box,by)=>grown(box,5,at=>hCover[at]+=by,at=>vCover[at]+=by)
 
@@ -486,19 +494,30 @@ function simplify(points){
   return out
 }
 
-// D2 draws a title 5 units from the edge its position names.
-function labelBox(s){
-  if(!s.label||!s.labelWidth||!s.labelPosition)return null
+// Where D2 draws a shape's title: 5 units from the edge its position names,
+// flush with the corner when outside, and astride the edge for a border one.
+// The layout engine chooses the position, so it is read, never assumed.
+export function labelBox(s){
+  if(!s.label||!s.labelWidth||!s.labelHeight||!s.labelPosition)return null
   const [where,second,third]=s.labelPosition.split('_')
-  const long=Math.max(...s.label.split('\n').map(line=>line.length))
-  const width=Math.max(s.labelWidth,long*(s.fontSize||16)*.5),height=s.labelHeight
-  const {x,y}=s.pos,cx=x+s.width/2-width/2,cy=y+s.height/2-height/2
-  const pick=(key,low,mid,high)=>key==='TOP'||key==='LEFT'?low:key==='BOTTOM'||key==='RIGHT'?high:mid
-  if(where==='OUTSIDE'&&(second==='LEFT'||second==='RIGHT'))
-    return {id:s.id,x:second==='LEFT'?x-5-width:x+s.width+5,y:pick(third,y,cy,y+s.height-height),width,height}
+  if(where!=='INSIDE'&&where!=='OUTSIDE'&&where!=='BORDER')return null
+  const w=s.labelWidth,h=s.labelHeight,{x,y}=s.pos,r=x+s.width,b=y+s.height
   const outside=where==='OUTSIDE',border=where==='BORDER'
-  return {id:s.id,width,height,x:pick(third,outside?x:x+5,cx,outside?x+s.width-width:x+s.width-5-width),
-    y:pick(second,outside?y-5-height:border?y-height/2:y+5,cy,outside?y+s.height+5:border?y+s.height-height/2:y+s.height-5-height)}
+  const pick=(key,low,mid,high)=>key==='TOP'||key==='LEFT'?low:key==='BOTTOM'||key==='RIGHT'?high:mid
+  let lx,ly
+  if(second==='LEFT'||second==='RIGHT'){
+    lx=pick(second,outside?x-5-w:x-w/2,0,outside?r+5:r-w/2)
+    ly=pick(third,y+5,y+s.height/2-h/2,b-5-h)
+  }else{
+    // Measured on D2 0.4.0: an outside top-left title starts 5 left of the box.
+    lx=pick(third,outside&&second==='TOP'?x-5:x+5,x+s.width/2-w/2,r-5-w)
+    ly=pick(second,outside?y-5-h:border?y-h/2:y+5,y+s.height/2-h/2,outside?b+5:border?b-h/2:b-5-h)
+  }
+  // The checker has no font metrics and estimates half an em per character
+  // about the same centre; cover whichever is wider.
+  const long=Math.max(...s.label.split('\n').map(line=>line.length))
+  const width=Math.max(w,long*(s.fontSize||16)*.5)
+  return {id:s.id,x:lx-(width-w)/2,y:ly,width,height:h}
 }
 const straightSided=new Set(['rectangle','square','page','document','cylinder','queue','package','step','callout','stored_data',
   'class','sql_table','code','text','image','parallelogram','hierarchy','sequence_diagram'])

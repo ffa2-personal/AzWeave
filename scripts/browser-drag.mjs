@@ -1255,7 +1255,38 @@ west: { apps: Apps { c } }`
   console.log(`Routed.azweave: preview request ${engineMs} ms with engine lines, ${clearMs} ms with clear lines, routing adds ${clearMs-engineMs} ms (median of 5)`)
   const routedLines=await geometry('#drawing')
   assert.deepEqual(await geometry(await downloadText('svg')),routedLines)
-  assert.equal((await previewPng()).subarray(1,4).toString(),'PNG')
+  // The PNG is that exported SVG, whose lines are the Preview's, drawn once:
+  // every pixel equal, and not equal once the routed lines are taken out.
+  const routedPng=await page.evaluate(async([svg,encoded])=>{
+    async function pixels(src,width,height){
+      const image=new Image()
+      image.src=src
+      await image.decode()
+      const c=document.createElement('canvas')
+      c.width=width||image.naturalWidth
+      c.height=height||image.naturalHeight
+      const ctx=c.getContext('2d')
+      ctx.fillStyle='white'
+      ctx.fillRect(0,0,c.width,c.height)
+      ctx.drawImage(image,0,0,c.width,c.height)
+      return {width:c.width,height:c.height,data:ctx.getImageData(0,0,c.width,c.height).data}
+    }
+    const uri=text=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(text)
+    const saved=await pixels('data:image/png;base64,'+encoded)
+    const differing=async text=>{
+      const {data}=await pixels(uri(text),saved.width,saved.height)
+      let count=0
+      for(let i=0;i<data.length;i++)if(data[i]!==saved.data[i])count++
+      return count
+    }
+    const xml=new DOMParser().parseFromString(svg,'image/svg+xml'),lines=[...xml.querySelectorAll('path.connection')]
+    const same=await differing(svg)
+    for(const line of lines)line.remove()
+    return {width:saved.width,height:saved.height,lines:lines.length,same,without:await differing(new XMLSerializer().serializeToString(xml))}
+  },[await downloadText('svg'),(await previewPng()).toString('base64')])
+  assert.equal(routedPng.lines,routedLines.filter(([,d])=>d).length)
+  assert.equal(routedPng.same,0,'The PNG is not the exported SVG')
+  assert.ok(routedPng.without>routedPng.lines*100,'The PNG does not show the routed lines')
   await openChecks()
   assert.match(await conflicts(),/^0 potential conflicts · \d+ crossings? · curves are sampled\.$/)
   assert.deepEqual(await intrusions(),[])

@@ -3,12 +3,15 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {D2} from '@d2lang/d2'
 import {runD2,disposeD2} from '../src/core/d2-engine.mjs'
-import {routeConnectors} from '../src/core/connector-router.mjs'
+import {labelBox,routeConnectors,routingInput} from '../src/core/connector-router.mjs'
 import {routingOf,setRouting} from '../src/core/d2-source.mjs'
 import {drawingGeometry,layoutIssues} from '../src/core/layout-check.mjs'
 import {collisions,isConflict} from '../src/core/collisions.mjs'
 import {preview} from '../src/server/preview.mjs'
-import {fixtures} from './fixtures/connectors.mjs'
+
+// Synthetic architectures only, kept as D2 text so the runner does not count them as tests.
+const fixture=name=>readFileSync(new URL(`./fixtures/${name}.d2`,import.meta.url),'utf8').trim()
+const fixtures={nested:fixture('nested'),landingZone:fixture('landing-zone'),dataPlatform:fixture('data-platform')}
 
 after(disposeD2)
 const box=(id,x,y,width=80,height=60,extra={})=>({id,x,y,width,height,group:false,parent:null,round:false,...extra})
@@ -145,6 +148,85 @@ test('during a drag only the named connectors are routed, around the paths the o
   assert.deepEqual(conflicts(moved,all),[])
 })
 
+// Every place D2 can put a shape's label: label.near value to labelPosition.
+const sides=['top','bottom'],ends=['left','center','right'],flanks=['left','right'],levels=['top','center','bottom']
+const nears=[...sides.flatMap(a=>ends.map(b=>`${a}-${b}`)),...ends.map(b=>`center-${b}`),
+  ...['outside','border'].flatMap(k=>[...sides.flatMap(a=>ends.map(b=>`${k}-${a}-${b}`)),...flanks.flatMap(a=>levels.map(b=>`${k}-${a}-${b}`))])]
+const positionOf=near=>{
+  const [a,b,c]=near.toUpperCase().replaceAll('CENTER-','MIDDLE-').replace(/^(TOP|BOTTOM|MIDDLE)-/,'INSIDE-$1-').split('-')
+  return [a,b,flanks.includes(b.toLowerCase())&&c==='CENTER'?'MIDDLE':c].join('_')
+}
+
+test('a title is kept clear wherever the layout engine puts it',()=>{
+  const title={label:'Title here',labelWidth:80,labelHeight:31,fontSize:24,type:'rectangle'}
+  const group=at=>({...title,id:'g',pos:{x:300,y:100},width:300,height:300,labelPosition:at})
+  // 5 units inside the named corner, flush outside it, or astride the border.
+  const expected={INSIDE_TOP_CENTER:[390,105],INSIDE_TOP_RIGHT:[495,105],INSIDE_TOP_LEFT:[285,105],INSIDE_BOTTOM_CENTER:[390,364],
+    INSIDE_MIDDLE_RIGHT:[495,234.5],OUTSIDE_TOP_CENTER:[390,64],OUTSIDE_TOP_LEFT:[275,64],OUTSIDE_TOP_RIGHT:[495,64],
+    OUTSIDE_BOTTOM_LEFT:[285,405],OUTSIDE_LEFT_TOP:[195,105],OUTSIDE_RIGHT_BOTTOM:[585,364],OUTSIDE_RIGHT_MIDDLE:[585,234.5],
+    BORDER_TOP_RIGHT:[495,84.5],BORDER_BOTTOM_CENTER:[390,384.5],BORDER_LEFT_MIDDLE:[240,234.5],BORDER_RIGHT_TOP:[540,105]}
+  for(const [at,[x,y]] of Object.entries(expected))assert.deepEqual(labelBox(group(at)),{id:'g',x,y,width:120,height:31},at)
+  assert.equal(new Set(nears.map(positionOf)).size,33)
+  const leaf=(id,x,y,extra)=>({id,pos:{x,y},width:80,height:60,type:'rectangle',label:id,labelWidth:20,labelHeight:21,labelPosition:'INSIDE_MIDDLE_CENTER',...extra})
+  for(const at of nears.map(positionOf)){
+    // Lines reach the box inside the group from all four sides, and a leaf
+    // beside it carries the same label position.
+    const diagram={shapes:[group(at),leaf('g.in',410,220),leaf('west',0,220),leaf('east',820,220),leaf('north',410,-200),leaf('south',410,640),
+      leaf('tagged',0,-200,{label:'Tagged leaf',labelWidth:76,labelPosition:at})],
+    connections:['west','east','north','south','tagged'].map(id=>({id:`(${id} -> g.in)[0]`,src:id,dst:'g.in',label:'Call',labelWidth:28,labelHeight:21}))}
+    const input=routingInput(diagram),{routes,unrouted}=routeConnectors(input)
+    // A group's title is always a wall; a leaf's is one unless it sits inside the box.
+    assert.deepEqual(input.walls.map(w=>w.id),at.startsWith('INSIDE')?['g']:['g','tagged'],at)
+    assert.deepEqual(unrouted,[],at)
+    sound(input,routes)
+    assert.deepEqual(conflicts(input,routes),[],at)
+    for(const [id,route] of routes)for(const [p,q] of parts(route.points))for(const wall of input.walls)
+      assert.ok(Math.max(p.x,q.x)<wall.x-4||Math.min(p.x,q.x)>wall.x+wall.width+4||Math.max(p.y,q.y)<wall.y-4||Math.min(p.y,q.y)>wall.y+wall.height+4,
+        `${id} runs through the title of ${wall.id} at ${at}`)
+  }
+})
+
+test('the title place the router assumes is where D2 draws it, for every label position',async()=>{
+  const text='# @layout elk\n'+nears.map((near,i)=>`g${i}: Group title ${i} { label.near: ${near}; a: A; b: B }\n`+
+    `l${i}: Leaf ${i} { label.near: ${near}; width: 120; height: 80 }\n`).join('')+
+    'picture: Picture { shape: image; icon: https://icons.terrastruct.com/essentials/004-picture.svg }\nsomeone: Someone { shape: person }\n'+
+    'boxed: With icon { icon: https://icons.terrastruct.com/essentials/004-picture.svg; x: X }\n'
+  const d2=new D2()
+  try{
+    const {diagram,renderOptions}=await d2.compile(text,{layout:'elk',pad:32})
+    const svg=await d2.render(diagram,renderOptions)
+    const shapes=diagram.shapes.filter(s=>!/\.[abx]$/.test(s.id))
+    assert.deepEqual([...new Set(shapes.filter(s=>/^[gl]\d/.test(s.id)).map(s=>s.labelPosition))].sort(),[...new Set(nears.map(positionOf))].sort())
+    for(const s of shapes){
+      // D2 writes a title at its centre x, with the baseline one font size below its top.
+      const [,x,y,size]=new RegExp(`<text x="([^"]+)" y="([^"]+)"[^>]*font-size:(\\d+)px[^>]*>${s.label}<`).exec(svg)
+      const at=labelBox(s)
+      assert.ok(Math.abs(at.x+at.width/2-x)<=1&&Math.abs(at.y+ +size-y)<=1,`${s.id} ${s.labelPosition}: expected ${at.x+at.width/2},${at.y+ +size}, drawn ${x},${y}`)
+    }
+  }finally{await d2.dispose()}
+})
+
+test('a line that runs beside a group border keeps a visible gap when there is room',()=>{
+  // The straight line between the two boxes would run 10 units off the border for 200.
+  const group={id:'g',x:150,y:120,width:300,height:200,group:true,parent:null,round:false}
+  const input={boxes:[group,box('g.in',260,190,80,60,{parent:'g'}),box('a',100,0),box('b',100,380)],edges:[{id:'e',src:'a',dst:'b'}]}
+  const beside=(routes,gap)=>[...routes.values()].flatMap(r=>parts(r.points)).filter(([p,q])=>p.x===q.x&&Math.abs(p.x-group.x)<gap&&
+    Math.min(Math.max(p.y,q.y),group.y+group.height)-Math.max(Math.min(p.y,q.y),group.y)>0)
+  const {routes,unrouted}=routeConnectors(input)
+  assert.deepEqual(unrouted,[])
+  sound(input,routes)
+  assert.deepEqual(beside(routes,16),[])
+  assert.equal(routes.get('e').points.length,2)
+  // Without the border cost the centre track wins, 10 units from the border.
+  assert.equal(beside(routeConnectors(input,{hug:0,along:0}).routes,16).length,1)
+  // With boxes on both sides there is no room: the line is still drawn, off the border itself.
+  const tight={...input,boxes:[...input.boxes,box('wall',-20,100,150,240)]}
+  const squeezed=routeConnectors(tight)
+  assert.deepEqual(squeezed.unrouted,[])
+  sound(tight,squeezed.routes)
+  assert.deepEqual(beside(squeezed.routes,6),[])
+})
+
 test('the routing choice is read from the source and defaults by format',()=>{
   assert.deepEqual([routingOf('a -> b'),routingOf('a -> b',true),routingOf('# @routing clear\na -> b'),routingOf('a\n# @routing engine\n',true),routingOf('#@routing clear')],
     ['engine','clear','clear','engine','engine'])
@@ -224,6 +306,49 @@ test('a line Dagre draws through a box is routed round it',async()=>{
   const text='# @routing clear\n'+through,after=layoutIssues(await runD2({text}),text)
   assert.deepEqual(after.issues,[])
   assert.deepEqual([after.routing,after.unrouted],['clear',[]])
+})
+
+// TALA puts container titles in corners and at the bottom, not only top-centre.
+const corners=`# @layout tala
+# @routing clear
+direction: right
+users: Customers
+hub: "Hub virtual network" { firewall: Azure Firewall; dns: Private DNS resolver }
+orders: "Orders spoke" {
+  web: "Web front end"; api: "API service"
+  data: "Data subnet" { db: "SQL database"; queue: "Service Bus" }
+}
+billing: "Billing spoke" { api: "API service"; db: "SQL database" }
+users -> hub.firewall: HTTPS
+hub.firewall -> orders.web: Forward
+orders.web -> orders.api: REST
+orders.api -> orders.data.db: Query
+orders.api -> orders.data.queue: Publish
+orders.api -> hub.dns: Resolve
+hub.firewall -> billing.api: Forward
+billing.api -> billing.db: Query
+billing.api -> hub.dns: Resolve
+orders.data.queue -> billing.api: Order placed
+`
+test('under TALA no line runs through a container title, wherever TALA put it',async()=>{
+  const routed=await runD2({text:corners})
+  assert.equal(routed.layout,'tala')
+  const groups=routed.shapes.filter(s=>s.group),geometry=drawingGeometry(routed)
+  assert.equal(groups.length,4)
+  // The walls the router kept clear are the titles as drawn.
+  const offCentre=[]
+  for(const group of groups){
+    const wall=routed.routing.walls.find(w=>w.id===group.id),drawn=geometry.labels.find(l=>l.id===group.id)
+    assert.ok(Math.abs(wall.x+wall.width/2-drawn.x-drawn.width/2)<=1,`${group.id} title is drawn at ${drawn.x}, assumed at ${wall.x}`)
+    assert.ok(drawn.y>=wall.y-1&&drawn.y+drawn.height<=wall.y+wall.height+1,`${group.id} title is drawn at y ${drawn.y}, assumed at ${wall.y}`)
+    if(Math.abs(wall.x+wall.width/2-group.pos.x-group.width/2)>1||wall.y>group.pos.y+group.height/2)offCentre.push(group.id)
+  }
+  // Otherwise this diagram no longer exercises anything but a top-centre title.
+  assert.ok(offCentre.length,'TALA placed every title top-centre')
+  const check=layoutIssues(routed,corners)
+  assert.deepEqual(check.issues,[])
+  assert.deepEqual([check.routing,check.unrouted],['clear',[]])
+  assert.deepEqual(geometry.skipped,[])
 })
 
 test('a connector with no free path keeps the route it had, stays visible and is named by the check',async()=>{

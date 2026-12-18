@@ -1,0 +1,158 @@
+import {compileAzWeave,parseAzWeave,recordMaps,readScalar,readBlock,since} from './azweave.mjs'
+import {splice,setInMap,removeEntry,preamble} from './azweave-edit.mjs'
+
+// Source-preserving edits to the top-level decisions and questions maps of
+// .azweave source. The editor and MCP share them, like setField in azweave-edit.mjs.
+const kinds=Object.fromEntries(Object.entries(recordMaps).map(([name,table])=>[table.kind,{name,...table}]))
+const multiline=['rationale','answer']
+const literal=(value,previous)=>previous?.startsWith('"')||!/^[\w.-]+$/.test(value)?JSON.stringify(value):value
+const read=raw=>raw.startsWith('|')?readBlock(raw):readScalar(raw)
+const lineEnd=text=>text.includes('\r\n')?'\r\n':'\n'
+function tableOf(kind){
+  if(!Object.hasOwn(kinds,kind))throw Error('Use kind "decision" or "question".')
+  return kinds[kind]
+}
+const mapsOf=(root,name)=>root.filter(e=>e.key===name&&e.children)
+function plain(name,value,lines=false){
+  if(typeof value!=='string'||!value.trim())throw Error(`${name}: provide non-empty text.`)
+  value=value.replace(/\r\n?/g,'\n').trim()
+  if(/[\x00-\x08\x0b-\x1f\x7f]/.test(value)||(!lines&&value.includes('\n')))throw Error(`${name}: use ${lines?'plain text':'a single line'}.`)
+  return value
+}
+
+// A free kebab-case ID for a new record, e.g. "SQL auth?" gives sql-auth, then sql-auth-2.
+export function nextRecordId(text,kind,base){
+  const {name}=tableOf(kind)
+  const taken=new Set(mapsOf(parseAzWeave(text).root,name).flatMap(map=>map.children.map(c=>c.key)))
+  const [first,...words]=String(base??'').normalize('NFKD').toLowerCase().match(/[a-z0-9]+/g)||[kind]
+  let stem=first.slice(0,40)
+  for(const word of words){
+    if(stem.length+word.length>=40)break
+    stem+='-'+word
+  }
+  let id=stem
+  for(let n=2;taken.has(id);n++)id=`${stem}-${n}`
+  return id
+}
+
+// Replace a 0.1 header or add one. Refuse when 0.2 would turn a drawn shape into records.
+function upgrade(text,eol){
+  const {root,comments}=parseAzWeave(text)
+  const drawn=root.find(e=>Object.hasOwn(recordMaps,e.key)&&e.children)
+  if(drawn)throw Error(`This file draws "${drawn.key}" as a shape. Rename it in Code before recording decisions or questions.`)
+  const first=root[0]?.start??Infinity
+  const header=comments.findLast(([from,to])=>from<first&&/^#\s*azweave\b/i.test(text.slice(from,to)))
+  if(!header)return '# azweave: 0.2'+eol+text
+  const [from,to]=header
+  return splice(text,from,to,text.slice(from,to).replace(/^(#\s*azweave:\s*)\S+/i,(_,start)=>start+'0.2'))
+}
+
+// Replace the value of a field, or a record's label up to its map. Keeps the
+// space or carriage return before a trailing comment, brace or line end.
+function setValue(text,entry,value,end=entry.end){
+  const to=end-text.slice(entry.start,end).match(/\s*$/)[0].length
+  return entry.value===null?splice(text,to,to,': '+literal(value)):splice(text,entry.keyEnd+1,to,' '+literal(value,entry.value))
+}
+
+// Append one record to its map, on its own lines unless the map is written on one line.
+function append(text,map,head,fields,eol){
+  const close=map.end-1,lineStart=text.lastIndexOf('\n',close-1)+1
+  if(!text.slice(map.open+1,close).includes('\n')||text.slice(lineStart,close).trim()){
+    let at=close
+    while(at>map.open+1&&/[ \t]/.test(text[at-1]))at--
+    const lead=!text.slice(map.open+1,at).trim()?'':text[at-1]===';'?' ':'; '
+    return splice(text,at,at,lead+head+(fields.length?` {${fields.join('; ')}}`:''))
+  }
+  const outer=text.slice(lineStart,close),last=map.children.at(-1)
+  const from=last?text.slice(last.start).search(/\S/)+last.start:-1
+  const indent=last?text.slice(text.lastIndexOf('\n',from-1)+1,from).replace(/\S.*/,''):outer+'  '
+  const unit=indent.length>outer.length&&indent.startsWith(outer)?indent.slice(outer.length):'  '
+  return splice(text,lineStart,lineStart,block(head,fields,indent,unit,eol))
+}
+function block(head,fields,indent,unit,eol){
+  if(!fields.length)return indent+head+eol
+  return [`${head} {`,...fields.map(field=>unit+field),'}'].map(line=>indent+line+eol).join('')
+}
+
+// Add a new map after decisions (for questions) or requirements, otherwise
+// after the header and leading comments.
+function addMap(text,name,head,fields,eol){
+  const {root}=parseAzWeave(text)
+  const map=`${name}: {${eol}${block(head,fields,'  ','  ',eol)}}${eol}`
+  const anchor=(name==='questions'&&mapsOf(root,'decisions').at(-1))||mapsOf(root,'requirements').at(-1)
+  const blank=at=>at<text.length&&text[at]!=='\r'&&text[at]!=='\n'?eol:''
+  if(anchor){
+    const nl=text.indexOf('\n',anchor.end)
+    if(nl<0)return text+eol+eol+map
+    return splice(text,nl+1,nl+1,eol+map+blank(nl+1))
+  }
+  const at=preamble(text)
+  return splice(text,at,at,(at&&text[at-1]!=='\n'?eol:'')+map+blank(at))
+}
+
+// Create or update one decision or question in .azweave source, editing only
+// the lines involved. Omit id to create a record named after base or the
+// label. A field set to null is removed; an omitted field is left alone.
+// Returns {text,id,upgraded,warnings}; upgraded reports a header changed to
+// 0.2. Throws if the record would not land in the model as given.
+export function upsertRecord(text,{kind,id,base,label,fields={}}){
+  const table=tableOf(kind),{name}=table
+  const unknown=Object.keys(fields).find(key=>!table.fields.includes(key))
+  if(unknown)throw Error(`Unknown ${kind} field "${unknown}". Use ${table.fields.join(', ')}.`)
+  if(label!==undefined)label=plain(table.label,label)
+  const values={}
+  for(const field of table.fields){
+    let value=fields[field]
+    if(value===undefined)continue
+    if(field==='on'&&value&&typeof value==='object')value=value.node??`${value.src} -> ${value.dst}`
+    values[field]=value===null?null:plain(field,value,multiline.includes(field))
+  }
+  const before=compileAzWeave(text),eol=lineEnd(text)
+  const upgraded=!since(before.model.version,'0.2')
+  let next=upgraded?upgrade(text,eol):text
+  id??=nextRecordId(next,kind,base??label)
+  if(typeof id!=='string'||!/^[a-z0-9-]+$/.test(id))throw Error(`Use a ${kind} ID of lowercase letters, digits and hyphens, e.g. sql-auth.`)
+  const find=()=>{
+    const maps=mapsOf(parseAzWeave(next).root,name)
+    return {map:maps.at(-1),entry:maps.flatMap(map=>map.children).findLast(c=>c.key===id)}
+  }
+  let {map,entry}=find()
+  if(!entry){
+    if(label===undefined)throw Error(`No ${kind} "${id}" in this file. Supply its ${table.label} to create it.`)
+    const head=`${id}: ${literal(label)}`
+    const lines=Object.entries(values).filter(([,value])=>value!==null).map(([field,value])=>`${field}: ${literal(value)}`)
+    next=map?append(next,map,head,lines,eol):addMap(next,name,head,lines,eol)
+  }else{
+    const current=entry.value?.startsWith('|')?'':readScalar(entry.value??'').trim()
+    if(label!==undefined&&label!==current)next=setValue(next,entry,label,entry.children?entry.open:entry.end)
+    for(const [field,value] of Object.entries(values)){
+      ({entry}=find())
+      const now=entry.children?.findLast(c=>c.key===field&&!c.children)
+      if(value===null?!now:now?.value!=null&&read(now.value)===value)continue
+      if(now&&value!==null)next=setValue(next,now,value)
+      else if(entry.children)next=setInMap(next,entry,field,value,eol,literal)
+      else{
+        let at=entry.end
+        while(at>entry.start&&/[ \t\r]/.test(next[at-1]))at--
+        next=splice(next,at,at,`${entry.value===null?':':''} {${field}: ${literal(value)}}`)
+      }
+    }
+  }
+  const after=compileAzWeave(next)
+  const rejected=({warnings})=>warnings.filter(w=>w.id===id&&['invalid-field','unknown-field','duplicate-field',table.missing].includes(w.code))
+  if(rejected(after).length>rejected(before).length)throw Error(rejected(after).at(-1).message.replace(/^Line \d+: /,''))
+  const record=after.model[name]?.findLast(r=>r.id===id)
+  const landed=([field,value])=>field==='on'||(value===null?record[field]===undefined||record[field]===table.defaultStatus:record[field]===value)
+  if(!record||(label!==undefined&&record[table.label]!==label)||!Object.entries(values).every(landed))
+    throw Error(`Could not record this ${kind}. Edit it in Code.`)
+  return {text:next,id,upgraded,warnings:after.warnings}
+}
+
+// Remove every record with this ID. Returns {text,removed}; comments and the map itself stay.
+export function removeRecord(text,{kind,id}){
+  const {name}=tableOf(kind),{root,version}=parseAzWeave(text)
+  const entries=since(version,'0.2')?mapsOf(root,name).flatMap(map=>map.children.filter(c=>c.key===id)):[]
+  const next=entries.reduceRight(removeEntry,text)
+  if(entries.length)compileAzWeave(next)
+  return {text:next,removed:entries.length>0}
+}

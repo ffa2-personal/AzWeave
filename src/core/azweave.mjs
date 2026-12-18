@@ -535,3 +535,6 @@ export function compileAzWeave(text){
 
 // Formatting and layout previews move record lines without changing the design.
 export const modelSignature=model=>JSON.stringify(model,(key,value)=>key==='line'?undefined:value)
+
+// Internal: the parser and record tables for structured edits (azweave-records.mjs).
+export {parse as parseAzWeave,records as recordMaps,scalar as readScalar,block as readBlock}

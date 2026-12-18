@@ -4,7 +4,7 @@ Use `.azweave` to keep architecture decisions and requirements beside the diagra
 
 ## First compile
 
-In the editor, choose **New diagram → AzWeave · API + SQL**. The file extension selects the compiler. Use **Intelligence → Services** to browse catalog IDs and add services. Open **Intelligence → Model** to check the declarations and **Review** for questions about those decisions. Change the values in Code and reopen Intelligence to refresh the report.
+In the editor, choose **New diagram → AzWeave · API + SQL**. The file extension selects the compiler. Use **Intelligence → Services** to browse catalog IDs and add services. Open **Intelligence → Model** to check the declarations and **Review** for questions about those decisions. Change the values in Code and reopen Intelligence to refresh the report. To keep a Review question, choose **Track question** on it; see [From Review to a decision](#from-review-to-a-decision).
 
 **Export → AzWeave source** saves the editable file. **Architecture model** saves JSON for analysis, without visual layout. **Compiled D2** uses AzWeave catalog IDs; choose portable D2 to embed the icons. Neither D2 export nor Mermaid retains all semantic properties. Back up the `.azweave` file itself.
 
@@ -123,7 +123,7 @@ api -> db
 
 The model lists each decision as `{id, title, status, on, owner, date, rationale, rule, supersedes, line}`, omitting absent fields. `on` becomes `{node}` or `{src, dst}` and `line` is the source line of the record. `model.decisions` is present only when the file declares a `decisions` map. A repeated ID replaces the earlier decision.
 
-Write `on` in the `->` direction. It matches the rendered connection, including a `<-`, `<->` or `--` edge between the same endpoints. Renaming a node does not update `on`; correct it when `missing_decision_target` appears. **Intelligence → Model** lists decisions by status and shows each target in the preview.
+Write `on` in the `->` direction. It matches the rendered connection, including a `<-`, `<->` or `--` edge between the same endpoints. Renaming a node does not update `on`; correct it when `missing_decision_target` appears. **Intelligence → Model** lists decisions by status and shows each target in the preview. Write decisions in Code, or [record them from Review](#from-review-to-a-decision).
 
 ### Questions
 
@@ -158,6 +158,20 @@ questions: {
 | `decision` | The ID of the decision in this file that resolved the question. |
 
 The model lists each question as `{id, text, status, on, owner, due, answer, rule, decision, line}`, and `model.questions` is present only when the file declares a `questions` map. **Intelligence → Questions** lists open questions first, then answered and dropped ones. The Intelligence button shows the number of open questions. An open question whose `due` date has passed is marked overdue from the date on your device; nothing about it is saved.
+
+### From Review to a decision
+
+You can write both maps in Code, or let Intelligence write them for you. In an `.azweave` file:
+
+- **Review → Track question** turns a finding into an open question. Its text is the finding's question, `rule` is the finding's guidance ID and `on` is the node or connection the finding names. A finding about several services gets no `on`, so the question covers the whole diagram.
+- **Review → Record decision** opens a short form for the title, status and rationale, and records a decision with the same `rule` and `on`.
+- **Questions → Answer** stores the answer and sets `status: answered`. **Drop** sets `status: dropped`. **Promote to decision** records a decision from the question and links it with `decision:`; the question keeps its status.
+
+Each action edits Code as one step. **Undo** reverts it, and the file is saved the usual way. Only the lines of the record change: comments, field order and indentation stay as you wrote them. New IDs come from the guidance ID or the question, such as `managed-sql`, then `managed-sql-2`.
+
+The first record in a file without a `# azweave: 0.2` header changes the header to 0.2, or adds one. This is the only edit outside the two maps. A new map is placed after `requirements` (a `questions` map after `decisions` when there is one), otherwise after the header and leading comments. If a 0.1 file already draws a shape named `decisions` or `questions`, the action stops and asks you to rename the shape first, because 0.2 would remove it from the drawing.
+
+Review marks a finding as tracked when a decision or question has the finding's guidance ID in `rule` and its `on` names one of the finding's nodes, names its connection in the same direction, or is absent. Tracked findings stay in the list, dimmed, with the record that covers them. Assistants get the same edits through `record_question` and `record_decision`, and the same mark as `tracked` in `review_design`.
 
 ## Requirements companion
 
@@ -271,5 +285,5 @@ Versions 0.1 and 0.2 describe explicit base-view maps. Wildcards, indexed overri
 
 1. Pass the complete contents of [Orders API.azweave](../examples/Orders%20API.azweave) as `text` to `compile_azweave`. Include `"expectedNodes":["api","db"]` and `"expectedEdges":[{"src":"api","dst":"db"}]`. Check `expectationsMet`, then verify exactly two shapes and one connection, `(api -> db)[0]`, labeled `Insert order`. Neither the requirements nor the identity should appear as shapes.
 2. Ask: “If writes stop at noon, must we resume by 13:00? Could we lose orders accepted after 11:45?” These are separate decisions. If losing acknowledged orders is unacceptable, revisit the proposed `15m` recovery point and ask how recovery will be tested.
-3. Edit the agreed target in the source and compile again. The IDs and flow should stay the same. Record unresolved network and access decisions in comments.
+3. Edit the agreed target in the source and compile again. The IDs and flow should stay the same. Record unresolved network and access decisions as questions: **Track question** in Review, or `record_question` over MCP. Either one upgrades this 0.1 example to `# azweave: 0.2`.
 4. To save a new copy, call `create_diagram` with `name: "Orders API.azweave"` and the complete source as `text`. For an existing copy, use `read_diagram` first and pass its `revision` with `name` and the complete edited `text` to `update_diagram`. Call `inspect_diagram` with the saved name and check the same topology. In read-only sessions, return the draft instead.

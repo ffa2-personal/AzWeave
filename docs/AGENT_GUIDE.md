@@ -66,6 +66,22 @@ questions: {
 - Leave `status` out while the question is open. When the user answers, set `status: answered`, record their words in `answer` and, if the answer became a decision, add that decision and reference it with `decision: <id>`. Use `status: dropped` for a question that no longer applies; keep the record.
 - Before a workshop, read `model.questions` from `compile_azweave` or the model resource and list the `open` ones with their owners. Resolve `unknown-decision`, `answer-without-status` and `missing_question_target` warnings before saving.
 
+### Turn review findings into records
+
+In a write session, use `record_question` and `record_decision` on a saved `.azweave` file instead of resending it with `update_diagram`. Each call adds or updates one record, changes only that record's lines and takes the current `revision`. Use the `revision` it returns for the next call.
+
+1. Call `review_design` with the file `name`. A finding with `tracked: {kind, id, status}` is already covered by that decision or question. Raise only the findings without `tracked`, and only those that matter to the brief.
+2. For each one, call `record_question` with the finding's `question` as `text`, its `id` as `rule` and its target as `on`: the single node in `ids`, or `"src -> dst"` when the finding is about the one connection from `ids[0]` to `ids[1]` (its evidence names that connection). Omit `on` when the finding lists several services.
+
+   ```json
+   {"name":"Orders API.azweave","revision":"<from read_diagram>","text":"Which database permissions does the managed identity need?","rule":"managed-sql","on":"api -> db"}
+   ```
+
+3. When the user answers, call `record_question` again with the returned `id`, the same `text`, `"status":"answered"` and their words as `answer`.
+4. When the answer settles a design choice, call `record_decision` with `title`, `status`, the same `rule` and `on`, and a `rationale`. Then call `record_question` with `"decision":"<decision id>"` to link the two.
+
+Omit `id` to create a record: the ID is derived from `rule`, otherwise from the text, and is made unique (`managed-sql`, then `managed-sql-2`). Pass an existing `id` to update that record; fields you omit keep their values. The result is the usual write result plus `id` and `upgraded`. `upgraded: true` means the file had no `# azweave: 0.2` header and now has one; tell the user. Check the returned `warnings` for `unknown-rule`, `unknown-decision`, `unknown-supersedes`, `answer-without-status` and missing targets, and correct them with another call. An invalid status, date or target writes nothing. So does a 0.1 file that draws a shape named `decisions` or `questions`: rename that shape first. To remove a field or a whole record, edit the source with `update_diagram`. Both tools refuse `.d2` files, and read-only sessions do not have them: return the proposed records as text instead.
+
 ### Trace requirements
 
 Customer requirements with an identity and an acceptance criterion live in a [companion](AZWEAVE.md#requirements-companion), `<stem>.spec.json`, beside the `.azweave` file. Its `links` say which node, connection, decision or question addresses each requirement. Call `evaluate_architecture` to read both together:
@@ -111,6 +127,7 @@ Call `validate_d2` with that object. Inspect `expectationsMet`, `warnings`, `sha
 | New architecture | Research dependencies → `get_template` or `d2_snippets` → `search_icons` → `validate_d2` → `review_design` → `check_layout` → `create_diagram` → `inspect_diagram` |
 | Edit | `read_diagram` → research affected dependencies → minimal change → `validate_d2` → `review_design` for topology changes → `update_diagram` with the revision you read → `inspect_diagram` |
 | Small edit | `inspect_diagram` for IDs and revision → `set_field` (`.azweave` values) or `rename_node` (any format) → use the returned `revision` for the next edit. Never rename by find-and-replace in `update_diagram`; metadata, scopes and stories would be missed |
+| Record a review outcome | `review_design` → for a finding without `tracked`: `record_question`, then `record_decision` when it is settled (`.azweave`, write sessions). See [turn review findings into records](#turn-review-findings-into-records) |
 | Tidy the drawing | `render_diagram` + `check_layout` → apply one `fix` → `check_layout` again. See [check what the reader sees](#check-what-the-reader-sees) |
 | Attach documentation | `inspect_diagram` → `add_reference` with the dotted node ID and current revision |
 | Present | `read_diagram` + `inspect_diagram` → draft scenes → `set_story` with the complete ordered story and current revision |
@@ -146,9 +163,9 @@ For example, a directed App Service → Azure SQL edge triggers `managed-sql`. C
 
 Use `service_catalog` with `{"query":"APIM"}` for curated roles, descriptions, icon IDs and online Learn articles. Use `search_icons` for the broader artwork catalog. Profiles match icon codes; a label alone is not verification of the service.
 
-Call `review_design` with `{"name":"Orders.d2"}` or `{"text":"<raw D2>"}`. Read `nodes`, `flows`, `findings`, `warnings` and `suggestions`. Only the base view is analyzed. Quote the evidence and node IDs when asking a discovery question. A missing detail on a diagram does not establish a missing control. Never present these checks as a Well-Architected certification.
+Call `review_design` with `{"name":"Orders.d2"}` or `{"text":"<raw D2>"}`. Read `nodes`, `flows`, `findings`, `warnings` and `suggestions`. Only the base view is analyzed. Quote the evidence and node IDs when asking a discovery question. In an `.azweave` file, a finding that a decision or question already covers carries `tracked` with that record's `kind`, `id` and `status`: the record has the finding's `id` as its `rule`, and its `on` names one of the finding's nodes, its connection in the same direction, or nothing. Tracked findings stay in the list; skip them or report their status rather than asking again. A missing detail on a diagram does not establish a missing control. Never present these checks as a Well-Architected certification.
 
-Each suggestion includes `src`, `dst`, `target`, `create`, `label` and an appendable `d2` fragment. Check whether the customer needs the proposed dependency and whether its boundary is correct. Apply one relevant addition at a time: read the latest source, append the fragment, validate the expected edge, then save with the matching revision. Use `add_reference` for a missing Learn link. Review and catalog tools never modify files or contact an LLM.
+Each suggestion includes `src`, `dst`, `target`, `create`, `label` and an appendable `d2` fragment. Check whether the customer needs the proposed dependency and whether its boundary is correct. Apply one relevant addition at a time: read the latest source, append the fragment, validate the expected edge, then save with the matching revision. Use `add_reference` for a missing Learn link. Review and catalog tools never modify files or contact an LLM; `record_question` and `record_decision` are separate write tools.
 
 ## Design for a Microsoft solution workshop
 

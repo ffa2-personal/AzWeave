@@ -485,6 +485,80 @@ test('AzWeave drafts and saved files retain semantics across MCP operations',asy
   assert.equal((await read('read_diagram',{name:plain})).text,'client -> b')
 })
 
+test('record tools turn a finding into a question and a decision, in write sessions and under a revision check',async t=>{
+  const {dir,connect}=library(t)
+  const viewer=await connect('--read-only'),client=await connect()
+  const readable=(await viewer.listTools()).tools
+  assert.ok(!readable.some(t=>/^record_/.test(t.name)))
+  assert.match(readable.find(t=>t.name==='review_design').description,/tracked \{kind,id,status\}/)
+  assert.doesNotMatch(viewer.getInstructions(),/record_question/)
+  assert.match(client.getInstructions(),/record_question and record_decision/)
+  const {tools}=await client.listTools()
+  for(const id of ['record_question','record_decision']){
+    const {annotations,description}=tools.find(t=>t.name===id)
+    assert.deepEqual([annotations.readOnlyHint,annotations.destructiveHint],[false,false])
+    assert.match(description,/\.azweave[\s\S]+upgraded[\s\S]+revision/)
+  }
+  const call=async(name,args)=>{
+    const result=await client.callTool({name,arguments:args})
+    assert.ok(!result.isError,result.content[0].text)
+    return result.structuredContent
+  }
+  const refused=async(name,args)=>{
+    const result=await client.callTool({name,arguments:args})
+    assert.equal(result.isError,true)
+    return result.content[0].text
+  }
+  const name='Orders API.azweave',source=fs.readFileSync(join(examples,name),'utf8'),file=join(dir,name)
+  const {revision}=await call('create_diagram',{name,text:source})
+  const finding=(await call('review_design',{name})).findings.find(f=>f.id==='managed-sql')
+  assert.deepEqual([finding.ids,finding.tracked],[['api','db'],undefined])
+  const asked=await call('record_question',{name,revision,text:finding.question,rule:finding.id,on:'api -> db'})
+  assert.deepEqual([asked.name,asked.id,asked.upgraded,asked.shapes,asked.connections,asked.warnings],[name,'managed-sql',true,2,1,[]])
+  const first=source.replace('# azweave: 0.1','# azweave: 0.2').replace('}\n\napi:',`}
+
+questions: {
+  managed-sql: ${JSON.stringify(finding.question)} {
+    on: "api -> db"
+    rule: managed-sql
+  }
+}
+
+api:`)
+  assert.equal(fs.readFileSync(file,'utf8'),first)
+  // A stale revision writes nothing, whichever record tool is used.
+  assert.equal(await refused('record_question',{name,revision,text:'Who owns DNS?'}),'Revision conflict. Call read_diagram again and merge before retrying.')
+  assert.equal(await refused('record_decision',{name,revision,title:'Use a private endpoint',status:'proposed'}),'Revision conflict. Call read_diagram again and merge before retrying.')
+  assert.equal(fs.readFileSync(file,'utf8'),first)
+  const tracked=async()=>(await call('review_design',{name})).findings.filter(f=>f.tracked).map(f=>[f.id,f.tracked])
+  assert.deepEqual(await tracked(),[['managed-sql',{kind:'question',id:'managed-sql',status:'open'}]])
+  const decided=await call('record_decision',{name,revision:asked.revision,title:'Use managed identity from the API to SQL',status:'agreed',on:'api -> db',rule:'managed-sql',rationale:'Removes stored database passwords.'})
+  assert.deepEqual([decided.id,decided.upgraded,decided.warnings],['managed-sql',false,[]])
+  const answered=await call('record_question',{name,revision:decided.revision,id:asked.id,text:finding.question,status:'answered',answer:'Yes, with a contained database user.',decision:decided.id})
+  assert.deepEqual([answered.id,answered.upgraded,answered.warnings],['managed-sql',false,[]])
+  assert.deepEqual(await tracked(),[['managed-sql',{kind:'decision',id:'managed-sql',status:'agreed'}]])
+  const {model,revision:latest}=await call('inspect_diagram',{name})
+  assert.equal(latest,answered.revision)
+  checkModel(model)
+  assert.deepEqual(model.questions.map(({line,...q})=>q),[{id:'managed-sql',text:finding.question,status:'answered',on:{src:'api',dst:'db'},
+    answer:'Yes, with a contained database user.',rule:'managed-sql',decision:'managed-sql'}])
+  assert.deepEqual(model.decisions.map(({line,...d})=>d),[{id:'managed-sql',title:'Use managed identity from the API to SQL',status:'agreed',on:{src:'api',dst:'db'},
+    rationale:'Removes stored database passwords.',rule:'managed-sql'}])
+  // Soft problems come back as warnings; invalid values and other formats write nothing.
+  const loose=await call('record_question',{name,revision:latest,text:'Who owns DNS?',on:'dns',rule:'no-such-rule'})
+  assert.deepEqual([loose.id,loose.warnings.map(w=>w.code)],['no-such-rule',['unknown-rule','missing_question_target']])
+  const saved=fs.readFileSync(file,'utf8')
+  assert.match(await refused('record_question',{name,revision:loose.revision,text:'Chain?',on:'api -> db -> dns'}),/on: use a node ID or one connection/)
+  assert.match(await refused('record_question',{name,revision:loose.revision,id:'nope'}),/text/)
+  assert.match(await refused('record_decision',{name,revision:loose.revision,title:'T',status:'maybe'}),/status/)
+  assert.match(await refused('record_decision',{name,revision:loose.revision,title:'T',status:'agreed',date:'18/12/2026'}),/YYYY-MM-DD/)
+  assert.equal(fs.readFileSync(file,'utf8'),saved)
+  const plain='Plain.d2',d2=await call('create_diagram',{name:plain,text:'a -> b'})
+  for(const [tool,args] of [['record_question',{text:'Why?'}],['record_decision',{title:'Keep it',status:'agreed'}]])
+    assert.equal(await refused(tool,{name:plain,revision:d2.revision,...args}),'Decision and question records require an .azweave file.')
+  assert.equal(fs.readFileSync(join(dir,plain),'utf8'),'a -> b')
+})
+
 const acceptance=direction=>`# @layout elk
 direction: ${direction}
 client: Client

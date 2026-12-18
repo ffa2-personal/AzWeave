@@ -17,7 +17,15 @@ const geographies={
 }
 const byRegion=new Map(Object.entries(geographies).flatMap(([code,names])=>names.split(' ').map(name=>[name,code])))
 // Accept the programmatic name or the display name ("West Europe").
-export const geographyOf=region=>byRegion.get(String(region??'').toLowerCase().replace(/\s+/g,''))
+const programmatic=region=>String(region??'').toLowerCase().replace(/\s+/g,'')
+export const geographyOf=region=>byRegion.get(programmatic(region))
+// The catalog of recognized regions, as programmatic names such as westeurope.
+export const regionNames=[...byRegion.keys()]
+// The programmatic name of a recognized region however it was written, or undefined.
+export function regionName(region){
+  const name=programmatic(region)
+  return byRegion.has(name)?name:undefined
+}
 export function residencyCode(value){
   const code=String(value??'').trim().toUpperCase()
   return Object.hasOwn(geographies,code)?code:undefined

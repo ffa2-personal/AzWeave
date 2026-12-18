@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
-import {parseSpec,kinds,priorities,statuses,targetKinds,maxSpecSource} from '../src/core/architecture-spec.mjs'
+import {parseSpec,kinds,priorities,statuses,targetKinds,verifications,checkOps,checkable,vocabulary,maxSpecSource} from '../src/core/architecture-spec.mjs'
 import {compileAzWeave} from '../src/core/azweave.mjs'
+import {geographyOf,regionNames,regionName} from '../src/intelligence/regions.mjs'
 import schema from '../schemas/architecture-spec-v1.schema.json' with {type:'json'}
 
 const example=name=>readFileSync(new URL('../examples/'+name,import.meta.url),'utf8')
@@ -36,7 +37,7 @@ test('the Orders companion parses before any service is modelled',()=>{
   // Text, a parsed value and a file saved with a byte order mark read the same.
   assert.deepEqual(parseSpec(JSON.parse(orders)),parseSpec(orders))
   assert.deepEqual(parseSpec('﻿'+orders),parseSpec(orders))
-  assert.deepEqual(parseSpec({schemaVersion:1,requirements:[]}),{requirements:[],links:[],goals:[],diagnostics:[]})
+  assert.deepEqual(parseSpec({schemaVersion:1,requirements:[]}),{requirements:[],links:[],checks:[],goals:[],diagnostics:[]})
 })
 
 test('invalid records are rejected with the record index and field',()=>{
@@ -102,13 +103,21 @@ test('a malformed or newer companion is rejected, never read in part',()=>{
   const later=parseSpec(edit((records,spec)=>{
     Object.assign(spec,{links:[],blockingQuestions:[],checks:[],policyBindings:[],exclusions:[],notes:'x'})
   }))
-  assert.deepEqual(found(later),[...['blockingQuestions','checks','policyBindings','exclusions'].map(key=>['unsupported-section','/'+key]),['unknown-key','/notes']])
-  assert.match(later.diagnostics[0].message,/not supported yet\. Only requirements and links are read/)
-  assert.deepEqual(found(parseSpec(edit(records=>{
-    records[0].verification='model'
+  assert.deepEqual(found(later),[...['blockingQuestions','policyBindings','exclusions'].map(key=>['unsupported-section','/'+key]),['unknown-key','/notes']])
+  assert.match(later.diagnostics[0].message,/not supported yet\. Only requirements, links and checks are read/)
+  assert.match(later.diagnostics[3].message,/^Unknown key "notes"\. Use schemaVersion, requirements, links and checks\.$/)
+  const methods=parseSpec(edit(records=>{
+    records[0].verification='observation'
     records[1].verification='inspection'
-  }))),[['unsupported-verification','/requirements/0/verification'],['invalid-field','/requirements/1/verification']])
-  assert.deepEqual(found(parseSpec(edit(records=>{records[0].verification='review'}))),[])
+  }))
+  assert.deepEqual(found(methods),[['unsupported-verification','/requirements/0/verification'],['invalid-field','/requirements/1/verification']])
+  assert.match(methods.diagnostics[0].message,/^verification: "observation" is not supported yet\. Use review or model, or leave it out\.$/)
+  assert.match(methods.diagnostics[1].message,/^verification: use one of review, model\.$/)
+  // A requirement can be verified by review or by the model; a model one may still lack its check here.
+  for(const verification of verifications){
+    const read=parseSpec(edit(records=>{records[0].verification=verification}))
+    assert.deepEqual([found(read),read.requirements[0].verification,read.checks],[[],verification,[]])
+  }
 })
 
 test('a goal reference resolves from the source on every evaluation',()=>{
@@ -229,6 +238,104 @@ test('a link names one requirement and exactly one target',()=>{
   }))),[['invalid-field','/requirements/1/priority']])
 })
 
+test('a check names one requirement, one node or connection, one field and the values it accepts',()=>{
+  const checked=example('Orders API private.spec.json'),sqlPath={edge:{src:'api',dst:'db',index:0}},api={node:'api'}
+  const read=(checks,links=[sqlPath,api].map(target=>({requirement:'sql-private',target})))=>parseSpec({...JSON.parse(checked),links,checks})
+  const check=change=>({id:'sql-path',requirement:'sql-private',target:sqlPath,field:'connectivity',op:'eq',expected:'private-endpoint',...change})
+  const valid=[check(),check({id:'sql-auth',field:'authentication',op:'in',expected:['managed-identity','entra-id']}),check({id:'sql-wire',field:'protocol',expected:'TDS'}),
+    check({id:'api-identity',target:api,field:'identity',expected:'system-assigned'}),check({id:'api-region',target:api,field:'region',op:'in',expected:['westeurope']})]
+  const all=read(valid)
+  assert.deepEqual(all.diagnostics,[])
+  assert.deepEqual(all.checks,valid)
+  // The section is optional, and a check is returned as a copy with its keys in one order.
+  assert.deepEqual(parseSpec(orders).checks,[])
+  assert.equal(JSON.stringify(read([{expected:['private','public'],op:'in',field:'connectivity',target:{edge:{index:0,dst:'db',src:'api'}},requirement:'sql-private',id:'sql-path'}]).checks[0]),
+    '{"id":"sql-path","requirement":"sql-private","target":{"edge":{"src":"api","dst":"db","index":0}},"field":"connectivity","op":"in","expected":["private","public"]}')
+  assert.notEqual(all.checks[1].expected,valid[1].expected)
+  // The published pair reads cleanly, and a retired requirement keeps its checks.
+  assert.deepEqual(parseSpec(checked).checks,[check()])
+  const retired=JSON.parse(checked)
+  retired.requirements[0].status='retired'
+  assert.deepEqual([found(parseSpec(retired)),parseSpec(retired).checks.length],[[],1])
+  const invalid=read([
+    check(),
+    check(),
+    check({id:'Sql_Path'}),
+    check({id:'a',requirement:'sql-privat'}),
+    check({id:'b',expected:'Private-Endpoint'}),
+    check({id:'c',op:'in',expected:['private','privatelink','private']}),
+    check({id:'d',op:'in',expected:[]}),
+    check({id:'e',op:'in',expected:'private'}),
+    check({id:'f',expected:['private']}),
+    check({id:'g',expected:' '}),
+    check({id:'h',op:'in',expected:['private',7,'']}),
+    check({id:'i',field:'protocol',expected:'TDS 7.4'}),
+    check({id:'j',target:api,field:'region',expected:'West Europe'}),
+    check({id:'k',target:api,field:'region',expected:'mars-1'}),
+    check({id:'l',target:{node:'db'},field:'identity',expected:'none'}),
+    check({id:'m',requirement:'audit-owner'}),
+    check({id:'n',target:{edge:{src:'db',dst:'api',index:0}}}),
+    check({id:'o',target:{edge:{src:'api',dst:'db'}}}),
+    check({id:'p',note:'x'}),
+    'sql-path',
+    check({id:'q',target:{node:'api',edge:sqlPath.edge}}),
+    check({id:'r',expected:null}),
+    check({id:'s',field:7}),
+    check({id:'t',op:'ne'}),
+    {id:'u'}
+  ])
+  assert.deepEqual(found(invalid),[
+    ['duplicate-id','/checks/1/id'],
+    ['invalid-field','/checks/2/id'],
+    ['unknown-requirement','/checks/3/requirement'],
+    ['unknown-value','/checks/4/expected'],
+    ['unknown-value','/checks/5/expected/1'],
+    ['invalid-expected','/checks/5/expected/2'],
+    ['invalid-expected','/checks/6/expected'],
+    ['invalid-expected','/checks/7/expected'],
+    ['invalid-expected','/checks/8/expected'],
+    ['invalid-expected','/checks/9/expected'],
+    ['invalid-expected','/checks/10/expected/1'],
+    ['invalid-expected','/checks/10/expected/2'],
+    ['invalid-expected','/checks/11/expected'],
+    ['unknown-value','/checks/12/expected'],
+    ['unknown-value','/checks/13/expected'],
+    // The same requirement must be linked to the same target, in the same direction.
+    ['missing-link','/checks/14'],
+    ['missing-link','/checks/15'],
+    ['missing-link','/checks/16'],
+    ['missing-field','/checks/17/target/edge/index'],
+    ['unknown-key','/checks/18/note'],
+    ['invalid-record','/checks/19'],
+    ['invalid-target','/checks/20/target'],
+    ['invalid-expected','/checks/21/expected'],
+    ['unsupported-field','/checks/22/field'],
+    ['invalid-operator','/checks/23/op'],
+    ...['requirement','target','field','op','expected'].map(field=>['missing-field','/checks/24/'+field])
+  ])
+  const message=code=>invalid.diagnostics.filter(d=>d.code===code).map(d=>d.message)
+  assert.match(message('duplicate-id')[0],/^id: "sql-path" is already used at \/checks\/0\. Give each check its own ID\.$/)
+  assert.deepEqual(message('unknown-value'),[
+    'expected: "Private-Endpoint" is not a recognized connectivity. Use one of private, private-endpoint, service-endpoint, vnet-integration, public, peering, vpn, expressroute.',
+    'expected: "privatelink" is not a recognized connectivity. Use one of private, private-endpoint, service-endpoint, vnet-integration, public, peering, vpn, expressroute.',
+    'expected: "West Europe" is not a recognized region. Use westeurope.',
+    'expected: "mars-1" is not a recognized region. Use the programmatic name of an Azure region, e.g. westeurope.'])
+  assert.equal(message('missing-link')[0],'Check l has no link from requirement sql-private to its target. Add {"requirement": "sql-private", "target": {"node":"db"}} to links.')
+  assert.match(invalid.diagnostics[5].message,/^expected: "private" is listed twice\./)
+  assert.match(invalid.diagnostics[12].message,/^expected: "TDS 7\.4" is not one token\./)
+  // Only checks that passed validation are returned.
+  assert.deepEqual(invalid.checks,[check()])
+  for(const [checks,code] of [[{},'invalid-field'],['none','invalid-field'],[null,'invalid-field'],[Array(10_001).fill(check()),'too-large']])
+    assert.deepEqual(found(read(checks)),[[code,'/checks']])
+  // A check on a link or a requirement that was itself rejected is not reported a second time.
+  assert.deepEqual(found(read([check()],[{requirement:'sql-private',target:sqlPath,note:'x'}])),[['unknown-key','/links/0/note']])
+  const urgent=JSON.parse(checked)
+  urgent.requirements[0].priority='urgent'
+  assert.deepEqual(found(parseSpec(urgent)),[['invalid-field','/requirements/0/priority']])
+  // Without links there is nothing for a check to share.
+  assert.deepEqual(found(read([check()],[])),[['missing-link','/checks/0']])
+})
+
 // Captured before the companion existed. A change here means existing sources
 // compile differently, which this track must never cause.
 const compiled={
@@ -301,4 +408,49 @@ test('the published schema and the parser agree',()=>{
   }
   for(const end of ['src','dst'])assert.equal(edge.properties[end].pattern,target.properties.node.pattern)
   assert.deepEqual([edge.properties.index.type,edge.properties.index.minimum],['integer',0])
+  // Checks: the same keys, operators, target and field pairs and vocabulary.
+  assert.deepEqual(record.properties.verification.enum,verifications)
+  const check=schema.properties.checks.items,sql={edge:sample.edge},entry={id:'c',requirement:'a',target:{node:'db'},field:'identity',op:'eq',expected:'none'}
+  const faults=item=>parseSpec({schemaVersion:1,requirements:[full],links:[whole,{requirement:'a',target:sql}],checks:[item]},{requirements:{availability:'99%'}}).diagnostics.length
+  assert.ok(!schema.required.includes('checks'))
+  assert.equal(check.additionalProperties,false)
+  assert.deepEqual([Object.keys(check.properties),check.required],[Object.keys(entry),Object.keys(entry)])
+  assert.equal(faults(entry),0)
+  for(const key of Object.keys(entry)){
+    const {[key]:removed,...rest}=entry
+    assert.equal(faults(rest),1,key)
+  }
+  assert.deepEqual([check.properties.id.pattern,check.properties.requirement.pattern],[record.properties.id.pattern,record.properties.id.pattern])
+  assert.deepEqual([check.properties.op.enum,check.properties.field.enum],[checkOps,Object.values(checkable).flat()])
+  assert.deepEqual(checkOps.map(op=>check.allOf.find(rule=>rule.if.properties.op?.const===op).then.properties.expected.type),['string','array'])
+  const pick=check.properties.target
+  assert.deepEqual([pick.additionalProperties,pick.minProperties,pick.maxProperties,Object.keys(pick.properties)],[false,1,1,Object.keys(checkable)])
+  for(const [kind,fields] of Object.entries(checkable)){
+    // The same target forms as a link, and only the fields that kind of target has.
+    assert.equal(pick.properties[kind].$ref,`#/properties/links/items/properties/target/properties/${kind}`)
+    assert.deepEqual(check.allOf.find(rule=>rule.if.properties.target?.required[0]===kind).then.properties.field.enum,fields)
+    const at=kind==='node'?{node:'db'}:sql
+    for(const field of check.properties.field.enum){
+      const ref='#/$defs/'+field,values=vocabulary[field]??['TDS']
+      assert.deepEqual(check.allOf.find(rule=>rule.if.properties.field?.const===field).then.properties.expected.anyOf,[{$ref:ref},{type:'array',items:{$ref:ref}}])
+      assert.equal(faults({...entry,target:at,field,expected:values[0]}),Number(!fields.includes(field)),field)
+      if(!fields.includes(field))continue
+      assert.equal(faults({...entry,target:at,field,op:'in',expected:values}),0,field)
+      // Case-sensitive, and nothing outside the pinned list.
+      for(const value of values.slice(0,3))assert.equal(faults({...entry,target:at,field,expected:value.toUpperCase()}),Number(field!=='protocol'),value)
+    }
+  }
+  assert.deepEqual(Object.keys(schema.$defs),[...Object.keys(vocabulary),'protocol'])
+  for(const [field,values] of Object.entries(vocabulary))assert.deepEqual(schema.$defs[field].enum,values,field)
+  const token=new RegExp(schema.$defs.protocol.pattern)
+  for(const [value,valid] of [['TDS',true],['HTTP/2',true],['TDS 7.4',false],[' TDS',false]]){
+    assert.equal(token.test(value),valid,value)
+    assert.equal(!faults({...entry,target:sql,field:'protocol',expected:value}),valid,value)
+  }
+  for(const section of ['blockingQuestions','policyBindings','exclusions'])assert.ok(!Object.hasOwn(schema.properties,section),section)
+  // The region list is the catalog Review recognizes, as programmatic names.
+  assert.equal(vocabulary.region,regionNames)
+  assert.equal(new Set(regionNames).size,regionNames.length)
+  for(const name of regionNames)assert.deepEqual([regionName(name),typeof geographyOf(name),/^[a-z0-9]+$/.test(name)],[name,'string',true],name)
+  assert.deepEqual(['West Europe','WESTEUROPE','mars-1',undefined].map(regionName),['westeurope','westeurope',undefined,undefined])
 })

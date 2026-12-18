@@ -175,7 +175,7 @@ Review marks a finding as tracked when a decision or question has the finding's 
 
 ## Requirements companion
 
-The four goals above stay in the source. Customer requirements that need an identity, an owner and an acceptance criterion go in a separate JSON file kept beside it, named `<stem>.spec.json`, together with [links](#links) to the parts of the design that address them. The source compiles the same with or without one. See [Orders API.spec.json](../examples/Orders%20API.spec.json), the [schema](../schemas/architecture-spec-v1.schema.json) and the [delivery track](specs/SDA.md).
+The four goals above stay in the source. Customer requirements that need an identity, an owner and an acceptance criterion go in a separate JSON file kept beside it, named `<stem>.spec.json`, together with [links](#links) to the parts of the design that address them and [checks](#checks) on what the design declares. The source compiles the same with or without one. See [Orders API.spec.json](../examples/Orders%20API.spec.json), the checked pair [Orders API private.azweave](../examples/Orders%20API%20private.azweave) and [Orders API private.spec.json](../examples/Orders%20API%20private.spec.json), the [schema](../schemas/architecture-spec-v1.schema.json) and the [delivery track](specs/SDA.md).
 
 ```json
 {
@@ -205,11 +205,11 @@ The four goals above stay in the source. Customer requirements that need an iden
 | `acceptance` | What a reviewer would accept. Required once a mandatory requirement is agreed. |
 | `owner`, `source` | Optional text. A cited source is kept as text and never fetched. |
 | `goalRef` | Optional key of a goal in the source's `requirements` map. The value is read from the source each time, so the companion never holds a copy. |
-| `verification` | Optional. Only `review`, the default, is supported so far. |
+| `verification` | Optional: `review`, the default, or `model`. A `model` requirement needs at least one [check](#checks). `observation` is not supported yet. |
 
 In **Intelligence → Requirements**, choose **Select companion file**. AzWeave reads the file once, lists the requirements by status with each resolved goal, and lists goals that no requirement references. It never changes or stores the file; after editing it, select it again. The selection lasts while the diagram stays open. Requirements can come first: an empty `.azweave` file still lists them.
 
-A problem is reported with a JSON pointer to the record and field, such as `/requirements/1/priority`, and that record is left out of the list. Unknown keys, a `schemaVersion` other than 1 and sections this version does not read yet (`checks`, `blockingQuestions`, `policyBindings`, `exclusions`) are rejected instead of skipped. A `goalRef` to a goal the source no longer declares is reported as `broken-goal-ref`. Listing a requirement does not show that the design meets it.
+A problem is reported with a JSON pointer to the record and field, such as `/requirements/1/priority`, and that record is left out of the list. Unknown keys, a `schemaVersion` other than 1 and sections this version does not read yet (`blockingQuestions`, `policyBindings`, `exclusions`) are rejected instead of skipped. A `goalRef` to a goal the source no longer declares is reported as `broken-goal-ref`. Listing a requirement does not show that the design meets it.
 
 ### Links
 
@@ -242,6 +242,72 @@ Links are explicit. AzWeave never matches a target by label, never follows a lin
 | `ambiguous-target` | More than one shape or record has that ID. |
 
 Assistants read the same result with the read-only MCP tool [`evaluate_architecture`](MCP.md#trace-requirements), passing the companion as inline content. It can also compare two revisions and name the requirements to review again: a linked target that was removed, parallel connections that changed order or number, a linked decision that changed status, or a change to what a linked decision is recorded `on`.
+
+### Checks
+
+An optional `checks` array states what a requirement expects of one declared field, so the answer is the same each time the design changes. A check names a requirement, one node or connection, one field, an operator and the expected value. In [Orders API private.spec.json](../examples/Orders%20API%20private.spec.json), beside `requirements` and `links`:
+
+```json
+"checks": [
+  {
+    "id": "sql-path",
+    "requirement": "sql-private",
+    "target": {"edge": {"src": "api", "dst": "db", "index": 0}},
+    "field": "connectivity",
+    "op": "eq",
+    "expected": "private-endpoint"
+  }
+]
+```
+
+| Field | Rule |
+| --- | --- |
+| `id` | Required. Lowercase letters and digits separated by single hyphens, unique among the checks. |
+| `requirement` | Required. The `id` of a requirement in this file. |
+| `target` | Required. `{"node": id}` or `{"edge": {"src", "dst", "index"}}`, written as in a link. `links` must hold a link from the same requirement to the same target. A decision or a question can be linked but not checked. |
+| `field` | Required. On a node: `region` or `identity`. On a connection: `connectivity`, `authentication` or `protocol`. |
+| `op` | Required. `eq` or `in`. |
+| `expected` | Required. One string for `eq`. An array of one or more different strings for `in`. |
+
+A comparison is exact and case-sensitive: `eq` holds when the declared value is `expected`, and `in` when it is one of the listed values. Only these values are compared:
+
+| Field | Recognized values |
+| --- | --- |
+| `identity` | `system-assigned`, `user-assigned`, `none` |
+| `authentication` | `managed-identity`, `entra-id`, `key`, `sas`, `certificate`, `connection-string`, `anonymous` |
+| `connectivity` | `private` (a private path that is not specified further), `private-endpoint`, `service-endpoint`, `vnet-integration`, `public`, `peering`, `vpn`, `expressroute` |
+| `region` | The programmatic name of a region that [Review recognizes](#review-compares-declarations), such as `westeurope`, `uksouth` or `eastus2`. The [schema](../schemas/architecture-spec-v1.schema.json) lists them under `$defs.region`. |
+| `protocol` | No list. One exact token without spaces, such as `TDS` or `HTTPS`. |
+
+An `expected` value outside this vocabulary is rejected. A value in the source outside it is not compared, so `connectivity: Private-Endpoint` or `region: "West Europe"` gives `unknown`, not a pass and not a violation. The source may still use any text; only a check needs these values.
+
+Each check has one outcome:
+
+| Outcome | Meaning |
+| --- | --- |
+| `satisfied` | The source declares the field with an expected value. |
+| `violated` | The source declares a recognized value that is not expected. An agreed decision or a tracked question about the same connection does not change this. |
+| `unknown` | The model cannot answer, and the reason says why: the field is not declared, its value is not recognized, the target is no longer there, the node is not a declared service, or the connections drawn between two shapes cannot be paired one to one with the declared ones, as with a wildcard. **Unknown is not a pass.** |
+| `not-applicable` | The requirement is retired. Nothing else gives this outcome. |
+
+A check on an agreed mandatory requirement is *gating*. Checks on other requirements are evaluated for information. A requirement with `"verification": "model"` needs at least one check and is reported as `missing-check` until it has one. A companion without checks gives no results and says nothing about whether the design meets a requirement.
+
+A check reads only what the `.azweave` source declares on the base diagram: the fields of an explicit service map and of an explicit connection. A boundary's `region` is not read for its members. Layers, scenarios and steps are not evaluated, and a base result never applies to them. A satisfied check describes the declared design. It does not deploy, measure or certify anything, and Review keeps asking its questions whatever a check concludes.
+
+**Intelligence → Requirements** shows a **Checks** line such as `1 satisfied · 0 violated · 0 unknown` with the requirements that are not verified, and lists each check under its requirement with its outcome, the expected and observed values and the reason. Assistants read the same results from [`evaluate_architecture`](MCP.md#evaluate-checks).
+
+| Diagnostic | Action |
+| --- | --- |
+| `invalid-operator` | Use `eq` or `in`. |
+| `unsupported-field` | The field cannot be checked on that kind of target. Use `region` or `identity` on a node and `connectivity`, `authentication` or `protocol` on a connection. |
+| `unsupported-target` | A decision or a question has no field to compare. Check a node or a connection. |
+| `invalid-expected` | Give `eq` one string and `in` an array of different strings, none blank. A `protocol` has no spaces. |
+| `unknown-value` | An expected value is not in the vocabulary above. |
+| `missing-link` | Add a link from the check's requirement to the check's target. |
+| `duplicate-id`, `unknown-requirement` | Give each check its own `id` and name a requirement in this file. |
+| `missing-target` at `/checks/…/target` | The target is not in the base diagram. The check is `unknown` and its link is reported as well. |
+
+These are problems in the companion, except the last: until they are corrected, nothing is evaluated.
 
 ## Check the result
 

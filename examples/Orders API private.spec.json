@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    {
+      "id": "sql-private",
+      "statement": "The Orders API must use a private endpoint for SQL.",
+      "kind": "constraint",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "The API to SQL connection declares private-endpoint.",
+      "verification": "model"
+    },
+    {
+      "id": "audit-owner",
+      "statement": "Assign responsibility for reviewing order audit logs.",
+      "kind": "functional",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "Record an agreed decision naming the responsible team.",
+      "verification": "review"
+    }
+  ],
+  "links": [
+    {
+      "requirement": "sql-private",
+      "target": {
+        "edge": {
+          "src": "api",
+          "dst": "db",
+          "index": 0
+        }
+      }
+    }
+  ],
+  "checks": [
+    {
+      "id": "sql-path",
+      "requirement": "sql-private",
+      "target": {
+        "edge": {
+          "src": "api",
+          "dst": "db",
+          "index": 0
+        }
+      },
+      "field": "connectivity",
+      "op": "eq",
+      "expected": "private-endpoint"
+    }
+  ]
+}

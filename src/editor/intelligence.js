@@ -8,6 +8,7 @@ import {byStatus,overdue,targetLabel,findingTarget} from '../core/records.mjs'
 import {upsertRecord} from '../core/azweave-records.mjs'
 import {parseSpec,maxSpecSource} from '../core/architecture-spec.mjs'
 import {trace,coverageText,describe} from '../core/traceability.mjs'
+import {evaluateChecks,verificationSummary,checksText,fitnessScope} from '../intelligence/fitness.mjs'
 
 const $=s=>document.querySelector(s)
 function add(parent,tag,text){
@@ -232,18 +233,38 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     const spec=parseSpec(loaded.text,model),{requirements,goals}=spec
     // Links are resolved against the base diagram once the whole companion reads cleanly.
     const index=spec.diagnostics.length?null:trace(spec,{shapes:data?.nodes,edges:data?.flows},model)
+    // Checks compare fields the model declares, through the same links. A check whose target is gone is listed with the broken links.
+    const fitness=index?evaluateChecks(spec,model,{shapes:data?.nodes,edges:data?.flows}):null
+    const verified=new Map(fitness&&verificationSummary(spec,fitness.results).map(row=>[row.requirement,row]))
     const diagnostics=index?.diagnostics??spec.diagnostics
     const count=value=>requirements.filter(r=>r.status===value).length
     if(!diagnostics.length)message(`Requirements: ${requirements.length} · Agreed: ${count('agreed')} · Proposed: ${count('proposed')} · Retired: ${count('retired')}`)
     else if(index)message(`${diagnostics.length} broken ${diagnostics.length>1?'links':'link'} in ${loaded.name}. Correct the link or the diagram, then select the file again.`,true)
     else message(`${diagnostics.length} ${diagnostics.length>1?'problems':'problem'} in ${loaded.name}. Correct the file, then select it again.`,true)
-    for(const d of diagnostics)card(d.pointer||loaded.name,d.message).dataset.diagnostic=d.code
+    for(const d of [...diagnostics,...fitness?.diagnostics??[]])card(d.pointer||loaded.name,d.message).dataset.diagnostic=d.code
     if(index&&requirements.length){
       const {coverage}=index
       const box=card(`Traced: ${coverageText(coverage)}`,coverage.eligible?'Agreed mandatory requirements linked to a node, a connection or an agreed decision. A link shows where a requirement is addressed, not that the design meets it.':
         'No agreed mandatory requirement to trace yet.')
       box.dataset.coverage=coverage.eligible?`${coverage.traced}/${coverage.eligible}`:'N/A'
       if(coverage.untraced.length)add(box,'p',`Not traced: ${coverage.untraced.join(', ')}`)
+    }
+    // No card without a check or a requirement that needs one: an empty list claims nothing.
+    const blocking=[...verified.values()].filter(row=>row.blocking).map(row=>row.requirement)
+    if(fitness?.results.length||blocking.length){
+      const box=card(`Checks: ${checksText(fitness.results)}`,fitnessScope(fitness.results,data?.boards?.length))
+      box.dataset.checks=fitness.results.length
+      if(blocking.length)add(box,'p',`Not verified: ${blocking.join(', ')}`)
+    }
+    const results=new Map(fitness?.results.map(result=>[result.id,result]))
+    // A check on a requirement that is not agreed and mandatory is shown for information.
+    function verify(box,{checks,status,reason}){
+      for(const {id,outcome,field,op,expected,observed,gating,reason} of checks.map(id=>results.get(id))){
+        const line=add(box,'p',`Check ${id}: ${outcome} · expected ${field} ${op==='eq'?expected:`one of ${expected.join(', ')}`} · observed ${observed??'no value'}${gating||outcome==='not-applicable'?'':' · for information'}`)
+        line.dataset.check=outcome
+        if(reason)add(box,'p',reason).className='fine'
+      }
+      if(status==='missing-check')add(box,'p',reason).dataset.check=status
     }
     const traced=new Map(index?.requirements.map(row=>[row.id,row.links.map(i=>index.links[i])]))
     const values=new Map(goals.map(goal=>[goal.key,goal.value]))
@@ -261,6 +282,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
           const state=link.resolved?link.covers?'Linked':'Context':'Broken link'
           add(box,'p',`${state}: ${describe(link.target)}${link.status?` (${link.status})`:''}`).dataset.link=state
         }
+        if(verified.has(r.id))verify(box,verified.get(r.id))
       }
     }
     if(index?.orphanDecisions.length){

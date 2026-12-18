@@ -84,7 +84,7 @@ Omit `id` to create a record: the ID is derived from `rule`, otherwise from the 
 
 ### Trace requirements
 
-Customer requirements with an identity and an acceptance criterion live in a [companion](AZWEAVE.md#requirements-companion), `<stem>.spec.json`, beside the `.azweave` file. Its `links` say which node, connection, decision or question addresses each requirement. Call `evaluate_architecture` to read both together:
+Customer requirements with an identity and an acceptance criterion live in a [companion](AZWEAVE.md#requirements-companion), `<stem>.spec.json`, beside the `.azweave` file. Its `links` say which node, connection, decision or question addresses each requirement, and its [`checks`](AZWEAVE.md#checks) compare one declared field each with an expected value. Call `evaluate_architecture` to read both together:
 
 ```json
 {"name":"Orders API.azweave","spec":"<complete companion JSON>"}
@@ -96,7 +96,16 @@ Customer requirements with an identity and an acceptance criterion live in a [co
 - Write a link only for a target that exists: a full dotted node ID from `shapes`, `{"edge":{"src","dst","index"}}` in the written direction with `index` counting parallel connections from 0, or the ID of a decision or question in `model`. Never link by label. After `rename_node`, a link to the old ID is `missing-target`; propose the edited link and let the user confirm it.
 - Only a node, a connection or an `agreed` decision supplies coverage. A question or a `proposed`, `rejected` or `superseded` decision is context.
 - To see what a change affects, pass the earlier source and companion as `previous` and read `impact.requirements` and each target's `reason`. `reconfirm` means the parallel connections between two shapes changed order or number, so ask the user whether each `index` still names the intended one.
-- Quote `scope` in your report. A link shows where a requirement is addressed. It does not show that the design meets the requirement, and no checks are evaluated yet. Never describe coverage as compliance or approval.
+- Quote `scope` in your report. A link shows where a requirement is addressed. It does not show that the design meets the requirement. Never describe coverage as compliance or approval.
+
+When the companion has `checks`, the same call returns `checks.results` and `verification`:
+
+- Report each check by `id` with its `outcome`, `expected`, `observed` and `reason`. Say "the design declares", never "the system has": a `satisfied` check describes the declared `.azweave` fields of the base diagram, not a deployment, a test or a compliance result.
+- **`unknown` is not a pass.** Report it as unanswered and give the `reason`: the field is not declared, its value is outside the vocabulary, the target is gone, or the drawn connections cannot be paired with the declared ones. Do not guess the value or pick one of several parallel connections. Propose the source edit, such as `set_field` with `connectivity`, and let the user decide.
+- `violated` stays violated whatever a decision or question says. Do not present an agreed decision as an exception; record the discussion with `record_question` or `record_decision` and say that the design or the requirement has to change.
+- Read `verification` for the per-requirement view. List every row with `blocking: true` by its `requirement`: a `violated` or `unknown` check on an agreed mandatory requirement, or `missing-check`, which means `"verification": "model"` without a check. `gating: false` results are for information. A `satisfied` row with `method: "review"` still needs a reviewer, and this tool records no approval.
+- If `checks.diagnostics` is not empty, a check's target does not resolve. Report it with the broken link in `diagnostics`.
+- Write a check only for a field the source can declare: `region` or `identity` on a service node, `connectivity`, `authentication` or `protocol` on a connection, with `eq` or `in` and values from the [vocabulary](AZWEAVE.md#checks). Add the link with the same requirement and target. With no checks, `checks.text` is `No checks`: say that nothing was compared.
 
 ## Learn D2 before drafting
 
@@ -123,7 +132,7 @@ Call `validate_d2` with that object. Inspect `expectationsMet`, `warnings`, `sha
 | Request | Tool sequence |
 | --- | --- |
 | Explain or review | `list_diagrams` → `inspect_diagram` → `review_design`. Read full source only if necessary. Cite actual IDs. |
-| Trace requirements | `inspect_diagram` for IDs → `evaluate_architecture` with the companion inline as `spec` → report `coverage`, broken links and `scope`. See [trace requirements](#trace-requirements) |
+| Trace and check requirements | `inspect_diagram` for IDs → `evaluate_architecture` with the companion inline as `spec` → report `coverage`, broken links, each check's outcome, `blocking` requirements and `scope`. See [trace requirements](#trace-requirements) |
 | New architecture | Research dependencies → `get_template` or `d2_snippets` → `search_icons` → `validate_d2` → `review_design` → `check_layout` → `create_diagram` → `inspect_diagram` |
 | Edit | `read_diagram` → research affected dependencies → minimal change → `validate_d2` → `review_design` for topology changes → `update_diagram` with the revision you read → `inspect_diagram` |
 | Small edit | `inspect_diagram` for IDs and revision → `set_field` (`.azweave` values) or `rename_node` (any format) → use the returned `revision` for the next edit. Never rename by find-and-replace in `update_diagram`; metadata, scopes and stories would be missed |

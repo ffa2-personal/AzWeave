@@ -72,7 +72,8 @@ test('reference architectures keep requirements as placeholders and list open qu
 })
 
 for(const {id,text} of referenceArchitectures)test(`${id} compiles and passes review without warnings`,async()=>{
-  const {warnings,nodes,flows,findings,model}=await review(text,{format:'azweave'})
+  // Review reads the model, not the drawing: ELK keeps this from waiting on TALA.
+  const {warnings,nodes,flows,findings,model}=await review('# @layout elk\n'+text,{format:'azweave'})
   assert.deepEqual(warnings,[])
   assert.ok(nodes.length>=model.services.length)
   assert.ok(flows.length)

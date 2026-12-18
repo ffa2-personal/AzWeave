@@ -79,9 +79,8 @@ internet: "Internet"
 entra: "Microsoft Entra ID" {
   service: entra.entra-id
 }
-# Resource type until the catalog has a DDoS protection plan profile.
 ddos: "DDoS protection plan" {
-  service: Microsoft.Network/ddosProtectionPlans
+  service: azure.ddos-protection-plan
 }
 # Resource type: the bundled icons have no private DNS zone artwork.
 dns: "Private DNS zones" {

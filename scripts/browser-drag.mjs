@@ -1433,11 +1433,11 @@ west: { apps: Apps { c } }`
     assert.match(await page.locator('#questionCount').textContent(),/^\d+$/)
   }
   // A starter never replaces a file that already has the chosen name.
-  const [kept,keptText]=starters[0]
-  await startFrom(starters[1][0],kept)
+  const [existing,existingText]=starters[0]
+  await startFrom(starters[1][0],existing)
   await page.locator('dialog[open] form p').filter({hasText:/\S/}).waitFor()
   assert.equal(await page.locator('strong').textContent(),starters.at(-1)[0]+'.azweave')
-  assert.equal(fs.readFileSync(join(dir,kept+'.azweave'),'utf8'),keptText)
+  assert.equal(fs.readFileSync(join(dir,existing+'.azweave'),'utf8'),existingText)
   await page.locator('dialog[open] form .outline').click()
   assert.deepEqual(errors,[])
   console.log('PASS: Mermaid migration; D2 templates, references, canvas, stories and exports; AzWeave editing, model, exports, reimport and rename.')

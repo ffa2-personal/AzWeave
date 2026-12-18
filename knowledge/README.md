@@ -42,9 +42,9 @@ Sentinel, Defender for Cloud and the DDoS Protection plan use `Security`, Azure 
 
 | ID | Baseline | Written as a resource type |
 | --- | --- | --- |
-| `app-service-baseline` | [App Service baseline, zone-redundant](https://learn.microsoft.com/en-us/azure/architecture/web-apps/app-service/architectures/baseline-zone-redundant) | DDoS protection plan, private DNS zones |
+| `app-service-baseline` | [App Service baseline, zone-redundant](https://learn.microsoft.com/en-us/azure/architecture/web-apps/app-service/architectures/baseline-zone-redundant) | Private DNS zones |
 | `aks-baseline` | [AKS baseline](https://learn.microsoft.com/en-us/azure/architecture/reference-architectures/containers/aks/baseline-aks) | Azure Monitor workspace |
-| `foundry-chat-baseline` | [Chat with RAG on Microsoft Foundry and Azure AI Search](https://learn.microsoft.com/en-us/azure/architecture/ai-ml/architecture/baseline-microsoft-foundry-chat) | DDoS protection plan, private DNS zones |
+| `foundry-chat-baseline` | [Chat with RAG on Microsoft Foundry and Azure AI Search](https://learn.microsoft.com/en-us/azure/architecture/ai-ml/architecture/baseline-microsoft-foundry-chat) | Private DNS zones |
 | `fabric-medallion-lakehouse` | [Fabric medallion lakehouse](https://learn.microsoft.com/en-us/fabric/onelake/onelake-medallion-lakehouse-architecture) | None |
 | `hub-spoke-network` | [Hub-and-spoke network](https://learn.microsoft.com/en-us/azure/architecture/networking/architecture/hub-spoke) | None |
 

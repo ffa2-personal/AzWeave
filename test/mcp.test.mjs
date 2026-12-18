@@ -396,3 +396,113 @@ test('AzWeave drafts and saved files retain semantics across MCP operations',asy
   await write('rename_node',{name:plain,revision:d2.revision,id:'a',to:'client'})
   assert.equal((await read('read_diagram',{name:plain})).text,'client -> b')
 })
+
+const acceptance=direction=>`# @layout elk
+direction: ${direction}
+client: Client
+azure: Azure {
+  api: API {icon: "azure:app-services"}
+  db: Azure SQL {icon: "azure:sql-database"}
+  api -> db: Query
+}
+client -> azure.api: HTTPS
+`
+test('read-only clients render the HTTPS API to Azure SQL example offline and find its crossed label',async t=>{
+  const {dir,connect}=library(t)
+  const name='Orders.d2',text=acceptance('down')
+  fs.writeFileSync(join(dir,name),text)
+  // Fail any attempt to open a socket, resolve a host or fetch. --require also covers D2's worker thread.
+  const guard=fs.mkdtempSync(join(tmpdir(),'azweave-offline-'))
+  t.after(()=>fs.rmSync(guard,{recursive:true,force:true}))
+  fs.writeFileSync(join(guard,'offline.cjs'),`const deny=()=>{throw Error('Network access attempted.')}
+require('node:net').Socket.prototype.connect=require('node:dns').lookup=require('node:dns').promises.lookup=globalThis.fetch=deny
+`)
+  const viewer=new Client({name:'offline-test',version:'1'})
+  await viewer.connect(new StdioClientTransport({
+    command:process.execPath,args:[join(import.meta.dirname,'..','mcp.mjs'),'--read-only'],
+    env:{...process.env,AZWEAVE_DIR:dir,NODE_OPTIONS:`--require "${join(guard,'offline.cjs').replaceAll('\\','/')}"`}
+  }))
+  t.after(()=>viewer.close())
+  const call=async(name,args)=>{
+    const result=await viewer.callTool({name,arguments:args})
+    assert.ok(!result.isError,result.content[0].text)
+    return result
+  }
+  const {tools}=await viewer.listTools()
+  for(const id of ['render_diagram','check_layout']){
+    const tool=tools.find(t=>t.name===id)
+    assert.equal(tool.annotations.readOnlyHint,true)
+    assert.match(tool.description,/as data[\s\S]*No writes/)
+  }
+  const {revision}=(await call('read_diagram',{name})).structuredContent
+  const rendered=await call('render_diagram',{name})
+  const {resource}=rendered.content.find(c=>c.type==='resource')
+  assert.equal(resource.mimeType,'image/svg+xml')
+  assert.equal(resource.uri,'azweave://renders/Orders.d2.svg')
+  const view=rendered.structuredContent
+  assert.deepEqual(JSON.parse(rendered.content[0].text),view)
+  assert.ok(!JSON.stringify(view).includes('<svg'))
+  assert.equal(view.revision,revision)
+  assert.deepEqual(view.shapes.map(s=>s.id),['client','azure','azure.api','azure.db'])
+  assert.deepEqual(view.edges.map(e=>[e.src,e.dst,e.label]),[['azure.api','azure.db','Query'],['client','azure.api','HTTPS']])
+  assert.ok(resource.text.includes(`<svg width="${view.width}" height="${view.height}" `))
+  assert.ok(view.width>0&&view.height>view.width&&view.height<=1600)
+  for(const label of ['Client','Azure SQL','HTTPS','Query'])assert.ok(resource.text.includes(`>${label}</text>`))
+  const images=[...resource.text.matchAll(/<image\b[^>]*?\bhref="([^"]*)"/g)]
+  assert.equal(images.length,2)
+  assert.ok(images.every(m=>m[1].startsWith('data:image/')))
+  const large=(await call('render_diagram',{text,scale:4})).structuredContent
+  assert.equal(large.height,1600)
+  assert.equal(large.revision,undefined)
+
+  const checked=(await call('check_layout',{name})).structuredContent
+  assert.equal(checked.revision,revision)
+  assert.equal(checked.total,1)
+  const [issue]=checked.issues
+  assert.equal(issue.kind,'label-crossed')
+  assert.deepEqual(issue.shapes,['azure'])
+  assert.deepEqual(issue.edges,['(client -> azure.api)[0]'])
+  assert.ok(view.shapes.some(s=>s.id===issue.shapes[0])&&view.edges.some(e=>e.id===issue.edges[0]))
+  assert.equal(issue.action,'direction')
+  assert.match(issue.fix,/"direction: right"/)
+  const semantic='# azweave: 0.2\n# @layout elk\ncloud: { boundary: subscription; web: Web {service: azure.app-service}; db: Orders {service: azure.sql-database}; web -> db: Query }\nuser -> cloud.web: HTTPS'
+  assert.deepEqual((await call('check_layout',{text:semantic})).structuredContent.issues.map(i=>[i.kind,i.shapes]),[['label-crossed',['cloud']]])
+  assert.equal((await call('render_diagram',{text:semantic,format:'azweave'})).structuredContent.shapes.length,4)
+  for(const id of ['render_diagram','check_layout']){
+    assert.equal((await viewer.callTool({name:id,arguments:{name,text}})).isError,true)
+    assert.equal((await viewer.callTool({name:id,arguments:{name:'../Orders.d2'}})).isError,true)
+    assert.equal((await viewer.callTool({name:id,arguments:{text:'a: {'}})).isError,true)
+  }
+  const polish=(await viewer.getPrompt({name:'polish_diagram',arguments:{name}})).messages[0].content.text
+  assert.match(polish,/render_diagram and check_layout for Orders\.d2[\s\S]+read-only[\s\S]+three rounds/)
+  assert.doesNotMatch(polish,/update_diagram/)
+  assert.deepEqual(fs.readdirSync(dir),[name])
+  assert.equal(fs.readFileSync(join(dir,name),'utf8'),text)
+})
+
+test('applying the suggested direction through a write tool clears the layout check',async t=>{
+  const {dir,connect}=library(t)
+  const client=await connect()
+  const call=async(name,args)=>{
+    const result=await client.callTool({name,arguments:args})
+    assert.ok(!result.isError,result.content[0].text)
+    return result.structuredContent
+  }
+  const name='Orders.d2'
+  const created=await call('create_diagram',{name,text:acceptance('down')})
+  const before=await call('check_layout',{name})
+  assert.deepEqual(before.issues.map(i=>i.kind),['label-crossed'])
+  const direction=/"direction: (\w+)"/.exec(before.issues[0].fix)[1]
+  const draft=acceptance(direction)
+  assert.deepEqual((await call('check_layout',{text:draft})).issues,[])
+  assert.equal(fs.readFileSync(join(dir,name),'utf8'),acceptance('down'))
+  const saved=await call('update_diagram',{name,revision:created.revision,text:draft})
+  const after=await call('check_layout',{name})
+  assert.deepEqual(after.issues,[])
+  assert.equal(after.total,0)
+  assert.equal(after.revision,saved.revision)
+  assert.equal(after.connections,2)
+  const polish=(await client.getPrompt({name:'polish_diagram',arguments:{name}})).messages[0].content.text
+  assert.match(polish,/set_field or rename_node[\s\S]+update_diagram[\s\S]+three rounds/)
+  assert.equal(fs.readFileSync(join(dir,name),'utf8'),draft)
+})

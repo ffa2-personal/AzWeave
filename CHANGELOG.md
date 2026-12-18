@@ -2,6 +2,7 @@
 
 ## 1.1.0-preview.1 — AzWeave language v0.1
 
+- Assistants can now see and check a drawing over MCP. `render_diagram` returns the diagram as a standalone SVG resource with its size and inventory, and `check_layout` reports crossed labels, connectors through shapes, overlaps, oversized containers and tiny icons with the IDs involved and a suggested fix. The `polish_diagram` prompt fixes one issue at a time. Both tools are read-only and run offline. PNG export still needs the editor.
 - Start a file with `# azweave: 0.2` to opt into language version 0.2. Files without a header, or with `# azweave: 0.1`, keep their meaning. Unsupported versions are rejected, and misspelled fields and requirements such as `identiy` or `recovery-pont` get an `unknown-field` or `unknown-requirement` suggestion.
 - Added 24 Azure service profiles, including Container Apps, Front Door and Azure Managed Redis. Review asks how origins prevent direct access when Front Door or Application Gateway routes to compute.
 - Added 19 data, analytics and AI service profiles, including Fabric Warehouse and Eventhouse, Azure Databricks, Foundry Models, Azure AI Content Safety and Power Apps. Review asks where prompts and responses are filtered when an app calls a generative model directly.

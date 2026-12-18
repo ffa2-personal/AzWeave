@@ -2,9 +2,9 @@
 
 **Priority** P1 · **Size** M · **Depends on** – (more valuable after AW-05, AW-09, AW-19)
 
-**Status:** Implemented on `feature/authoring-adoption`. [Local setup](../MCP.md#local-plugin-and-skills) tested with Claude Code 2.1.310 in a temporary configuration. A scripted local model response requested `review_design` from the installed plugin for `Orders API.azweave` and the live local MCP server returned findings.
+**Status:** Merged in [PR #10](https://github.com/ffa2-personal/AzWeave/pull/10). [Local setup](../MCP.md#local-plugin-and-skills) tested with Claude Code 2.1.310 in a temporary configuration. A scripted local model response requested `review_design` from the installed plugin for `Orders API.azweave` and the live local MCP server returned findings.
 
-- [ ] Before release, have a solution engineer review the [workshop skill](../WORKSHOP_SKILL.md) for question order, disputed decisions, assignment of owners and safe screen sharing. Record reviewer, date and outcome in the PR.
+- [x] On 2026-12-18, @ffa2-personal reviewed the [workshop skill](../WORKSHOP_SKILL.md) at `f932ccf` and requested no changes. The review is recorded in [PR #10](https://github.com/ffa2-personal/AzWeave/pull/10).
 
 ## Why
 

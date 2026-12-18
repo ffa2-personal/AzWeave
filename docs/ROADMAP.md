@@ -12,7 +12,7 @@ service catalog tracks retain their separate AW priorities.
 are implemented: decision records, open questions, the review loop, design
 summaries, semantic diffs, requirement checks, ownership, data classification,
 performance goals and customer meeting prompts. The [local plugin](MCP.md#local-plugin-and-skills)
-adds design and workshop skills. Workshop instructions await SE review before release.
+adds design and workshop skills. The [workshop review](specs/AW-21-plugin-and-skills.md) was completed on 2026-12-18.
 
 The [language roadmap](LANGUAGE_ROADMAP.md) covers `.azweave` itself, from
 v0.1 to a stable 1.0.

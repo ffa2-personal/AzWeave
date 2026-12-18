@@ -5,6 +5,7 @@ import {targetLabel} from './records.mjs'
 import {catalogEntry} from '../intelligence/services.mjs'
 import {parseSpec} from './architecture-spec.mjs'
 import {trace,impact} from './traceability.mjs'
+import {resolvePolicies,policySections} from '../intelligence/policy-packs.mjs'
 
 // What changed in the architecture between two sources, not in their text.
 // Positions, ports, canvas and routing metadata never appear: only the
@@ -232,15 +233,31 @@ export async function compareDesigns(before,after){
   const warnings=[['before',was],['after',now]].flatMap(([side,{warnings}])=>
     warnings.map(w=>typeof w==='string'?{side,message:w}:{side,code:w.code,id:w.id,message:w.message}))
   const result={summary,changes,storyChanged,warnings},given=[before,after].map(side=>side?.spec)
-  if(given.every(spec=>spec===undefined))return result
+  if(given.every(spec=>spec===undefined)){
+    if(before.policies?.length||after.policies?.length)throw Error('Supply a requirements companion with the policy packs.')
+    return result
+  }
   // A companion given for one side is read against both: only the design changed.
   const read=[was,now].map((side,i)=>{
     if(side.format&&side.format!=='azweave')throw Error('A companion is read against an .azweave source. A .d2 diagram has no model to trace requirements against.')
-    const spec=parseSpec(given[i]??given[1-i],side.model)
+    const input=i?after:before,other=i?before:after
+    const policies=input.spec===undefined&&input.policies===undefined?other.policies:input.policies
+    const {spec}=resolvePolicies(parseSpec(input.spec??other.spec,side.model),policies)
     return {spec,index:trace(spec,side,side.model)}
   })
   // Nothing is compared from a companion that did not read cleanly.
   const diagnostics=read.flatMap(({spec},i)=>spec.diagnostics.map(d=>({side:i?'after':'before',...d})))
+  if(!diagnostics.length){
+    const sides=read.map(({spec})=>policySections(spec))
+    for(const [name,label] of [['packs','policy pack'],['policyBindings','policy binding'],['exclusions','exclusion']]){
+      const diff=section(...sides.map(side=>new Map(side[name].map(item=>[item.id,item]))))
+      if(!diff.added.length&&!diff.removed.length&&!diff.changed.length)continue
+      changes[name]=diff
+      for(const {id} of diff.added)summary.push(`Added ${label} ${id}`)
+      for(const {id} of diff.removed)summary.push(`Removed ${label} ${id}`)
+      for(const {id,field,from,to} of diff.changed)summary.push(line(`${title(label)} ${id}`,field,from,to))
+    }
+  }
   return {...result,impact:diagnostics.length?null:impact(read[0].index,read[1].index,{
     changes:Array.from(touched.values(),({target,lines})=>({target,message:lines.join('; ')+'.'})),
     // The longest ID first, so a renamed child is not read as its renamed parent.

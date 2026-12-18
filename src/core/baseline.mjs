@@ -16,6 +16,8 @@ import {parseSpec} from './architecture-spec.mjs'
 import {trace,impact,describe} from './traceability.mjs'
 import {canonicalJson,byCodePoint,digest,sourceDigest,utcTime,designInput,candidateDigest,baselineDigest,evaluatorVersion} from './digest.mjs'
 import {evaluateObservations,reportEnvelope} from '../intelligence/evidence.mjs'
+import {checkReport} from '../intelligence/fitness.mjs'
+import {resolvePolicies,policySections} from '../intelligence/policy-packs.mjs'
 
 export const baselineSchemaVersion=1
 export const states=['draft','in-review','approved','superseded']
@@ -25,7 +27,7 @@ export const scopes=['traceability only','traceability and checks','traceability
 // What can block a candidate, and what approve() can add to that.
 export const blockerCodes=['invalid-companion','broken-link','uncovered','invalid-check-report','check-diagnostic','unexpected-check','check-violated','check-unknown',
   'check-not-evaluated','check-required','invalid-evidence','evidence-required','evidence-unknown','evidence-violated','unsupported-verification','blocking-question',
-  'no-mandatory-requirement','evaluation-time-required','invalid-predecessor']
+  'no-mandatory-requirement','evaluation-time-required','invalid-predecessor','invalid-policy','policy-conflict']
 export const approvalCodes=['stale-candidate','reviewer-required','approval-action-required','approval-time-required','acceptance-required','acceptance-mismatch','unexpected-acceptance']
 
 const isMap=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
@@ -41,10 +43,12 @@ const broken=index=>index.diagnostics.map(({code,pointer,message})=>({code,point
 // the evaluation time, or null: only evidence is read against it. A companion
 // that did not read cleanly is rejected before evaluation: it has no design
 // digest, and its diagnostics are the only blockers.
-function assess({source,model,inventory,companion,parsed,checks,evidence,policyDigests=[]}={},asOf=null){
+function assess({source,model,inventory,companion,parsed,checks,evaluate=false,evidence,policies=[]}={},asOf=null){
   if(typeof source!=='string')throw new TypeError('source: provide the exact text of the architecture source.')
   if(!isMap(model))throw new TypeError('model: provide the compiled model of the .azweave source.')
-  const spec=parsed??(companion==null?null:parseSpec(companion,model))
+  const raw=parsed??(companion==null?null:parseSpec(companion,model))
+  const resolution=raw||!Array.isArray(policies)||policies.length?resolvePolicies(raw,policies):null
+  const spec=resolution?.spec,policyDigests=resolution?.policyDigests??[]
   const blockers=[],block=(code,id,message,extra)=>{blockers.push({code,id,message,...extra})}
   const declared=spec?.checks??[],observing=(spec?.requirements??[]).some(requirement=>requirement.verification==='observation')
   const result={spec,blockers,design:null,index:null,report:null,evidenceDigests:[],
@@ -53,10 +57,14 @@ function assess({source,model,inventory,companion,parsed,checks,evidence,policyD
     scope:scopes[(declared.length?1:0)+(observing?2:0)],
     requirements:{mandatory:0,linked:[],acceptance:[]},coverage:null,questions:{open:[],blocking:[]}}
   if(spec?.diagnostics?.length){
-    for(const {code,pointer,message} of spec.diagnostics)block('invalid-companion',pointer||'companion',message,{problem:code})
+    for(const {code,pointer,message} of spec.diagnostics)
+      block(/^\/(policies|policyBindings|exclusions)(\/|$)/.test(pointer)||!raw?'invalid-policy':'invalid-companion',pointer||'companion',message,{problem:code})
     return result
   }
   const design=result.design=designInput({model,inventory,companion:spec,policyDigests})
+  for(const {id,message} of resolution?.conflicts??[])block('policy-conflict',id,message)
+  // Always recompute bound checks from the pinned inputs, including on approval.
+  if(evaluate||policyDigests.length)checks=checkReport(spec,model,inventory)
   const index=result.index=trace({requirements:[],links:[],...spec},inventory,model)
   const requirements=spec?.requirements??[],byId=new Map(requirements.map(requirement=>[requirement.id,requirement]))
   const mandatory=requirements.filter(gates),questions=design.questions
@@ -94,7 +102,7 @@ function assess({source,model,inventory,companion,parsed,checks,evidence,policyD
   const designDigest=digest(design)
   const observed=observing||evidence!=null?evaluateObservations(spec??{requirements:[]},model,evidence,{designDigest,asOf}):null
   for(const {code,pointer,message} of observed?.diagnostics??[])block('invalid-evidence',pointer||'evidence',message,{problem:code})
-  if(report||observed)result.report=reportEnvelope({designDigest,catalogRevision:design.catalogRevision,policyDigests:design.policyDigests,checks:report,observations:observed})
+  if(report||observed||policyDigests.length)result.report=reportEnvelope({designDigest,catalogRevision:design.catalogRevision,policyDigests:design.policyDigests,resolution,checks:report,observations:observed})
   result.evidenceDigests=observed?.evidenceDigests??[]
   for(const {id,verification='review',acceptance} of mandatory){
     if(verification==='review')result.requirements.acceptance.push({requirement:id,criterion:acceptance})
@@ -133,7 +141,8 @@ function assess({source,model,inventory,companion,parsed,checks,evidence,policyD
 //   inputs.evidence     the evidence bundle as JSON text or a parsed value, or nothing
 //   inputs.evaluatedAt  the UTC time of this evaluation, supplied by the caller
 //   inputs.submit       true once the user submits the draft for review
-//   inputs.policyDigests  a SHA-256 set, empty for now
+//   inputs.policies     selected policy JSON texts or objects, resolved here
+//   inputs.evaluate     evaluate checks here (always true with policy packs)
 // `previous` is the approved record this candidate would supersede, as text or
 // a value. Returns the record with every blocker, each {code, id, message}. A
 // draft is always returned; `state` is in-review only when submitted with no
@@ -292,7 +301,8 @@ export function verifyBaseline(baseline,inputs={},others=[]){
     designMatches:designDigest===record.designDigest,sourceMatches:sourceDigests.architecture===record.sourceDigests.architecture,
     companionMatches:matches(record.sourceDigests.companion,sourceDigests.companion),
     designDigest:{baseline:record.designDigest,current:designDigest},sourceDigests:{baseline:record.sourceDigests,current:sourceDigests},
-    diff:null,impact:null,brokenReferences:[],diagnostics:now.spec?.diagnostics??[],evidence}
+    diff:null,impact:null,brokenReferences:[],diagnostics:now.spec?.diagnostics??[],evidence,
+    ...(now.report?.packs&&{packs:now.report.packs,exclusions:now.report.exclusions,conflicts:now.report.conflicts})}
   if(!design)return result
   const {summary,changes,targets,edited}=compare(record.design,design)
   const affected=impact(indexOf(record.design),indexOf(design,now.spec),{changes:targets})
@@ -312,6 +322,7 @@ const show=value=>typeof value==='string'?value:canonicalJson(value)
 const long=value=>value!==undefined&&(show(value).length>80||show(value).includes('\n'))
 // Section order of the summary and the word for one record of each.
 const names={goals:'goal',requirements:'requirement',links:'link',checks:'check',blockingQuestions:'blocking question',decisions:'decision',questions:'question',
+  packs:'policy pack',policyBindings:'policy binding',exclusions:'exclusion',
   edges:'connection',connections:'connection',services:'service',boundaries:'boundary',nodes:'shape',environment:'setting'}
 // The pair a connection was declared with: a rendered `b <- a` runs a -> b.
 const written=({src,dst,direction})=>direction==='<-'?{src:dst,dst:src,arrow:'->'}:{src,dst,arrow:direction}
@@ -335,7 +346,7 @@ function sectionsOf(design){
     sections[name]=!Array.isArray(value)?[{id:name,value}]:value.map(item=>isMap(item)&&typeof item.id==='string'?item:
       name==='links'?{id:`${item.requirement} → ${describe(item.target)}`,...item}:{id:show(item)})
   }
-  return {...sections,decisions:design.decisions,questions:design.questions,
+  return {...sections,...policySections(companion),decisions:design.decisions,questions:design.questions,
     edges:graph.edges.map(edge=>({id:flow(written(edge)),...edge})),connections:graph.connections.map(connection=>({id:flow(connection),...connection})),
     services:graph.services,boundaries:graph.boundaries,nodes:graph.nodes,
     environment:[['language',graph.language],['catalogRevision',design.catalogRevision],['evaluatorVersion',design.evaluatorVersion],['policyDigests',design.policyDigests],
@@ -375,7 +386,10 @@ function compare(before,after){
     // again. It sees what was added or removed, and a status change, itself.
     for(const {id,field} of [...added,...removed,...changed]){
       if(name==='requirements')edited.add(id)
-      else if(name==='links'||name==='checks')edited.add(item(id).requirement)
+      else if(name==='links'||name==='checks'||name==='policyBindings'){
+        edited.add(a.get(id)?.requirement)
+        edited.add(b.get(id)?.requirement)
+      }
       else if(name==='goals'){
         for(const side of [before,after])for(const requirement of side.companion?.requirements??[])if(requirement.goalRef===id)edited.add(requirement.id)
       }else if(flows&&field){

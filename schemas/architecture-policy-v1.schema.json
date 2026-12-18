@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "azweave://schemas/architecture-policy-v1",
+  "title": "AzWeave architecture policy pack, version 1",
+  "description": "User-supplied rules. Pin the SHA-256 of canonical JSON with rules sorted by ID. Every rule needs a project binding or a documented exclusion.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "version", "source", "rules"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "id": {"$ref": "#/$defs/id"},
+    "version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"},
+    "source": {"type": "string", "pattern": "\\S", "description": "Inert citation. Never opened."},
+    "rules": {
+      "type": "array", "minItems": 1, "maxItems": 10000,
+      "description": "Rule IDs must be unique within a pack.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "statement", "targetKind", "field", "op", "expected"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id"},
+          "statement": {"type": "string", "pattern": "\\S"},
+          "targetKind": {"enum": ["node", "edge"]},
+          "field": {"enum": ["region", "identity", "connectivity", "authentication", "protocol"]},
+          "op": {"enum": ["eq", "in"]},
+          "expected": {
+            "oneOf": [
+              {"type": "string", "pattern": "^\\S+$"},
+              {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "pattern": "^\\S+$"}}
+            ]
+          }
+        },
+        "allOf": [
+          {"if": {"properties": {"targetKind": {"const": "node"}}}, "then": {"properties": {"field": {"enum": ["region", "identity"]}}}, "else": {"properties": {"field": {"enum": ["connectivity", "authentication", "protocol"]}}}},
+          {"if": {"properties": {"op": {"const": "eq"}}}, "then": {"properties": {"expected": {"type": "string"}}}, "else": {"properties": {"expected": {"type": "array"}}}},
+          {"if": {"properties": {"field": {"const": "region"}}}, "then": {"properties": {"expected": {"anyOf": [{"$ref": "#/$defs/region"}, {"type": "array", "items": {"$ref": "#/$defs/region"}}]}}}},
+          {"if": {"properties": {"field": {"const": "identity"}}}, "then": {"properties": {"expected": {"anyOf": [{"$ref": "#/$defs/identity"}, {"type": "array", "items": {"$ref": "#/$defs/identity"}}]}}}},
+          {"if": {"properties": {"field": {"const": "connectivity"}}}, "then": {"properties": {"expected": {"anyOf": [{"$ref": "#/$defs/connectivity"}, {"type": "array", "items": {"$ref": "#/$defs/connectivity"}}]}}}},
+          {"if": {"properties": {"field": {"const": "authentication"}}}, "then": {"properties": {"expected": {"anyOf": [{"$ref": "#/$defs/authentication"}, {"type": "array", "items": {"$ref": "#/$defs/authentication"}}]}}}}
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+    "region": {"enum": ["westeurope", "northeurope", "swedencentral", "germanywestcentral", "germanynorth", "francecentral", "francesouth", "italynorth", "spaincentral", "polandcentral", "austriaeast", "belgiumcentral", "denmarkeast", "uksouth", "ukwest", "eastus", "eastus2", "centralus", "northcentralus", "southcentralus", "westcentralus", "westus", "westus2", "westus3", "canadacentral", "canadaeast", "brazilsouth", "brazilsoutheast", "switzerlandnorth", "switzerlandwest", "norwayeast", "norwaywest", "australiaeast", "australiasoutheast", "australiacentral", "australiacentral2", "japaneast", "japanwest", "koreacentral", "koreasouth", "southeastasia", "eastasia", "centralindia", "southindia", "westindia"]},
+    "identity": {"enum": ["system-assigned", "user-assigned", "none"]},
+    "connectivity": {"enum": ["private", "private-endpoint", "service-endpoint", "vnet-integration", "public", "peering", "vpn", "expressroute"]},
+    "authentication": {"enum": ["managed-identity", "entra-id", "key", "sas", "certificate", "connection-string", "anonymous"]}
+  }
+}

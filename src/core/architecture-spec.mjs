@@ -9,11 +9,8 @@ export const priorities=['mandatory','recommended','optional']
 export const statuses=['proposed','agreed','retired']
 // A link target has exactly one of these keys.
 export const targetKinds=['node','decision','question','edge']
-const sections=['schemaVersion','requirements','links','checks','blockingQuestions']
+const sections=['schemaVersion','requirements','links','checks','blockingQuestions','policyBindings','exclusions']
 const readable=sections.slice(1,-1).join(', ')+' and '+sections.at(-1)
-// Sections that arrive with later SDA specs. Reject them by name so a companion
-// is never accepted with part of it unread.
-const laterSections=['policyBindings','exclusions']
 export const verifications=['review','model','observation']
 // The goals a measurement can be compared with (evidence.mjs). A requirement
 // verified by observation names one of them in goalRef.
@@ -37,14 +34,15 @@ export const vocabulary={
   authentication:['managed-identity','entra-id','key','sas','certificate','connection-string','anonymous']
 }
 const checkFields=['id','requirement','target','field','op','expected'],checkedFields=Object.values(checkable).flat()
-const idPattern=/^[a-z0-9]+(?:-[a-z0-9]+)*$/
+export const idPattern=/^[a-z0-9]+(?:-[a-z0-9]+)*$/
+export const policyVersion=/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
 export const maxSpecSource=4*1024*1024
 const maxRecords=10_000
 
 const isMap=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
 const isText=value=>typeof value==='string'&&!!value.trim()
 // RFC 6901 JSON pointer.
-const pointerOf=path=>path.map(part=>'/'+String(part).replaceAll('~','~0').replaceAll('/','~1')).join('')
+export const pointerOf=path=>path.map(part=>'/'+String(part).replaceAll('~','~0').replaceAll('/','~1')).join('')
 // The problem with one expected value of a check on `field`, as [code, message].
 function unexpected(field,value){
   if(!isText(value))return ['invalid-expected','use text that is not blank.']
@@ -67,12 +65,12 @@ function unexpected(field,value){
 // by observation must reference a recovery-time goal; evidence.mjs compares the
 // supplied measurements with it.
 export function parseSpec(json,model){
-  const diagnostics=[],requirements=[],links=[],checks=[],blockingQuestions=[],declared=isMap(model?.requirements)?model.requirements:{}
+  const diagnostics=[],requirements=[],links=[],checks=[],blockingQuestions=[],policyBindings=[],exclusions=[],declared=isMap(model?.requirements)?model.requirements:{}
   const report=(code,path,message)=>{diagnostics.push({code,pointer:pointerOf(path),message})}
   function result(){
     const linked=new Map(Object.keys(declared).map(key=>[key,[]]))
     for(const {id,status,goalRef} of requirements)if(status!=='retired')linked.get(goalRef)?.push(id)
-    return {requirements,links,checks,blockingQuestions,goals:Array.from(linked,([key,ids])=>({key,value:declared[key],requirements:ids})),diagnostics}
+    return {requirements,links,checks,blockingQuestions,policyBindings,exclusions,goals:Array.from(linked,([key,ids])=>({key,value:declared[key],requirements:ids})),diagnostics}
   }
   let spec=json
   if(typeof json==='string'){
@@ -95,8 +93,7 @@ export function parseSpec(json,model){
   }
   for(const key of Object.keys(spec)){
     if(sections.includes(key))continue
-    if(laterSections.includes(key))report('unsupported-section',[key],`"${key}" is not supported yet. Only ${readable} are read; remove this section.`)
-    else report('unknown-key',[key],`Unknown key "${key}". Use schemaVersion, ${readable}.`)
+    report('unknown-key',[key],`Unknown key "${key}". Use schemaVersion, ${readable}.`)
   }
   const records=Object.hasOwn(spec,'requirements')?spec.requirements:undefined
   if(!Array.isArray(records)||records.length>maxRecords){
@@ -200,7 +197,7 @@ export function parseSpec(json,model){
       if(Object.hasOwn(item,field))check[field]=item[field]
       else bad(field,'required.','missing-field')
     }
-    const {id,requirement,field,op,expected}=check,has=key=>Object.hasOwn(check,key)
+    const {id,requirement}=check,has=key=>Object.hasOwn(check,key)
     if(has('id')){
       if(typeof id!=='string'||!idPattern.test(id))bad('id','use lowercase letters and digits separated by single hyphens, e.g. sql-path.')
       else if(ids.has(id))bad('id',`"${id}" is already used at ${pointerOf(['checks',ids.get(id)])}. Give each check its own ID.`,'duplicate-id')
@@ -212,29 +209,8 @@ export function parseSpec(json,model){
     // Only a node or a connection has model fields. A decision or question can be linked, not checked.
     const kind=target&&Object.keys(target)[0],allowed=kind&&Object.hasOwn(checkable,kind)?checkable[kind]:null
     if(target&&!allowed)bad('target',`a ${kind} has no model field to compare. Use {"node": id} or {"edge": {"src", "dst", "index"}}.`,'unsupported-target')
-    const usable=has('field')&&(allowed??checkedFields).includes(field)
-    if(has('field')&&!usable)
-      bad('field',allowed?`"${field}" cannot be checked on a ${kind==='edge'?'connection':'node'}. Use ${allowed.slice(0,-1).join(', ')} or ${allowed.at(-1)}.`:`use one of ${checkedFields.join(', ')}.`,'unsupported-field')
-    if(has('op')&&!checkOps.includes(op))bad('op',`use ${checkOps.join(' or ')}.`,'invalid-operator')
-    else if(has('op')&&has('expected')){
-      const value=(entry,path)=>{
-        const [code,message]=unexpected(usable?field:undefined,entry)??[]
-        if(code)report(code,[...at,...path],`expected: ${message}`)
-      }
-      if(op==='eq'){
-        if(typeof expected==='string')value(expected,['expected'])
-        else bad('expected','eq compares with one string, e.g. "private-endpoint". Use in for a list.','invalid-expected')
-      }else if(!Array.isArray(expected)||!expected.length)bad('expected','in takes an array with at least one string, e.g. ["private", "private-endpoint"].','invalid-expected')
-      else{
-        const listed=new Set()
-        expected.forEach((entry,i)=>{
-          if(listed.has(entry))report('invalid-expected',[...at,'expected',i],`expected: "${entry}" is listed twice. List each value once.`)
-          else value(entry,['expected',i])
-          listed.add(entry)
-        })
-        check.expected=[...expected]
-      }
-    }
+    validateComparison(check,kind,at,report)
+    if(Array.isArray(check.expected))check.expected=[...check.expected]
     if(diagnostics.length>before)return
     // A check never stands alone: the same requirement must be traced to the same target.
     if(!linked.has(pairOf(requirement,target)))
@@ -256,5 +232,80 @@ export function parseSpec(json,model){
     // Like a goal, the question is read from the model each time.
     if(!questions.has(id))report('unknown-question',at,`No question "${id}" in the architecture source. Record it under questions there, or remove it from blockingQuestions.`)
   })
+  const pins=['pack','version','digest','rule'],bindingIds=new Set(),excluded=new Set()
+  for(const [section,records,fields] of [
+    ['policyBindings',policyBindings,['id',...pins,'requirement','target']],
+    ['exclusions',exclusions,[...pins,'rationale']]
+  ]){
+    const rows=Object.hasOwn(spec,section)?spec[section]:[]
+    if(!Array.isArray(rows)||rows.length>maxRecords){
+      report('invalid-field',[section],`${section}: provide an array with at most ${maxRecords} entries.`)
+      continue
+    }
+    rows.forEach((item,i)=>{
+      const at=[section,i],before=diagnostics.length
+      if(!isMap(item))return report('invalid-record',at,`Use an object with ${fields.join(', ')}.`)
+      for(const key of Object.keys(item))if(!fields.includes(key))report('unknown-key',[...at,key],`Unknown key "${key}". Use ${fields.join(', ')}.`)
+      const record={}
+      for(const field of fields){
+        const path=[...at,field],value=item[field]
+        if(!Object.hasOwn(item,field)){report('missing-field',path,`${field}: required.`);continue}
+        if(field==='target'){
+          const target=record.target=readTarget(value,path)
+          if(target&&!Object.hasOwn(checkable,Object.keys(target)[0]))report('unsupported-target',path,'Use a node or edge target.')
+          continue
+        }
+        if(!isText(value)||(['id','pack','rule','requirement'].includes(field)&&!idPattern.test(value)))
+          report('invalid-field',path,`${field}: provide ${field==='rationale'?'a nonblank rationale':'a valid nonblank value'}.`)
+        else if(field==='version'&&!policyVersion.test(value))report('invalid-version',path,'Pin one exact version, e.g. 1.0.0.')
+        else if(field==='digest'&&!/^[0-9a-f]{64}$/.test(value))report('invalid-digest',path,'Pin the lowercase SHA-256 hex digest of the policy pack.')
+        else if(field==='requirement'&&!seen.has(value))report('unknown-requirement',path,`No requirement "${value}" in this companion.`)
+        else if(field==='id'){
+          if(bindingIds.has(value))report('duplicate-id',path,`Binding ID "${value}" is already used.`)
+          bindingIds.add(value)
+        }
+        record[field]=value
+      }
+      if(diagnostics.length!==before)return
+      if(section==='policyBindings'){
+        if(!linked.has(pairOf(record.requirement,record.target)))return report('missing-link',at,`Add a link from requirement ${record.requirement} to the target of binding ${record.id}.`)
+      }else{
+        const key=`${record.pack}:${record.rule}`
+        if(excluded.has(key))return report('duplicate-exclusion',at,`Rule ${key} is already excluded.`)
+        excluded.add(key)
+      }
+      records.push(record)
+    })
+  }
   return result()
+}
+
+// A pack rule uses the same field vocabulary and comparison as a local check,
+// including when the rule is excluded. Callers check required keys separately.
+export function validateComparison(check,kind,at,report){
+  const {field,op,expected}=check,has=key=>Object.hasOwn(check,key)
+  const bad=(key,message,code)=>report(code,[...at,key],`${key}: ${message}`)
+  const allowed=typeof kind==='string'&&Object.hasOwn(checkable,kind)?checkable[kind]:null
+  const usable=has('field')&&(allowed??checkedFields).includes(field)
+  if(has('field')&&!usable)
+    bad('field',allowed&&typeof field==='string'?`"${field}" cannot be checked on a ${kind==='edge'?'connection':'node'}. Use ${allowed.slice(0,-1).join(', ')} or ${allowed.at(-1)}.`:`use one of ${checkedFields.join(', ')}.`,'unsupported-field')
+  if(!has('op'))return
+  if(!checkOps.includes(op))return bad('op',`use ${checkOps.join(' or ')}.`,'invalid-operator')
+  if(!has('expected'))return
+  const value=(entry,path)=>{
+    const [code,message]=unexpected(usable?field:undefined,entry)??[]
+    if(code)report(code,[...at,...path],`expected: ${message}`)
+  }
+  if(op==='eq'){
+    if(typeof expected==='string')value(expected,['expected'])
+    else bad('expected','eq compares with one string, e.g. "private-endpoint". Use in for a list.','invalid-expected')
+  }else if(!Array.isArray(expected)||!expected.length)bad('expected','in takes an array with at least one string, e.g. ["private", "private-endpoint"].','invalid-expected')
+  else{
+    const listed=new Set()
+    expected.forEach((entry,i)=>{
+      if(listed.has(entry))report('invalid-expected',[...at,'expected',i],`expected: "${entry}" is listed twice. List each value once.`)
+      else value(entry,['expected',i])
+      listed.add(entry)
+    })
+  }
 }

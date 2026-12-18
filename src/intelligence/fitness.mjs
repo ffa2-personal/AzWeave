@@ -5,6 +5,7 @@
 import {trace,targetKey,describe} from '../core/traceability.mjs'
 import {checkOps,checkable,vocabulary} from '../core/architecture-spec.mjs'
 import {regionName} from './regions.mjs'
+import {policyCheckId} from './policy-packs.mjs'
 
 export const outcomes=['satisfied','violated','unknown','not-applicable']
 const byId=(a,b)=>a.id<b.id?-1:a.id>b.id?1:0
@@ -36,8 +37,10 @@ export function evaluateChecks(spec,model,inventory){
   }
   const messages=new Map(index.diagnostics.map(({pointer,message})=>[pointer,message]))
   const records=new Map((spec.requirements??[]).map(record=>[record.id,record]))
+  const bindings=new Map((spec.policyBindings??[]).map((binding,index)=>[policyCheckId(binding),`/policyBindings/${index}`]))
   const results=(spec.checks??[]).map(({id,requirement,target,field,op,expected},position)=>{
-    const at=`/checks/${position}`,record=records.get(requirement),[kind,value]=Object.entries(target)[0]
+    const at=bindings.get(id)??`/checks/${position}`
+    const record=records.get(requirement),[kind,value]=Object.entries(target)[0]
     const result={id,requirement,basis:'model',outcome:'unknown',gating:gates(record),target,field,op,expected,observed:null,pointer:null,reason:null}
     const end=(outcome,reason=null)=>Object.assign(result,{outcome,reason})
     // Report a structural error at the check and keep it from passing.

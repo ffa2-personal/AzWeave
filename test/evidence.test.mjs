@@ -415,9 +415,9 @@ test('a bundle with a problem is rejected whole, with a pointer to each problem'
   for(const time of ['today','2026-12-18','2026-12-18T10:30:00+01:00',Date.UTC(2026,11,18)])
     assert.throws(()=>observe(current,bundle(drill(id)),time),/^TypeError: asOf: provide a UTC time such as 2026-12-18T09:30:00Z\. The clock is never read\.$/)
   // No companion, or one that did not read cleanly, has no design digest for evidence to match.
-  const rejected=architectureReport(parseSpec({...companion,exclusions:[]},model),model,current.inventory,{evidence:bundle(drill(id)),asOf})
+  const rejected=architectureReport(parseSpec({...companion,imports:[]},model),model,current.inventory,{evidence:bundle(drill(id)),asOf})
   assert.deepEqual([rejected.designDigest,rejected.checks,rejected.observations,rejected.report.results,rejected.report.diagnostics.map(({input,code,pointer})=>[input,code,pointer])],
-    [null,null,null,[],[['companion','unsupported-section','/exclusions']]])
+    [null,null,null,[],[['companion','unknown-key','/imports']]])
   assert.deepEqual(found(evaluateObservations(parseSpec('{'),model,bundle(),{asOf})),[['invalid-spec','']])
   // Requirements can come before the design: with nothing drawn there is no digest, and nothing passes.
   const early=architectureReport(parseSpec(edit(spec=>{
@@ -452,7 +452,7 @@ test('the published schemas, the parser and the envelope agree',async()=>{
   // Every envelope the module returns is one the report schema describes.
   const reports=[observe(current,undefined,null),observe(current,bundle(drill(id))),observe(current,bundle(drill(id,{measuredMs:1_800_001,expiresAt:'2027-06-01T00:00:00Z'}))),
     observe(current,bundle(drill(id,{expiresAt:asOf}),drill('0'.repeat(64),{id:'drill-9'}),drill(id,{id:'drill-0',capturedAt:'2026-11-01T10:00:00Z'}))),
-    observe(current,bundle(drill(id),drill(id,{id:'drill-2',measuredMs:1}))),observe(current,'{'),observe(await design(orders,{...companion,exclusions:[]}),bundle()),
+    observe(current,bundle(drill(id),drill(id,{id:'drill-2',measuredMs:1}))),observe(current,'{'),observe(await design(orders,{...companion,imports:[]}),bundle()),
     observe(await design(orders.replace(' {connectivity: private-endpoint}','')),bundle()),observe(await design(orders,edit(spec=>{spec.requirements[0].status='retired'})),bundle())].map(result=>result.report)
   reports.push(reportEnvelope(),reportEnvelope({designDigest:id,catalogRevision,policyDigests:['b'.repeat(64),'a'.repeat(64),'b'.repeat(64)]}))
   for(const report of reports){

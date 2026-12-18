@@ -47,6 +47,9 @@
         "toolVersion": {"type": "string"},
         "catalogRevision": {"type": ["string", "null"]},
         "policyDigests": {"type": "array", "items": {"$ref": "#/$defs/digest"}},
+        "packs": {"type": "array", "items": {"type": "object", "required": ["id", "version", "digest", "source"]}},
+        "exclusions": {"type": "array", "items": {"type": "object", "required": ["pack", "version", "digest", "rule", "rationale"]}},
+        "conflicts": {"type": "array", "items": {"type": "object", "required": ["id", "target", "field", "checks", "message"]}},
         "asOf": {"$ref": "#/$defs/optionalTime", "description": "The evaluation time the observations were read at. Null without observations."},
         "results": {"type": "array", "items": {"type": "object"}},
         "diagnostics": {"type": "array", "items": {"type": "object"}},
@@ -90,7 +93,7 @@
         "type": "object",
         "required": ["code", "id", "message"],
         "properties": {
-          "code": {"type": "string", "enum": ["invalid-companion", "broken-link", "uncovered", "invalid-check-report", "check-diagnostic", "unexpected-check", "check-violated", "check-unknown", "check-not-evaluated", "check-required", "invalid-evidence", "evidence-required", "evidence-unknown", "evidence-violated", "unsupported-verification", "blocking-question", "no-mandatory-requirement", "evaluation-time-required", "invalid-predecessor"]},
+          "code": {"type": "string", "enum": ["invalid-companion", "broken-link", "uncovered", "invalid-check-report", "check-diagnostic", "unexpected-check", "check-violated", "check-unknown", "check-not-evaluated", "check-required", "invalid-evidence", "evidence-required", "evidence-unknown", "evidence-violated", "unsupported-verification", "blocking-question", "no-mandatory-requirement", "evaluation-time-required", "invalid-predecessor", "invalid-policy", "policy-conflict"]},
           "id": {"type": "string", "description": "The requirement, check or question, or a JSON pointer into the companion or, for invalid-evidence, the evidence bundle."},
           "message": {"type": "string"},
           "pointer": {"type": "string"},

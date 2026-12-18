@@ -16,9 +16,11 @@ v0.1 to a stable 1.0.
 
 ## Proposed track for Spec-driven Architecture
 
-The [SDA delivery plan](specs/SDA.md) builds on AW-04 through AW-07. The first milestone traces an Orders API requirement to a connection, checks the declared design and records a reviewed baseline. Later milestones cover evidence, reusable policies, CI and implementation handoff.
+The [SDA delivery plan](specs/SDA.md) builds on AW-04 through AW-07. The first milestone traces an Orders API requirement to a connection, checks the declared design and records a reviewed baseline. Later milestones cover CI and implementation handoff.
 
 **Available:** Intelligence and `evaluate_architecture` read a [requirements companion](AZWEAVE.md#requirements-companion), resolve [links](AZWEAVE.md#links), report coverage and run [checks](AZWEAVE.md#checks) on declared fields. [Baselines](AZWEAVE.md#baselines) record reviewer acceptance. [Evidence](AZWEAVE.md#evidence) adds recovery-time measurements supplied by the user and checks their freshness against a specific design.
+
+[Policy packs](AZWEAVE.md#policy-packs) bind pinned organization rules to project targets. The editor and MCP report each result, exclusion and conflict, and compare revisions with a reviewed baseline.
 
 ## Current focus: navigating large architectures
 

@@ -37,7 +37,7 @@ test('the Orders companion parses before any service is modelled',()=>{
   // Text, a parsed value and a file saved with a byte order mark read the same.
   assert.deepEqual(parseSpec(JSON.parse(orders)),parseSpec(orders))
   assert.deepEqual(parseSpec('﻿'+orders),parseSpec(orders))
-  assert.deepEqual(parseSpec({schemaVersion:1,requirements:[]}),{requirements:[],links:[],checks:[],blockingQuestions:[],goals:[],diagnostics:[]})
+  assert.deepEqual(parseSpec({schemaVersion:1,requirements:[]}),{requirements:[],links:[],checks:[],blockingQuestions:[],policyBindings:[],exclusions:[],goals:[],diagnostics:[]})
 })
 
 test('invalid records are rejected with the record index and field',()=>{
@@ -103,9 +103,8 @@ test('a malformed or newer companion is rejected, never read in part',()=>{
   const later=parseSpec(edit((records,spec)=>{
     Object.assign(spec,{links:[],blockingQuestions:[],checks:[],policyBindings:[],exclusions:[],notes:'x'})
   }))
-  assert.deepEqual(found(later),[...['policyBindings','exclusions'].map(key=>['unsupported-section','/'+key]),['unknown-key','/notes']])
-  assert.match(later.diagnostics[0].message,/not supported yet\. Only requirements, links, checks and blockingQuestions are read/)
-  assert.match(later.diagnostics[2].message,/^Unknown key "notes"\. Use schemaVersion, requirements, links, checks and blockingQuestions\.$/)
+  assert.deepEqual(found(later),[['unknown-key','/notes']])
+  assert.match(later.diagnostics[0].message,/^Unknown key "notes"\. Use schemaVersion, requirements, links, checks, blockingQuestions, policyBindings and exclusions\.$/)
   const methods=parseSpec(edit(records=>{
     records[0].verification='observation'
     records[1].verification='inspection'
@@ -489,7 +488,7 @@ test('the published schema and the parser agree',()=>{
     assert.equal(token.test(value),valid,value)
     assert.equal(!faults({...entry,target:sql,field:'protocol',expected:value}),valid,value)
   }
-  for(const section of ['policyBindings','exclusions'])assert.ok(!Object.hasOwn(schema.properties,section),section)
+  for(const section of ['policyBindings','exclusions'])assert.ok(!schema.required.includes(section),section)
   // The region list is the catalog Review recognizes, as programmatic names.
   assert.equal(vocabulary.region,regionNames)
   assert.equal(new Set(regionNames).size,regionNames.length)
@@ -500,7 +499,7 @@ test('the published schema and the parser agree',()=>{
   assert.ok(!schema.required.includes('blockingQuestions'))
   assert.deepEqual([blocking.type,blocking.uniqueItems,blocking.items.type,blocking.items.pattern],['array',true,'string',target.properties.question.pattern])
   // Every section of the schema is read, and nothing else is.
-  assert.deepEqual(Object.keys(schema.properties),['schemaVersion','requirements','links','checks','blockingQuestions'])
+  assert.deepEqual(Object.keys(schema.properties),['schemaVersion','requirements','links','checks','blockingQuestions','policyBindings','exclusions'])
   const asked={questions:[{id:'q-1',text:'Why?',status:'open'}]}
   for(const [id,valid] of [['q-1',true],['Q-1',false],['',false]]){
     assert.equal(new RegExp(blocking.items.pattern).test(id),valid,id)

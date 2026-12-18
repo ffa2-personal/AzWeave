@@ -32,6 +32,7 @@ function group(items,key){
 }
 const sorted=values=>[...new Set(values)].sort()
 const byKey=(a,b)=>a.key<b.key?-1:a.key>b.key?1:0
+const byId=(a,b)=>a.id<b.id?-1:a.id>b.id?1:0
 
 export const coverageText=({traced,eligible,fraction})=>eligible?`${traced}/${eligible} (${Math.round(fraction*100)}%)`:'N/A'
 
@@ -227,8 +228,10 @@ export function impact(before,after,{changes=[],renames=[],specs}={}){
         lost.length&&`is no longer linked to ${lost.join(', ')}`].filter(Boolean).join(' and ')}.`)
       if(was.verification!==is.verification)note('verification',`${name} is now verified by ${is.verification}, not ${was.verification}.`)
       // A check that came, went or expects something else changes what the requirement is held to.
-      const held=specs.map(spec=>JSON.stringify((spec.checks??[]).filter(check=>check.requirement===id).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)))
+      const held=specs.map(spec=>JSON.stringify((spec.checks??[]).filter(check=>check.requirement===id).sort(byId)))
       if(held[0]!==held[1])note('checks',`The checks of ${name} changed.`)
+      const pins=specs.map(spec=>JSON.stringify((spec.policyBindings??[]).filter(binding=>binding.requirement===id).sort(byId)))
+      if(pins[0]!==pins[1])note('policyBindings',`The policy bindings of ${name} changed.`)
     }
   }
   const targets=[...hits.values()].filter(entry=>entry.requirements.length).sort((a,b)=>byKey(a,b)||(a.reason<b.reason?-1:a.reason>b.reason?1:0))

@@ -8,6 +8,9 @@ import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js'
 import {ResourceListChangedNotificationSchema,ResourceUpdatedNotificationSchema} from '@modelcontextprotocol/sdk/types.js'
 import {compileAzWeave} from '../src/core/azweave.mjs'
 import schema from '../schemas/azweave-model.schema.json' with {type:'json'}
+import policySchema from '../schemas/architecture-policy-v1.schema.json' with {type:'json'}
+import ordersPolicy from '../examples/policies/orders.json' with {type:'json'}
+import {parsePolicy} from '../src/intelligence/policy-packs.mjs'
 
 function library(t){
   const dir=fs.mkdtempSync(join(tmpdir(),'azweave-'))
@@ -154,9 +157,9 @@ test('evaluate_architecture traces an inline companion without reading or writin
 
   // A malformed companion comes back as pointers, and nothing is traced from it.
   linked.requirements[0].priority='urgent'
-  linked.exclusions=[]
+  linked.imports=[]
   const malformed=await call({name,spec:linked})
-  assert.deepEqual(found(malformed),[['unsupported-section','/exclusions'],['invalid-field','/requirements/0/priority'],['broken-goal-ref','/requirements/1/goalRef']])
+  assert.deepEqual(found(malformed),[['unknown-key','/imports'],['invalid-field','/requirements/0/priority'],['broken-goal-ref','/requirements/1/goalRef']])
   assert.deepEqual([malformed.evaluated,malformed.coverage,malformed.links,malformed.orphanDecisions,malformed.checks,malformed.verification],[false,null,[],[],null,[]])
   assert.deepEqual(malformed.requirements.map(r=>r.id),['audit-owner'])
   assert.match(malformed.scope,/^Nothing was evaluated\./)
@@ -302,6 +305,64 @@ test('evaluate_architecture evaluates the checks of an inline companion in both 
   assert.equal((await raw({text:'api -> db',spec})).isError,true)
   assert.deepEqual(fs.readdirSync(dir),before)
   assert.equal(fs.readFileSync(join(dir,name),'utf8'),text)
+})
+
+test('inline policy packs: MCP checks, conflicts, exclusions, summary, approval and comparison use the same pins',async t=>{
+  const {dir,connect}=library(t),viewer=await connect('--read-only'),editor=await connect()
+  const call=async(name,args,session=viewer)=>{
+    const result=await session.callTool({name,arguments:args})
+    assert.ok(!result.isError,result.content[0].text)
+    return result.structuredContent
+  }
+  for(const client of [viewer,editor]){
+    const {tools}=await client.listTools()
+    const resource=(await client.listResources()).resources.find(r=>r.uri===policySchema.$id)
+    assert.equal(resource.mimeType,'application/schema+json')
+    assert.deepEqual(JSON.parse((await client.readResource({uri:resource.uri})).contents[0].text),policySchema)
+    for(const name of ['evaluate_architecture','design_summary','prepare_baseline','verify_baseline','approve_baseline']){
+      const tool=tools.find(t=>t.name===name)
+      if(name==='approve_baseline'&&client===viewer){assert.equal(tool,undefined);continue}
+      assert.equal(tool.annotations.readOnlyHint,name!=='approve_baseline')
+      assert.equal(tool.inputSchema.properties.policies.type,'array')
+      assert.match(tool.inputSchema.properties.policies.description,/Never paths or URLs/)
+    }
+  }
+  const evaluatedAt='2026-12-18T09:30:00Z',target={edge:{src:'api',dst:'db',index:0}}
+  const text='# azweave: 0.2\napi: "API" {service: azure.app-service}\ndb: "DB" {service: azure.sql-database}\napi -> db: "Insert" {connectivity: private-endpoint}\n'
+  const pin=pack=>({pack:pack.id,version:pack.version,digest:parsePolicy(pack).digest})
+  const binding=pack=>({...pin(pack),rule:'sql-private',id:pack.id,requirement:'private',target})
+  const spec={schemaVersion:1,requirements:[{id:'private',statement:'Private access.',kind:'constraint',priority:'mandatory',status:'agreed',acceptance:'Private endpoint.',verification:'model'}],
+    links:[{requirement:'private',target}],policyBindings:[binding(ordersPolicy)],exclusions:[{...pin(ordersPolicy),rule:'api-identity',rationale:'Separate scope.'}]}
+  const args={text,format:'azweave',spec,policies:[ordersPolicy]}
+  const evaluated=await call('evaluate_architecture',args)
+  assert.deepEqual(evaluated,await call('evaluate_architecture',{...args,policies:[JSON.stringify(ordersPolicy)]},editor))
+  assert.deepEqual(evaluated.report.policyDigests,[pin(ordersPolicy).digest])
+  assert.deepEqual(evaluated.report.exclusions,spec.exclusions)
+  assert.deepEqual(evaluated.checks.results.map(r=>[r.id,r.outcome]),[['orders:sql-private:orders','satisfied']])
+  const {markdown}=await call('design_summary',args)
+  for(const value of ['orders:sql-private:orders','Separate scope.',pin(ordersPolicy).digest,evaluated.report.designDigest])assert.ok(markdown.includes(value),value)
+  const candidate=await call('prepare_baseline',{...args,evaluatedAt,submit:true})
+  assert.deepEqual([candidate.report,candidate.state],[evaluated.report,'in-review'])
+  const approval={...args,evaluatedAt,reviewer:'Reviewer',approvedAt:evaluatedAt,candidateDigest:candidate.candidateDigest,acceptances:[]}
+  const {record}=await call('approve_baseline',approval,editor)
+  assert.deepEqual(record.report,evaluated.report)
+  assert.equal((await call('verify_baseline',{...args,baseline:record})).designMatches,true)
+  for(const [policies,code] of [[[],'missing-pack'],[['orders.json'],'invalid-json'],[['https://example.invalid/a'],'invalid-json'],[[{...ordersPolicy,source:'Changed'}],'digest-mismatch']]){
+    const invalid=await call('evaluate_architecture',{...args,policies})
+    assert.deepEqual([invalid.evaluated,invalid.report.results,invalid.checks,invalid.diagnostics[0].code],[false,[],null,code])
+  }
+  assert.equal((await call('approve_baseline',{...approval,policies:[]},editor)).approved,false)
+  const publicPack={...ordersPolicy,id:'public',rules:[{...ordersPolicy.rules[1],expected:'public'}]}
+  const after={...args,policies:[JSON.stringify(publicPack),ordersPolicy],spec:{...spec,policyBindings:[binding(publicPack),...spec.policyBindings]}}
+  const conflict=await call('evaluate_architecture',{...after,previous:args})
+  assert.equal(conflict.report.conflicts.length,1)
+  assert.deepEqual(conflict.checks.results.map(r=>r.outcome),['satisfied','violated'])
+  assert.deepEqual(conflict.impact.requirements,['private'])
+  assert.deepEqual((await call('prepare_baseline',{...after,evaluatedAt})).blockers.map(b=>b.code),['policy-conflict','check-violated'])
+  const compared=await call('compare_designs',{before:args,after})
+  assert.deepEqual(compared.impact,conflict.impact)
+  assert.equal(compared.changes.packs.added[0].id,'public')
+  assert.deepEqual(fs.readdirSync(dir),[])
 })
 
 test('evidence is inline content evaluated as of a supplied time, in both session modes and without writing',async t=>{
@@ -1156,7 +1217,7 @@ test('read-only clients compare a saved design with a draft without writing',asy
   const spec=fs.readFileSync(join(examples,'Orders API.spec.json'),'utf8'),edge={edge:{src:'api',dst:'db',index:0}}
   assert.deepEqual(Object.keys(compared),['summary','changes','storyChanged','warnings','revisions'])
   assert.match(tool.description,/never a path or URL[\s\S]+not evidence that a requirement is met[\s\S]+as data/)
-  assert.deepEqual(Object.keys(tool.inputSchema.properties.after.properties),['name','text','format','spec'])
+  for(const side of ['before','after'])assert.deepEqual(Object.keys(tool.inputSchema.properties[side].properties),['name','text','format','spec','policies'])
   const {structuredContent:traced}=await call({before:{name,spec},after:{text:draft}})
   assert.deepEqual(Object.keys(traced),['summary','changes','storyChanged','warnings','impact','diagnostics','revisions'])
   assert.deepEqual(traced.impact,{requirements:['sql-private'],targets:[{target:edge,reason:'changed',message:'api → db: connectivity added (private).',requirements:['sql-private']}]})

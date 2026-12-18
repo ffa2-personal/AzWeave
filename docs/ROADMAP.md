@@ -8,9 +8,11 @@ service catalog tracks retain their separate AW priorities.
 
 ## Next wave: decisions, workshops and handoff
 
-[The backlog](specs/README.md) tracks delivery and priorities. AW-01 through AW-07
+[The backlog](specs/README.md) tracks delivery and priorities. AW-01 through AW-09
 are implemented: decision records, open questions, the review loop, design
-summaries, semantic diffs and requirement checks.
+summaries, semantic diffs, requirement checks, ownership, data classification,
+performance goals and customer meeting prompts. The [local plugin](MCP.md#local-plugin-and-skills)
+adds design and workshop skills. Workshop instructions await SE review before release.
 
 The [language roadmap](LANGUAGE_ROADMAP.md) covers `.azweave` itself, from
 v0.1 to a stable 1.0.

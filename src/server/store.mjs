@@ -1,12 +1,14 @@
 import fs from 'node:fs'
-import {join,resolve} from 'node:path'
+import {join,resolve,isAbsolute} from 'node:path'
 import {createHash,randomUUID} from 'node:crypto'
 import {nativeName,sourceFormat,stem} from '../core/formats.mjs'
 
 const configuredDir=process.env.AZWEAVE_DIR||process.env.KNOTFIN_DIR
 const root=resolve(import.meta.dirname,'../..')
+const plugin=process.argv.includes('--plugin')
+if(plugin&&!isAbsolute(process.env.AZWEAVE_DIR??''))throw Error('Configure an absolute AzWeave plugin library directory.')
 export const dir=resolve(configuredDir||join(root,'Diagrams'))
-const readOnly=process.argv.includes('--read-only')
+export const readOnly=process.argv.includes('--read-only')||(plugin&&!process.argv.includes('--plugin-access=write'))
 if(!readOnly&&!fs.existsSync(dir)){
   if(configuredDir)fs.mkdirSync(dir,{recursive:true})
   else fs.cpSync(join(root,'examples'),dir,{recursive:true})

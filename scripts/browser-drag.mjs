@@ -66,6 +66,32 @@ try{
   await page.locator('#client').selectOption('cloud')
   assert.equal(await page.locator('#installAssistant').isVisible(),false)
   await page.locator('#setup [data-close]').click()
+  // Simulate a detected client, without touching any installed configuration.
+  await page.route('**/api/setup',async route=>{
+    const response=await route.fetch()
+    await route.fulfill({response,json:{...await response.json(),clients:['claude']}})
+  })
+  const registrations=[]
+  await page.route('**/api/installAssistant',async route=>{
+    registrations.push(route.request().postDataJSON())
+    await route.fulfill({json:{message:'Test registration complete'}})
+  })
+  await page.locator('#connect').click()
+  await page.locator('#client').selectOption('claude')
+  assert.equal(await page.locator('#writeAccess').isChecked(),false)
+  assert.equal(await page.locator('#installAssistant').textContent(),'Add MCP only')
+  page.once('dialog',dialog=>dialog.dismiss())
+  await page.locator('#installPlugin').click()
+  assert.deepEqual(registrations,[])
+  page.once('dialog',dialog=>dialog.accept())
+  await page.locator('#installPlugin').click()
+  await page.locator('#setupResult').filter({hasText:'Test registration complete'}).waitFor()
+  assert.deepEqual(registrations,[{client:'claude',write:false,plugin:true}])
+  await page.locator('#client').selectOption('codex')
+  assert.equal(await page.locator('#installPlugin').isVisible(),false)
+  await page.locator('#setup [data-close]').click()
+  await page.unroute('**/api/setup')
+  await page.unroute('**/api/installAssistant')
   const waitForReady=async()=>page.waitForFunction(()=>
     document.querySelector('#drawing svg')&&document.querySelector('#syntaxError').hidden&&
     document.querySelector('#status span')?.textContent==='Saved locally')

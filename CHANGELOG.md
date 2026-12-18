@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- AzWeave 0.2 adds owner, environment, tier, data classification, encryption, latency and throughput. Review highlights sensitive data on public connections and asks how performance targets were tested. Check existing 0.2 diagrams for children using the new field names.
+- MCP adds `prepare_customer_meeting`, `notes_to_azweave` and `whats_undecided`. Editor and MCP review questions default to the declared service or caller owner.
+- **Connect assistant** can install the local Claude Code plugin with two skills and four commands. The build also generates VS Code prompts and Codex instructions. Plugin access defaults to read-only.
 - `set_field` preserves line endings, quote style and trailing comment spacing. Supply a zero-based `edge.index` to change or remove a field on one of several parallel connections.
 - `rename_node` and editor group moves update inline decision and question targets. Pass an optional inline `spec` to `rename_node` to review affected requirements and suggested link changes. Companion files stay untouched.
 - The compiler reports misplaced semantic fields. The editor and MCP also flag mismatches between declarations and the rendered base diagram.

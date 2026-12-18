@@ -152,6 +152,8 @@ Click **Edit** in Preview. Use **Toggle full preview** for more room.
 
 ## Connect an assistant
 
+For Claude Code, choose **Connect assistant → Claude Code → Install plugin** to add the local MCP server, design and workshop skills, and four commands. Start a new session and try `/azweave:review Orders API.azweave` with the sample library. See [plugin setup and client variants](docs/MCP.md#local-plugin-and-skills) for VS Code and Codex. MCP clients with prompt support can also prepare a meeting, turn notes into a checked draft or [list unresolved decisions](docs/AGENT_GUIDE.md#se-workflows).
+
 Click **Connect assistant**, choose your client and select **Add to…**. AzWeave detects supported local installations of VS Code, Codex, Claude Code and Claude Desktop. Start read-only or check **Allow diagram editing** before adding. Follow the restart instructions, then **Copy prompt** to try the D2 tools. **Test local MCP** verifies the server independently. Local clients launch the server themselves; no hosted URL or running editor is required.
 
 If automatic setup is unavailable, expand **Manual setup** and merge the generated configuration here:

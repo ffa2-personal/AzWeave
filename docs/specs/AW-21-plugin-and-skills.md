@@ -2,6 +2,10 @@
 
 **Priority** P1 · **Size** M · **Depends on** – (more valuable after AW-05, AW-09, AW-19)
 
+**Status:** Implemented on `feature/authoring-adoption`. [Local setup](../MCP.md#local-plugin-and-skills) tested with Claude Code 2.1.310 in a temporary configuration. A scripted local model response requested `review_design` from the installed plugin for `Orders API.azweave` and the live local MCP server returned findings.
+
+- [ ] Before release, have a solution engineer review the [workshop skill](../WORKSHOP_SKILL.md) for question order, disputed decisions, assignment of owners and safe screen sharing. Record reviewer, date and outcome in the PR.
+
 ## Why
 
 Today each client is configured separately through **Connect assistant**, and the workflow knowledge lives in `AGENT_GUIDE.md` behind one tool call. A plugin installs the server, the skills and the commands together. The skills carry SE expertise that tools alone don't encode.

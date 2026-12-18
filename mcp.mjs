@@ -6,7 +6,7 @@ import {StreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/st
 import {createMcpExpressApp} from '@modelcontextprotocol/sdk/server/express.js'
 import {timingSafeEqual} from 'node:crypto'
 import {z} from 'zod'
-import {api,dir} from './src/server/store.mjs'
+import {api,dir,readOnly} from './src/server/store.mjs'
 import {snippets,starters} from './src/core/d2-source.mjs'
 import {appendRef,references,learnUrl} from './src/core/references.mjs'
 import {searchIcons} from './src/core/azure.js'
@@ -48,7 +48,6 @@ import {prepareSpecKitContext} from './src/core/spec-kit-context.mjs'
 import {designSummary} from './src/core/summary.mjs'
 import {referenceArchitectures} from './src/server/reference-architectures.mjs'
 
-const readOnly=process.argv.includes('--read-only')
 const http=process.argv.includes('--http')
 const matches=(values,prefix)=>values.filter(value=>value.toLowerCase().startsWith(prefix.toLowerCase())).slice(0,20)
 const filenames=()=>api('list')

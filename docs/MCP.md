@@ -27,6 +27,46 @@ The editor need not be open for stdio. The client starts the process; don't past
 
 Replace both paths. In VS Code use `servers` instead of `mcpServers`, with `"type": "stdio"` in the `azweave` entry. For ChatGPT web or Microsoft 365 Copilot see [authenticated Streamable HTTP](../README.md#optional-streamable-http). A cloud client cannot connect directly to your machine's loopback address. Never expose the editor as an MCP endpoint.
 
+## Local plugin and skills
+
+`npm run build` generates `plugin/` from this checkout's [agent guide](AGENT_GUIDE.md), [workshop instructions](WORKSHOP_SKILL.md) and [command definitions](../src/server/plugin.mjs). The generated directory contains local Node and MCP paths. Keep it private and rebuild after moving the checkout or changing Node. Local installation reads the plugin in place. Review changes to this checkout before rebuilding.
+
+### Claude Code
+
+Use **Connect assistant → Claude Code → Install plugin** or the following command from the built checkout. Replace the library path with your own absolute path. This adds a local marketplace called `azweave-local` and installs at user scope. No public listing is involved. Use **Add MCP only** for older clients or if you prefer just the server. Choose one registration: an existing standalone server can still expose writes even if the plugin is read-only.
+
+```sh
+claude plugin install azweave --marketplace ./plugin --scope user --config "library=/absolute/path/to/diagrams" --config access=read-only
+claude plugin details azweave@azweave-local
+```
+
+Start a new session. Check `get_agent_guide` reports `readOnly: true`. To enable writes, explicitly check **Allow diagram editing** before installing or repeat the command with `--config access=write`. Repeat with `access=read-only` to revoke plugin writes and restart the session. The plugin launcher requires a configured library and grants writes only with `--plugin-access=write`; `--read-only` takes precedence. Remove with `claude plugin uninstall azweave@azweave-local` and `claude plugin marketplace remove azweave-local` before switching checkouts.
+
+The client can load `azweave-design` or `azweave-workshop` as needed. These commands take the exact filename, including extension, and request a read-only response:
+
+| Example | Result |
+| --- | --- |
+| `/azweave:review Orders API.azweave` | Findings from `review_design` with evidence and outstanding questions. |
+| `/azweave:summary Orders API.azweave` | Goals, decisions and open questions from `design_summary`. |
+| `/azweave:workshop Orders API.azweave` | Agenda and discussion questions based on the saved design. |
+| `/azweave:polish Orders API.azweave` | Visual checks and proposed fixes from `check_layout` and `render_diagram`. |
+
+Tested with Claude Code 2.1.310. See the [manifest reference](https://code.claude.com/docs/en/plugins-reference) and [plugin CLI](https://code.claude.com/docs/en/plugins/cli-reference). If installation fails, check `claude plugin install --help` for `--marketplace` and `--config`. The editor rejects missing, modified or unexpected plugin files. Inspect them and rebuild before retrying.
+
+### VS Code and Codex
+
+First connect the local MCP server as above. For [VS Code](https://code.visualstudio.com/docs/copilot/customization/prompt-files), copy the generated `plugin/clients/vscode/.github/prompts/` files to `.github/prompts/` in your project and merge the adjacent `copilot-instructions.md` into `.github/copilot-instructions.md`. For [Codex](https://developers.openai.com/codex/guides/agents-md/), merge `plugin/clients/codex/AGENTS.md` into the project's `AGENTS.md`. Preserve existing instructions. The build does not change client settings or other projects.
+
+### Optional live Microsoft Learn search
+
+For current documentation, configure the [Microsoft Learn MCP server](https://learn.microsoft.com/en-us/training/support/mcp) separately in your client. For example, in Claude Code:
+
+```sh
+claude mcp add --transport http microsoft-learn https://learn.microsoft.com/api/mcp
+```
+
+The client sends these queries to Microsoft. Use generic service names and omit customer data. AzWeave does not install this server or use it for compilation, rendering or local review.
+
 ## Give the assistant an authoring policy
 
 Paste this into client instructions if the client doesn't automatically use MCP server instructions:

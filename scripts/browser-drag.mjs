@@ -1226,6 +1226,155 @@ west: { apps: Apps { c } }`
   await page.keyboard.press('Escape')
   await untouched(...plainState)
   assert.equal(await downloadText('d2'),plain)
+  // VIS-04: the routing choice only adds or removes its own line.
+  assert.equal(await page.locator('#d2Routing').inputValue(),'engine')
+  await page.locator('#d2Routing').selectOption('clear')
+  await page.waitForFunction(()=>document.querySelector('#drawing > svg')?.d2.routing?.engine==='clear')
+  await waitForReady()
+  assert.equal(await downloadText('d2'),'# @routing clear\n'+plain)
+  await page.locator('#d2Routing').selectOption('engine')
+  await page.waitForFunction(()=>!document.querySelector('#drawing > svg')?.d2.routing)
+  await waitForReady()
+  assert.equal(await downloadText('d2'),plain)
+  // The shared fixture as an .azweave file is routed by default, measured with real text sizes.
+  await loadWorkshop('Routed.azweave',fixture)
+  assert.equal(await page.locator('#d2Routing').inputValue(),'clear')
+  const routedSvg=()=>page.locator('#drawing > svg')
+  assert.deepEqual(await routedSvg().evaluate(svg=>[svg.d2.routing.engine,svg.d2.routing.unrouted,svg.d2.routing.edges.every(e=>e.route.length>1)]),['clear',[],true])
+  assert.equal(fs.readFileSync(join(dir,'Routed.azweave'),'utf8'),fixture)
+  const timed=text=>page.evaluate(async text=>{
+    const samples=[]
+    for(let i=0;i<5;i++){
+      const start=performance.now()
+      await (await fetch('/api/d2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,sourceFormat:'azweave'})})).json()
+      samples.push(performance.now()-start)
+    }
+    return Math.round(samples.sort((a,b)=>a-b)[2])
+  },text)
+  const engineMs=await timed('# @routing engine\n'+fixture),clearMs=await timed(fixture)
+  console.log(`Routed.azweave: preview request ${engineMs} ms with engine lines, ${clearMs} ms with clear lines, routing adds ${clearMs-engineMs} ms (median of 5)`)
+  const routedLines=await geometry('#drawing')
+  assert.deepEqual(await geometry(await downloadText('svg')),routedLines)
+  // The PNG is that exported SVG, whose lines are the Preview's, drawn once:
+  // every pixel equal, and not equal once the routed lines are taken out.
+  const routedPng=await page.evaluate(async([svg,encoded])=>{
+    async function pixels(src,width,height){
+      const image=new Image()
+      image.src=src
+      await image.decode()
+      const c=document.createElement('canvas')
+      c.width=width||image.naturalWidth
+      c.height=height||image.naturalHeight
+      const ctx=c.getContext('2d')
+      ctx.fillStyle='white'
+      ctx.fillRect(0,0,c.width,c.height)
+      ctx.drawImage(image,0,0,c.width,c.height)
+      return {width:c.width,height:c.height,data:ctx.getImageData(0,0,c.width,c.height).data}
+    }
+    const uri=text=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(text)
+    const saved=await pixels('data:image/png;base64,'+encoded)
+    const differing=async text=>{
+      const {data}=await pixels(uri(text),saved.width,saved.height)
+      let count=0
+      for(let i=0;i<data.length;i++)if(data[i]!==saved.data[i])count++
+      return count
+    }
+    const xml=new DOMParser().parseFromString(svg,'image/svg+xml'),lines=[...xml.querySelectorAll('path.connection')]
+    const same=await differing(svg)
+    for(const line of lines)line.remove()
+    return {width:saved.width,height:saved.height,lines:lines.length,same,without:await differing(new XMLSerializer().serializeToString(xml))}
+  },[await downloadText('svg'),(await previewPng()).toString('base64')])
+  assert.equal(routedPng.lines,routedLines.filter(([,d])=>d).length)
+  assert.equal(routedPng.same,0,'The PNG is not the exported SVG')
+  assert.ok(routedPng.without>routedPng.lines*100,'The PNG does not show the routed lines')
+  await openChecks()
+  assert.match(await conflicts(),/^0 potential conflicts · \d+ crossings? · curves are sampled\.$/)
+  assert.deepEqual(await intrusions(),[])
+  assert.equal(await page.getByRole('button',{name:'Improve connectors'}).count(),0)
+  assert.deepEqual(await geometry('#exploreCanvas'),routedLines)
+  // A folded view is routed the same way.
+  await fold('region2').click()
+  await settled()
+  assert.match(await conflicts(),/^0 potential conflicts/)
+  assert.deepEqual(await intrusions(),[])
+  await page.locator('#unfoldAll').click()
+  await settled()
+  await page.locator('#geometryDetails summary').first().click()
+  await page.keyboard.press('Escape')
+  // While a box moves only its own connectors are routed again; release routes them all.
+  const mover=id(7),lineOf=()=>routedSvg().evaluate(svg=>svg.d2.edges.map(e=>[e.id,e.src,e.dst,e.group.querySelector('path.connection').getAttribute('d')]))
+  const still=await lineOf()
+  await page.locator('#editMode').click()
+  // D2 draws lines that leave a box from one point as a single shape and
+  // hides each line under it. With every end in its own place that no longer
+  // happens here, so the test builds what D2 emits for two of the mover's lines.
+  assert.equal(await routedSvg().evaluate(svg=>svg.querySelectorAll('.shared-shaft').length),0)
+  await routedSvg().evaluate((svg,mover)=>{
+    const groups=svg.d2.edges.filter(e=>e.src===mover||e.dst===mover).slice(0,2).map(e=>e.group)
+    const make=name=>document.createElementNS('http://www.w3.org/2000/svg',name)
+    const wrap=make('g'),shaft=make('g')
+    wrap.setAttribute('mask','url(#none)')
+    shaft.setAttribute('class','shared-shaft connection')
+    groups[0].before(wrap)
+    wrap.append(shaft,...groups)
+    for(const group of groups){
+      const line=group.querySelector('path.connection'),copy=line.cloneNode()
+      copy.removeAttribute('class')
+      shaft.append(copy)
+      line.setAttribute('stroke-opacity','0')
+    }
+  },mover)
+  const grip=await page.locator(`#drawing [data-id="${mover}"]`).boundingBox()
+  await page.evaluate(()=>window.addEventListener('pointerdown',e=>window.dragPointer=e.pointerId,{capture:true,once:true}))
+  await page.mouse.move(grip.x+grip.width/2,grip.y+grip.height/2)
+  await page.mouse.down()
+  await page.mouse.move(grip.x+grip.width/2+30,grip.y+grip.height/2+18,{steps:4})
+  const dragMs=await page.evaluate(async([x,y])=>{
+    const samples=[]
+    for(let i=0;i<22;i++){
+      const start=performance.now()
+      window.dispatchEvent(new PointerEvent('pointermove',{pointerId:window.dragPointer,clientX:x+30+i*2,clientY:y+18+i,bubbles:true}))
+      await new Promise(requestAnimationFrame)
+      if(i>=2)samples.push(performance.now()-start)
+    }
+    return Math.round(samples.sort((a,b)=>a-b)[18])
+  },[grip.x+grip.width/2,grip.y+grip.height/2])
+  console.log(`Routed.azweave: 20 warm drag moves, p95 feedback ${dragMs} ms`)
+  const during=await lineOf()
+  // The lines that were hidden under the shaft are the ones that move, so they are shown and the shaft is not.
+  assert.deepEqual(await routedSvg().evaluate(svg=>[svg.querySelector('.shared-shaft').getAttribute('display'),
+    svg.querySelectorAll('.shared-shaft ~ g > path.connection').length,svg.querySelectorAll('path.connection[stroke-opacity="0"]').length]),['none',2,0])
+  for(const [i,[edge,src,dst,d]] of during.entries()){
+    if(src===mover||dst===mover)assert.notEqual(d,still[i][3],`${edge} did not follow the box`)
+    else assert.equal(d,still[i][3],`${edge} moved with another box`)
+  }
+  assert.equal(fs.readFileSync(join(dir,'Routed.azweave'),'utf8'),fixture)
+  const startX=await routedSvg().evaluate((svg,mover)=>svg.d2.nodes.get(mover).pos.x,mover)
+  await page.mouse.up()
+  await page.waitForFunction(([mover,x])=>document.querySelector('#drawing > svg')?.d2.nodes.get(mover)?.pos.x>x,[mover,startX])
+  await waitForReady()
+  assert.equal(await page.locator('#layoutBadge').innerText(),'AzWeave · Manual')
+  assert.deepEqual(await routedSvg().evaluate(svg=>[svg.d2.routing.engine,svg.d2.routing.unrouted]),['clear',[]])
+  // The drag is the only edit: the positions line, nothing else.
+  const released=fs.readFileSync(join(dir,'Routed.azweave'),'utf8')
+  const kept=text=>text.split('\n').filter(line=>line&&!line.startsWith('# @azweave '))
+  assert.deepEqual(kept(released),kept(fixture))
+  assert.notEqual(released,fixture)
+  await page.locator('#editMode').click()
+  await openChecks()
+  assert.match(await conflicts(),/^0 potential conflicts/)
+  assert.deepEqual(await intrusions(),[])
+  await page.locator('#geometryDetails summary').first().click()
+  await page.keyboard.press('Escape')
+  // Turning the router off is one line, and the engine's drawing and Improve connectors return.
+  await page.locator('#d2Routing').selectOption('engine')
+  await page.waitForFunction(()=>!document.querySelector('#drawing > svg')?.d2.routing)
+  await waitForReady()
+  assert.equal(fs.readFileSync(join(dir,'Routed.azweave'),'utf8'),'# @routing engine\n'+released)
+  await openChecks()
+  await page.getByRole('button',{name:'Improve connectors'}).waitFor()
+  await page.locator('#geometryDetails summary').first().click()
+  await page.keyboard.press('Escape')
   assert.deepEqual(talaRequests,[],'Explore must not request TALA')
   assert.deepEqual(errors,[])
   console.log('PASS: Mermaid migration; D2 templates, references, canvas, stories and exports; AzWeave editing, model, exports, reimport and rename.')

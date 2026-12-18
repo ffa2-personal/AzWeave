@@ -66,7 +66,17 @@ test('masked captions are skipped; other labels and unrelated nodes are reported
   assert.deepEqual(summary(through),[['edge-through-node','c','ab','group']])
   assert.deepEqual(summary(layoutIssues({svg:drawing(line('')),shapes,edges:edges.slice(0,1)})).map(i=>i[0]),['label-crossed','edge-through-node'])
   const both=layoutIssues({svg:drawing(line(' mask="url(#m)"'),down),shapes,edges})
-  assert.deepEqual(summary(both),[['edge-through-node','c','ab','group'],['edge-crossing','ab','de','group']])
+  // Two lines crossing on straight runs are information, not a conflict to fix.
+  assert.deepEqual(summary(both),[['edge-through-node','c','ab','group']])
+  assert.equal(both.total,1)
+  assert.deepEqual(both.crossings,[{kind:'edge-crossing',shapes:[],edges:['ab','de'],message:'Connections "ab" and "de" cross.'}])
+  assert.equal(both.crossingTotal,1)
+  assert.match(both.notes.join(' '),/# @routing clear/)
+  // The same crossing on a bend of either line is still a conflict.
+  const corner=layoutIssues({svg:drawing(group('ab','<path d="M 40 100 L 200 100 L 200 20" class="connection"/>'),
+    group('de','<path d="M 198 40 L 198 160" class="connection"/>')),shapes:shapes.filter(s=>s.id!=='c'),edges})
+  assert.deepEqual(summary(corner),[['crossing-on-bend','ab','de','routing']])
+  assert.equal(corner.crossingTotal,0)
   const moved=layoutIssues({svg:drawing(line(' mask="url(#m)"').replace(/x="60"/,'x="100"').replace(/x="80"/,'x="120"'),down),shapes,edges})
   assert.deepEqual(moved.issues.find(i=>i.kind==='label-crossed').edges,['de','ab'])
   assert.match(moved.issues.find(i=>i.kind==='label-crossed').message,/"de" runs through the label of connection "ab" \("go"\)/)
@@ -96,8 +106,13 @@ test('pinned layouts suggest releasing the positions, and other formats are hand
   assert.match(overlap.fix,/Remove "a", "b" from the "# @azweave" positions line/)
   assert.deepEqual((await check(pinned.split('\n').slice(0,2).join('\n'))).issues,[])
   const semantic='# azweave: 0.2\n# @layout elk\ncloud: { boundary: subscription; web: Web {service: azure.app-service}; db: Orders {service: azure.sql-database}; web -> db: Query }\nuser -> cloud.web: HTTPS'
-  assert.deepEqual(summary(await check(semantic,'azweave')),[['label-crossed','cloud','(user -> cloud.web)[0]','direction']])
-  assert.deepEqual(await check('shape: sequence_diagram\na -> b: hi'),{issues:[],total:0,notes:['Sequence diagrams are not checked.']})
+  // An .azweave drawing is routed clear of the title; "# @routing engine" restores ELK's line.
+  const routed=await check(semantic,'azweave')
+  assert.deepEqual([routed.issues,routed.routing,routed.unrouted],[[],'clear',[]])
+  const engine=await check(semantic.replace('# @layout elk','# @layout elk\n# @routing engine'),'azweave')
+  assert.deepEqual(summary(engine),[['label-crossed','cloud','(user -> cloud.web)[0]','direction']])
+  assert.equal(engine.routing,undefined)
+  assert.deepEqual(await check('shape: sequence_diagram\na -> b: hi'),{issues:[],total:0,crossings:[],crossingTotal:0,notes:['Sequence diagrams are not checked.']})
 })
 
 test('portable SVG inlines bundled icons, drops external images and caps the long side',async()=>{

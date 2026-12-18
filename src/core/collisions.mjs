@@ -45,6 +45,32 @@ function apart(parts,other){
 }
 const crossing=(parts,q)=>!apart(parts,q.parts)&&(parts.some(([a,b])=>q.parts.some(([c,d])=>intersects(a,b,c,d)))||
   vertexCrossing(parts,q.parts)||vertexCrossing(q.parts,parts))
+// A crossing reads cleanly on two straight runs, not where either line turns.
+// It turns if its heading 3 units before and after the crossing differ by
+// over 30 degrees, which holds for a corner, sharp or rounded, and not for
+// the sample points of a gentle curve.
+function turnsAt(parts,index,p){
+  function heading(step){
+    let left=3,from=p
+    for(let i=index;i>=0&&i<parts.length;i+=step){
+      const [a,b]=parts[i],to=step>0?b:a,span=Math.hypot(to.x-from.x,to.y-from.y),whole=Math.hypot(b.x-a.x,b.y-a.y)
+      if(whole&&(span>=left||!parts[i+step]))return {x:(b.x-a.x)/whole,y:(b.y-a.y)/whole}
+      left-=span
+      from=to
+    }
+  }
+  const u=heading(-1),v=heading(1)
+  return !!u&&!!v&&(u.x*v.x+u.y*v.y<0||Math.abs(u.x*v.y-u.y*v.x)>.5)
+}
+function crossingOnBend(parts,other){
+  for(const [i,[a,b]] of parts.entries())for(const [j,[c,d]] of other.entries()){
+    const ca=cross(c,d,a),cb=cross(c,d,b),ac=cross(a,b,c),ad=cross(a,b,d)
+    if(ca*cb>0||ac*ad>0||ca===cb)continue
+    const t=ca/(ca-cb),p={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}
+    if(turnsAt(parts,i,p)||turnsAt(other,j,p))return true
+  }
+  return false
+}
 function sharedLength(parts,q){
   let total=0
   if(apart(parts,q.parts))return total
@@ -193,6 +219,8 @@ function touch(parts,b,pad=4){
   const e=extent(parts)
   return e.x1>b.x-pad&&e.x0<b.x+b.width+pad&&e.y1>b.y-pad&&e.y0<b.y+b.height+pad&&parts.some(([s,t])=>hits(s,t,b,pad))
 }
+// A plain crossing is information, not a conflict: the line stays readable.
+export const isConflict=issue=>issue.kind!=='Crossing'
 export function collisions(paths,labels,nodes){
   const issues=[]
   for(const [i,a] of labels.entries()){
@@ -214,7 +242,7 @@ export function collisions(paths,labels,nodes){
     }
     for(const q of paths.slice(i+1)){
       if(crossing(p.parts,q))
-        issues.push({kind:'Crossing',ids:[p.id,q.id]})
+        issues.push({kind:crossingOnBend(p.parts,q.parts)?'Crossing on bend':'Crossing',ids:[p.id,q.id]})
       if(sharedLength(p.parts,q)>30)issues.push({kind:'Shared route',ids:[p.id,q.id]})
     }
   }

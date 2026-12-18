@@ -7,6 +7,8 @@ import {Client} from '@modelcontextprotocol/sdk/client/index.js'
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js'
 import {ResourceListChangedNotificationSchema,ResourceUpdatedNotificationSchema} from '@modelcontextprotocol/sdk/types.js'
 import {compileAzWeave} from '../src/core/azweave.mjs'
+import {preview} from '../src/server/preview.mjs'
+import {disposeD2} from '../src/core/d2-engine.mjs'
 import schema from '../schemas/azweave-model.schema.json' with {type:'json'}
 
 function library(t){
@@ -466,8 +468,24 @@ require('node:net').Socket.prototype.connect=require('node:dns').lookup=require(
   assert.equal(issue.action,'direction')
   assert.match(issue.fix,/"direction: right"/)
   const semantic='# azweave: 0.2\n# @layout elk\ncloud: { boundary: subscription; web: Web {service: azure.app-service}; db: Orders {service: azure.sql-database}; web -> db: Query }\nuser -> cloud.web: HTTPS'
-  assert.deepEqual((await call('check_layout',{text:semantic})).structuredContent.issues.map(i=>[i.kind,i.shapes]),[['label-crossed',['cloud']]])
-  assert.equal((await call('render_diagram',{text:semantic,format:'azweave'})).structuredContent.shapes.length,4)
+  // Crossings are reported apart from conflicts, and a .d2 file is told about the router.
+  assert.deepEqual([checked.crossings,checked.crossingTotal,checked.routing],[[],0,undefined])
+  assert.match(checked.notes.join(' '),/# @routing clear/)
+  const cleared=(await call('check_layout',{text:text.replace('# @layout elk','# @layout elk\n# @routing clear')})).structuredContent
+  assert.deepEqual([cleared.issues,cleared.total,cleared.routing,cleared.unrouted],[[],0,'clear',[]])
+  // An .azweave file uses the router unless it says "# @routing engine".
+  const semanticCheck=(await call('check_layout',{text:semantic})).structuredContent
+  assert.deepEqual([semanticCheck.issues,semanticCheck.routing],[[],'clear'])
+  assert.deepEqual((await call('check_layout',{text:semantic.replace('# @layout elk','# @layout elk\n# @routing engine')})).structuredContent.issues.map(i=>[i.kind,i.shapes]),[['label-crossed',['cloud']]])
+  const semanticRender=await call('render_diagram',{text:semantic,format:'azweave'})
+  assert.equal(semanticRender.structuredContent.shapes.length,4)
+  // render_diagram draws the routes the editor preview draws.
+  const lines=svg=>[...svg.matchAll(/<path d="([^"]+)"[^>]*class="connection/g)].map(m=>m[1])
+  const shown=await preview({text:semantic,sourceFormat:'azweave'})
+  await disposeD2()
+  assert.equal(shown.routing.engine,'clear')
+  assert.deepEqual(lines(semanticRender.content.find(c=>c.type==='resource').resource.text),lines(shown.svg))
+  assert.equal(lines(shown.svg).length,2)
   for(const id of ['render_diagram','check_layout']){
     assert.equal((await viewer.callTool({name:id,arguments:{name,text}})).isError,true)
     assert.equal((await viewer.callTool({name:id,arguments:{name:'../Orders.d2'}})).isError,true)

@@ -58,7 +58,7 @@ Arguments are JSON. `?` means optional. Tools returning arrays expose them as `s
 | `read_diagram` | `name` | Exact source including notes, references, revision |
 | `inspect_diagram` | `name` | Compiled inventory, warnings, revision and (for AzWeave) `model`, without the whole source |
 | `render_diagram` | `name` **or** `text` with `format?`, `scale?` (0.1–4, default 1) | The drawing as an embedded `image/svg+xml` resource with bundled icons inlined, after the JSON text. Structured `width` and `height` in pixels (long side capped at 1600), `shapes`, `edges`, `layout`, `warnings` and, for saved files, `revision`. See [visual feedback](#see-and-check-the-drawing). |
-| `check_layout` | `name` **or** `text` with `format?` | `issues`, each with `kind`, real `shapes` and `edges` IDs, `message`, `action` and a suggested `fix`. Also `total`, `notes`, `layout`, shape and connection counts and, for saved files, `revision`. |
+| `check_layout` | `name` **or** `text` with `format?` | `issues`, each with `kind`, real `shapes` and `edges` IDs, `message`, `action` and a suggested `fix`. Also `total`, `crossings` and `crossingTotal` (information, no fix), `routing` and `unrouted` when the clear router drew the file, `notes`, `layout`, shape and connection counts and, for saved files, `revision`. |
 | `list_mermaid_files` | `{}` | Read-only legacy filenames |
 | `convert_mermaid` | `name` **or** `text` | D2 draft, ID map and warnings |
 | `export_mermaid` | `name` **or** `text` with `format?` | Simplified `.mmd` text, ID map and warnings. AzWeave compiles to D2 first; Mermaid omits the semantic model. |
@@ -144,17 +144,21 @@ Call `check_layout` with:
 {"text":"# @layout elk\ndirection: down\nclient: Client\nazure: Azure {\n  api: API\n  db: Azure SQL\n  api -> db: Query\n}\nclient -> azure.api: HTTPS"}
 ```
 
-Expect one `label-crossed` issue with `shapes: ["azure"]`, `edges: ["(client -> azure.api)[0]"]` and `action: "direction"`: the connector enters the container through its title. Change the second line to `direction: right` as the `fix` suggests and check again. `issues` is empty.
+Expect one `label-crossed` issue with `shapes: ["azure"]`, `edges: ["(client -> azure.api)[0]"]` and `action: "direction"`: the connector enters the container through its title. Change the second line to `direction: right` as the `fix` suggests and check again. `issues` is empty. Adding a `# @routing clear` line instead also clears it, without changing the direction.
 
 | `kind` | Meaning | Usual `action` |
 | --- | --- | --- |
 | `label-crossed` | A connector runs over a label. `edges[0]` is the connector; the label belongs to the listed shape or to `edges[1]`. A connector's own caption is not reported while D2 masks the line beneath it. | `direction`, `shorten-label` |
 | `edge-through-node` | A connector passes through a shape it does not connect. | `group` |
 | `overlap` | Two labels, a caption and a shape, or two shapes overlap. | `shorten-label`, `near` |
-| `edge-crossing` | Two connectors cross. Some graphs cannot avoid this. | `group` |
+| `crossing-on-bend` | Two connectors cross where one of them turns, so the eye can follow the wrong line. | `routing`, `direction` |
 | `shared-route` | Two connectors run along the same line for more than 30 units. | `direction` |
 | `oversized-container` | A container leaves more than 240 units empty across an axis and its contents span under half of it. | `resize`, `shorten-label` |
 | `tiny-icon` | A shape's icon covers under a tenth of its box or is smaller than 24 units. | `resize`, `shorten-label` |
+
+Two connectors crossing on straight runs are not a conflict. They are returned in `crossings`, each with `kind: "edge-crossing"`, the two `edges` and a `message` but no `action` or `fix`, and counted in `crossingTotal`. `total` counts `issues` only.
+
+A file drawn with the clear connector router (every `.azweave` file unless it says `# @routing engine`, and a `.d2` file with `# @routing clear`) also returns `routing: "clear"` and `unrouted`, the IDs of connections that had no clear path and are drawn as without the router; a note names them. `unrouted` covers the base board. Notes also name any layer, scenario or step with unrouted connections, the connections to tables and classes that are always left to the layout engine, and a board too large to route in full within the router's fixed budget of search steps. For a `.d2` file with line conflicts and no router, a note suggests the `# @routing clear` line. `render_diagram` draws the same routes as the editor preview.
 
 When the shapes involved have manual positions, `action` is `unpin` and the fix names the IDs to remove from the `# @azweave` positions line. Apply one fix with `update_diagram`, `set_field` or `rename_node`, then check again. Positions come from the compiled layout and the rendered SVG. Label boxes outside connector captions are estimated from text length, so confirm a borderline report in the image. Only the base board is checked, sequence diagrams are skipped, and at most 100 issues are returned.
 

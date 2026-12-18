@@ -70,7 +70,7 @@ test('masked captions are skipped; other labels and unrelated nodes are reported
   const moved=layoutIssues({svg:drawing(line(' mask="url(#m)"').replace(/x="60"/,'x="100"').replace(/x="80"/,'x="120"'),down),shapes,edges})
   assert.deepEqual(moved.issues.find(i=>i.kind==='label-crossed').edges,['de','ab'])
   assert.match(moved.issues.find(i=>i.kind==='label-crossed').message,/"de" runs through the label of connection "ab" \("go"\)/)
-  const unknown=layoutIssues({svg:drawing(group('ab','<path d="M 40 100 Q 1 1 360 100" class="connection"/>')),shapes,edges:edges.slice(0,1)})
+  const unknown=layoutIssues({svg:drawing(group('ab','<path d="M 40 100 L 360 100 Z" class="connection"/>')),shapes,edges:edges.slice(0,1)})
   assert.deepEqual(unknown.issues,[])
   assert.match(unknown.notes[0],/Not measured: "ab"/)
 })

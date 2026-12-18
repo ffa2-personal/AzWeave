@@ -13,7 +13,7 @@
   <h3>My diagrams <span id="count"></span></h3>
   <nav></nav>
   <button id="legacy" hidden>Convert Mermaid files</button>
-  <button id="intelligence"><i data-lucide="sparkles"></i>Intelligence</button>
+  <button id="intelligence"><i data-lucide="sparkles"></i>Intelligence<b id="questionCount" hidden></b></button>
   <button id="connect"><i data-lucide="plug"></i>Connect assistant</button>
   <button id="folder"><i data-lucide="folder-open"></i>Open local folder<i data-lucide="arrow-up-right"></i></button>
 </aside>
@@ -337,7 +337,7 @@
   <div class="panelHead"><h2 id="ideasTitle">Architecture intelligence</h2><button title="Close" data-close><i data-lucide="x"></i></button></div>
   <div id="ideaTabs">
     <button data-view="review">Review</button><button data-view="suggest">Suggestions</button>
-    <button data-view="model" hidden>Model</button>
+    <button data-view="model" hidden>Model</button><button data-view="questions" hidden>Questions</button>
     <button data-view="catalog">Services</button>
     <button data-view="guidance">Guidance</button>
   </div>

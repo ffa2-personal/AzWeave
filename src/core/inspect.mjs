@@ -5,6 +5,7 @@ import {pins} from './d2-source.mjs'
 import {readPorts} from './routing.mjs'
 import {canvasState} from './canvas-source.mjs'
 import {d2Icon} from './azure.js'
+import {joins,targetLabel} from './records.mjs'
 
 export async function inspect(text,{expectedNodes=[],expectedEdges=[],format='d2',includeD2=false}={}){
   if(!text.trim()||/^\s*```/.test(text))throw Error('Provide raw D2 without Markdown fences.')
@@ -17,8 +18,12 @@ export async function inspect(text,{expectedNodes=[],expectedEdges=[],format='d2
   const warn=(code,id,message)=>warnings.push({code,id,message})
   for(const id of expectedNodes)if(!ids.has(id))warn('missing_expected_node',id,'Expected shape not found. Check the scope and dotted path.')
   for(const {src,dst} of expectedEdges){
-    if(!edges.some(e=>(e.src===src&&e.dst===dst&&(e.dstArrow!=='none'||e.srcArrow==='none'))||
-      (e.src===dst&&e.dst===src&&e.srcArrow!=='none')))warn('missing_expected_edge',`${src} -> ${dst}`,'Expected connection not found. Check endpoint IDs and direction.')
+    if(!edges.some(e=>joins(e,src,dst)))warn('missing_expected_edge',`${src} -> ${dst}`,'Expected connection not found. Check endpoint IDs and direction.')
+  }
+  // The compiler cannot see wildcards or implicit shapes; only rendered topology settles a target.
+  for(const kind of ['decision','question'])for(const {id,on} of diagram.model?.[kind+'s']||[]){
+    if(on&&!(on.node?ids.has(on.node):edges.some(e=>joins(e,on.src,on.dst))))
+      warn(`missing_${kind}_target`,id,`Target ${targetLabel(on)} of this ${kind} not found. Use a full dotted node ID or one "src -> dst" connection.`)
   }
   const refs=references(text),scenes=readStory(text)
   if(refs.length!==(text.match(/^[ \t]*# @ref /gm)||[]).length)warn('invalid_reference',null,'Use # @ref with valid title and HTTP(S) URL.')

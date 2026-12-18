@@ -1,4 +1,5 @@
 import {unpin} from './d2-source.mjs'
+import {modelSignature} from './azweave.mjs'
 
 // Only change simple literal captions. Keep properties, substitutions, code,
 // metadata and author-specified line breaks byte-for-byte.
@@ -64,5 +65,5 @@ export function layoutSignature({shapes,edges,model}){
   const normalize=s=>s?.replace(/\n/g,' ')
   const nodes=shapes.map(s=>JSON.stringify([s.id,s.type,s.icon,normalize(s.label)])).sort()
   const links=edges.map(e=>JSON.stringify([e.id,e.src,e.dst,e.srcArrow,e.dstArrow,normalize(e.label)])).sort()
-  return JSON.stringify([nodes,links,model])
+  return JSON.stringify([nodes,links,model&&modelSignature(model)])
 }

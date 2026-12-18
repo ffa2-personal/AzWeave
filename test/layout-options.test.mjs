@@ -37,6 +37,19 @@ cloud: {
   }
 })
 
+test('layout alternatives shift record lines without changing the signature',async()=>{
+  const text='# azweave: 0.2\ndecisions: {\n  sql-auth: "Use managed identity" {status: agreed; on: "api -> db"}\n}\napi -> db\n'
+  const sourceFormat='azweave'
+  const initial=await runD2({text,sourceFormat,compare:true})
+  for(const option of initial.comparison.options){
+    const result=await runD2({text:option.text,sourceFormat})
+    assert.deepEqual(result.model.decisions.map(d=>[d.line,d.on]),[[4,{src:'api',dst:'db'}]])
+    assert.equal(layoutSignature(result),layoutSignature(initial))
+  }
+  const changed=await runD2({text:text.replace('agreed','rejected'),sourceFormat})
+  assert.notEqual(layoutSignature(changed),layoutSignature(initial))
+})
+
 test('comparison leaves rich text intact and refuses locked diagrams',async()=>{
   const text='note: |md\n  **A long note which should retain its original formatting**\n|\n'
   const {comparison}=await runD2({text,compare:true})

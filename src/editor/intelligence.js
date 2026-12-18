@@ -4,6 +4,7 @@ import {findServices,serviceProperty} from '../intelligence/services.mjs'
 import {isAzWeave} from '../core/formats.mjs'
 import {guidance} from '../intelligence/guidance.mjs'
 import {resourceCount,searchResources} from '../intelligence/azure-resources.mjs'
+import {byStatus,overdue,targetLabel} from '../core/records.mjs'
 
 const $=s=>document.querySelector(s)
 function add(parent,tag,text){
@@ -12,7 +13,8 @@ function add(parent,tag,text){
   parent.append(el)
   return el
 }
-export function setupIntelligence({editor,api,source,current}){
+const decisionOrder=['agreed','proposed','rejected','superseded'],questionOrder=['open','answered','dropped']
+export function setupIntelligence({editor,api,source,current,locate}){
   const dialog=$('#ideas'),list=$('#ideaList'),status=$('#ideaStatus'),search=$('#findService')
   const lookup=$('#findGuidance')
   let original,file,report,version=0
@@ -116,6 +118,34 @@ export function setupIntelligence({editor,api,source,current}){
     }
   }
   lookup.oninput=showGuidance
+  function record(title,on,facts){
+    const box=card(title)
+    facts=[!on&&targetLabel(),...facts].filter(Boolean)
+    if(facts.length)add(box,'p',facts.join(' · ')).className='fine'
+    if(on)add(box,'button',targetLabel(on)).onclick=()=>{
+      dialog.close()
+      locate(on)
+    }
+    return box
+  }
+  function showQuestions({model}){
+    const questions=model.questions||[],open=questions.filter(q=>q.status==='open').length
+    message(`Open questions: ${open} · Answered or dropped: ${questions.length-open}`)
+    for(const [status,items] of byStatus(questions,questionOrder)){
+      add(list,'h3',`${status} (${items.length})`)
+      for(const q of items){
+        const box=record(q.text||q.id,q.on,[q.owner,q.due&&`Due ${q.due}`,q.rule&&`Guidance: ${q.rule}`,q.decision&&`Decision: ${q.decision}`])
+        box.dataset.question=q.id
+        if(overdue(q)){
+          const late=add(box.querySelector('.fine'),'span','Overdue')
+          late.className='overdue'
+          late.title='The due date has passed on this device.'
+        }
+        if(q.answer)add(box,'p',q.answer)
+      }
+    }
+    if(!questions.length)card('No questions recorded','In a # azweave: 0.2 file, add them in Code: questions: { sql-network: "Will the API reach SQL privately?" {on: db} }')
+  }
   function showModel({model,warnings}){
     const {services,boundaries,connections,requirements}=model
     message(`AzWeave ${model.version} · Services: ${services.length} · Boundaries: ${boundaries.length} · Connections: ${connections.length}`)
@@ -139,10 +169,23 @@ export function setupIntelligence({editor,api,source,current}){
       const symbol=arrow==='--'?'—':arrow==='<->'?'↔':'→'
       properties(`Connection · ${src} ${symbol} ${dst}`,fields)
     }
+    for(const [status,items] of byStatus(model.decisions||[],decisionOrder)){
+      add(list,'h3',`Decisions · ${status||'no status'} (${items.length})`)
+      for(const {id,title,on,owner,date,rationale,rule,supersedes} of items){
+        const box=record(title||id,on,[owner,date,rule&&`Guidance: ${rule}`,supersedes&&`Supersedes ${supersedes}`])
+        box.dataset.decision=id
+        if(rationale){
+          const details=add(box,'details','')
+          add(details,'summary','Rationale')
+          add(details,'p',rationale)
+        }
+      }
+    }
     if(!list.children.length)card('Start with a service','Use Services to add a component, or declare one in Code: api: API {service: azure.app-service}')
   }
   function showReview(data,view){
     if(view==='model')return showModel(data)
+    if(view==='questions')return showQuestions(data)
     const {nodes,flows,findings,warnings,suggestions}=data
     const known=nodes.filter(n=>n.service)
     message(`${nodes.length} shapes · ${flows.length} connections · ${known.length} recognized services`)
@@ -190,6 +233,7 @@ export function setupIntelligence({editor,api,source,current}){
     lookup.hidden=view!=='guidance'
     $('#ideaContext').textContent=({review:'Base diagram · Discovery questions, not deployment failures.',
       model:'Declared architecture intent from this .azweave file. Edit in Code or export the model as JSON.',
+      questions:'What is still undecided, as recorded in this .azweave file. Answer or drop a question in Code.',
       suggest:'Optional additions based on service icons. Check the proposed data flow before applying.',
       catalog:'Search services or Bicep resource types, e.g. Microsoft.Web/sites. Versions come from a local snapshot, not your subscription.',
       guidance:'AzWeave design guidance based on Microsoft documentation. Open a source to read the full article online.'})[view]
@@ -210,10 +254,17 @@ export function setupIntelligence({editor,api,source,current}){
   $('#intelligence').onclick=()=>{
     original=source()
     file=current()
-    $('[data-view=model]').hidden=!isAzWeave(file)
+    $('[data-view=model]').hidden=$('[data-view=questions]').hidden=!isAzWeave(file)
     report=null
     lookup.value=search.value=''
     dialog.showModal()
     show(original.trim()?'review':'catalog')
   }
+  // Count from the model of the current preview; nothing is stored.
+  return {questions(model){
+    const badge=$('#questionCount'),open=model?.questions?.filter(q=>q.status==='open').length||0
+    badge.hidden=!open
+    badge.textContent=open
+    badge.title=`Open questions: ${open}`
+  }}
 }

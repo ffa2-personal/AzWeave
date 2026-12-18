@@ -11,7 +11,7 @@ AzWeave combines a generated resource index with curated service names and desig
 
 ## Try it
 
-Search the 53 curated profiles in **Intelligence → Services** for `Microsoft.Web/sites`. App Service and Functions share this resource type. Selecting a type alone cannot tell you which product or configuration was intended. Search `Microsoft.Network/privateDnsZones` to browse versions even without a curated service profile. Narrow the query if there are more than 20 results. Assistants can page through the full index with [`azure_resource_types`](../docs/MCP.md).
+Search the 72 curated profiles in **Intelligence → Services** for `Microsoft.Web/sites`. App Service and Functions share this resource type. Selecting a type alone cannot tell you which product or configuration was intended. Search `Microsoft.Network/privateDnsZones` to browse versions even without a curated service profile. Narrow the query if there are more than 20 results. Assistants can page through the full index with [`azure_resource_types`](../docs/MCP.md).
 
 The index groups resource paths case-insensitively, retaining one spelling. The latest date-only API version is shown as stable. When only suffixed versions exist, the stable value is empty. This is an inventory of published definitions, not a recommendation to use a specific version. It does not validate deployments, infer prerequisites, inspect subscriptions or check regional availability. Any indexed type can be written as a `.azweave` service, such as `service: Microsoft.Cache/redis`, but only a catalog profile adds an icon, role and review questions.
 
@@ -21,9 +21,14 @@ Wave A covers 24 of 25 requested services. `azure.container-apps` uses the bundl
 
 Load Balancer and NAT Gateway use `Network` because neither enforces HTTP API policies. Front Door and Application Gateway use `Gateway`. A direct arrow from either to a `Compute` service prompts a question about bypassing the edge.
 
+Wave B covers 19 of 20 requested services. Fabric and Power Platform items have no ARM type, so they have no `resource`. Neither do Foundry Models, which are deployments inside a Foundry resource, or `azure.foundry-tools`, the family that Microsoft Learn previously called Azure AI services: its multi-service resource is the Foundry resource that `azure.foundry` maps. Speech, Document Intelligence, Content Safety and Language share `Microsoft.CognitiveServices/accounts` with Foundry and Azure OpenAI, each with its own `kind`. Azure Machine Learning records the `Default` workspace kind because Foundry hubs and projects use the same type. Some titles come from the bundled icon and predate the current product name: Cognitive Services (Foundry Tools), Form Recognizers (Document Intelligence), Data Warehouse (Item) and Mirrored Generic Database.
+
+Warehouse, Eventhouse, Mirrored database, Azure Data Explorer and Dataverse use `Storage` because they hold queryable data. Eventstream uses `Messaging`, and Notebook, Azure Databricks and Stream Analytics use `Analytics`. Content Safety uses `Security` because it filters content and does not act for a caller. Power Apps uses `Compute` as the application that users open. A direct arrow from a `Compute` service to Azure OpenAI, Foundry Models or Foundry prompts a question about filtering prompts and responses.
+
 ### Gaps
 
 - **Private DNS zone:** the bundled Azure icons include DNS Zones (used for public Azure DNS) and DNS Private Resolver. There is no distinct private zone icon. Use `service: Microsoft.Network/privateDnsZones` until one is available.
+- **Fabric Activator:** the bundled Fabric icons have no Activator or Reflex item icon. Activator is not an ARM resource, so no resource type can stand in for it. Use a plain node until the icon pack adds one.
 
 ## Add a service to the catalog
 

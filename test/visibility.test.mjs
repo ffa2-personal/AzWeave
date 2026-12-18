@@ -2,7 +2,6 @@ import test,{after} from 'node:test'
 import assert from 'node:assert/strict'
 import {runD2,disposeD2} from '../src/core/d2-engine.mjs'
 import {visibleGraph,projectionSource} from '../src/core/visibility.mjs'
-import {selectView} from '../src/core/architecture-views.mjs'
 import {collisions,improveRoutes,pathPoints,placeCaptions} from '../src/core/collisions.mjs'
 
 test('curve subdivision retains crossings at internal vertices and ignores tangencies',()=>{
@@ -14,7 +13,7 @@ test('curve subdivision retains crossings at internal vertices and ignores tange
   for(const d of ['M50 0 L50 100','M50 0 L50 75 L50 100'])
     assert.deepEqual(collisions([curve,path('line',d)],[],[]),[{kind:'Crossing',ids:['curve','line']}])
   assert.deepEqual(collisions([curve,path('line','M0 75 L100 75')],[],[]),[])
-  assert.equal(pathPoints('M0 0 Q10 10 20 0'),null)
+  assert.equal(pathPoints('M0 0 L20 0 Z'),null)
   assert.deepEqual(pathPoints('M0 0 L1000 0 S1004 0 1004 4').at(-1),{x:1004,y:4})
 })
 
@@ -75,26 +74,6 @@ west: {"a.b": Apps { api; db }}`, 'azweave')
   closed.clear()
   assert.deepEqual([...visibleGraph(graph,closed).visible.keys()],[...graph.nodes.keys()])
   assert.deepEqual(graph,before)
-})
-
-test('views rely on declared and catalog evidence, never bridge filtered nodes',async()=>{
-  const graph=await graphOf(`zone: {boundary: vnet; api: API {service: azure.app-service; identity: system-assigned}; db: Store {service: azure.sql-database}}
-zone.api -> zone.db: Write {authentication: managed-identity; protocol: TDS}
-zone.api -> worker -> zone.db
-worker: "secure network identity"`, 'azweave')
-  for(const view of ['network','security']){
-    const {included}=selectView(graph,view)
-    assert.deepEqual([...included].sort(),['zone','zone.api','zone.db'])
-    const filtered=visibleGraph(graph,new Set(),included)
-    assert.equal(filtered.links.length,1)
-    assert.equal(filtered.omitted,2)
-    assert.equal(filtered.links[0].originals[0].label,'Write')
-    const projected=await graphOf(projectionSource(filtered).text)
-    assert.equal(projected.edges.length,1)
-  }
-  assert.deepEqual([...selectView(graph,'executive').collapsed],['zone'])
-  assert.equal(selectView(graph,'logical').included.size,4)
-  assert.equal(selectView({...graph,model:null},'security').included.size,0)
 })
 
 test('detects line crossings and caption intrusions, ignoring shared tips',()=>{

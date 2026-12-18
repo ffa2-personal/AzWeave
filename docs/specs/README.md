@@ -8,18 +8,15 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 
 | Track | Done | In progress | Next up |
 | --- | --- | --- | --- |
-| Group navigation | Nested folding, search, keyboard focus; source, revision, undo history and graph IDs checked per interaction; no TALA requests | VIS-01 · `feature/vis-01-groups` · document the reference machine; compare the Explore canvas after Expand all; test the Edit/Story round trip | VIS-03 acceptance after VIS-02 |
-| Connector routing | Diagnostics and detours on straight spans between curves | VIS-02 · `feature/vis-02-routing` · fully curved and arc (`A`, relative) paths; self-loops; re-check neighbors after drag; client → API → database fixture at two zooms; determinism, PNG export and Improve timing on the shared fixture | Share collision checks with AW-19 |
-| Service catalog | AW-15a, AW-15b, AW-16 wave A (24 of 25 profiles); shared resource types need an explicit catalog ID | Private DNS zone needs a distinct icon | Wave B |
-| Language | AW-01 · header and typo diagnostics | – | AW-02 and AW-03 |
-| MCP and plugin | AW-17, AW-18 including model schema | – | AW-19 after VIS-02 |
+| Group navigation | VIS-01 and VIS-03: nested folding, search, keyboard focus; five views with sourced inclusion reasons; labelled SVG and PNG exports; source, revision, undo history and graph IDs checked per interaction; no TALA requests | ? | Sprint 3 polish as issues arise |
+| Connector routing | VIS-02: diagnostics; detours on straight spans, including straight lines drawn as curves; captions carried with a moved span; arcs and relative paths measured; Improve about 0.5 s on the shared fixture | ? | Curved-route rerouting is out of scope; a conflict with no room stays listed |
+| Service catalog | AW-15a, AW-15b, AW-16 waves A and B (72 profiles); shared resource types need an explicit catalog ID | ? | Wave C. Gaps: Private DNS zone and Fabric Activator lack distinct icons; catalog titles come from icon files. Unverified `kind` values: `FormRecognizer`, `ContentSafety`, Machine Learning `Default` |
+| Language | AW-01, AW-02 decision records, AW-03 open questions | ? | AW-04. `rename_node` and `set_field` do not rewrite a record's `on` |
+| Review | AW-07 requirement checks | ? | AW-05, AW-06 |
+| MCP and plugin | AW-17, AW-18, AW-19 `render_diagram` (SVG) and `check_layout` | ? | AW-09. PNG rendering still needs the editor |
 
-Sprint 1 integration: `integration/sprint-1`, based on `main` at `bee80a7`.
-The board reflects the integration branch. Keep the compiler and version
-diagnostics in AW-01; AW-18 owns the schema and MCP integration, including
-compatibility checks for both language versions. VIS-01 owns Explore controls
-and group state; VIS-02 owns collision geometry and routing. Validate each
-branch independently and check their combined behavior before merging.
+Sprint 2 was integrated on `integration/sprint-2` from `main` at `0ea15e7`.
+Claim Sprint 3 work here before starting.
 
 ## Priority and relevance
 
@@ -83,6 +80,23 @@ control. Record the initial compile time separately from interaction latency.
   change. A slow comparison must not block the next editor render.
 - For each interaction, assert unchanged source bytes, revision, undo history
   and full graph IDs. Test `.d2` and `.azweave` in a disposable library.
+
+`npm run test:browser` prints the timings. It fails on one of them only:
+**Improve connectors** on `Nested.d2` must finish within 1 second. It runs
+headless Chrome or Edge at 1440 × 900 with a device scale factor of 1.25
+against a local server and the `Nested.d2` fixture. Each import line is the
+time from confirming the import to the first saved preview. The two
+`Nested preview` lines cover 20 warm Explore interactions each, after
+unmeasured warm-up runs: **Collapse all** and **Expand all** alternately, then
+Executive, Logical and Full in turn. *Feedback* is the time from the input to
+the next animation frame. *Settled* is the time until the export buttons are
+enabled again and one more frame has been drawn. Both are the 19th of 20
+sorted samples. The `Improve connectors` line is a single run, from the click
+until the improved routes are shown, with the conflict counts before and after.
+
+There is no shared reference machine. Record the processor, memory, operating
+system, browser version and Node.js version beside any numbers you report,
+and compare runs only on the same machine.
 
 ## Rules for every spec
 

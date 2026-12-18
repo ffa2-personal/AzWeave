@@ -61,7 +61,7 @@ Choose **TALA**, **ELK** or **Dagre** for automatic layout. **Edit** lets you dr
 
 **Where do the services come from?** Search **Intelligence → Services** for `Microsoft.Web/sites`. Both App Service and Azure Functions use that Azure resource type. Expand **Bicep** on either profile to see the API version and fields from Microsoft's published definitions. The [local knowledge base](knowledge/README.md) also indexes thousands of Azure resource types beyond the curated profiles. No Azure sign-in is needed.
 
-Open **Intelligence** in the library sidebar. **Review** checks the base diagram and suggests customer questions tied to real node IDs. These are discussion prompts, not a deployment assessment. **Suggestions** offers Learn links and possible connections as editable D2. **Services** searches 53 curated profiles, including Azure, Fabric, Foundry, Entra and Power Platform. Microsoft Learn articles open online. Profiles are matched by icon code, not guessed from labels.
+Open **Intelligence** in the library sidebar. **Review** checks the base diagram and suggests customer questions tied to real node IDs. These are discussion prompts, not a deployment assessment. **Suggestions** offers Learn links and possible connections as editable D2. **Services** searches 72 curated profiles, including Azure, Fabric, Foundry, Entra and Power Platform. Microsoft Learn articles open online. Profiles are matched by icon code, not guessed from labels.
 
 **Guidance** searches a curated knowledge base spanning Azure Architecture Center patterns and reference architectures, Well-Architected recommendations, the Cloud Adoption Framework and service documentation. In Review and Suggestions, expand **Why this matters** for the trade-off and Microsoft sources. Rules use observed icons, group membership and connections. For example, an App Service → Azure SQL connection prompts a question about managed identity; it doesn't establish how the application authenticates.
 
@@ -99,16 +99,18 @@ Flowcharts support nodes, nested groups, labeled connections, common shapes, loc
 | View | What you see |
 | --- | --- |
 | Full | The original layout when all groups are expanded |
-| Executive | Top-level groups folded into summary cards alongside ungrouped components |
-| Logical | Components and direct flows with simplified styling |
-| Network | Recognized network services, declared network boundaries and endpoints of connections with protocol or connectivity details |
-| Security | Identity and security services, declared identities and endpoints of authenticated calls |
+| Executive | Top-level groups folded into summary cards alongside ungrouped components, without unconnected text notes |
+| Logical | Components, their groups and direct flows with simplified styling, without unconnected text notes |
+| Network | Groups declaring `boundary: vnet`, `virtual-network`, `subnet` or `network`, or an `address-space`; network and gateway services; endpoints of connections with `protocol` or `connectivity` |
+| Security | Identity and security services, services with a declared `identity` and endpoints of connections with `authentication` |
 
-Hover over a component in the list for its ID and inclusion reason. Use search to include additional components. Plain D2 has less evidence than `.azweave`, so check the filtered results before sharing. **Reset view** restores the selected preset. **Full** restores the original drawing. Changing the view never edits the file.
+Hover over a component in the list for its inclusion reasons. Each names the node or connection that supplied the evidence and the field or catalog profile that matched, such as `(api -> db)[0] authentication: managed-identity`. A declared `service` is matched by its catalog ID and other shapes by their exact icon code. Labels and IDs are never read, so a box called "Secure gateway" is not a security service. The status line counts the shapes and flows the view omits. A connection through an omitted component is omitted too, never redrawn as a direct line.
 
-**Check layout** flags crossings, shared routes and crowded captions. **Improve connectors** tries moving captions and adding short detours on straight lines. It measures curves approximately and keeps their shape. Inspect the result and use **Restore routes** to discard the changes.
+Use search to include additional components. Plain D2 has no declared fields, so Network and Security say that only catalog evidence is available and offer **Show full diagram** when nothing matches. Check the filtered results before sharing. **Reset view** restores the selected preset. **Full** restores the original drawing at the zoom you left it. Changing the view never edits the file, and source, model and preview exports always contain the full diagram.
 
-Use **Export view SVG** or **PNG** inside Explore to share the current view. In **Full** with every group expanded, **Apply to preview** also updates the main drawing and its SVG, PNG and offline HTML exports. To undo this, reopen **Full → Check layout → Restore original preview**. Editing the source or reloading also resets these adjustments.
+**Check layout** flags crossings, shared routes and crowded captions. **Improve connectors** tries moving captions and adding detours on straight lines, taking a caption along with the span it moves. It measures curves approximately and keeps their shape, and leaves a conflict listed when there is no room to avoid it. Inspect the result and use **Restore routes** to discard the changes.
+
+Use **Export view SVG** or **PNG** inside Explore to share the current view. The image contains only what the view shows, with the view name in a strip below the drawing. In **Full** with every group expanded, **Apply to preview** also updates the main drawing and its SVG, PNG and offline HTML exports. To undo this, reopen **Full → Check layout → Restore original preview**. Editing the source or reloading also resets these adjustments.
 
 **Slow previews:** If TALA is busy or takes more than 2.5 seconds, the editor shows an ELK preview with a notice. Your saved layout stays unchanged. Visual exports use the displayed preview.
 

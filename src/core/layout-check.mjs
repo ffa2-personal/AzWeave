@@ -1,0 +1,221 @@
+import {collisions,pathPoints} from './collisions.mjs'
+import {pins} from './d2-source.mjs'
+import {d2Icon} from './azure.js'
+
+// Node has no DOM, so read geometry from the SVG text D2 just rendered.
+// Everything stays in the nested <svg>'s viewBox units, which are the same
+// units as runD2's shape positions, so no offset is applied anywhere.
+const entities={'&':'&amp;','>':'&gt;','<':'&lt;','"':'&#34;',"'":'&#39;'}
+const encode=id=>Buffer.from(id.replace(/[&><"']/g,c=>entities[c])).toString('base64')
+const decode=s=>s.replace(/&(?:#(\d+)|#x([\da-f]+)|(\w+));/gi,(all,dec,hex,name)=>
+  dec?String.fromCodePoint(+dec):hex?String.fromCodePoint(parseInt(hex,16)):{amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"}[name]??all)
+const tag=/<(\/?)([A-Za-z][\w:-]*)((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/g
+function attributes(source){
+  const out={}
+  for(const [,key,a,b] of source.matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g))out[key]=a??b
+  return out
+}
+const box=(a,id)=>({id,x:+a.x,y:+a.y,width:+a.width,height:+a.height})
+const finite=b=>[b.x,b.y,b.width,b.height].every(Number.isFinite)
+
+// Group the drawing's elements under the first class of each top-level <g>:
+// D2 names it with the base64 of the shape or connection ID.
+function elements(svg){
+  const groups=new Map()
+  // Read around comments, styles, scripts and embedded HTML; nothing is rewritten.
+  const comments=[...svg.matchAll(/<!--[\s\S]*?-->/g)].map(m=>[m.index,m.index+m[0].length])
+  const ignored=['marker','mask','defs','svg','style','foreignObject','script']
+  let depth=0,current,skip=0
+  for(const match of svg.matchAll(tag)){
+    const [,close,name,source,empty]=match
+    if(comments.some(([from,to])=>match.index>=from&&match.index<to))continue
+    // Marker and mask children are definitions, not drawn geometry. Markdown
+    // sits in its own <svg> with local coordinates, inside the shape's box.
+    if(name==='svg'&&!current)continue
+    if(ignored.includes(name)){
+      if(!empty)skip+=close?-1:1
+      continue
+    }
+    if(skip)continue
+    if(name==='g'){
+      if(close){
+        if(--depth===0)current=null
+      }else if(!empty&&depth++===0){
+        const key=attributes(source).class?.trim().split(/\s+/)[0]
+        if(key&&!groups.has(key))groups.set(key,current=[])
+      }
+      continue
+    }
+    if(close||!current)continue
+    const item={name,depth,...attributes(source)}
+    if(name==='text'&&!empty){
+      const end=svg.indexOf('</text>',match.index)
+      const inner=svg.slice(match.index+match[0].length,end<0?undefined:end)
+      item.lines=(inner.includes('<tspan')?inner.split(/<tspan\b[^>]*>/).slice(1):[inner]).map(s=>decode(s.split(/<[^>]*>/).join('')))
+    }
+    current.push(item)
+  }
+  return groups
+}
+
+// Without font metrics, estimate from D2's Source Sans Pro: about half an em
+// per character, a 0.8 em ascent and 1.15 em between baselines.
+function textBox(el,id){
+  const size=+/font-size:\s*([\d.]+)px/.exec(el.style||'')?.[1]||16
+  const anchor=/text-anchor:\s*(\w+)/.exec(el.style||'')?.[1]||'start'
+  const lines=el.lines?.length?el.lines:['']
+  const width=Math.max(...lines.map(s=>s.length))*size*.5
+  const x=+el.x-(anchor==='middle'?width/2:anchor==='end'?width:0)
+  return {id,x,y:+el.y-size*.8,width,height:size*(1+(lines.length-1)*1.15)}
+}
+const within=(a,b,slack=1)=>a.x>=b.x-slack&&a.y>=b.y-slack&&a.x+a.width<=b.x+b.width+slack&&a.y+a.height<=b.y+b.height+slack
+
+export function drawingGeometry({svg,shapes,edges}){
+  const nested=/<svg\b[^>]*\bclass="[^"]*\bd2-svg\b[^"]*"[^>]*>/.exec(svg)?.[0]
+  const view=(/\bviewBox="([^"]+)"/.exec(nested||svg)?.[1]||'').trim().split(/[\s,]+/).map(Number)
+  if(view.length!==4||!view.every(Number.isFinite))throw Error('Unexpected D2 SVG output.')
+  const bounds={x:view[0],y:view[1],width:view[2],height:view[3]}
+  const groups=elements(svg),paths=[],labels=[],nodes=[],icons=[],skipped=[]
+  for(const shape of shapes){
+    const own={id:shape.id,x:shape.pos.x,y:shape.pos.y,width:shape.width,height:shape.height}
+    if(!shape.group)nodes.push(own)
+    for(const el of groups.get(encode(shape.id))||[]){
+      if(el.name==='text'){
+        // A title inside its own leaf box is already covered by the node check.
+        const label=textBox(el,shape.id)
+        if(finite(label)&&label.width&&(shape.group||!within(label,own)))labels.push(label)
+      }else if(el.name==='image'&&el.depth===1&&!shape.group&&finite(box(el)))icons.push({...box(el,shape.id),node:own})
+    }
+  }
+  for(const {id,src,dst} of edges){
+    const items=groups.get(encode(id))||[]
+    const path=items.find(el=>el.name==='path'&&/(^|\s)connection(\s|$)/.test(el.class||''))
+    const points=path?.d&&!path.transform?pathPoints(path.d):null
+    if(!points){
+      skipped.push(id)
+      continue
+    }
+    paths.push({id,src,dst,masked:'mask' in path,parts:points.slice(1).map((p,i)=>[points[i],p])})
+    for(const [i,el] of items.entries()){
+      if(el.name!=='text')continue
+      const wash=items[i-1]?.name==='rect'&&/(^|\s)edge-label-wash(\s|$)/.test(items[i-1].class||'')?box(items[i-1],id):null
+      const label=wash&&finite(wash)?{...wash,caption:true}:textBox(el,id)
+      if(finite(label)&&label.width)labels.push(label)
+    }
+  }
+  return {bounds,paths,labels,nodes,icons,skipped}
+}
+
+const kinds={'Line near label':'label-crossed','Line through node':'edge-through-node','Overlapping labels':'overlap',
+  'Caption over node':'overlap','Crossing':'edge-crossing','Shared route':'shared-route'}
+// D2's engines pad a container 30 to 60 units per side, so twice the widest
+// automatic padding (240 across one axis) that also leaves the contents under
+// half that axis only happens with an explicit size or an overlong title.
+const slack=240,occupied=.5
+// D2 caps a leaf icon at 64 units. With a short label the icon fills about a
+// fifth of its box (41 in 81x96); under a tenth it reads as a speck, as does
+// anything below 24 units at fit-to-screen size.
+const iconShare=.1,iconSide=24
+const limit=100
+
+export function layoutIssues(result,text=''){
+  const {shapes,edges}=result
+  if(result.sequence)return {issues:[],total:0,notes:['Sequence diagrams are not checked.']}
+  const geometry=drawingGeometry(result)
+  const shapeIds=new Set(shapes.map(s=>s.id)),edgeById=new Map(edges.map(e=>[e.id,e])),byId=new Map(shapes.map(s=>[s.id,s]))
+  const pinned=Object.keys(pins(text)).filter(id=>shapeIds.has(id))
+  const vertical=!/^direction:\s*(?:right|left)\b/m.test(text)
+  const turn=vertical?'right':'down'
+  const issues=[],seen=new Set()
+  function add(kind,ids,message,action,fix){
+    const key=kind+'\n'+[...ids].sort().join('\n')
+    if(seen.has(key))return
+    seen.add(key)
+    issues.push({kind,shapes:ids.filter(id=>shapeIds.has(id)),edges:ids.filter(id=>edgeById.has(id)),message,action,fix})
+  }
+  const ends=ids=>[...new Set(ids.flatMap(id=>edgeById.has(id)?[edgeById.get(id).src,edgeById.get(id).dst]:[id]))]
+  const quote=ids=>ids.map(id=>`"${id}"`).join(', ')
+  // Pinned nodes bypass the layout engine, so releasing them is the first fix to try.
+  function unpin(ids){
+    const held=ends(ids).filter(id=>pinned.some(p=>p===id||p.startsWith(id+'.')))
+    return held.length?`Remove ${quote(held)} from the "# @azweave" positions line, or delete that line, so the layout engine places and routes them again.`:null
+  }
+  for(const {kind,ids} of collisions(geometry.paths,geometry.labels,geometry.nodes)){
+    const [a,b]=ids,mapped=kinds[kind]||kind.toLowerCase().replace(/\s+/g,'-'),free=unpin(ids)
+    const fixed=(action,fix)=>free?['unpin',free]:[action,fix]
+    if(kind==='Line near label'){
+      const title=byId.get(b)?.label||edgeById.get(b)?.label||''
+      const owner=a===b?'its own label':shapeIds.has(b)?`the ${byId.get(b).group?'title':'label'} of "${b}"`:`the label of connection "${b}"`
+      const side=shapeIds.has(b)&&vertical
+      add(mapped,ids,`Connection "${a}" runs through ${owner}${title?` (${JSON.stringify(title)})`:''}.`,...fixed(side?'direction':'shorten-label',
+        side?`Set the root "direction: ${turn}" so the connection enters from the side, clear of the title. Otherwise move the title with "label.near: top-left".`:
+          `Shorten the label${title?` ${JSON.stringify(title)}`:''}, or move a shape title with "label.near". If lines still cross it, try "direction: ${turn}".`))
+    }else if(kind==='Line through node')
+      add(mapped,ids,`Connection "${a}" passes through "${b}", which it does not connect.`,...fixed('group',
+        `Put the endpoints of "${a}" in one container and "${b}" outside it, or declare "${b}" after them. Otherwise try the root "direction: ${turn}".`))
+    else if(kind==='Overlapping labels'||kind==='Caption over node')
+      add(mapped,ids,kind==='Caption over node'?`The label of connection "${a}" covers "${b}".`:`The labels of "${a}" and "${b}" overlap.`,...fixed('shorten-label',
+        `Shorten the label${edgeById.get(a)?.label?` ${JSON.stringify(edgeById.get(a).label)}`:''}, or separate the two with "direction: ${turn}" or a "near" placement.`))
+    else if(kind==='Crossing')
+      add(mapped,ids,`Connections "${a}" and "${b}" cross.`,...fixed('group',
+        `Group each connection's endpoints in a container or reorder the declarations so related shapes sit together. Otherwise try "direction: ${turn}".`))
+    else if(kind==='Shared route')
+      add(mapped,ids,`Connections "${a}" and "${b}" run along the same line and read as one.`,...fixed('direction',
+        `Try "direction: ${turn}", or group the endpoints so the routes separate.`))
+    else add(mapped,ids,`${kind}: ${quote(ids)}.`,...fixed('direction',`Try "direction: ${turn}" or shorter labels.`))
+  }
+  // Manual positions can stack leaves that an engine would have kept apart.
+  for(const [i,a] of geometry.nodes.entries())for(const b of geometry.nodes.slice(i+1)){
+    if(a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y)
+      add('overlap',[a.id,b.id],`"${a.id}" and "${b.id}" overlap.`,unpin([a.id,b.id])?'unpin':'near',
+        unpin([a.id,b.id])||`Remove the "near" or fixed size that stacks "${a.id}" on "${b.id}".`)
+  }
+  const parent=id=>{
+    let end=id.lastIndexOf('.')
+    while(end>0&&!shapeIds.has(id.slice(0,end)))end=id.lastIndexOf('.',end-1)
+    return end>0?id.slice(0,end):null
+  }
+  for(const group of shapes.filter(s=>s.group)){
+    const items=shapes.filter(s=>parent(s.id)===group.id)
+    const span=(pos,size)=>Math.max(...items.map(s=>s.pos[pos]+s[size]))-Math.min(...items.map(s=>s.pos[pos]))
+    const wide=span('x','width'),tall=span('y','height')
+    const loose=(inner,outer)=>outer-inner>slack&&inner<outer*occupied
+    if(!loose(wide,group.width)&&!loose(tall,group.height))continue
+    const long=(group.label||'').length*14>wide+slack
+    add('oversized-container',[group.id],`"${group.id}" is ${Math.round(group.width)}x${Math.round(group.height)} but its contents span ${Math.round(wide)}x${Math.round(tall)}.`,
+      long?'shorten-label':'resize',long?`Shorten the title ${JSON.stringify(group.label)} so the container fits its contents.`:
+        `Remove the explicit width and height (or the "# @canvas" size) from "${group.id}", or move unrelated shapes out of it.`)
+  }
+  for(const icon of geometry.icons){
+    const {node}=icon,side=Math.min(icon.width,icon.height)
+    if(side>=iconSide&&icon.width*icon.height>=node.width*node.height*iconShare)continue
+    const long=(byId.get(icon.id).label||'').length*8>node.width*.6
+    add('tiny-icon',[icon.id],`The ${Math.round(icon.width)}x${Math.round(icon.height)} icon of "${icon.id}" sits in a ${Math.round(node.width)}x${Math.round(node.height)} box.`,
+      long?'shorten-label':'resize',long?`Shorten the label ${JSON.stringify(byId.get(icon.id).label)}, or use "shape: image" for a standalone icon with the label beneath.`:
+        `Remove the explicit width and height from "${icon.id}", or use "shape: image" for a standalone icon with the label beneath.`)
+  }
+  const notes=[]
+  if(geometry.skipped.length)notes.push(`Not measured: ${quote(geometry.skipped)}.`)
+  if(result.boards?.length)notes.push('Only the base board is checked.')
+  if(issues.length>limit)notes.push(`Showing the first ${limit} of ${issues.length} issues.`)
+  return {issues:issues.slice(0,limit),total:issues.length,notes}
+}
+
+// A standalone image: bundled artwork inlined, nothing fetched when it is opened.
+export function portableSvg(svg,scale=1,longest=1600){
+  const warnings=[]
+  let out=svg.replace(/(<image\b[^>]*?\bhref=")([^"]*)(")/g,(all,before,code,after)=>{
+    const item=d2Icon(decode(code))
+    if(item)return before+item.src+after
+    if(/^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,/i.test(code))return all
+    warnings.push(`Offline icon unavailable: ${code.slice(0,70)}`)
+    return before+after
+  })
+  const root=/<svg\b[^>]*>/.exec(out)
+  const view=(/\bviewBox="([^"]+)"/.exec(root?.[0]||'')?.[1]||'').trim().split(/[\s,]+/).map(Number)
+  if(view.length!==4||!view.every(Number.isFinite))throw Error('Unexpected D2 SVG output.')
+  const factor=Math.min(scale,longest/Math.max(view[2],view[3]))
+  const width=Math.max(1,Math.round(view[2]*factor)),height=Math.max(1,Math.round(view[3]*factor))
+  if(!/\swidth="/.test(root[0]))out=out.slice(0,root.index+4)+` width="${width}" height="${height}"`+out.slice(root.index+4)
+  return {svg:out,width,height,warnings}
+}

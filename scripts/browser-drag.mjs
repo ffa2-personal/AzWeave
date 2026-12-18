@@ -419,12 +419,66 @@ try{
     assert.equal(await countVisible(),2)
     await deck.close()
   }
+  const records=fs.readFileSync(new URL('../examples/Orders API decisions.azweave',import.meta.url),'utf8')
+  await page.locator('#file').setInputFiles({name:'Records.azweave',mimeType:'text/plain',buffer:Buffer.from(records)})
+  await page.locator('dialog[open] form button.primary:text-is("Import")').click()
+  await page.waitForFunction(()=>document.querySelector('strong').textContent==='Records.azweave')
+  await waitForReady()
+  assert.equal(await page.locator('#drawing g.node[data-id]').count(),2)
+  await page.locator('#intelligence').click()
+  await page.locator('[data-view=model]').click()
+  await page.locator('#ideaList [data-decision]').first().waitFor()
+  assert.deepEqual(await page.locator('#ideaList h3').allTextContents(),['Decisions · agreed (1)','Decisions · proposed (1)'])
+  assert.deepEqual(await page.locator('#ideaList [data-decision]').evaluateAll(cards=>cards.map(card=>[card.dataset.decision,
+    card.querySelector('b').textContent,card.querySelector('.fine')?.textContent,card.querySelector('button').textContent])),[
+    ['sql-auth','Use managed identity from the API to SQL','Data platform team · 2026-12-10 · Guidance: managed-sql','api → db'],
+    ['sql-network','Keep SQL public during the pilot',undefined,'db']])
+  const rationale=page.locator('#ideaList [data-decision=sql-auth] details')
+  assert.equal(await rationale.evaluate(el=>el.open),false)
+  await rationale.locator('summary').click()
+  assert.match(await rationale.locator('p').textContent(),/^Removes stored database passwords\./)
+  await page.locator('#ideaList [data-decision=sql-auth] button').click()
+  assert.equal(await page.locator('#ideas').evaluate(el=>el.open),false)
+  assert.equal(await page.locator('#drawing .located').evaluate(el=>el===document.querySelector('#drawing svg').d2.edges[0].group),true)
+  await page.locator('#intelligence').click()
+  await page.locator('[data-view=model]').click()
+  await page.locator('#ideaList [data-decision=sql-network] button').click()
+  assert.deepEqual(await page.locator('#drawing .located').evaluateAll(found=>found.map(el=>el.dataset.id)),['db'])
+  assert.equal(await page.locator('#questionCount').textContent(),'1')
+  assert.equal(await page.locator('#questionCount').isVisible(),true)
+  await page.locator('#intelligence').click()
+  await page.locator('[data-view=questions]').click()
+  await page.locator('#ideaList [data-question]').first().waitFor()
+  assert.deepEqual(await page.locator('#ideaList h3').allTextContents(),['open (1)','answered (1)'])
+  assert.deepEqual(await page.locator('#ideaList [data-question]').evaluateAll(cards=>cards.map(card=>[card.dataset.question,
+    card.querySelector('.fine')?.textContent,card.querySelector('button').textContent,card.querySelectorAll('.overdue').length])),[
+    ['private-access','Customer network team · Guidance: private-dns','api → db',0],
+    ['sql-grants','Decision: sql-auth','db',0]])
+  await page.locator('#ideaList [data-question=private-access] button').click()
+  assert.equal(await page.locator('#drawing .located').evaluate(el=>el===document.querySelector('#drawing svg').d2.edges[0].group),true)
+  // An overdue marker comes from the browser's date alone: the saved source never changes.
+  const dated=records.replace('rule: private-dns','rule: private-dns\n    due: 2020-01-31')+'questions: {capacity: "Which SKU covers the peak?" {due: 2999-01-01}; cache: "Do we need a cache?" {status: dropped}}\n'
+  await page.locator('#file').setInputFiles({name:'Dated.azweave',mimeType:'text/plain',buffer:Buffer.from(dated)})
+  await page.locator('dialog[open] form button.primary:text-is("Import")').click()
+  await page.waitForFunction(()=>document.querySelector('strong').textContent==='Dated.azweave')
+  await waitForReady()
+  await page.waitForFunction(()=>document.querySelector('#questionCount').textContent==='2')
+  await page.locator('#intelligence').click()
+  await page.locator('[data-view=questions]').click()
+  await page.locator('#ideaList [data-question]').first().waitFor()
+  assert.deepEqual(await page.locator('#ideaList h3').allTextContents(),['open (2)','answered (1)','dropped (1)'])
+  assert.deepEqual(await page.locator('#ideaList [data-question]').evaluateAll(cards=>cards.map(card=>[card.dataset.question,card.querySelectorAll('.overdue').length])),
+    [['private-access',1],['capacity',0],['sql-grants',0],['cache',0]])
+  assert.match(await page.locator('#ideaList [data-question=private-access] .fine').textContent(),/Due 2020-01-31/)
+  await page.keyboard.press('Escape')
+  assert.equal(fs.readFileSync(join(dir,'Dated.azweave'),'utf8'),dated)
   await page.locator('#new').click()
   await page.locator('#starter').selectOption('azweave')
   await page.getByLabel('Diagram name').fill('Workshop')
   await page.getByRole('button',{name:'Create',exact:true}).click()
   await page.waitForFunction(()=>document.querySelector('strong').textContent==='Workshop.azweave')
   await waitForReady()
+  assert.equal(await page.locator('#questionCount').isVisible(),false)
   await page.locator('#exploreBtn').click()
   await page.locator('#perspective').selectOption('security')
   await page.locator('#saveViewSvg:enabled').waitFor()
@@ -544,6 +598,114 @@ try{
   await page.locator('#geometryDetails summary').first().click()
   await page.keyboard.press('Escape')
   assert.deepEqual(await geometry('#drawing'),initialRoutes)
+  // Client → API → database with long captions. Dagre draws the first call as
+  // a straight cubic through the group title; ELK leaves no room to avoid it.
+  const flow=layout=>`# @layout ${layout}\ndirection: down\nclient: Client application\nazure: Azure subscription {\n  api: Orders API\n`+
+    '  db: Orders database\n  api -> db: Parameterised SQL query over a private endpoint\n  api -> api: Retry with backoff\n}\n'+
+    'client -> azure.api: HTTPS request with a bearer token and a long caption\n'
+  async function openFlow(name,text){
+    await page.locator('#file').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(text)})
+    await page.locator('dialog[open] form button.primary:text-is("Import")').click()
+    await page.waitForFunction(n=>document.querySelector('strong').textContent===n,name)
+    await waitForReady()
+  }
+  async function openChecks(){
+    await page.locator('#exploreBtn').click()
+    await page.locator('#saveViewSvg:enabled').waitFor()
+    if(!await page.locator('#geometryDetails').evaluate(el=>el.open))await page.locator('#geometryDetails summary').first().click()
+    await page.locator('#geometryDetails p').first().waitFor()
+  }
+  const conflicts=()=>page.locator('#geometryDetails p').first().textContent()
+  const improve=async()=>{
+    await page.getByRole('button',{name:'Improve connectors'}).click()
+    await page.getByRole('button',{name:'Apply to preview'}).waitFor()
+  }
+  // Measured without the collision module: sample each drawn line on screen
+  // against every other text box and every node it doesn't connect.
+  const intrusions=()=>page.locator('#exploreCanvas svg').first().evaluate(svg=>{
+    const found=new Set(),nodes=[...svg.querySelectorAll('g.node[data-id]')]
+    for(const edge of svg.d2.edges){
+      const path=edge.group.querySelector('path.connection'),matrix=path.getScreenCTM(),length=path.getTotalLength()
+      const own=[...edge.group.querySelectorAll('text')]
+      const boxes=[...[...svg.querySelectorAll('text')].filter(t=>!own.includes(t)).map(t=>[t.textContent,t.getBoundingClientRect()]),
+        ...nodes.filter(n=>![edge.src,edge.dst].includes(n.dataset.id)).map(n=>[n.dataset.id,n.getBoundingClientRect()])]
+      for(let at=0;at<=length;at+=2){
+        const p=path.getPointAtLength(at).matrixTransform(matrix)
+        for(const [name,r] of boxes)if(p.x>r.left&&p.x<r.right&&p.y>r.top&&p.y<r.bottom)found.add(`${edge.id} / ${name}`)
+      }
+    }
+    return [...found]
+  })
+  const anchors=()=>page.locator('#exploreCanvas svg').first().evaluate(svg=>svg.d2.edges.map(edge=>{
+    const path=edge.group.querySelector('path.connection'),a=path.getPointAtLength(0),b=path.getPointAtLength(path.getTotalLength())
+    return [edge.id,[a.x,a.y,b.x,b.y].map(n=>Math.round(n*100)/100),path.getAttribute('marker-start'),path.getAttribute('marker-end'),
+      [...edge.group.querySelectorAll('text')].map(t=>t.textContent)]
+  }))
+  const previewPng=async()=>fs.readFileSync(await (await downloadFile('png')).path())
+  const firstCall='(client -> azure.api)[0] / Azure subscription'
+  await openFlow('Flow.d2',flow('dagre'))
+  const plainPng=await previewPng()
+  assert.deepEqual(await previewPng(),plainPng)
+  await openChecks()
+  assert.match(await conflicts(),/^1 potential conflicts/)
+  assert.deepEqual(await intrusions(),[firstCall])
+  const anchored=await anchors()
+  assert.equal(anchored.length,3)
+  const improveStart=Date.now()
+  await improve()
+  console.log(`Flow.d2: Improve connectors ${Date.now()-improveStart} ms`)
+  assert.match(await conflicts(),/^1 → 0 potential conflicts/)
+  assert.deepEqual(await intrusions(),[])
+  assert.deepEqual(await anchors(),anchored)
+  const flowRoutes=await geometry('#exploreCanvas')
+  await page.locator('#explorePlus').click()
+  assert.deepEqual(await intrusions(),[])
+  assert.deepEqual(await geometry('#exploreCanvas'),flowRoutes)
+  await page.getByRole('button',{name:'Restore routes'}).click()
+  await improve()
+  assert.deepEqual(await geometry('#exploreCanvas'),flowRoutes)
+  const viewPng=page.waitForEvent('download')
+  await page.locator('#saveViewPng').click()
+  assert.equal(fs.readFileSync(await (await viewPng).path()).subarray(1,4).toString(),'PNG')
+  await page.getByRole('button',{name:'Apply to preview'}).click()
+  assert.deepEqual(await geometry('#drawing'),flowRoutes)
+  const improvedPng=await previewPng()
+  assert.equal(improvedPng.subarray(1,4).toString(),'PNG')
+  assert.notDeepEqual(improvedPng,plainPng)
+  assert.equal(await downloadText('d2'),flow('dagre'))
+  await openFlow('Tight.d2',flow('elk'))
+  await openChecks()
+  assert.deepEqual(await intrusions(),[firstCall])
+  const tight=await anchors()
+  await improve()
+  assert.match(await conflicts(),/^2 → 1 potential conflicts/)
+  assert.deepEqual(await intrusions(),[firstCall])
+  assert.deepEqual(await anchors(),tight)
+  await page.getByRole('button',{name:'Line near label: HTTPS request with a bearer token and a long caption / Azure subscription'}).click()
+  assert.match(await page.locator('#exploreCanvas .located').textContent(),/HTTPS request with a bearer token/)
+  const tightRoutes=await geometry('#exploreCanvas')
+  assert.ok(tightRoutes.some(([text,,shift])=>text==='Retry with backoff'&&shift))
+  await page.getByRole('button',{name:'Apply to preview'}).click()
+  assert.deepEqual(await geometry('#drawing'),tightRoutes)
+  // A drag is an edit: routes come from the new graph and conflicts are measured again.
+  await page.locator('#editMode').click()
+  const moving=await page.locator('#drawing [data-id="azure.db"]').boundingBox()
+  await page.mouse.move(moving.x+moving.width/2,moving.y+moving.height/2)
+  await page.mouse.down()
+  await page.mouse.move(moving.x+moving.width/2+90,moving.y+moving.height/2+12,{steps:6})
+  await page.mouse.up()
+  await page.waitForFunction(()=>document.querySelector('#layoutBadge').textContent==='D2 · Manual')
+  await waitForReady()
+  await page.locator('#editMode').click()
+  const dragged=await geometry('#drawing')
+  assert.ok(dragged.every(([,,shift])=>!shift))
+  assert.notDeepEqual(dragged,tightRoutes)
+  await openChecks()
+  assert.match(await conflicts(),/^\d+ potential conflicts/)
+  assert.equal(await page.getByRole('button',{name:'Restore original preview'}).count(),0)
+  assert.equal((await anchors()).length,3)
+  await page.locator('#geometryDetails summary').first().click()
+  await page.keyboard.press('Escape')
   await page.setViewportSize({width:1440,height:900})
   async function loadWorkshop(name,text){
     await page.locator('#file').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(text)})
@@ -704,6 +866,22 @@ west: { apps: Apps { c } }`
   },denseRevision)
   console.log(`Nested preview: 20 warm toggles, p95 feedback ${timings[0]} ms, settled ${timings[1]} ms`)
   await untouched(...denseState)
+  // Improve connectors on the shared fixture: a timed preview, never an edit.
+  await page.locator('#geometryDetails summary').first().click()
+  await page.getByRole('button',{name:'Improve connectors'}).waitFor()
+  const denseAnchors=await anchors()
+  const denseStart=Date.now()
+  await improve()
+  const denseImprove=Date.now()-denseStart
+  const [,denseBefore,denseAfter]=(await conflicts()).match(/^(\d+) → (\d+) potential/)
+  console.log(`Nested preview: Improve connectors ${denseImprove} ms, ${denseBefore} → ${denseAfter} potential conflicts`)
+  assert.ok(Number(denseAfter)<=Number(denseBefore)&&denseImprove<1000)
+  assert.deepEqual(await anchors(),denseAnchors)
+  await untouched(...denseState)
+  await page.getByRole('button',{name:'Restore routes'}).click()
+  await settled()
+  await page.locator('#geometryDetails summary').first().click()
+  await untouched(...denseState)
   assert.deepEqual(await snapshot(),beforeDense)
   assert.ok(requests.length>0&&requests.every(text=>text.startsWith('# @layout elk')))
   await page.locator('#perspective').selectOption('security')
@@ -715,6 +893,305 @@ west: { apps: Apps { c } }`
   await untouched(...denseState)
   assert.equal(await page.locator('#drawing').innerHTML(),originalDrawing)
   assert.equal(await downloadText('d2'),fixture)
+  // VIS-03 views and the VIS-01 round trips. Keep these steps together.
+  const shapeBoxes=root=>page.evaluate(root=>[...document.querySelectorAll(root+' g[data-id]')].map(g=>{
+    const {x,y,width,height}=g.getBBox()
+    return [g.dataset.id,x,y,width,height]
+  }),root)
+  // Text is measured at the current zoom, so its box can differ by a fraction of a unit.
+  function assertBoxes(actual,expected){
+    assert.deepEqual(actual.map(box=>box[0]),expected.map(box=>box[0]))
+    actual.forEach((box,i)=>box.forEach((value,j)=>assert.ok(!j||Math.abs(value-expected[i][j])<=1,`${box} is not ${expected[i]}`)))
+  }
+  const listed=()=>page.locator('#exploreList [data-component]').evaluateAll(els=>els.map(el=>el.dataset.component))
+  const reasonOf=id=>page.locator(`#exploreList [data-component='${id}']`).getAttribute('title')
+  const flowNames=()=>page.locator('#flowDetails details > summary').allTextContents()
+  const choose=async view=>{
+    await page.locator('#perspective').selectOption(view)
+    await settled()
+  }
+  const saveView=async format=>{
+    const done=page.waitForEvent('download')
+    await page.locator(format==='svg'?'#saveViewSvg':'#saveViewPng').click()
+    return fs.readFileSync(await (await done).path())
+  }
+  // Repeated toggles, then Expand all: Explore shows the original drawing again.
+  const fullShapes=await shapeBoxes('#drawing'),fullRoutes=await geometry('#drawing')
+  assert.equal(fullShapes.length,denseState[3][0].length)
+  await page.locator('#exploreBtn').click()
+  await settled()
+  assertBoxes(await shapeBoxes('#exploreCanvas'),fullShapes)
+  for(const group of ['region0','region1.tier','region0','region2.tier.apps','region1.tier']){
+    await fold(group).click()
+    await settled()
+    await untouched(...denseState)
+  }
+  assert.equal(await fold('region2.tier.apps').getAttribute('aria-expanded'),'false')
+  assert.notDeepEqual(await shapeBoxes('#exploreCanvas'),fullShapes)
+  await page.locator('#unfoldAll').click()
+  await settled()
+  await untouched(...denseState)
+  assertBoxes(await shapeBoxes('#exploreCanvas'),fullShapes)
+  assert.deepEqual(await geometry('#exploreCanvas'),fullRoutes)
+  // Edit and Story work on the full diagram. Explore then restores the session's folds.
+  await fold('region0').click()
+  await settled()
+  await fold('region1.tier').click()
+  await settled()
+  const foldedShapes=await shapeBoxes('#exploreCanvas')
+  assert.equal(foldedShapes.length<fullShapes.length,true)
+  await page.keyboard.press('Escape')
+  await page.locator('#editMode').click()
+  assert.equal(await page.locator('#editMode').getAttribute('aria-pressed'),'true')
+  assertBoxes(await shapeBoxes('#drawing'),fullShapes)
+  assert.deepEqual(await snapshot(),beforeDense)
+  await page.locator('#editMode').click()
+  assert.equal(await page.locator('#editMode').getAttribute('aria-pressed'),'false')
+  await untouched(...denseState)
+  await page.locator('#storyBtn').click()
+  await page.locator('#story[open]').waitFor()
+  const storyNodes=await page.locator('#sceneNodes input').evaluateAll(els=>els.map(el=>el.value))
+  for(let i=0;i<36;i++)assert.ok(storyNodes.includes(id(i)),`Story lost ${id(i)}`)
+  assertBoxes(await shapeBoxes('#drawing'),fullShapes)
+  await page.locator('#storyClose').click()
+  await untouched(...denseState)
+  await page.locator('#exploreBtn').click()
+  await settled()
+  assert.equal(await fold('region0').getAttribute('aria-expanded'),'false')
+  assert.equal(await fold('region1.tier').getAttribute('aria-expanded'),'false')
+  assert.equal(await fold('region2').getAttribute('aria-expanded'),'true')
+  assertBoxes(await shapeBoxes('#exploreCanvas'),foldedShapes)
+  await untouched(...denseState)
+  const viewTimings=await page.evaluate(async()=>{
+    const select=document.querySelector('#perspective'),feedback=[],elapsed=[]
+    for(let i=0;i<23;i++){
+      const start=performance.now()
+      select.value=['executive','logical','full'][i%3]
+      select.dispatchEvent(new Event('change'))
+      await new Promise(requestAnimationFrame)
+      if(i>=3)feedback.push(performance.now()-start)
+      while(document.querySelector('#saveViewSvg').disabled){
+        if(performance.now()-start>6000)throw Error(document.querySelector('#exploreInfo').innerText)
+        await new Promise(requestAnimationFrame)
+      }
+      await new Promise(requestAnimationFrame)
+      if(i>=3)elapsed.push(performance.now()-start)
+    }
+    return [feedback,elapsed].map(samples=>Math.round(samples.sort((a,b)=>a-b)[18]))
+  })
+  console.log(`Nested preview: 20 warm view changes, p95 feedback ${viewTimings[0]} ms, settled ${viewTimings[1]} ms`)
+  await choose('full')
+  await untouched(...denseState)
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('#drawing').innerHTML(),originalDrawing)
+  // One design for every preset: a user, an API, a store, a network boundary,
+  // an authenticated call, an unrelated worker and a note.
+  const design=worker=>['# @layout elk','# azweave: 0.2','user: Customer','zone: "Virtual network" {','  boundary: vnet',
+    '  api: "Orders API" {service: azure.app-service; identity: system-assigned}',
+    '  db: "Orders store" {service: azure.sql-database}','}',
+    'worker: "Secure network identity worker"','note: "Keep the secure network key in a drawer" {shape: text}',
+    'user -> zone.api: Place order {protocol: HTTPS}','zone.api -> zone.db: Write {authentication: managed-identity}',
+    'zone.api -> worker: Enqueue','worker -> zone.db: Reconcile'].filter(line=>worker||!line.includes('worker')).join('\n')+
+    '\n# @azweave '+JSON.stringify({version:1,positions:{user:[0,0],'zone.api':[300,0],'zone.db':[300,260],note:[0,420],...worker&&{worker:[640,260]}}})
+  const words={user:'Customer',zone:'Virtual','zone.api':'API','zone.db':'store',worker:'Secure',note:'drawer'}
+  const captions=['Place','Write','Enqueue','Reconcile']
+  const presets={
+    full:{ids:Object.keys(words),captions,info:'6 shapes · 4 connectors · 0 omitted shapes · 0 omitted flows.',
+      flows:['user -> zone.api (1)','zone.api -> zone.db (1)','zone.api -> worker (1)','worker -> zone.db (1)']},
+    executive:{ids:['user','zone','worker'],captions:['Place','Enqueue','Reconcile'],
+      info:'3 shapes · 3 connectors · 1 omitted shapes · 0 omitted flows · 2 folded into groups.',
+      flows:['user -> zone (1)','zone -> worker (1)','worker -> zone (1)','zone · internal (1)']},
+    logical:{ids:['user','zone','zone.api','zone.db','worker'],captions,info:'5 shapes · 4 connectors · 1 omitted shapes · 0 omitted flows.',
+      flows:['user -> zone.api (1)','zone.api -> zone.db (1)','zone.api -> worker (1)','worker -> zone.db (1)']},
+    network:{ids:['user','zone','zone.api'],captions:['Place'],info:'3 shapes · 1 connectors · 3 omitted shapes · 3 omitted flows.',
+      flows:['user -> zone.api (1)']},
+    security:{ids:['zone','zone.api','zone.db'],captions:['Write'],info:'3 shapes · 1 connectors · 3 omitted shapes · 3 omitted flows.',
+      flows:['zone.api -> zone.db (1)']}
+  }
+  // Text an image shows, apart from styles and embedded icon data.
+  const drawnText=markup=>page.evaluate(markup=>{
+    const xml=new DOMParser().parseFromString(markup,'image/svg+xml')
+    xml.querySelectorAll('style').forEach(el=>el.remove())
+    xml.querySelectorAll('image').forEach(el=>el.removeAttribute('href'))
+    return [xml.documentElement.textContent,new XMLSerializer().serializeToString(xml)]
+  },markup)
+  function assertOnlyVisible(text,{ids,captions:shown},view){
+    for(const [key,word] of Object.entries(words))assert.equal(text.includes(word),ids.includes(key),`${view}: ${word}`)
+    for(const word of captions)assert.equal(text.includes(word),shown.includes(word),`${view}: ${word}`)
+  }
+  await loadWorkshop('Views.azweave',design(true))
+  const viewState=['Views.azweave',design(true),await revisionOf('Views.azweave'),await graphIds()]
+  assert.deepEqual(viewState[3][0],Object.keys(words))
+  const pinned=await snapshot()
+  await page.locator('#exploreBtn').click()
+  await settled()
+  const images={}
+  for(const [view,preset] of Object.entries(presets)){
+    await choose(view)
+    await untouched(...viewState)
+    assert.deepEqual(await listed(),preset.ids,view)
+    assert.equal(await page.locator('#exploreInfo').textContent(),preset.info,view)
+    assert.deepEqual(await flowNames(),preset.flows,view)
+    assertOnlyVisible(await page.locator('#exploreCanvas').textContent(),preset,view)
+    const [text,markup]=await drawnText((await saveView('svg')).toString())
+    assertOnlyVisible(text,preset,view)
+    assertOnlyVisible(markup,preset,view)
+    const label=`AzWeave · ${view[0].toUpperCase()+view.slice(1)} view`
+    assert.equal(text.split(label).length,3,`${view}: title and visible label`)
+    assert.doesNotMatch(markup,view==='full'?/managed-identity|system-assigned|vnet|HTTPS|azure\./:/managed-identity|system-assigned|vnet|HTTPS|azure\.|zone|data-id="(?!item\d)/)
+    images[view]=await saveView('png')
+    await untouched(...viewState)
+  }
+  assert.equal(await reasonOf('zone'),'zone contains zone.api')
+  assert.equal(await reasonOf('zone.api'),'zone.api identity: system-assigned; zone.(api -> db)[0] authentication: managed-identity')
+  assert.equal(await reasonOf('zone.db'),'zone.(api -> db)[0] authentication: managed-identity')
+  await choose('network')
+  assert.equal(await reasonOf('zone'),'zone boundary: vnet')
+  assert.equal(await reasonOf('user'),'(user -> zone.api)[0] protocol: HTTPS')
+  // The PNG is the labelled SVG drawn once: same pixels, the label in its strip, nothing else added.
+  const png=await page.evaluate(async([svg,encoded])=>{
+    async function pixels(src,width,height){
+      const image=new Image()
+      image.src=src
+      await image.decode()
+      const c=document.createElement('canvas')
+      c.width=width||image.naturalWidth
+      c.height=height||image.naturalHeight
+      const ctx=c.getContext('2d')
+      ctx.fillStyle='white'
+      ctx.fillRect(0,0,c.width,c.height)
+      ctx.drawImage(image,0,0,c.width,c.height)
+      return {width:c.width,height:c.height,data:ctx.getImageData(0,0,c.width,c.height).data}
+    }
+    const uri=text=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(text)
+    const xml=new DOMParser().parseFromString(svg,'image/svg+xml'),label=xml.querySelector('text.view-label')
+    const size=+label.getAttribute('font-size'),box=xml.documentElement.getAttribute('viewBox').split(' ').map(Number)
+    const saved=await pixels('data:image/png;base64,'+encoded)
+    const again=await pixels(uri(svg),saved.width,saved.height)
+    label.remove()
+    const bare=await pixels(uri(new XMLSerializer().serializeToString(xml)),saved.width,saved.height)
+    const from=Math.floor((box[3]-size*2.4)*saved.height/box[3])*saved.width*4
+    let different=0,labelInk=0,strayInk=0
+    for(let i=0;i<saved.data.length;i++){
+      if(saved.data[i]!==again.data[i])different++
+      if(i>=from&&saved.data[i]<200)labelInk++
+      if(i>=from&&bare.data[i]<200)strayInk++
+    }
+    return {different,labelInk,strayInk,ratio:saved.width/box[2]}
+  },[(await saveView('svg')).toString(),(await saveView('png')).toString('base64')])
+  assert.equal(png.different,0)
+  assert.ok(png.labelInk>0&&png.strayInk===0,JSON.stringify(png))
+  assert.equal(png.ratio,2)
+  for(const view of Object.keys(presets)){
+    assert.equal(images[view].subarray(1,4).toString(),'PNG')
+    for(const other of Object.keys(presets))if(other>view)assert.equal(images[view].equals(images[other]),false,`${view} and ${other} exported the same picture`)
+  }
+  // Search adds a filtered component with its own connections. Reset removes it.
+  await choose('security')
+  await page.locator('#findComponent').fill('worker')
+  await page.keyboard.press('Enter')
+  await settled()
+  await page.locator('#findComponent').fill('')
+  await untouched(...viewState)
+  assert.deepEqual(await listed(),['zone','zone.api','zone.db','worker'])
+  assert.equal(await reasonOf('worker'),'worker manually included')
+  assert.deepEqual(await flowNames(),['zone.api -> zone.db (1)','zone.api -> worker (1)','worker -> zone.db (1)'])
+  await page.locator('#resetView').click()
+  await settled()
+  assert.deepEqual(await listed(),presets.security.ids)
+  // Source exports ignore the selected view.
+  await page.keyboard.press('Escape')
+  await untouched(...viewState)
+  assert.equal(await downloadText('azweave'),design(true))
+  const fullModel=JSON.parse(await downloadText('json'))
+  assert.deepEqual([fullModel.services.map(s=>s.id),fullModel.boundaries.map(b=>b.id),fullModel.connections.length],[['zone.api','zone.db'],['zone'],4])
+  assert.match(await downloadText('d2'),/worker -> zone\.db: Reconcile/)
+  const [mainText,mainMarkup]=await drawnText(await downloadText('svg'))
+  assertOnlyVisible(mainText,presets.full,'preview export')
+  assert.doesNotMatch(mainMarkup,/view-label|Security view/)
+  // Another process removes the worker. No view may keep its ID.
+  await page.locator('#exploreBtn').click()
+  await settled()
+  assert.equal(await page.locator('#perspective').inputValue(),'security')
+  await page.locator('#findComponent').fill('worker')
+  await page.keyboard.press('Enter')
+  await settled()
+  await page.locator('#findComponent').fill('')
+  await fold('zone').click()
+  await settled()
+  assert.deepEqual(await listed(),['zone','worker'])
+  await page.keyboard.press('Escape')
+  fs.writeFileSync(join(dir,'Views.azweave'),design(false))
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')))
+  await page.waitForFunction(()=>document.querySelector('#drawing > svg')?.d2.nodes.size===5)
+  await waitForReady()
+  const editedState=['Views.azweave',design(false),await revisionOf('Views.azweave'),await graphIds()]
+  assert.notEqual(editedState[2],viewState[2])
+  await untouched(...editedState)
+  const remaining=Object.keys(words).filter(key=>key!=='worker')
+  assert.deepEqual(editedState[3][0],remaining)
+  const afterEdit=await snapshot()
+  assert.deepEqual(afterEdit.nodes,pinned.nodes.filter(([key])=>key!=='worker'))
+  await page.locator('#exploreBtn').click()
+  await settled()
+  assert.equal(await page.locator('#perspective').inputValue(),'security')
+  assert.equal(await fold('zone').getAttribute('aria-expanded'),'false')
+  assert.deepEqual(await listed(),['zone'])
+  await page.locator('#findComponent').fill('worker')
+  assert.equal(await page.locator('#exploreList').textContent(),'No matching components.')
+  await page.locator('#findComponent').fill('')
+  for(const view of ['network','executive','logical','security','full']){
+    await choose(view)
+    await untouched(...editedState)
+    const ids=await listed()
+    assert.deepEqual(ids,presets[view].ids.filter(key=>key!=='worker'),view)
+    assert.doesNotMatch(await page.locator('#explorer').textContent(),/worker|Secure|Enqueue|Reconcile/,view)
+    for(const key of ids)assert.doesNotMatch(await reasonOf(key),/worker/)
+  }
+  // Full is the edited drawing with its manual positions, at the zoom the presenter left it.
+  assertBoxes(await shapeBoxes('#exploreCanvas'),await shapeBoxes('#drawing'))
+  assert.deepEqual(await geometry('#exploreCanvas'),await geometry('#drawing'))
+  const camera=()=>page.locator('#exploreCanvas').evaluate(el=>[el.querySelector('svg').getAttribute('width'),el.scrollLeft,el.scrollTop])
+  const fitted=await camera()
+  for(let i=0;i<4;i++)await page.locator('#explorePlus').click()
+  await page.locator('#exploreCanvas').evaluate(el=>el.scrollBy(-37,-23))
+  const zoomed=await camera()
+  assert.notDeepEqual(zoomed,fitted)
+  assert.ok(zoomed[1]>0&&zoomed[2]>0,String(zoomed))
+  await choose('security')
+  assert.notDeepEqual(await camera(),zoomed)
+  await choose('full')
+  assert.deepEqual(await camera(),zoomed)
+  assert.deepEqual(await listed(),remaining)
+  assertBoxes(await shapeBoxes('#exploreCanvas'),await shapeBoxes('#drawing'))
+  await untouched(...editedState)
+  await page.keyboard.press('Escape')
+  assert.deepEqual(await snapshot(),afterEdit)
+  assert.equal(await downloadText('azweave'),design(false))
+  // Plain D2 has no declared fields, and a label is not evidence.
+  const plain='# @layout elk\nsecure: "Secure network identity firewall"\napp: "Secure app"\nsecure -> app: "authenticated HTTPS"'
+  await loadWorkshop('Plain.d2',plain)
+  const plainState=['Plain.d2',plain,await revisionOf('Plain.d2'),await graphIds()]
+  await page.locator('#exploreBtn').click()
+  await settled()
+  assert.equal(await page.locator('#perspective').inputValue(),'full')
+  for(const view of ['network','security']){
+    await page.locator('#perspective').selectOption(view)
+    await page.getByText('Show full diagram',{exact:true}).waitFor()
+    await untouched(...plainState)
+    assert.match(await page.locator('#exploreInfo').textContent(),/^No matching evidence\..*D2 has no declared semantic fields; only catalog evidence is available\./)
+    assert.equal(await page.locator('#exploreCanvas svg').count(),0)
+    assert.deepEqual(await listed(),[])
+    assert.equal(await page.locator('#saveViewSvg').isDisabled()&&await page.locator('#saveViewPng').isDisabled(),true)
+  }
+  await page.getByText('Show full diagram',{exact:true}).click()
+  await settled()
+  assert.equal(await page.locator('#perspective').inputValue(),'full')
+  assert.deepEqual(await listed(),['secure','app'])
+  assertBoxes(await shapeBoxes('#exploreCanvas'),await shapeBoxes('#drawing'))
+  await page.keyboard.press('Escape')
+  await untouched(...plainState)
+  assert.equal(await downloadText('d2'),plain)
   assert.deepEqual(talaRequests,[],'Explore must not request TALA')
   assert.deepEqual(errors,[])
   console.log('PASS: Mermaid migration; D2 templates, references, canvas, stories and exports; AzWeave editing, model, exports, reimport and rename.')

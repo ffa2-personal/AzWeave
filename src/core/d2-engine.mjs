@@ -3,7 +3,7 @@ import {canvasState,d2Fragments} from './canvas-source.mjs'
 import {layoutOf,pins} from './d2-source.mjs'
 import {route,readPorts} from './routing.mjs'
 import {moveD2,remapPorts,groupKey} from './group-source.mjs'
-import {compileAzWeave} from './azweave.mjs'
+import {compileAzWeave,modelSignature} from './azweave.mjs'
 import {layoutOptions} from './layout-options.mjs'
 
 let engine,queue=Promise.resolve()
@@ -30,7 +30,7 @@ async function compile({text,format=false,check=false,move,sourceFormat='d2',inc
       const result=await engine.format(text)
       if(semantic){
         const formatted=compileAzWeave(result)
-        if(JSON.stringify(formatted.model)!==JSON.stringify(compiled.model))
+        if(modelSignature(formatted.model)!==modelSignature(compiled.model))
           throw Error('Formatting would change semantic properties. Format manually in Code.')
         await engine.compile(formatted.text,{layout:layoutOf(text)})
       }

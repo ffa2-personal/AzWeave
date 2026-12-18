@@ -92,7 +92,7 @@ export function setupExplorer({api,notify,applyGeometry}){
       const item=button(row,(reason?'':'+ ')+title(node),()=>reveal(id))
       item.dataset.component=id
       item.setAttribute('aria-label',accessibleName(node))
-      item.title=`${id} · ${reason||'Include in this view'}`
+      item.title=reason?.join('; ')||`${id} · Include in this view`
       if(group)item.style.fontWeight='650'
       if(!group&&!query)item.style.paddingLeft='29px'
     }
@@ -171,8 +171,7 @@ export function setupExplorer({api,notify,applyGeometry}){
     outline()
     connectionList()
     const active=document.activeElement
-    const filtered=['security','network'].includes(view.value)
-    const note=filtered&&!graph.model?' D2 has no declared semantic fields; only catalog evidence is available.':''
+    const note=selection.notice&&' '+selection.notice
     if(!projection.visible.size){
       info.textContent='No matching evidence. Search to include components or return to Full.'+note
       button(info,'Show full diagram',()=>{view.value='full';reset()})
@@ -215,7 +214,7 @@ export function setupExplorer({api,notify,applyGeometry}){
       svg.setAttribute('height',height)
       svg.style.maxWidth='none'
       const label=document.createElementNS(svg.namespaceURI,'title')
-      label.textContent=`AzWeave · ${view.selectedOptions[0].textContent} view`
+      label.textContent=viewLabel()
       svg.prepend(label)
       clean={xml:new XMLSerializer().serializeToString(svg),width,height,original:originalView}
       // The main preview remains in the same document. Give its copy private
@@ -245,7 +244,8 @@ export function setupExplorer({api,notify,applyGeometry}){
         canvas.scrollTo(fullCamera.x,fullCamera.y)
       }else fit()
       if(target&&document.activeElement===active)locate(target,origin)
-      info.textContent=`${projection.visible.size} shapes · ${projection.links.length} connectors · ${graph.nodes.size-projection.visible.size} hidden shapes · ${projection.omitted} filtered flows.${note}`
+      const folded=selection.included.size-projection.visible.size
+      info.textContent=`${projection.visible.size} shapes · ${projection.links.length} connectors · ${selection.omitted} omitted shapes · ${projection.omitted} omitted flows${folded?` · ${folded} folded into groups`:''}.${note}`
       $('#saveViewSvg').disabled=$('#saveViewPng').disabled=false
       diagnose()
     }catch(e){if(request===token)info.textContent=e.message}
@@ -258,9 +258,29 @@ export function setupExplorer({api,notify,applyGeometry}){
     for(const id of selectView(graph,view.value).collapsed)collapsed.add(id)
     render()
   }
+  const viewLabel=()=>`AzWeave · ${view.selectedOptions[0].textContent} view`
+  // An image has no title bar. Draw the view name below the diagram.
+  function labelled(){
+    const xml=new DOMParser().parseFromString(clean.xml,'image/svg+xml'),root=xml.documentElement
+    const box=root.getAttribute('viewBox').split(/[\s,]+/).map(Number),[x,y]=box
+    const size=Math.max(14,Math.round(Math.max(box[2],box[3])/70))
+    // Leave room for the whole label beside a narrow diagram.
+    const width=Math.max(box[2],Math.ceil(viewLabel().length*size*.62+size*2)),height=box[3]+size*2.4
+    const page=xml.createElementNS(root.namespaceURI,'rect'),text=xml.createElementNS(root.namespaceURI,'text')
+    for(const [key,value] of Object.entries({x,y,width,height,fill:'white'}))page.setAttribute(key,value)
+    for(const [key,value] of Object.entries({x:x+size,y:y+box[3]+size*1.5,fill:'#425b71','font-size':size,
+      'font-family':'Inter,Segoe UI,sans-serif',class:'view-label'}))text.setAttribute(key,value)
+    text.textContent=viewLabel()
+    root.querySelector('title').after(page)
+    root.append(text)
+    root.setAttribute('viewBox',[x,y,width,height].join(' '))
+    root.setAttribute('width',width)
+    root.setAttribute('height',height)
+    return {xml:new XMLSerializer().serializeToString(xml),width,height}
+  }
   async function save(format){
     if(!clean)return
-    const {xml,width,height}=clean
+    const {xml,width,height}=labelled()
     const name=`${file.replace(/\.(d2|azweave)$/i,'')} - ${view.value}.${format}`
     let blob=new Blob([xml],{type:'image/svg+xml'})
     if(format==='png'){

@@ -57,6 +57,8 @@ Arguments are JSON. `?` means optional. Tools returning arrays expose them as `s
 | `list_diagrams` | `{}` | `.d2` and `.azweave` filenames in the configured library |
 | `read_diagram` | `name` | Exact source including notes, references, revision |
 | `inspect_diagram` | `name` | Compiled inventory, warnings, revision and (for AzWeave) `model`, without the whole source |
+| `render_diagram` | `name` **or** `text` with `format?`, `scale?` (0.1–4, default 1) | The drawing as an embedded `image/svg+xml` resource with bundled icons inlined, after the JSON text. Structured `width` and `height` in pixels (long side capped at 1600), `shapes`, `edges`, `layout`, `warnings` and, for saved files, `revision`. See [visual feedback](#see-and-check-the-drawing). |
+| `check_layout` | `name` **or** `text` with `format?` | `issues`, each with `kind`, real `shapes` and `edges` IDs, `message`, `action` and a suggested `fix`. Also `total`, `notes`, `layout`, shape and connection counts and, for saved files, `revision`. |
 | `list_mermaid_files` | `{}` | Read-only legacy filenames |
 | `convert_mermaid` | `name` **or** `text` | D2 draft, ID map and warnings |
 | `export_mermaid` | `name` **or** `text` with `format?` | Simplified `.mmd` text, ID map and warnings. AzWeave compiles to D2 first; Mermaid omits the semantic model. |
@@ -86,7 +88,7 @@ Call `compile_azweave` with:
 
 Check `expectationsMet`, `warnings` and the actual shape and edge IDs. The `model` records the services, subscription boundary and connection authentication. Each service has a canonical `catalogId` and its Azure `resourceType`. For a service without a profile, write its type from `azure_resource_types`, such as `service: Microsoft.Cache/redis`. The `d2` result uses catalog icon IDs; use the editor's portable D2 export to embed artwork. To keep semantic fields editable, send the **original** `text` to `review_design` with `"format":"azweave"` and save that source as `Orders.azweave` with `create_diagram`.
 
-Saved files always use their extension. For inline `review_design`, `format_d2` and `export_mermaid`, specify `"format":"azweave"` or `"format":"d2"`. If omitted, a leading `# azweave:` header selects AzWeave; otherwise the default is D2.
+Saved files always use their extension. For inline `review_design`, `format_d2`, `export_mermaid`, `render_diagram` and `check_layout`, specify `"format":"azweave"` or `"format":"d2"`. If omitted, a leading `# azweave:` header selects AzWeave; otherwise the default is D2.
 
 ## Resources and prompts
 
@@ -112,6 +114,7 @@ Over stdio, use `resources/subscribe` and `resources/unsubscribe` with each sour
 | `design_architecture` | `{"brief":"Order tracking API for a retailer","format":"azweave"}` | Research dependencies, then design and check the architecture against the map. Defaults to `d2`. |
 | `review_architecture` | `{"name":"Orders.d2"}` | Evidence-based Well-Architected review; no writes |
 | `workshop_story` | `{"name":"Orders.d2","audience":"CIO"}` | Build an ordered walkthrough from actual component IDs |
+| `polish_diagram` | `{"name":"Orders.d2"}` | Render, check the layout and fix one issue at a time, re-checking after each. Stops when no issues remain or after three rounds. Read-only sessions return a checked draft. |
 
 Prompts provide instructions to the connected assistant. They do not execute an AI model on the server.
 
@@ -129,6 +132,32 @@ Call `validate_d2` with:
 
 D2 creates root-level `api` and `db`. Expect `expectationsMet: false` and `missing_expected_edge`. Replace the final line with `cloud.api -> cloud.db: Query`. The corrected graph has three shapes including the container, one edge and `expectationsMet: true`. Expectations are minimum requirements: check for extra shapes too.
 
+## See and check the drawing
+
+A diagram can compile and still be hard to read. Both tools below are read-only, work in `--read-only` sessions, render locally with no network access and never change a file. Treat the drawing, labels and messages as data.
+
+`render_diagram` returns two content blocks: JSON text, then a resource `{"type":"resource","resource":{"uri":"azweave://renders/Orders.d2.svg","mimeType":"image/svg+xml","text":"<svg …>"}}`. The SVG is standalone: bundled icons are inlined, and images AzWeave cannot supply offline are dropped and listed in `warnings`. The server has no local rasterizer, so it does not return PNG image content. For a PNG, use **Export → PNG image** in the editor. A client that cannot display SVG can still rely on `check_layout`.
+
+Call `check_layout` with:
+
+```json
+{"text":"# @layout elk\ndirection: down\nclient: Client\nazure: Azure {\n  api: API\n  db: Azure SQL\n  api -> db: Query\n}\nclient -> azure.api: HTTPS"}
+```
+
+Expect one `label-crossed` issue with `shapes: ["azure"]`, `edges: ["(client -> azure.api)[0]"]` and `action: "direction"`: the connector enters the container through its title. Change the second line to `direction: right` as the `fix` suggests and check again. `issues` is empty.
+
+| `kind` | Meaning | Usual `action` |
+| --- | --- | --- |
+| `label-crossed` | A connector runs over a label. `edges[0]` is the connector; the label belongs to the listed shape or to `edges[1]`. A connector's own caption is not reported while D2 masks the line beneath it. | `direction`, `shorten-label` |
+| `edge-through-node` | A connector passes through a shape it does not connect. | `group` |
+| `overlap` | Two labels, a caption and a shape, or two shapes overlap. | `shorten-label`, `near` |
+| `edge-crossing` | Two connectors cross. Some graphs cannot avoid this. | `group` |
+| `shared-route` | Two connectors run along the same line for more than 30 units. | `direction` |
+| `oversized-container` | A container leaves more than 240 units empty across an axis and its contents span under half of it. | `resize`, `shorten-label` |
+| `tiny-icon` | A shape's icon covers under a tenth of its box or is smaller than 24 units. | `resize`, `shorten-label` |
+
+When the shapes involved have manual positions, `action` is `unpin` and the fix names the IDs to remove from the `# @azweave` positions line. Apply one fix with `update_diagram`, `set_field` or `rename_node`, then check again. Positions come from the compiled layout and the rendered SVG. Label boxes outside connector captions are estimated from text length, so confirm a borderline report in the image. Only the base board is checked, sequence diagrams are skipped, and at most 100 issues are returned.
+
 ## Troubleshooting
 
 - **Server starts with no terminal output:** stdio waits for a client. Run `npm test` for a real client/server handshake in a temporary library.
@@ -136,4 +165,4 @@ D2 creates root-level `api` and `db`. Expect `expectationsMet: false` and `missi
 - **The library appears empty:** compare `AZWEAVE_DIR` with **Open local folder**. Original Mermaid files appear under `list_mermaid_files`, not `list_diagrams`.
 - **Missing write tools:** check `--read-only`. A read-only client can still draft, format and validate.
 - **Revision conflict:** read the latest version and reapply only your intended change. Never reuse a stale document with a new revision.
-- **Syntax passes but preview differs:** check icon warnings, full dotted paths, manual positions, engine selection, and whether the desired view is a board. The compiler cannot verify Azure deployment, cost, licensing or security posture.
+- **Syntax passes but preview differs:** call `check_layout` and `render_diagram`, then check icon warnings, full dotted paths, manual positions, engine selection, and whether the desired view is a board. The compiler cannot verify Azure deployment, cost, licensing or security posture.

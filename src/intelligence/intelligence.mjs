@@ -1,7 +1,9 @@
 import {inspect} from '../core/inspect.mjs'
 import {profile,serviceProperty} from './services.mjs'
 
-import {checks,patterns} from './guidance.mjs'
+import {checks,patterns,modelChecks} from './guidance.mjs'
+import {geographyOf,residencyCode} from './regions.mjs'
+import {durationSeconds} from '../core/azweave.mjs'
 
 function evaluate(nodes,flows,sequence){
   const findings=[],paths=[]
@@ -38,6 +40,41 @@ function evaluate(nodes,flows,sequence){
   // Lead with evidence from actual paths before general service questions.
   return [...paths,...findings]
 }
+// Compare declared requirements with declared fields. An invalid target or an
+// unknown region or residency value yields no finding.
+function compare({services,connections,requirements}){
+  const {availability,'recovery-point':rpo,'data-residency':residency}=requirements
+  const geography=residencyCode(residency),seconds=durationSeconds(rpo)
+  const percent=/^\d+(?:\.\d+)?%?$/.test(availability)?parseFloat(availability):NaN
+  const identities=new Map(services.map(s=>[s.id,s.identity]))
+  const calls=(c,id)=>c.arrow!=='--'&&(c.src===id||(c.arrow==='<->'&&c.dst===id))
+  const evidence={
+    'residency-region':s=>geography&&(geographyOf(s.region)??geography)!==geography&&`Declared: region ${s.region}, data-residency ${residency}.`,
+    'residency-unplaced':s=>geography&&!s.region&&`Declared: data-residency ${residency}, no region.`,
+    'availability-redundancy':s=>percent>=99.9&&percent<=100&&!s.redundancy&&`Declared: availability ${availability}, no redundancy.`,
+    'rpo-redundancy':s=>seconds!==null&&seconds<=3600&&!s.redundancy&&`Declared: recovery-point ${rpo}, no redundancy.`,
+    'identity-unused':s=>s.identity&&!connections.some(c=>c.authentication&&calls(c,s.id))&&`Declared: identity ${s.identity}, no outgoing authentication.`
+  }
+  const findings=[]
+  for(const {match,...rule} of modelChecks){
+    const add=(ids,found,values)=>findings.push({...rule,ids,evidence:found,question:rule.question.replace(/\{(\w+)\}/g,(_,key)=>values[key])})
+    if(rule.id==='auth-without-identity'){
+      const seen=new Set()
+      for(const {src,dst,arrow,authentication} of connections){
+        // Either end of a bidirectional connection can be the caller.
+        const callers=arrow==='<->'?[src,dst]:[src],pair=JSON.stringify([src,dst])
+        if(authentication!=='managed-identity'||arrow==='--'||seen.has(pair)||!callers.every(id=>identities.has(id)&&!identities.get(id)))continue
+        seen.add(pair)
+        add([src,dst],`Declared: managed-identity authentication from ${src} to ${dst}, no identity.`,{src,dst})
+      }
+    }else for(const s of services){
+      if(match&&![match].flat().includes(profile(s.icon)?.role))continue
+      const found=evidence[rule.id](s)
+      if(found)add([s.id],found,{...s,availability,rpo,residency})
+    }
+  }
+  return findings
+}
 export async function review(text,options={}){
   const {shapes,edges,sequence,references,warnings,boards,model}=await inspect(text,options)
   const declarations=new Map(model?.services.map(s=>[s.id,s]))
@@ -63,6 +100,7 @@ export async function review(text,options={}){
         f.question='When was recovery tested against these targets?'
       }
     }
+    findings.push(...compare(model))
   }
   for(const {id,service,group} of nodes){
     if(!service||group)continue

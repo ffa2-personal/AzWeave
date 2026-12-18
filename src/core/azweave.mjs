@@ -1,4 +1,5 @@
 import {resolveService,catalogRevision} from '../intelligence/services.mjs'
+import {checks,patterns,modelChecks} from '../intelligence/guidance.mjs'
 
 export const serviceFields=['service','identity','region','sku','redundancy']
 export const boundaryFields=['boundary','address-space','region']
@@ -12,6 +13,15 @@ export function since(version,minimum){
 const semanticFields=[...new Set([...serviceFields,...boundaryFields,...edgeFields])]
 const d2Keywords=new Set(['label','icon','shape','style','tooltip','link','near','width','height','direction','class','constraint','grid-rows','grid-columns','top','left'])
 const reservedMaps=['vars','classes','layers','steps','scenarios','style','label','source-arrowhead','target-arrowhead']
+// Top-level record maps, active from 0.2. `label` is the model key of the D2 label.
+const records={
+  decisions:{kind:'decision',label:'title',missing:'missing-title',statuses:['proposed','agreed','rejected','superseded'],
+    fields:['status','on','owner','date','rationale','rule','supersedes']},
+  questions:{kind:'question',label:'text',missing:'missing-text',statuses:['open','answered','dropped'],defaultStatus:'open',
+    fields:['status','on','owner','due','answer','rule','decision']}
+}
+const blockFields=['rationale','answer'],dateFields=['date','due']
+const guidanceIds=new Set([...checks,...modelChecks,...patterns].map(rule=>rule.id))
 
 // Bound both parsing and expansion (one long scope or annotation can be
 // repeated across thousands of short edges in the serialized model).
@@ -183,7 +193,7 @@ function scalar(raw){
 }
 
 function validate(key,value){
-  if(!value.trim()||/^(null$|\[|\|)/.test(value))return 'provide a non-empty scalar value'
+  if(!value.trim()||/^(null$|\[)/.test(value)||(value.startsWith('|')&&!blockFields.includes(key)))return 'provide a non-empty scalar value'
   if(key==='availability'&&(!/^\d+(?:\.\d+)?%?$/.test(value)||parseFloat(value)>100))
     return 'use a percentage from 0 to 100, e.g. 99.95%'
   if(key==='recovery-time'||key==='recovery-point'){
@@ -195,6 +205,41 @@ function validate(key,value){
     if(!match||match[1].split('.').some(n=>Number(n)>255)||Number(match[2])>32)
       return 'use an IPv4 CIDR such as 10.0.0.0/16'
   }
+}
+
+// Seconds for any duration validate() accepts, otherwise null.
+export function durationSeconds(value){
+  if(typeof value!=='string'||validate('recovery-point',value))return null
+  const units={s:1,m:60,h:3600,d:86400}
+  let total=0
+  for(const [,amount,unit] of value.replace(/^PT/i,'').matchAll(/(\d+(?:\.\d+)?)\s*([a-z])/gi))total+=amount*units[unit.toLowerCase()]
+  return total
+}
+
+// Block string body without its fence and tag, dedented like D2.
+function block(raw){
+  const [open,fence]=raw.match(/^\|([^\s\p{L}\p{Nd}_]*)\S*/u)
+  const lines=raw.slice(open.length,raw.indexOf(fence+'|',open.length)).split(/\r?\n/)
+  const indent=Math.min(...lines.filter(line=>line.trim()).map(line=>line.search(/\S/)))
+  return lines.map(line=>line.slice(indent)).join('\n').trim()
+}
+
+function isDate(value){
+  const time=/^\d{4}-\d\d-\d\d$/.test(value)?Date.parse(value+'T00:00:00Z'):NaN
+  return !Number.isNaN(time)&&new Date(time).toISOString().startsWith(value)
+}
+
+// A record target is one node key or one directed connection, in D2 key syntax.
+function readTarget(value){
+  let parsed
+  try{parsed=parse(value)}catch{return}
+  const [entry,...rest]=parsed.root
+  if(!entry||rest.length||parsed.comments.length||entry.value!==null||entry.children||entry.indexed)return
+  const {arrows:[arrow,...chain]}=entry
+  if(!arrow)return [entry.key]
+  if(chain.length||arrow[2]!=='->')return
+  const ends=[value.slice(entry.start,arrow[0]).trim(),value.slice(arrow[1],entry.keyEnd).trim()]
+  if(ends.every(Boolean))return ends
 }
 
 // D2 removes optional quotes from IDs, but quotes literal dots and other
@@ -235,7 +280,7 @@ export function compileAzWeave(text){
   const warnings=[],edits=[]
   // Source locations of semantic maps, for structured edits (azweave-edit.mjs).
   const declarations={maps:[],edges:[],requirements:[]}
-  const serviceById=new Map(),boundaryById=new Map(),pendingIcons=new Map(),names=new Map()
+  const serviceById=new Map(),boundaryById=new Map(),pendingIcons=new Map(),names=new Map(),drafts=new Map()
   let remaining=maxExpansion,hasRequirements=false,nameCount=0
   function charge(size){
     remaining-=size
@@ -320,6 +365,54 @@ export function compileAzWeave(text){
     }
     return fields
   }
+  // Collect drafts only. Targets and cross-references resolve after the walk,
+  // so a record above the diagram cannot decide the spelling of a shape ID.
+  function readRecords(entry,{kind,missing,fields,statuses,defaultStatus}){
+    if(!drafts.has(entry.key))drafts.set(entry.key,new Map())
+    const index=drafts.get(entry.key)
+    for(const item of entry.children){
+      const id=item.key
+      if(!/^[a-z0-9-]+$/.test(id)){
+        warn('invalid-field',id,item,`Use a ${kind} ID of lowercase letters, digits and hyphens, e.g. sql-auth: "Text" {...}.`)
+        continue
+      }
+      const text=item.value?.startsWith('|')?'':scalar(item.value).trim(),values={}
+      if(!text)warn(missing,id,item,`Give ${kind} "${id}" its text as the label, e.g. ${id}: "Text" {...}.`)
+      for(const field of item.children||[]){
+        const name=field.key
+        if(!fields.includes(name)){
+          const suggestion=suggestField(field,fields)
+          warn('unknown-field',id,field,`"${name}" is not a ${kind} field and is ignored. Use ${fields.join(', ')}.${suggestion?` Did you mean "${suggestion}"?`:''}`)
+          continue
+        }
+        if(Object.hasOwn(values,name))warn('duplicate-field',id,field,`Keep only one ${name}; the last value wins.`)
+        delete values[name]
+        const fenced=field.value?.startsWith('|')
+        let issue=field.children?'use a scalar instead of a map':validate(name,fenced?field.value:scalar(field.value))
+        let value=issue?'':fenced?block(field.value):scalar(field.value)
+        if(!issue&&!value.trim())issue='provide a non-empty scalar value'
+        else if(!issue&&name==='status'&&!statuses.includes(value))issue=`use one of ${statuses.join(', ')}`
+        else if(!issue&&dateFields.includes(name)&&!isDate(value))issue='use a date as YYYY-MM-DD, e.g. 2026-12-10'
+        else if(!issue&&name==='on'&&!(value=readTarget(value)))issue='use a node ID or one connection such as "api -> db"'
+        if(issue){
+          warn('invalid-field',id,field,`${name}: ${issue}.`)
+          continue
+        }
+        if(name==='rule'&&!guidanceIds.has(value))
+          warn('unknown-rule',id,field,`Unknown guidance ID "${value}". Search architecture_guidance or Intelligence → Guidance for rule IDs.`)
+        charge(value.length)
+        values[name]={value,field}
+      }
+      if(!values.status){
+        if(defaultStatus)values.status={value:defaultStatus}
+        else if(!item.children?.some(field=>field.key==='status'))warn('invalid-field',id,item,`status: use one of ${statuses.join(', ')}.`)
+      }
+      if(index.has(id))warn(`duplicate-${kind}`,id,item,`Repeated ${kind} "${id}"; the last one wins.`)
+      index.delete(id)
+      charge(id.length+text.length)
+      index.set(id,{text,values,line:line(item.start)})
+    }
+  }
   function walk(entries,scope){
     for(const entry of entries){
       const {key,children=[],arrows}=entry
@@ -328,6 +421,11 @@ export function compileAzWeave(text){
         hasRequirements=true
         declarations.requirements.push(entry)
         Object.assign(model.requirements,readFields(children,goals,key,true))
+        replace(entry)
+        continue
+      }
+      if(!scope.length&&Object.hasOwn(records,key)&&entry.children&&since(version,'0.2')){
+        readRecords(entry,records[key])
         replace(entry)
         continue
       }
@@ -382,6 +480,32 @@ export function compileAzWeave(text){
   walk(root,[])
   model.services=Array.from(serviceById.values())
   model.boundaries=Array.from(boundaryById.values())
+  const known=(name,id)=>drafts.get(name)?.has(id)
+  for(const name of Object.keys(records)){
+    if(!drafts.has(name))continue
+    const {kind,label,fields}=records[name]
+    model[name]=Array.from(drafts.get(name),([id,{text,values,line}])=>{
+      const record={id}
+      if(text)record[label]=text
+      for(const field of fields){
+        if(!values[field])continue
+        const {value}=values[field]
+        if(field!=='on')record[field]=value
+        else{
+          const [src,dst]=value.map(end=>resolve([],end).join('.'))
+          record.on=dst===undefined?{node:src}:{src,dst}
+        }
+      }
+      const {supersedes,decision,answer}=values
+      if(supersedes&&!known('decisions',supersedes.value))
+        warn('unknown-supersedes',id,supersedes.field,`No decision "${supersedes.value}" in this file for ${kind} "${id}" to supersede.`)
+      if(decision&&!known('decisions',decision.value))
+        warn('unknown-decision',id,decision.field,`No decision "${decision.value}" in this file. Record it under decisions or remove the reference.`)
+      if(answer&&record.status!=='answered')
+        warn('answer-without-status',id,answer.field,`${kind} "${id}" has an answer but is ${record.status}. Set status: answered.`)
+      return {...record,line}
+    })
+  }
   for(const [id,entry] of pendingIcons)replace(entry,`icon: "${serviceById.get(id).icon}"`)
   let output='',cursor=0
   for(const edit of edits.sort((a,b)=>a.start-b.start)){
@@ -408,3 +532,6 @@ export function compileAzWeave(text){
   }
   return {text:output,model,warnings,mapOffset,declarations}
 }
+
+// Formatting and layout previews move record lines without changing the design.
+export const modelSignature=model=>JSON.stringify(model,(key,value)=>key==='line'?undefined:value)

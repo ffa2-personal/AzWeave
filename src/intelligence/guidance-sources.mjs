@@ -5,6 +5,8 @@ const articles={
   consumers:['Architecture pattern','Competing Consumers','azure/architecture/patterns/competing-consumers'],
   gateway:['Architecture pattern','Gateway Offloading','azure/architecture/patterns/gateway-offloading'],
   origin:['Azure Front Door','Secure traffic to origins','azure/frontdoor/origin-security'],
+  safety:['Well-Architected','Responsible AI in Azure workloads','azure/well-architected/ai/responsible-ai'],
+  guardrails:['Microsoft Foundry','Guardrails and controls overview','azure/foundry/guardrails/guardrails-overview'],
   retry:['Architecture pattern','Retry','azure/architecture/patterns/retry'],
   web:['Reference architecture','Baseline App Service architecture','azure/architecture/web-apps/app-service/architectures/baseline-zone-redundant'],
   api:['Reference architecture','Protect APIs with Application Gateway and API Management','azure/architecture/web-apps/api-management/architectures/protect-apis'],
@@ -28,7 +30,14 @@ const articles={
   agent:['Service documentation','Fabric data agent in Copilot Studio','fabric/data-science/data-agent-microsoft-copilot-studio'],
   tools:['Service documentation','Foundry Agent Service','azure/foundry/agents/overview'],
   telemetry:['Service documentation','Application Insights','azure/azure-monitor/app/app-insights-overview'],
-  bus:['Service documentation','Service Bus trigger for Azure Functions','azure/azure-functions/functions-bindings-service-bus-trigger']
+  bus:['Service documentation','Service Bus trigger for Azure Functions','azure/azure-functions/functions-bindings-service-bus-trigger'],
+
+  // Model checks (requirements compared with declarations).
+  regions:['Azure reliability','List of Azure regions','azure/reliability/regions-list'],
+  residency:['Azure reliability','Azure regions and data residency','azure/reliability/regions-overview'],
+  targets:['Well-Architected','Reliability targets','azure/well-architected/reliability/metrics'],
+  redundancy:['Well-Architected','Redundancy','azure/well-architected/reliability/redundancy'],
+  managedIdentity:['Service documentation','Managed identities for Azure resources','entra/identity/managed-identities-azure-resources/overview']
 }
 export const sources=Object.fromEntries(Object.entries(articles).map(([id,[collection,title,path]])=>
   [id,{id,collection,title,url:'https://learn.microsoft.com/en-us/'+path}]))

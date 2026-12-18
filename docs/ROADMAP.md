@@ -66,6 +66,8 @@ the API connector crossed its label and small service icons sat in large boxes.
   whitespace and restrained subscription and network boundary styling.
 - Use [VIS-02](specs/VIS-02-connector-routing.md) for label clearance and collision checks.
 - Provide reference architectures and visual review feedback before saving.
+  MCP `check_layout` and `render_diagram` now give assistants that feedback
+  ([AW-19](specs/AW-19-visual-feedback.md)); reference architectures remain open.
 
 Acceptance example: a client calls an API inside Azure over HTTPS, and the API
 queries Azure SQL. Both service labels and connector captions should be legible

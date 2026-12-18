@@ -1,0 +1,99 @@
+import {D2} from '@d2lang/d2'
+import {canvasState,d2Fragments} from './canvas-source.mjs'
+import {layoutOf,pins} from './d2-source.mjs'
+import {route,readPorts} from './routing.mjs'
+import {moveD2,remapPorts,groupKey} from './group-source.mjs'
+
+let engine,queue=Promise.resolve()
+export async function disposeD2(){
+  await queue
+  await engine?.dispose()
+  engine=undefined
+}
+export function runD2(request){
+  const job=queue.then(()=>compile(request))
+  queue=job.catch(()=>{})
+  return job
+}
+async function compile({text,format=false,check=false,move}){
+  if(typeof text!=='string')throw Error('D2 source is required.')
+  engine??=new D2()
+  try{
+    if(format)return {text:await engine.format(text)}
+    const layout=layoutOf(text)
+    const {diagram,renderOptions,graph}=await engine.compile(text,{layout,pad:32})
+    if(move){
+      if(move.target&&!groupKey.test(move.target))throw Error('Invalid target group.')
+      const {code,names}=moveD2(text,graph.ast,diagram.shapes,move.ids,move.target)
+      const {diagram:updated}=await engine.compile(code,{layout,pad:32})
+      const expected=new Set(diagram.shapes.map(s=>names.get(s.id)||s.id))
+      if(updated.shapes.length!==expected.size||updated.shapes.some(s=>!expected.has(s.id))||
+        updated.connections.length!==diagram.connections.length)throw Error('This move would change other nodes. Edit the group in Code.')
+      return {text:remapPorts(code,diagram.connections,updated.connections,names)}
+    }
+    const positions=pins(text)
+    const nodes=new Map(diagram.shapes.map(s=>[s.id,s]))
+    const children=new Map()
+    for(const node of nodes.values()){
+      const parent=node.id.slice(0,node.id.lastIndexOf('.'))
+      if(node.id.includes('.')&&nodes.has(parent)){
+        if(!children.has(parent))children.set(parent,[])
+        children.get(parent).push(node)
+      }
+    }
+    const moved=new Set(),{sizes}=canvasState(text)
+    for(const node of nodes.values()){
+      if(!Object.hasOwn(positions,node.id)||children.has(node.id))continue
+      const [x,y]=positions[node.id]
+      if(x!==node.pos.x||y!==node.pos.y)moved.add(node.id)
+      node.pos={x,y}
+    }
+    for(const [id,items] of [...children].sort(([a],[b])=>b.length-a.length)){
+      if(!items.some(s=>moved.has(s.id))&&!sizes.has(id))continue
+      const group=nodes.get(id)
+      const x=Math.min(...items.map(s=>s.pos.x))-32
+      const y=Math.min(...items.map(s=>s.pos.y))-(group.icon?90:60)
+      const [width,height]=sizes.get(id)||[0,0]
+      group.width=Math.max(width,group.labelWidth+52,...items.map(s=>s.pos.x+s.width+32-x))
+      group.height=Math.max(height,...items.map(s=>s.pos.y+s.height+32-y))
+      group.pos={x,y}
+      moved.add(id)
+    }
+    const ports=readPorts(text),manual=Object.keys(positions).length>0
+    const obstacles=diagram.shapes.filter(s=>!children.has(s.id))
+    for(const edge of diagram.connections){
+      const a=nodes.get(edge.src),b=nodes.get(edge.dst)
+      if(!a||!b||(!manual&&!ports.has(edge.id)))continue
+      edge.borderRadius=Math.min(edge.borderRadius||0,4)
+      if(a===b){
+        const x=a.pos.x+a.width,y=a.pos.y+a.height/2
+        edge.route=[{x,y},{x:x+32,y},{x:x+32,y:y-16},{x,y:y-16}]
+      }else edge.route=route(a,b,obstacles,ports.get(edge.id))
+    }
+    const shapes=diagram.shapes.map(({id,pos,width,height,type,label,language,icon})=>({
+      id,pos,width,height,type,label,language,group:children.has(id),
+      icon:icon?(icon.Scheme==='data'?'embedded':`${icon.Scheme}:${icon.Opaque}`):undefined
+    }))
+    const edges=diagram.connections.map(({id,src,dst,label,srcArrow,dstArrow})=>({id,src,dst,label,srcArrow,dstArrow}))
+    const sequence=graph.root.attributes?.shape?.value?.startsWith('sequence')
+    if(check)return {layout,shapes,edges,direction:graph.root.attributes?.direction?.value||'down',sequence,
+      boards:['layers','scenarios','steps'].flatMap(kind=>(diagram[kind]||[]).map(b=>({kind,name:b.name})))}
+    const boards=[]
+    async function collect(parent,path=[]){
+      for(const kind of ['layers','scenarios','steps']){
+        for(const child of parent[kind]||[]){
+          const keys=[...path,kind,child.name]
+          if(child.shapes.length)boards.push({key:JSON.stringify(keys),title:keys.filter((_,i)=>i%2).join(' / '),
+            kind:kind.slice(0,-1),svg:await engine.render(child,renderOptions)})
+          await collect(child,keys)
+        }
+      }
+    }
+    await collect(diagram)
+    return {layout,shapes,edges,boards,sequence,fragments:d2Fragments(text,graph.ast,shapes),svg:await engine.render(diagram,renderOptions)}
+  }catch(error){
+    let message=error.message
+    try{message=JSON.parse(message).map(e=>e.errmsg).join('\n')}catch{}
+    throw Error(message)
+  }
+}

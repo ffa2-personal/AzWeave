@@ -1,0 +1,20 @@
+---
+config:
+  layout: elk
+---
+flowchart TD
+  subgraph fabric_platform["Microsoft Fabric"]
+    data@{ icon: "fabric:onelake", label: "OneLake", h: 52 }
+    lake@{ icon: "fabric:lakehouse", label: "Vessel Lakehouse", h: 52 }
+    model@{ icon: "fabric:semantic-model", label: "Semantic Model", h: 52 }
+    agent@{ icon: "fabric:data-agent", label: "Fabric Data Agent", h: 52 }
+    data --> lake
+    lake --> model
+    lake --> agent
+  end
+  report@{ icon: "fabric:power-bi", label: "Power BI", h: 52 }
+  ai@{ icon: "azure:microsoft-foundry", label: "Microsoft Foundry", h: 52 }
+  model --> report
+  ai -->|queries| agent
+%% @ref {"title":"Microsoft Foundry overview","url":"https://learn.microsoft.com/en-us/azure/foundry/what-is-foundry","node":"ai"}
+%% @ref {"title":"Lakehouse · Microsoft Learn","url":"https://learn.microsoft.com/en-us/fabric/data-engineering/lakehouse-overview","node":"lake"}

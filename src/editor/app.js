@@ -1,0 +1,552 @@
+import {createIcons,Plus,Search,FolderOpen,ArrowUpRight,PanelLeft,Pencil,CircleCheck,Upload,Download,ChevronDown,CodeXml,Undo2,Redo2,Copy,Eye,Maximize,Minus,Scan,FileCode,Ellipsis} from 'lucide'
+import {EditorView,lineNumbers,keymap,Decoration} from '@codemirror/view'
+import {EditorState} from '@codemirror/state'
+import {foldService,foldGutter,foldKeymap} from '@codemirror/language'
+import {Blocks,X,Sparkles} from 'lucide'
+import {setupIntelligence} from './intelligence.js'
+import {Plug,Link,Trash2,LayoutTemplate,Map as MapIcon} from 'lucide'
+import {setupMinimap} from './canvas-tools.js'
+import {attachLinks,setupPanels} from './panels.js'
+import {references} from '../core/references.mjs'
+import {setupAzure} from '../core/azure.js'
+import {setupVisual} from './visual.js'
+import {setupD2,portableD2} from './d2-view.js'
+import {viewer} from './viewer.js'
+import {setupStory} from './story.js'
+import {readStory} from '../core/story-source.mjs'
+import {Presentation} from 'lucide'
+import {starters,isD2Name,layoutOf} from '../core/d2-source.mjs'
+import {readPorts} from '../core/routing.mjs'
+import {defaultKeymap,history,historyKeymap,undo,redo,indentWithTab} from '@codemirror/commands'
+
+const $=s=>document.querySelector(s)
+const icons={Plus,Search,FolderOpen,ArrowUpRight,PanelLeft,Pencil,CircleCheck,Upload,Download,ChevronDown,CodeXml,Undo2,Redo2,Copy,Eye,Maximize,Minus,Scan,FileCode,Ellipsis}
+const iconize=()=>createIcons({icons:{...icons,Blocks,X,Sparkles,Plug,Link,Trash2,LayoutTemplate,Map:MapIcon,Presentation}})
+iconize()
+let toastTimer
+function notify(message){
+  $('output').textContent=message
+  $('output').hidden=false
+  clearTimeout(toastTimer)
+  toastTimer=setTimeout(()=>$('output').hidden=true,4500)
+}
+async function api(action,data={}){
+  const r=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+  if(!r.ok) throw Error(await r.text())
+  return r.json()
+}
+const highlight=EditorView.decorations.compute(['doc'],state=>{
+  const marks=[]
+  const regex=/#[\da-f]{3,8}\b|#.*|\b(?:shape|icon|label|direction|style|layout|width|height|link|tooltip|constraint|class|top|left|layers|scenarios|steps)\b|\|+\w+|<?-+>|[A-Za-z_][\w-]*(?=:)/gim
+  for(const match of state.doc.toString().matchAll(regex)){
+    const word=match[0]
+    const type=word.startsWith('%')||word.startsWith('# ')?'comment':word.startsWith('#')?'color':word.endsWith('>')?'arrow':/^[A-Z]$/.test(word)?'node':'keyword'
+    marks.push(Decoration.mark({class:type}).range(match.index,match.index+word.length))
+  }
+  return Decoration.set(marks)
+})
+let names=[],name='',revision,saved='',saveTimer,pending,renderTimer,sequence=0
+const source=()=>editor.state.doc.toString()
+function position(state){
+  const pos=state.selection.main.head,line=state.doc.lineAt(pos)
+  $('#position').textContent=`Ln ${line.number}, Col ${pos-line.from+1}`
+}
+const groups=foldService.of((state,start,end)=>{
+  if(!/\{\s*$/.test(state.sliceDoc(start,end)))return
+  let depth=1
+  for(let i=state.doc.lineAt(start).number+1;i<=state.doc.lines;i++){
+    const line=state.doc.line(i)
+    if(/\{\s*$/.test(line.text))depth++
+    if(/^\s*\}/.test(line.text)&&!--depth)return {from:end,to:line.to}
+  }
+})
+function state(doc){
+  return EditorState.create({doc,extensions:[history(),lineNumbers(),highlight,EditorView.lineWrapping,
+    groups,foldGutter(),keymap.of([indentWithTab,...defaultKeymap,...historyKeymap,...foldKeymap]),
+    EditorView.updateListener.of(u=>{
+      position(u.state)
+      if(!u.docChanged)return
+      status('Saving…')
+      clearTimeout(saveTimer)
+      saveTimer=setTimeout(()=>flush().catch(e=>notify(e.message)),350)
+      schedule()
+    })]})
+}
+const editor=new EditorView({parent:$('#editor'),state:state('')})
+const d2=setupD2(editor,api,notify)
+const iconLibrary=setupAzure(editor,d2.icon,(...args)=>visual.insertGroup(...args))
+setupPanels(editor,api)
+setupIntelligence({editor,api,source,current:()=>name})
+function status(text){
+  $('#status span').textContent=text||'Saved locally'
+  $('#status').classList.toggle('busy',!!text)
+}
+async function flush(){
+  clearTimeout(saveTimer)
+  try{
+    while(pending || (name && source()!==saved)){
+      if(!pending){
+        const text=source()
+        pending=api('save',{name,text,revision}).then(r=>{
+          revision=r.revision
+          saved=text
+        }).finally(()=>pending=null)
+      }
+      await pending
+    }
+    status()
+  }catch(e){status('Save failed');throw e}
+}
+window.onbeforeunload=e=>{
+  if(pending || (name && saved!==source())){e.preventDefault();e.returnValue=true}
+}
+window.onunhandledrejection=e=>notify(e.reason.message)
+
+function showLayoutInfo(layout,engine,warnings=[]){
+  const badge=$('#layoutBadge'),notice=$('#notice')
+  badge.hidden=!layout
+  notice.hidden=!warnings.length
+  notice.textContent=warnings.join(' ')
+  badge.classList.toggle('warn',warnings.length>0)
+  badge.textContent=layout||''
+  badge.title=warnings.join('\n')||'Rendered locally with D2'
+}
+const canvas=$('#canvas'),drawing=$('#drawing')
+let scale=1,x=0,y=0,w,h,auto=true,rendered
+const storySlides=setupStory(editor,{source,rendered:()=>rendered,notify})
+const minimap=setupMinimap(canvas,drawing,(dx,dy)=>{
+  if(visual.busy)return
+  auto=false
+  focused=null
+  x+=dx
+  y+=dy
+  transform()
+})
+const visual=setupVisual(editor,{
+  notify,api,openIcons:id=>iconLibrary.open(id),getCanvas:()=>canvas,
+  holdViewport:()=>{auto=false;focused=null},
+  refit:()=>{auto=true;focused=null},
+  panBy:(dx,dy)=>{x+=dx;y+=dy;transform()}
+})
+function transform(){
+  drawing.style.transform=`translate(-50%,-50%) translate(${x}px,${y}px) scale(${scale})`
+  $('#percent').textContent=Math.round(scale*100)+'%'
+  minimap.update()
+}
+function zoom(value){
+  focused=null
+  auto=false
+  const old=scale
+  scale=Math.max(.01,Math.min(10,value))
+  x*=scale/old
+  y*=scale/old
+  transform()
+}
+function fit(){
+  focused=null
+  $('#groups').value=''
+  $('#tree .chosen')?.classList.remove('chosen')
+  auto=true
+  x=y=0
+  scale=Math.max(.01,Math.min(1.35,(canvas.clientWidth-48)/w,(canvas.clientHeight-110)/h))||1
+  transform()
+}
+let focused=null
+new ResizeObserver(()=>{
+  if(focused)focusItem(focused)
+  else if(auto && w)fit()
+}).observe(canvas)
+$('#codeTab').onclick=()=>{$('#tree').hidden=true;editor.requestMeasure()}
+$('#treeTab').onclick=()=>$('#tree').hidden=false
+function focusItem(item){
+  const rect=item.element.getBoundingClientRect()
+  const bounds=drawing.firstElementChild.getBoundingClientRect()
+  const dx=(bounds.left+bounds.width/2-rect.left-rect.width/2)/scale
+  const dy=(bounds.top+bounds.height/2-rect.top-rect.height/2)/scale
+  zoom(scale*Math.min((canvas.clientWidth-44)/rect.width,(canvas.clientHeight-108)/rect.height,1.5/scale))
+  x=dx*scale
+  y=dy*scale
+  transform()
+  focused=item
+  $('#groups').value=item.group?item.id:item.parent?.id??''
+  $('#tree .chosen')?.classList.remove('chosen')
+  item.button.classList.add('chosen')
+}
+function outline(svg){
+  const select=$('#groups')
+  select.replaceChildren(new Option('All groups',''))
+  const tree=$('#tree')
+  tree.replaceChildren()
+  const clusters=[...svg.querySelectorAll('g.cluster')].reverse()
+  select.hidden=$('#treeTab').hidden=!clusters.length
+  const previous=focused?.title
+  focused=null
+  if(!clusters.length){$('#codeTab').click();return}
+  const items=[]
+  const palette=[['#f2f0ff','#8671d5'],['#eaf6ff','#508cc4'],['#edfaf5','#489a82'],['#fff5e7','#c48a47']]
+  for(const [index,group] of clusters.entries()){
+    const label=group.querySelector('.cluster-label')
+    const rect=group.querySelector(':scope > rect')
+    const [fill,stroke]=palette[index%palette.length]
+    if(rect){
+      if(!rect.style.fill)rect.style.fill=fill
+      if(!rect.style.stroke)rect.style.stroke=stroke
+      if(!rect.style.strokeWidth)rect.style.strokeWidth='2.5px'
+      rect.setAttribute('rx',12)
+    }
+    if(label)label.querySelectorAll('text,tspan').forEach(t=>t.style.fontWeight='bold')
+    const title=label?.textContent.trim()||group.id
+    select.add(new Option(title,String(index)))
+    items.push({element:group,title,group:true,id:String(index)})
+  }
+  const groups=items.slice()
+  for(const node of svg.querySelectorAll('g.node')){
+    const label=node.querySelector('.nodeLabel p,.nodeLabel,.label .row')||node.querySelector('.label')
+    const title=label?.innerText?.split('\n')[0]||label?.textContent.trim()||node.textContent.trim()||node.dataset.id||node.id
+    items.push({element:node,title})
+  }
+  // Use the rendered bounds so chained edges and implicit nodes work too.
+  for(const item of items){
+    item.rect=item.element.getBoundingClientRect()
+    item.button=document.createElement('button')
+    item.button.textContent=item.title
+    item.button.onclick=e=>{e.preventDefault();focusItem(item)}
+    if(item.group){
+      item.row=document.createElement('details')
+      item.row.innerHTML='<summary></summary><div class="branch"></div>'
+      item.row.firstChild.append(item.button)
+      item.row.open=true
+    }else{
+      item.row=item.button
+      item.row.className='leaf'
+      const shape=item.element.querySelector('.label-container,rect,polygon,path')
+      if(shape)item.row.style.setProperty('--swatch',getComputedStyle(shape).fill)
+    }
+  }
+  const area=g=>g.rect.width*g.rect.height
+  for(const item of items){
+    const r=item.rect
+    item.parent=groups.filter(g=>area(g)>area(item)&&g.rect.left<=r.left+1&&g.rect.right>=r.right-1&&g.rect.top<=r.top+1&&g.rect.bottom>=r.bottom-1)
+      .sort((a,b)=>area(a)-area(b))[0]
+    const branch=item.parent?.row.lastChild||tree
+    branch.append(item.row)
+  }
+  select.onchange=()=>{
+    if(select.value==='')return fit()
+    const item=groups[Number(select.value)]
+    focusItem(item)
+    item.button.scrollIntoView({block:'nearest'})
+  }
+  const match=items.find(i=>i.title===previous)
+  if(match)focusItem(match)
+}
+function schedule(reset=false){
+  $('#d2Layout').value=layoutOf(source())
+  $('#refs b').textContent=references(source()).length
+  const id=++sequence
+  clearTimeout(renderTimer)
+  rendered=null
+  $('#storyBtn').disabled=true
+  $('[data-format=story]').hidden=true
+  if(reset){
+    focused=null
+    visual?.exit()
+    $('#treeTab').hidden=true
+    $('#codeTab').click()
+    $('#groups').hidden=true
+    showLayoutInfo(null)
+    drawing.replaceChildren()
+    $('pre').hidden=true
+    auto=true
+  }
+  renderTimer=setTimeout(async()=>{
+    const code=source()
+    try{
+      if(!code.trim()) {visual.exit();$('#editMode').hidden=true;focused=null;drawing.replaceChildren();$('#treeTab').hidden=$('#groups').hidden=true;$('pre').hidden=true;showLayoutInfo(null);return}
+      const result=await d2.render(code)
+      while(id===sequence&&visual.busy)await new Promise(requestAnimationFrame)
+      if(id!==sequence)return
+      visual.beforeRender(code)
+      showLayoutInfo(result.layout,result.engine,result.warnings)
+      drawing.replaceChildren(result.element)
+      const svg=drawing.firstElementChild
+      svg.ports=readPorts(code)
+      const box=svg.viewBox.baseVal
+      w=box.width||svg.width.baseVal.value
+      h=box.height||svg.height.baseVal.value
+      svg.style.maxWidth='none'
+      svg.setAttribute('width',w)
+      svg.setAttribute('height',h)
+      outline(svg)
+      attachLinks(svg,code)
+      $('pre').hidden=true
+      rendered=new XMLSerializer().serializeToString(svg)
+      $('#storyBtn').disabled=false
+      try{$('[data-format=story]').hidden=!readStory(code).length}catch{}
+      minimap.render(rendered)
+      visual.afterRender(svg,code)
+      if(auto)fit()
+    }catch(e){
+      if(id!==sequence)return
+      showLayoutInfo(null)
+      focused=null
+      rendered=null
+      visual?.exit()
+      $('#editMode').hidden=true
+      $('#treeTab').hidden=$('#groups').hidden=true
+      $('#codeTab').click()
+      $('pre').textContent=(drawing.firstElementChild?'Last valid preview · ':'')+e.message
+      $('pre').hidden=false
+    }
+  },reset||visual.active?0:280)
+}
+$('#plus').onclick=()=>zoom(scale*1.2)
+$('#minus').onclick=()=>zoom(scale/1.2)
+$('#fit').onclick=()=>{$('#groups').value='';fit()}
+$('#percent').onclick=()=>{x=y=0;zoom(1)}
+canvas.onwheel=e=>{
+  if(visual.busy){e.preventDefault();return}
+  if(e.target.closest('pre'))return
+  e.preventDefault()
+  const old=scale,rect=canvas.getBoundingClientRect()
+  zoom(scale*Math.exp(-e.deltaY*.001))
+  x+=(e.clientX-rect.left-rect.width/2+0)*(1-scale/old)
+  y+=(e.clientY-rect.top-rect.height/2+25)*(1-scale/old)
+  transform()
+}
+canvas.onpointerdown=e=>{
+  if(e.target!==canvas||e.defaultPrevented)return
+  canvas.setPointerCapture(e.pointerId)
+  canvas.onpointermove=m=>{auto=false;focused=null;x+=m.movementX;y+=m.movementY;transform()}
+  canvas.onlostpointercapture=()=>canvas.onpointermove=null
+}
+$('#split').onpointerdown=e=>{
+  const split=e.currentTarget
+  split.setPointerCapture(e.pointerId)
+  const rect=$('article').getBoundingClientRect()
+  split.onpointermove=m=>$('#source').style.width=Math.max(20,Math.min(80,100*(m.clientX-rect.left)/rect.width))+'%'
+  split.onlostpointercapture=()=>split.onpointermove=null
+}
+$('#expand').onclick=()=>document.body.classList.toggle('full')
+$('#sidebar').onclick=()=>{
+  if(document.body.classList.contains('full'))document.body.classList.remove('full','closed')
+  else document.body.classList.toggle('closed')
+}
+$('#copy').onclick=async()=>{await navigator.clipboard.writeText(source());notify('Code copied')}
+$('#undo').onclick=()=>undo(editor)
+$('#redo').onclick=()=>redo(editor)
+$('#folder').onclick=()=>api('folder')
+const small=()=>innerWidth<=760
+if(small())document.body.classList.add('closed')
+let target
+function list(){
+  $('#count').textContent=names.length
+  const nav=$('nav')
+  nav.replaceChildren()
+  for(const n of names.filter(n=>n.toLowerCase().includes($('#search').value.toLowerCase()))){
+    const row=document.createElement('div')
+    row.className='row'+(n===name?' active':'')
+    row.innerHTML='<button><i data-lucide="file-code"></i><span></span></button><button title="Diagram options"><i data-lucide="ellipsis"></i></button>'
+    row.querySelector('span').textContent=n
+    row.firstChild.title=n
+    row.firstChild.onclick=()=>load(n)
+    row.lastChild.onclick=e=>{
+      target=n
+      const rect=e.currentTarget.getBoundingClientRect()
+      const menu=$('#actions')
+      menu.style.top=Math.min(innerHeight-132,rect.bottom)+'px'
+      menu.style.left=rect.left+'px'
+      menu.hidden=false
+    }
+    nav.append(row)
+  }
+  if(!nav.children.length)nav.textContent=names.length?'No matches':'No diagrams yet'
+  iconize()
+}
+$('#search').oninput=list
+let request=0
+async function load(n){
+  const id=++request
+  await flush()
+  const doc=n?await api('read',{name:n}):{text:''}
+  if(id!==request)return
+  await flush()
+  if(id!==request)return
+  name=n||''
+  revision=doc.revision
+  editor.setState(state(doc.text))
+  saved=source()
+  position(editor.state)
+  localStorage.setItem('last',name)
+  $('strong').textContent=name
+  $('#rename').hidden=$('#status').hidden=$('article').hidden=!name
+  $('#export').disabled=!name
+  $('#azure').disabled=!name
+  $('#refs').disabled=!name
+  $('#empty').hidden=!!name
+  if(small())document.body.classList.add('closed')
+  list()
+  schedule(true)
+}
+async function refresh(preferred){
+  const [files,legacy]=await Promise.all([api('list'),api('legacy')])
+  names=files
+  $('#legacy').hidden=!legacy.length
+  $('#legacy').textContent=`Convert Mermaid files (${legacy.length})`
+  $('#search').value=''
+  await load(names.includes(preferred)?preferred:names[0])
+}
+const dialog=$('dialog'),input=$('form input'),starter=$('#starter')
+function promptFor(action,n='',text,message=''){
+  const deleting=action==='Delete'
+  const creating=action==='Create'
+  starter.hidden=!creating
+  starter.value='d2'
+  $('h2').textContent=action+' diagram'+(deleting?'?':'')
+  input.hidden=input.disabled=deleting
+  input.value=n.replace(/\.d2$/i,'')
+  $('form p').textContent=deleting?`Permanently delete “${n}” from disk?`:message
+  const submit=$('form .primary')
+  submit.textContent=action
+  $('form').onsubmit=async e=>{
+    e.preventDefault()
+    submit.disabled=true
+    try{
+      await flush()
+      const next=input.value.trim().replace(/\.(d2|mmd|mermaid)$/i,'')+'.d2'
+      if(!deleting&&next==='.d2')throw Error('Enter a name.')
+      if(text!==undefined){
+        await api('create',{name:next,text:creating?starters[starter.value]:text})
+      }
+      else{
+        const rev=n===name?revision:(await api('read',{name:n})).revision
+        await api(deleting?'delete':'rename',{name:n,revision:rev,to:next})
+        if(n===name)name=''
+      }
+      dialog.close()
+      await refresh(text===undefined && name?name:next)
+    }catch(e){$('form p').textContent=e.message}
+    finally{submit.disabled=false}
+  }
+  dialog.showModal()
+  if(!deleting)input.select()
+}
+$('form .outline').onclick=()=>dialog.close()
+$('#new').onclick=$('#empty button').onclick=()=>promptFor('Create','Untitled','')
+$('#rename').onclick=()=>promptFor('Rename',name)
+$('#edit').onclick=()=>promptFor('Rename',target)
+$('#duplicate').onclick=async()=>promptFor('Duplicate',target.replace(/\.d2$/i,'')+' copy.d2',target===name?source():(await api('read',{name:target})).text)
+$('#delete').onclick=()=>promptFor('Delete',target)
+$('#import').onclick=()=>$('#file').click()
+async function importDiagram(filename,text){
+  const fence=text.trim().match(/^```(mermaid|d2)\s+([\s\S]*?)\s*```$/i)
+  const convert=fence?fence[1].toLowerCase()==='mermaid':/\.(mmd|mermaid)$/i.test(filename)||
+    !isD2Name(filename)&&/^\s*(flowchart|graph|architecture-beta|sequenceDiagram|gantt)\b/m.test(text)
+  const content=fence?.[2]??text
+  const result=convert?await api('convertMermaid',{text:content}):{text:content}
+  const base=filename.replace(/\.[^.]+$/,'')
+  let next=base+'.d2'
+  for(let i=2;names.some(n=>n.toLowerCase()===next.toLowerCase());i++)next=base+' '+i+'.d2'
+  $('#legacyDialog').close()
+  promptFor('Import',next,result.text,convert?['Converted to D2. Original preserved.',...result.warnings].join(' '):'')
+}
+$('#legacy').onclick=async()=>{
+  const list=$('#legacyFiles')
+  list.replaceChildren()
+  $('#legacyError').textContent=''
+  for(const name of await api('legacy')){
+    const button=document.createElement('button')
+    button.textContent=name
+    button.onclick=async()=>{
+      try{await importDiagram(name,(await api('read',{name})).text)}
+      catch(e){$('#legacyError').textContent=e.message}
+    }
+    list.append(button)
+  }
+  $('#legacyDialog').showModal()
+}
+$('#file').onchange=async e=>{
+  const file=e.target.files[0]
+  if(!file)return
+  e.target.value=''
+  await importDiagram(file.name,await file.text())
+}
+function closeMenus(){document.querySelectorAll('.menu').forEach(m=>m.hidden=true)}
+document.addEventListener('click',e=>{
+  if(!e.target.closest('#export, .row button:last-child'))closeMenus()
+  if(small() && e.target.closest('main')&&!e.target.closest('#sidebar'))document.body.classList.add('closed')
+},true)
+document.onkeydown=e=>{
+  if(visual.active&&(e.ctrlKey||e.metaKey)&&!e.target.closest('input,textarea,[contenteditable=true],dialog')&&/^[zy]$/i.test(e.key)){
+    e.preventDefault()
+    if(!visual.busy)(e.shiftKey||e.key.toLowerCase()==='y'?redo:undo)(editor)
+  }
+  if(e.key==='Escape'){closeMenus();document.body.classList.remove('full')}
+  if(e.ctrlKey && e.key==='s'){e.preventDefault();flush().then(()=>notify('Saved locally'))}
+}
+$('#export').onclick=()=>$('#formats').hidden=!$('#formats').hidden
+$('#formats').onclick=async e=>{
+  const format=e.target.dataset.format
+  if(!format)return
+  if(!['d2','portable'].includes(format)&&!rendered)return notify('Wait for a valid preview before exporting.')
+  const link=document.createElement('a')
+  link.download=name.replace(/\.d2$/i,'')+'.'+format
+  let blob=format==='d2'?new Blob([source()],{type:'text/plain'}):new Blob([rendered],{type:'image/svg+xml'})
+  if(format==='mmd'){
+    const result=await api('exportMermaid',{text:source()})
+    blob=new Blob([result.text],{type:'text/plain'})
+    notify(result.warnings.join(' '))
+  }
+  if(format==='html')blob=new Blob([viewer(name.replace(/\.d2$/i,''),source(),rendered)],{type:'text/html'})
+  if(format==='story'){
+    const title=name.replace(/\.d2$/i,'')
+    link.download=title+' - Presentation.html'
+    try{blob=new Blob([viewer(title,source(),rendered,storySlides())],{type:'text/html'})}
+    catch(error){return notify(error.message)}
+  }
+  if(format==='portable'){
+    link.download=name.replace(/\.d2$/i,'')+' portable.d2'
+    blob=new Blob([portableD2(source())],{type:'text/plain'})
+  }
+  if(format==='png'){
+    const image=new Image()
+    image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(rendered)
+    await image.decode()
+    const c=document.createElement('canvas'),ratio=Math.min(2,8192/Math.max(w,h))
+    c.width=Math.ceil(w*ratio)
+    c.height=Math.ceil(h*ratio)
+    const ctx=c.getContext('2d')
+    ctx.fillStyle='white'
+    ctx.fillRect(0,0,c.width,c.height)
+    ctx.drawImage(image,0,0,c.width,c.height)
+    blob=await new Promise(resolve=>c.toBlob(resolve))
+  }
+  link.href=URL.createObjectURL(blob)
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}
+// Pick up MCP changes only while the editor still matches its saved revision.
+let syncing=false
+async function syncLibrary(){
+  if(syncing||document.hidden||document.querySelector('dialog[open]')||pending||saved!==source())return
+  syncing=true
+  const current=name,hash=revision,id=request
+  try{
+    const files=await api('list')
+    const doc=current&&files.includes(current)?await api('read',{name:current}):null
+    if(id!==request||current!==name||hash!==revision||pending||saved!==source()||document.querySelector('dialog[open]'))return
+    if(JSON.stringify(files)!==JSON.stringify(names)){names=files;list()}
+    if(doc&&doc.revision!==hash){
+      revision=doc.revision
+      editor.setState(state(doc.text))
+      saved=source()
+      position(editor.state)
+      schedule(true)
+      notify('Loaded changes from disk')
+    }
+  }catch{/* The editor can still be exported if the local server stops. */}
+  finally{syncing=false}
+}
+window.addEventListener('focus',syncLibrary)
+setInterval(syncLibrary,5000)
+refresh(localStorage.getItem('last')||'Fabric sales intelligence.d2')

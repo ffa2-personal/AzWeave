@@ -1,0 +1,49 @@
+# @layout tala
+# Sample architecture · illustrative data only
+direction: down
+
+source: Azure SQL {
+  icon: "azure:sql-database"
+  style.border-radius: 10
+}
+fabric: Microsoft Fabric {
+  direction: right
+  style.fill: "#EEFAF7"
+  style.stroke: "#008575"
+  style.border-radius: 16
+  lake: OneLake {icon: "fabric:onelake"}
+  curated: Lakehouse {icon: "fabric:lakehouse"}
+  model: Semantic model {icon: "fabric:semantic-model"}
+  lake -> curated: Cleanse
+  curated -> model: Model
+}
+report: Power BI {icon: "fabric:power-bi"}
+source -> fabric.lake: Incremental copy
+fabric.model -> report: Direct Lake
+
+brief: |md
+  ## Sales intelligence
+  **Business question**
+
+  Which regions are driving revenue?
+
+  - Refresh orders hourly
+  - Restrict access by region
+|
+metrics: ||md
+  | Measure | Definition |
+  | --- | --- |
+  | Revenue | Sum of net sales |
+  | Orders | Distinct order IDs |
+||
+query: |sql
+  SELECT Region, SUM(NetSales) AS Revenue
+  FROM dbo.Orders
+  GROUP BY Region;
+|
+brief -> metrics: Success criteria
+metrics -> query: Validate
+# @ref {"title":"OneLake overview","url":"https://learn.microsoft.com/en-us/fabric/onelake/onelake-overview","node":"fabric.lake"}
+# @ref {"title":"Lakehouse overview","url":"https://learn.microsoft.com/en-us/fabric/data-engineering/lakehouse-overview","node":"fabric.curated"}
+# @ref {"title":"Power BI overview","url":"https://learn.microsoft.com/en-us/power-bi/fundamentals/power-bi-overview","node":"report"}
+# @story [{"title":"What does the sales team need?","caption":"Regional managers need an hourly view of orders, with access limited to their region.","mode":"only","ids":["brief"],"notes":"Confirm who needs access, which regions they cover and how fresh the data must be.","flow":false},{"title":"Agree on the measures","caption":"Use the same definitions for revenue and order count in every region.","mode":"reveal","ids":["metrics","query"],"notes":"Ask how returns and cancellations affect net sales.","flow":true},{"title":"Bring orders into Fabric","caption":"Copy changed orders from Azure SQL into OneLake and prepare a curated Lakehouse table.","mode":"only","ids":["source","fabric.lake","fabric.curated"],"notes":"Validate source connectivity and the incremental load key.","flow":true},{"title":"Serve the regional reports","caption":"A shared semantic model supplies Power BI through Direct Lake.","mode":"reveal","ids":["fabric.model","report"],"notes":"Discuss row-level security and how to test it with regional users.","flow":true},{"title":"Validate the design","caption":"Pilot one region, reconcile the totals with SQL, then verify access and refresh timing.","mode":"all","ids":[],"notes":"Agree on an owner and a pilot date.","flow":false}]

@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AzWeave · D2 architecture studio</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="logo.svg">
+<body>
+<aside>
+  <div class="brand" title="Architecture as code. Woven together."><img src="logo.svg" width="38" alt="">AzWeave</div>
+  <button id="new" class="primary"><i data-lucide="plus"></i>New diagram</button>
+  <label><i data-lucide="search"></i><input id="search" type="search" placeholder="Search diagrams" aria-label="Search diagrams"></label>
+  <h3>My diagrams <span id="count"></span></h3>
+  <nav></nav>
+  <button id="legacy" hidden>Convert Mermaid files</button>
+  <button id="intelligence"><i data-lucide="sparkles"></i>Intelligence</button>
+  <button id="connect"><i data-lucide="plug"></i>Connect assistant</button>
+  <button id="folder"><i data-lucide="folder-open"></i>Open local folder<i data-lucide="arrow-up-right"></i></button>
+</aside>
+<main>
+  <header>
+    <button id="sidebar" title="Toggle library"><i data-lucide="panel-left"></i></button>
+    <button id="rename" title="Rename diagram"><strong></strong><i data-lucide="pencil"></i></button>
+    <span id="status"><i data-lucide="circle-check"></i><span>Saved locally</span></span>
+    <button id="refs" class="outline" aria-label="References" title="References"><i data-lucide="link"></i><span>References</span><b>0</b></button>
+    <button id="azure" class="outline" title="Microsoft icons"><i data-lucide="blocks"></i>Microsoft icons</button>
+    <button id="import" title="Import D2 or convert Mermaid to D2" class="outline"><i data-lucide="upload"></i>Import</button>
+    <input hidden type="file" id="file" accept=".d2,.mmd,.mermaid,.txt">
+    <button id="export" class="primary"><i data-lucide="download"></i>Export<i data-lucide="chevron-down"></i></button>
+    <div class="menu" id="formats" hidden>
+      <button data-format="html">Offline viewer (.html)</button>
+      <button data-format="story" hidden>Presentation (.html)</button>
+      <button data-format="png">PNG image</button><button data-format="svg">SVG image</button><button data-format="mmd">Mermaid (.mmd)</button>
+      <button data-format="d2">D2 source (.d2)</button>
+      <button data-format="portable">D2 with embedded icons</button>
+    </div>
+  </header>
+  <article>
+    <section id="palette" hidden>
+      <div class="bar">Microsoft icons<button id="hidePalette" title="Close palette"><i data-lucide="x"></i></button></div>
+      <input type="search" id="paletteSearch" placeholder="Search services" aria-label="Search palette">
+      <select id="paletteFamily" aria-label="Palette collection"></select>
+      <small id="paletteCount"></small>
+      <div id="paletteItems"></div>
+    </section>
+    <section id="source">
+      <div class="bar"><button id="codeTab">Code</button>
+        <button id="treeTab" hidden>Outline</button>
+        <button id="undo" title="Undo"><i data-lucide="undo-2"></i></button>
+        <button id="redo" title="Redo"><i data-lucide="redo-2"></i></button>
+        <button id="copy" title="Copy code"><i data-lucide="copy"></i></button>
+      </div>
+      <div id="d2Tools">
+        <select id="d2Layout" aria-label="D2 layout"><option value="tala">TALA</option><option value="elk">ELK</option><option value="dagre">Dagre</option></select>
+        <select id="d2Insert" aria-label="Insert D2 snippet"><option value="">+ Insert snippet</option></select>
+        <button id="d2Format" title="Format D2 source">Format</button>
+      </div>
+      <div id="tree" hidden></div>
+      <div id="editor"></div>
+      <footer><span>D2</span><span id="position"></span></footer>
+    </section>
+    <div id="split"></div>
+    <section id="preview">
+      <div class="bar"><i data-lucide="eye"></i>Preview
+        <span id="layoutBadge" hidden></span>
+        <select hidden id="groups" aria-label="Focus on subgraph"></select>
+        <button id="storyBtn" title="Build and present a story" aria-label="Story" disabled><i data-lucide="presentation"></i>Story</button>
+        <button id="editMode" hidden title="Visual editing" aria-pressed="false"><i data-lucide="pencil"></i><span>Edit</span></button>
+        <button id="expand" title="Toggle full preview"><i data-lucide="maximize"></i></button>
+      </div>
+      <div id="notice" hidden></div>
+      <div id="visualBar" hidden>
+        <button id="paletteBtn" aria-pressed="false" aria-label="Icon palette" title="Drag Microsoft icons onto the canvas"><i data-lucide="blocks"></i>Palette</button>
+        <button id="addNodeBtn" aria-label="Add node" title="Add a node at the center of the view"><i data-lucide="plus"></i>Add node</button>
+        <button id="groupBtn" aria-label="Edit groups" title="Edit groups or move selected nodes"><i data-lucide="layout-template"></i>Groups</button>
+        <button id="portsBtn" title="Adjust connection points" aria-label="Connection points"><i data-lucide="link"></i></button>
+        <select id="snapMode" aria-label="Snapping" title="Snap while dragging · Hold Alt to bypass">
+          <option value="off">Snap: Off</option>
+          <option value="guides">Snap: Guides</option>
+          <option value="grid">Snap: Grid (16)</option>
+        </select>
+        <select id="arrange" hidden aria-label="Arrange selection">
+          <option value="" disabled selected>Arrange</option>
+          <optgroup label="Align horizontally">
+            <option value="x0">Left</option><option value="x1">Center</option><option value="x2">Right</option>
+          </optgroup>
+          <optgroup label="Align vertically">
+            <option value="y0">Top</option><option value="y1">Middle</option><option value="y2">Bottom</option>
+          </optgroup>
+          <optgroup label="Equal gaps · 3+ nodes">
+            <option value="x3">Space horizontally</option><option value="y3">Space vertically</option>
+          </optgroup>
+        </select>
+        <span id="selectionCount" hidden></span>
+        <select id="nodeActions" hidden aria-label="Selection actions">
+          <option value="" disabled selected>Actions</option>
+          <option value="copy">Copy · Ctrl+C</option>
+          <option value="paste">Paste · Ctrl+V</option>
+          <option value="duplicate">Duplicate · Ctrl+D</option>
+          <option value="lock">Lock position</option>
+        </select>
+        <span id="editHint">Drag a node to move it. Select a node to edit, connect or delete it.</span>
+        <div id="selectionTools" hidden>
+          <span id="nodeIdLabel" title="Node ID"></span>
+          <input id="nodeLabel" maxlength="160" aria-label="Node label" title="Edit label, then press Enter" placeholder="Node label">
+          <button id="nodeIconBtn" aria-label="Icon" title="Choose a Microsoft icon for this node"><i data-lucide="blocks"></i>Icon</button>
+        </div>
+        <button id="resetLayoutBtn" aria-label="Auto layout" hidden title="Return to automatic layout"><i data-lucide="layout-template"></i>Auto layout</button>
+      </div>
+      <div id="canvas" tabindex="-1">
+        <div id="drawing"></div>
+        <div id="guides"></div>
+        <div id="minimap" hidden tabindex="0" role="group" aria-label="Diagram overview" title="Click or drag to navigate · Arrow keys to pan">
+          <img alt="" draggable="false"><div></div>
+        </div>
+        <pre id="syntaxError" hidden></pre>
+        <div id="zoom">
+          <button id="minus" title="Zoom out"><i data-lucide="minus"></i></button>
+          <button id="percent" title="Actual size">100%</button>
+          <button id="plus" title="Zoom in"><i data-lucide="plus"></i></button>
+          <button id="fit" title="Fit to view"><i data-lucide="scan"></i></button>
+          <button id="mapBtn" aria-pressed="false" title="Toggle minimap"><i data-lucide="map"></i></button>
+        </div>
+      </div>
+    </section>
+  </article>
+  <div id="empty" hidden>Create or import a diagram to get started.<button class="primary">New diagram</button></div>
+</main>
+<div class="menu" hidden id="actions"><button id="edit">Rename</button><button id="duplicate">Duplicate</button><button id="delete">Delete</button></div>
+<dialog><form><h2></h2><select id="starter" aria-label="Diagram template" hidden>
+  <option value="d2" selected>D2 · Simple diagram (default)</option>
+  <option value="fabric">D2 · Fabric analytics</option>
+  <option value="azure">D2 · Azure application</option>
+  <option value="workshop">D2 · Customer workshop</option>
+</select><input required maxlength="140" aria-label="Diagram name"><p></p>
+  <div><button type="button" class="outline">Cancel</button><button class="primary">Create</button></div>
+</form></dialog>
+<dialog id="legacyDialog" class="panel">
+  <div class="panelHead"><h2>Convert Mermaid to D2</h2><button title="Close" data-close><i data-lucide="x"></i></button></div>
+  <p>Choose a local file to import as a new D2 diagram. Your original stays on disk.</p>
+  <div id="legacyFiles"></div>
+  <p id="legacyError" role="alert"></p>
+</dialog>
+<dialog id="story" aria-label="Architecture story">
+  <div id="storyTop">
+    <b>AzWeave · Story</b>
+    <button id="storyPlay" class="primary">Present</button>
+    <button id="storySave" class="outline">Save story</button>
+    <button id="storyClose" title="Discard changes and close"><i data-lucide="x"></i></button>
+  </div>
+  <div id="storyBody">
+    <div id="sceneEditor">
+      <div class="sceneRow">
+        <select id="sceneList" aria-label="Scenes"></select>
+        <button id="sceneAdd" class="outline">+ Scene</button>
+      </div>
+      <div class="sceneRow">
+        <button id="sceneUp">↑ Earlier</button><button id="sceneDown">↓ Later</button>
+        <button id="sceneRemove">Remove</button>
+      </div>
+      <p>Scene title</p><input id="sceneTitle" aria-label="Scene title" maxlength="120">
+      <p>Customer caption</p><textarea id="sceneCaption" aria-label="Customer caption" rows="2" maxlength="500"></textarea>
+      <p>Diagram view</p>
+      <select id="sceneMode" aria-label="Diagram view">
+        <option value="all">Whole architecture</option>
+        <option value="focus">Highlight selected</option>
+        <option value="only">Show selected only</option>
+        <option value="reveal">Reveal with previous scene</option>
+      </select>
+      <div id="scenePicker">
+        <div class="sceneRow"><button id="sceneSelection">Use selection</button><button id="sceneNeighbors">+ Neighbors</button><button id="sceneClear">Clear</button></div>
+        <div id="sceneNodes"></div>
+        <small id="sceneWarning"></small>
+      </div>
+      <label><input type="checkbox" id="sceneFlow">Animate connections</label>
+      <p>Presenter notes · saved in source only</p>
+      <textarea id="sceneNotes" aria-label="Presenter notes" rows="3"></textarea>
+    </div>
+    <div id="stage">
+      <div id="sceneHeading" aria-live="polite"></div>
+      <div id="sceneDetail"></div>
+      <img id="sceneImage" alt="Architecture preview">
+      <div id="scenePrompt" hidden></div>
+      <div class="sceneRow" id="sceneControls">
+        <button id="scenePrev" class="outline">← Back</button>
+        <span id="sceneProgress"></span>
+        <button id="sceneNext" class="primary">Next →</button>
+        <button id="sceneShowNotes" hidden>Notes</button>
+        <button id="storyStop" hidden>Exit</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+<dialog id="groupDialog" class="panel" aria-labelledby="groupHeading">
+  <div class="panelHead"><h2 id="groupHeading">Edit groups</h2><button title="Close" data-close><i data-lucide="x"></i></button></div>
+  <select id="groupTarget" aria-label="Group"></select>
+  <div id="groupSettings">
+    <div class="ends">
+      <div>Group name<input id="groupName" aria-label="Group name" maxlength="120"></div>
+      <div>Background<select id="groupFill" aria-label="Group background">
+        <option value="">Keep current</option><option value="#EAF4FF">Azure blue</option>
+        <option value="#E4F7F1">Fabric green</option><option value="#F2EEFF">Lavender</option>
+        <option value="#FFF4DA">Amber</option><option value="#F4F6F8">Grey</option><option value="#FFFFFF">White</option>
+      </select></div>
+    </div>
+    <div class="ends">
+      <div>Min width<input type="number" min="1" max="10000" id="groupWidth" aria-label="Minimum width" placeholder="Auto"></div>
+      <div>Min height<input type="number" min="1" max="10000" id="groupHeight" aria-label="Minimum height" placeholder="Auto"></div>
+    </div>
+    <div id="groupIcons">
+      <button id="groupAdd" class="outline">+ Add icon inside</button>
+      <button id="groupBadge" class="outline">Group icon</button>
+      <button id="clearBadge" hidden>Remove icon</button>
+    </div>
+  </div>
+  <h3 id="moveTitle">Move nodes here</h3>
+  <div id="groupMembers"></div>
+  <p id="groupError" role="alert"></p>
+  <button class="primary" id="applyGroup">Apply</button>
+</dialog>
+<dialog id="portsDialog" class="panel">
+  <div class="panelHead"><h2>Connection points</h2><button title="Close" data-close><i data-lucide="x"></i></button></div>
+  <select id="portEdge" aria-label="Connection"></select>
+  <div class="ends">
+    <div>Leave from<select id="portFrom" aria-label="Source side"></select></div>
+    <div>Enter at<select id="portTo" aria-label="Target side"></select></div>
+  </div>
+  <button class="primary" id="savePorts">Apply</button>
+</dialog>
+<dialog id="library" aria-labelledby="libraryTitle">
+  <div class="azHead"><h2 id="libraryTitle">Microsoft icons</h2><button id="azClose" title="Close"><i data-lucide="x"></i></button></div>
+  <div id="azPacks" role="group" aria-label="Icon collections"></div>
+  <div class="azFilters">
+    <label><i data-lucide="search"></i><input id="azSearch" type="search" placeholder="Search icons, e.g. OneLake, Foundry, SQL" aria-label="Search Microsoft icons"></label>
+    <select id="azCategory" aria-label="Category"><option value="">All categories</option></select>
+  </div>
+  <div class="azTarget">Add to <select id="azTarget" aria-label="Add to"></select></div>
+  <div id="azGrid"></div>
+  <div class="azFoot"><span id="azCount"></span><span>Microsoft architecture icons · Available offline</span></div>
+</dialog>
+<dialog id="refDialog" class="panel" aria-labelledby="refHeading">
+  <div class="panelHead"><h2 id="refHeading">References</h2><button title="Close" data-close><i data-lucide="x"></i></button></div>
+  <div id="refList"></div>
+  <form id="refForm">
+    <h3>Add reference</h3>
+    <select id="refNode" aria-label="Attach to"></select>
+    <div id="suggestions"></div>
+    <input required id="refTitle" maxlength="160" placeholder="Link title" aria-label="Link title">
+    <input required id="refUrl" type="url" placeholder="https://learn.microsoft.com/…" aria-label="Reference URL">
+    <p id="refError" role="alert"></p>
+    <div><button type="button" id="resetRef" hidden>Cancel edit</button><button class="primary">Add link</button></div>
+  </form>
+</dialog>
+<dialog id="setup" class="panel" aria-labelledby="setupHeading">
+  <div class="panelHead"><h2 id="setupHeading">Connect an assistant</h2><button title="Close" data-close><i data-lucide="x"></i></button></div>
+  <p>Give your assistant the D2 guide, compiler and Microsoft icon library.</p>
+  <select id="client" aria-label="Assistant configuration">
+    <option value="vscode">GitHub Copilot · VS Code</option>
+    <option value="codex">Codex</option>
+    <option value="claude">Claude Code</option>
+    <option value="desktop">Claude Desktop</option>
+    <option value="other">Other local MCP client</option>
+    <option value="cloud">ChatGPT web / Microsoft 365 Copilot</option>
+  </select>
+  <div id="localSetup">
+    <div id="accessCard">
+      <label><input type="checkbox" id="writeAccess">Allow diagram editing</label>
+      <div id="accessSummary"></div>
+      <div id="setupLibrary"></div>
+    </div>
+    <p id="setupHelp"></p>
+    <div class="setupButtons">
+      <button id="installAssistant" class="primary"></button>
+      <button id="testAssistant" class="outline">Test local MCP</button>
+    </div>
+    <p id="setupResult" role="status"></p>
+    <details id="manualSetup">
+      <summary>Manual setup</summary>
+      <p id="manualHelp"></p>
+      <pre id="config"></pre>
+      <button id="copyConfig" class="outline">Copy configuration</button>
+    </details>
+  </div>
+  <div id="cloudSetup" hidden>
+    <p><b>Use an authenticated HTTPS endpoint</b></p>
+    <p>These assistants run in the cloud and cannot reach your computer’s localhost. Ask your team for the HTTPS address of its AzWeave MCP gateway.</p>
+    <p>In ChatGPT, add the URL as a custom MCP app. For Microsoft 365 Copilot, add the MCP server through your organization’s agent configuration.</p>
+    <details><summary>Set up a gateway</summary><p>Follow the Streamable HTTP section in README.md to run the token-protected server on port 3790. Use an authenticated HTTPS gateway with the authorization your client requires. Port 3789 is the private editor.</p></details>
+  </div>
+  <div id="setupTry">
+    <b>Try in your assistant</b>
+    <p id="setupPrompt">Use AzWeave’s d2_reference to look up containers. Draft a D2 diagram with an API and database inside Azure. Validate the connections and show me the result.</p>
+    <button id="copyPrompt" class="outline">Copy prompt</button>
+  </div>
+  <p class="fine">Your assistant may send diagram content to its provider when using these tools.</p>
+</dialog>
+<dialog id="ideas" class="panel" aria-labelledby="ideasTitle">
+  <div class="panelHead"><h2 id="ideasTitle">Architecture intelligence</h2><button title="Close" data-close><i data-lucide="x"></i></button></div>
+  <div id="ideaTabs">
+    <button data-view="review">Review</button><button data-view="suggest">Suggestions</button>
+    <button data-view="catalog">Services</button>
+    <button data-view="guidance">Guidance</button>
+  </div>
+  <div id="ideaBody">
+    <div id="ideaContext"></div>
+    <input type="search" id="findService" aria-label="Search service profiles" placeholder="Search services, roles or capabilities" hidden>
+    <input type="search" id="findGuidance" aria-label="Search architecture guidance" placeholder="Search guidance: managed identity, queue, landing zone…" hidden>
+    <div id="ideaStatus" role="status"></div>
+    <div id="ideaList"></div>
+  </div>
+</dialog>
+<output hidden></output>
+<script src="app.js"></script>
+</body></html>

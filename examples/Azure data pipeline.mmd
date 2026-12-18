@@ -1,0 +1,14 @@
+---
+config:
+  layout: elk
+---
+flowchart TD
+  ingest@{ icon: "azure:data-factories", label: "Data Factory", h: 54 }
+  lake@{ icon: "azure:storage-accounts", label: "Data Lake", h: 54 }
+  sql@{ icon: "azure:sql-database", label: "SQL Database", h: 54 }
+  ai@{ icon: "azure:ai-foundry", label: "AI Foundry", h: 54 }
+  bi@{ icon: "azure:power-bi-embedded", label: "Power BI Embedded", h: 54 }
+  ingest --> lake
+  lake --> sql
+  lake --> ai
+  sql --> bi

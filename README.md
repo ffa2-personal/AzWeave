@@ -1,0 +1,150 @@
+# <img src="public/logo.svg" width="40" alt=""> AzWeave
+
+**Architecture as code. Woven together.**
+
+A local-first D2 architecture studio for Microsoft solution engineers with Microsoft icons, interactive presentations and a Model Context Protocol (MCP) server. Editable diagrams are plain `.d2` files. Import and export Mermaid for interoperability.
+
+[Install](docs/INSTALL.md) · [Workshop walkthrough](docs/WORKSHOP.md) · [MCP setup](docs/MCP.md) · [Agent workflows](docs/AGENT_GUIDE.md) · [D2 field guide](docs/D2.md) · [Contribute](CONTRIBUTING.md)
+
+![AzWeave showing the Fabric sales example, editable D2 and its rendered architecture](docs/studio.png)
+
+## Quick start
+
+Install [Node.js](https://nodejs.org/) 22.12 or later (24 LTS recommended) and Git. The first build downloads Microsoft architecture icons for diagram use. Review the [icon terms and third-party notices](THIRD_PARTY_NOTICES.md) before building.
+
+```sh
+git clone https://github.com/ffa2-personal/AzWeave.git
+cd AzWeave
+npm ci
+npm run build
+npm start
+```
+
+Open **[http://127.0.0.1:3789](http://127.0.0.1:3789)**. Keep the terminal open. After setup the editor works offline. Next time, run `npm start` or double-click `Start AzWeave.cmd` on Windows. No Git? [Download the source ZIP](https://github.com/ffa2-personal/AzWeave/archive/refs/heads/main.zip), extract it and run the three npm commands inside the extracted folder.
+
+**First session:** open **Fabric sales intelligence**, choose **Story → Present**, then open **Intelligence → Review** to explore the decisions behind the design.
+
+To choose another library, set `AZWEAVE_DIR` to an absolute path before starting. The default library is seeded from `examples/` once. A custom library starts empty. Keep personal files out of `examples/`; `Diagrams/` is ignored by Git.
+
+## D2 for customer workshops
+
+**New diagram** creates D2. Choose a simple, Azure, Fabric or workshop template. AzWeave reopens your last D2 diagram and shows [Fabric sales intelligence](examples/Fabric%20sales%20intelligence.d2) on first launch with the default library.
+
+**Insert snippet** appends an editable example with a unique key. Choose Markdown, comparison tables, SQL schemas, SQL, Python, KQL, Bicep, a sequence diagram, or architecture components. **Format** runs D2’s formatter. D2 runs locally through the [D2.js](https://d2lang.com/tour/d2js/) WebAssembly package (`@d2lang/d2` 0.4.0, MPL-2.0).
+
+```d2
+orders: Azure SQL {icon: "azure:sql-database"}
+lake: Lakehouse {icon: "fabric:lakehouse"}
+orders -> lake: Ingest
+note: |md
+  **Goal:** refresh hourly
+|
+```
+
+Choose **TALA**, **ELK** or **Dagre** for automatic layout. **Edit** lets you drag individual nodes, connect them with the + handle, add nodes and change simple labels and icons. D2 manual edits pin positions in `# @azweave` comments and use orthogonal connectors for moved nodes. **Auto layout** or a layout change clears the pins. Edit rich text, tables, sequence diagrams, quoted keys and deletions in Code. D2 uses `# @ref` for documentation links, with dotted IDs for nested nodes. Native D2 `link` properties are also supported. The renderer works with single-file diagrams; it does not load sibling files.
+
+## Intelligence
+
+Open **Intelligence** in the library sidebar. **Review** checks the base diagram and suggests customer questions tied to real node IDs. These are discussion prompts, not a deployment assessment. **Suggestions** offers Learn links and possible connections as editable D2. **Services** searches 29 curated profiles, including Azure, Fabric, Foundry, Entra and Power Platform. Microsoft Learn articles open online. Profiles are matched by icon code, not guessed from labels.
+
+**Guidance** searches a curated knowledge base spanning Azure Architecture Center patterns and reference architectures, Well-Architected recommendations, the Cloud Adoption Framework and service documentation. In Review and Suggestions, expand **Why this matters** for the trade-off and Microsoft sources. Rules use observed icons, group membership and connections. For example, an App Service → Azure SQL connection prompts a question about managed identity; it doesn't establish how the application authenticates.
+
+Intelligence runs locally without an AI account or API key. For AI-assisted design, use [Connect assistant](#connect-an-assistant) to give your preferred MCP client access to `architecture_guidance`, `review_design` and `service_catalog`.
+
+## Architecture storytelling
+
+Open **Story** in Preview. Try the five-scene [Fabric sales intelligence](examples/Fabric%20sales%20intelligence.d2) example, or select components in **Edit** before opening Story to start with that selection.
+
+**Native D2 boards:** choose **Insert snippet → Story boards** to try a layer, a proposed scenario and two cumulative steps. When the file has no saved story, AzWeave adds each board as a scene automatically. For an existing story, add a scene and select a board under **Diagram view → D2 boards**. Board contents are edited in Code.
+
+1. Add a scene, give it a title and customer caption, and choose a view. **Highlight selected** dims the rest. **Show selected only** starts a reveal sequence. **Reveal with previous scene** adds to the previous selection, keeping the same canvas positions. **Whole architecture** shows everything.
+2. Check components or use **+ Neighbors** to include directly connected nodes. Optionally animate the active connections. Reorder scenes with Earlier and Later.
+3. **Present** starts at the first scene. Use left/right arrows, Home or End. **Notes** displays the presenter text on the same screen. **Exit** returns to editing.
+4. **Save story** writes scenes and notes to a `# @story` source comment. Closing without saving discards story edits. **Export → Presentation (.html)** creates an offline slide viewer with customer captions and reference links, excluding presenter notes. Use Next/Back or select a scene dot and use the arrow keys.
+
+### Share a design
+
+- **Offline viewer (.html)**: a standalone drawing and reference links for colleagues without AzWeave. Only following a link needs connectivity. The viewer does not include the source editor.
+- **SVG**: vector artwork with clickable reference badges when opened directly. **PNG**: a flat image for presentations.
+- **D2 source**: compact editable file for AzWeave. **D2 with embedded icons**: embeds the local icon data in the source for other D2 renderers. AzWeave-specific layout and reference comments are ignored by standard D2 tools, so use SVG or HTML to preserve the exact drawing.
+
+### Mermaid interchange
+
+**Import** a `.mmd` or `.mermaid` file, or use **Convert Mermaid files** in the sidebar for originals already in `Diagrams/`. Review conversion warnings and choose a new D2 filename. The originals stay on disk and are read-only in AzWeave. There is no bulk conversion on startup.
+
+Flowcharts support nodes, nested groups, labeled connections, common shapes, local icon codes, references and approximate legacy pins. Architecture diagrams simplify ports. Sequence branches become ordered messages; Gantt imports as a text schedule. Unsupported diagram types return an error. Review the result before sharing.
+
+**Export → Mermaid (.mmd)** generates a simplified flowchart or sequence from the base diagram. Flowchart icons become labels with optional `%% @icon` comments for reimport. Rich blocks become plain labels; styling, layout, stories, notes and other boards are excluded. Use SVG or HTML for a faithful view.
+
+## D2 canvas tools
+
+Click **Edit** in Preview. Use **Toggle full preview** for more room.
+
+- **Snap**: choose **Guides** to line up edges and centers with nearby nodes, or **Grid** for 16-unit steps. Hold **Alt** while dragging to bypass snapping. The setting starts off and is remembered on this browser.
+- **Arrange**: select two or more nodes to align their edges or centers. With three or more, choose **Space horizontally** or **Space vertically** to equalize gaps. Undo reverses the whole operation.
+- **Minimap**: use the map button next to Fit in Preview. Click or drag on the overview to center the view, or focus it and use the arrow keys to pan.
+- **Actions**: select nodes and use **Copy**, **Paste** or **Duplicate** (`Ctrl/Cmd+C`, `V` or `D`). The canvas clipboard lasts for this tab until reload and works between diagrams of the same format. Copies are added at canvas level with fresh IDs, attached references and simple connections between selected nodes. Use Code for complex edge syntax or inherited styles.
+- **Nudge**: click a node and press an arrow key to move the selection one diagram unit, or hold Shift for ten units.
+- **Lock position**: select one or more nodes and choose **Actions → Lock position**. A gold outline indicates a lock in Edit mode. Unlock before moving the selection, changing group membership or resetting the layout. Position locks and group sizes are saved in `# @canvas` comments.
+- **Resize a group**: click its title and enter a minimum width or height in diagram units. The group expands to contain its members. Clear either field to size that dimension automatically.
+- **Icon palette** (blocks button): search or filter the offline Microsoft catalog, then drag a tile onto the canvas. Click a tile to add it near the center instead. Close the palette to return to Code.
+- **Multi-select**: Shift-click (or Ctrl/Cmd-click) to toggle individual nodes. Shift-drag from empty space to add everything in a selection box. Drag any selected node to move them together. Undo restores the entire move. Click empty space or press Escape to clear.
+- **Groups**: click a group title or border, or open **Groups** on the Edit toolbar. Rename it, change the background, or choose **+ New group** and check the nodes to include. Select another group or **Canvas · No group**, check the nodes to move, then **Apply**. D2 uses dotted IDs for members, so moving a node can change its ID. Use Code for complex or quoted keys.
+- **Group icons**: drag a palette tile into a highlighted boundary to create a member. **+ Add icon inside** does the same through the picker. **Group icon** sets the group's own badge instead. Both options are also available under **Microsoft icons → Add to**.
+- **Connection points** (chain button): choose a connection or click its line directly, then choose Auto, Top, Right, Bottom or Left independently at either end. Manual routes use right angles and avoid other node boxes when space permits. Group backgrounds can be crossed; overlapping nodes can make a clear path impossible. Side choices are stored in `# @ports` comments.
+
+## Connect an assistant
+
+Click **Connect assistant**, choose your client and select **Add to…**. AzWeave detects supported local installations of VS Code, Codex, Claude Code and Claude Desktop. Start read-only or check **Allow diagram editing** before adding. Follow the restart instructions, then **Copy prompt** to try the D2 tools. **Test local MCP** verifies the server independently. Local clients launch the server themselves; no hosted URL or running editor is required.
+
+If automatic setup is unavailable, expand **Manual setup** and merge the generated configuration here:
+
+| Client | Where to configure |
+| --- | --- |
+| Claude Desktop | Settings → Developer → Edit Config (`claude_desktop_config.json`) |
+| Claude Code | Project `.mcp.json` |
+| GitHub Copilot in VS Code | `.vscode/mcp.json` or user MCP configuration; start the server from the MCP servers list |
+| Codex | `~/.codex/config.toml` |
+| Other stdio clients | Command `node`, arguments `["/absolute/path/to/mcp.mjs","--read-only"]` |
+
+Try: “Use the AzWeave D2 reference to teach me how containers work. Draft a two-tier Azure application and verify that the client reaches the nested API, not a new root node.”
+
+The server includes a searchable offline D2 manual, working examples, formatting, compiler diagnostics and topology checks. See the [MCP tool and prompt catalog](docs/MCP.md). Read-only sessions exclude all write tools. Updates require the revision from a prior read. The editor checks for changes every five seconds when visible and saved. Clients may send content to their AI provider. To share only selected files, set `AZWEAVE_DIR` to a separate directory.
+
+Try: “Use d2_snippets and search_icons to design a Fabric sales pipeline with a KPI table. Validate it with validate_d2, save as Sales.d2 and add Learn links.”
+
+### Optional Streamable HTTP
+
+For HTTP clients, run this separately in PowerShell:
+
+```powershell
+$env:AZWEAVE_MCP_TOKEN = node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+node mcp.mjs --http --read-only
+```
+
+The MCP endpoint is `http://127.0.0.1:3790/mcp`. Set the client's `Authorization` header to `Bearer ` followed by the value of `AZWEAVE_MCP_TOKEN`. Supply your own secret through the environment to reuse it across sessions. Remove `--read-only` to enable writes.
+
+[ChatGPT web](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) and [Microsoft 365 Copilot](https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/configure-plugin-mcp-servers) can't start a local stdio process. Use a supported secure tunnel or an authenticated HTTPS gateway that forwards to **3790**, passing the local bearer token and rewriting Host to `127.0.0.1:3790`. Configure client-facing authorization (such as OAuth) at the gateway. Availability depends on client and organization policies. Do not publish the editor or its file API on port 3789. No tunnel, cloud account or gateway is configured by AzWeave.
+
+## References
+
+Click **References** to attach a title and HTTP(S) URL to the diagram or a node. For recognized Microsoft icons, **Use Microsoft Learn article** fills in a suggested title and URL. The arrow badge on a node opens its link. Node links are also embedded in standalone SVG exports. PNG is a flat image.
+
+References are stored in the `.d2` itself as comments. Omit `node` for diagram-wide links.
+
+```text
+# @ref {"title":"OneLake overview","url":"https://learn.microsoft.com/en-us/fabric/onelake/onelake-overview","node":"data"}
+```
+
+## Microsoft icons
+
+Open a diagram, click **Microsoft icons**, and choose a new or existing node or group. Use the same local codes in D2, for example `lake: OneLake {icon: "fabric:onelake"}`.
+The `azure:`, `fabric:`, `power:` and `entra:` packs are bundled locally. SVG and PNG exports include the artwork. `azure:ai-foundry` and `azure:microsoft-foundry` both resolve to Microsoft Foundry. Examples: `fabric:fabric`, `fabric:onelake`, `fabric:lakehouse`, `fabric:purview`, `power:copilot-studio`, `entra:entra-id`.
+
+See [installation and troubleshooting](docs/INSTALL.md) for icon preparation, updates and disconnected environments.
+
+## Project
+
+[MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Security](SECURITY.md) · [Release notes](CHANGELOG.md) · [Repository layout and tests](CONTRIBUTING.md) · [Publishing guide](docs/PUBLISHING.md)
+
+AzWeave is an independent community project. Microsoft product names and icons belong to their respective owners.

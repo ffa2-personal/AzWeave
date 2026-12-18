@@ -1,0 +1,32 @@
+# Third-party notices
+
+The [MIT license](LICENSE) covers original AzWeave work. Third-party software,
+fonts, marks and artwork remain subject to their respective terms. AzWeave is
+an independent project, not a Microsoft product or endorsement.
+
+## Microsoft architecture icons
+
+Microsoft permits use in architectural diagrams, training materials and
+documentation. Copying, distribution and display are limited to the permitted
+uses unless Microsoft gives explicit permission. Microsoft reserves other
+rights. Review the current terms and design guidelines before use:
+
+- [Azure Architecture Icons, V25](https://learn.microsoft.com/azure/architecture/icons/)
+- [Fabric icons](https://learn.microsoft.com/fabric/fundamentals/icons) from `@fabric-msft/svg-icons`
+- [Power Platform icons](https://learn.microsoft.com/power-platform/guidance/icons)
+- [Microsoft Entra architecture icons](https://learn.microsoft.com/entra/architecture/architecture-icons)
+
+The source repository includes diagram examples using identifiers and a
+documentation screenshot. The build prepares the original SVG artwork locally.
+Do not redistribute the generated catalogs as a standalone icon library.
+Exports with embedded artwork remain subject to the icon terms.
+
+## Software and fonts
+
+- [D2.js](https://github.com/terrastruct/d2/tree/master/d2js) (`@d2lang/d2`, MPL-2.0) provides the local WebAssembly compiler. See [D2 source](https://github.com/terrastruct/d2) and the [MPL](https://www.mozilla.org/MPL/2.0/).
+- [Mermaid](https://github.com/mermaid-js/mermaid) provides the flowchart parser for interchange.
+- [CodeMirror](https://codemirror.net/), [Lucide](https://lucide.dev/), [DOMPurify](https://github.com/cure53/DOMPurify), [esbuild](https://esbuild.github.io/), [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk), [Zod](https://zod.dev/), [fflate](https://github.com/101arrowz/fflate) and [Playwright](https://playwright.dev/) retain their upstream licenses.
+- Inter and JetBrains Mono are installed through Fontsource under the SIL Open Font License. See the license files in `@fontsource-variable/inter` and `@fontsource/jetbrains-mono`.
+
+For exact versions and dependency metadata see [package-lock.json](package-lock.json).
+Retain upstream licenses and required notices when redistributing builds.

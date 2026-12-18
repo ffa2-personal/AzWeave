@@ -1,0 +1,21 @@
+flowchart TD
+    A([Order placed]) --> B[Check inventory]
+    B --> C{In stock?}
+    C -->|Yes| D[Process payment]
+    C -->|No| E[Notify customer]
+    D --> F[Ship order]
+    F --> G([Delivered])
+    E --> H([Cancelled])
+
+    %% Style the steps
+    classDef start fill:#ede9fe,stroke:#8b5cf6
+    classDef step fill:#e5efff,stroke:#6395ed
+    classDef check fill:#fff4d6,stroke:#e9ab36
+    classDef done fill:#dcf7ec,stroke:#31b38a
+    classDef stop fill:#ffe5ea,stroke:#ef798e
+
+    class A start
+    class B,D,E,F step
+    class C check
+    class G done
+    class H stop

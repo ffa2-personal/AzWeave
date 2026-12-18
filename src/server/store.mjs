@@ -1,0 +1,67 @@
+import fs from 'node:fs'
+import {join,resolve} from 'node:path'
+import {createHash,randomUUID} from 'node:crypto'
+
+const configuredDir=process.env.AZWEAVE_DIR||process.env.KNOTFIN_DIR
+const root=resolve(import.meta.dirname,'../..')
+export const dir=resolve(configuredDir||join(root,'Diagrams'))
+if(!fs.existsSync(dir)){
+  if(configuredDir)fs.mkdirSync(dir,{recursive:true})
+  else fs.cpSync(join(root,'examples'),dir,{recursive:true})
+}
+export const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status})}
+const version=text=>createHash('sha256').update(text).digest('hex')
+function file(name){
+  if(typeof name!=='string'||!name.trim()||name!==name.trim()||
+    /[<>:"/\\|?*\x00-\x1f]|[.]$|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name))
+    fail('Choose a valid file name without a path.')
+  if(!/\.(d2|mmd|mermaid)$/i.test(name))fail('Include a .d2 filename.')
+  const path=join(dir,name)
+  const stat=fs.lstatSync(path,{throwIfNoEntry:false})
+  if(stat&&!stat.isFile())fail('Invalid file.')
+  return path
+}
+export function api(action,{name,text,revision,to}={}){
+  if(action==='list'||action==='legacy')return fs.readdirSync(dir,{withFileTypes:true})
+    .filter(f=>f.isFile()&&(action==='list'?/\.d2$/i:/\.(mmd|mermaid)$/i).test(f.name))
+    .map(f=>f.name).sort((a,b)=>a.localeCompare(b))
+  const path=file(name)
+  if(action==='read'){
+    const current=fs.readFileSync(path,'utf8')
+    return {text:current,revision:version(current)}
+  }
+  if(!/\.d2$/i.test(name))fail('Mermaid originals are read-only. Convert to a new .d2 file.')
+  // Serialize the revision check and replacement across editor and MCP processes.
+  const lock=join(dir,'.knotfin-write.lock')
+  try{fs.mkdirSync(lock)}catch(e){
+    if(e.code==='EEXIST')fail('Another writer is active. Retry the operation.',409)
+    throw e
+  }
+  try{
+    if(action==='create'||action==='save'){
+      if(typeof text!=='string'||text.length>8000000)fail('Invalid or oversized diagram.')
+    }
+    if(action==='create'){
+      fs.writeFileSync(path,text,{flag:'wx'})
+      return {text,revision:version(text)}
+    }
+    if(version(fs.readFileSync(path,'utf8'))!==revision)
+      fail('File changed on disk. Read the latest version before updating.',409)
+    if(action==='save'){
+      const tmp=join(dir,randomUUID()+'.tmp')
+      try{
+        fs.writeFileSync(tmp,text,{flag:'wx'})
+        fs.renameSync(tmp,path)
+      }finally{fs.rmSync(tmp,{force:true})}
+      return {revision:version(text)}
+    }
+    if(action==='rename'){
+      if(/\.d2$/i.test(name)!==/\.d2$/i.test(to))fail('Keep the original diagram format.')
+      const dest=file(to)
+      if(fs.existsSync(dest)&&(process.platform!=='win32'||path.toLowerCase()!==dest.toLowerCase()))fail('Name already in use.')
+      fs.renameSync(path,dest)
+    }else if(action==='delete')fs.unlinkSync(path)
+    else fail('Unknown action.')
+    return {}
+  }finally{fs.rmdirSync(lock)}
+}

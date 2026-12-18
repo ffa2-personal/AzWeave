@@ -1,0 +1,48 @@
+import {runD2} from './d2-engine.mjs'
+import {references} from './references.mjs'
+import {readStory} from './story-source.mjs'
+import {pins} from './d2-source.mjs'
+import {readPorts} from './routing.mjs'
+import {canvasState} from './canvas-source.mjs'
+import {d2Icon} from './azure.js'
+
+export async function inspect(text,{expectedNodes=[],expectedEdges=[]}={}){
+  if(!text.trim()||/^\s*```/.test(text))throw Error('Provide raw D2 without Markdown fences.')
+  const start=text.trim().replace(/^---\r?\n[\s\S]*?\r?\n---\s*/,'').replace(/^(?:%%[^\n]*\n\s*)*/,'')
+  if(/^(?:flowchart(?:-elk)?|graph\s+(?:LR|RL|BT|TD|TB)|sequenceDiagram|architecture-beta|gantt)\b/i.test(start))
+    throw Error('Mermaid input detected. Use convert_mermaid, then validate the returned D2.')
+  const diagram=await runD2({text,check:true})
+  const {shapes,edges,boards}=diagram,ids=new Set(shapes.map(n=>n.id)),edgeIds=new Set(edges.map(e=>e.id))
+  const warnings=[]
+  const warn=(code,id,message)=>warnings.push({code,id,message})
+  for(const id of expectedNodes)if(!ids.has(id))warn('missing_expected_node',id,'Expected shape not found. Check the scope and dotted path.')
+  for(const {src,dst} of expectedEdges){
+    if(!edges.some(e=>(e.src===src&&e.dst===dst&&(e.dstArrow!=='none'||e.srcArrow==='none'))||
+      (e.src===dst&&e.dst===src&&e.srcArrow!=='none')))warn('missing_expected_edge',`${src} -> ${dst}`,'Expected connection not found. Check endpoint IDs and direction.')
+  }
+  const refs=references(text),scenes=readStory(text)
+  if(refs.length!==(text.match(/^[ \t]*# @ref /gm)||[]).length)warn('invalid_reference',null,'Use # @ref with valid title and HTTP(S) URL.')
+  for(const {node} of refs)if(node&&!ids.has(node))warn('missing_reference_node',node,'Reference target not found. Use the full dotted ID.')
+  for(const {id,icon} of shapes)if(icon&&icon!=='embedded'&&!d2Icon(icon))
+    warn('unknown_icon',id,`No bundled artwork for ${icon}. Use search_icons.`)
+  const {locks,sizes}=canvasState(text)
+  for(const id of new Set([...Object.keys(pins(text)),...locks,...sizes.keys()]))
+    if(!ids.has(id))warn('stale_canvas_id',id,'Canvas metadata points to a missing shape.')
+  for(const id of readPorts(text).keys())if(!edgeIds.has(id))warn('stale_port',id,'Connection not found.')
+  for(const [i,s] of scenes.entries()){
+    for(const id of s.ids)if(!ids.has(id))warn('missing_scene_node',id,`Missing node in scene ${i+1}.`)
+    if(s.board){
+      const [kind,name]=JSON.parse(s.board)
+      if(!boards.some(b=>b.kind===kind&&b.name===name))warn('missing_board',s.board,`Missing D2 board in scene ${i+1}.`)
+    }
+  }
+  const leaves=shapes.filter(n=>!n.group)
+  if(Object.keys(pins(text)).length&&!diagram.sequence){
+    for(const [i,a] of leaves.entries())for(const b of leaves.slice(i+1)){
+      if(a.pos.x<b.pos.x+b.width&&a.pos.x+a.width>b.pos.x&&a.pos.y<b.pos.y+b.height&&a.pos.y+a.height>b.pos.y)
+        warn('overlap',a.id,`Bounding box overlaps ${b.id}.`)
+    }
+  }
+  return {...diagram,warnings,expectationsMet:!warnings.some(w=>w.code.startsWith('missing_expected_')),scenes:scenes.map(({title,mode,ids,board,flow})=>({title,mode,ids,board,flow})),
+    references:refs.map(({title,url,node})=>({title,url,node}))}
+}

@@ -1,0 +1,241 @@
+import {readStory,writeStory,sceneIds} from '../core/story-source.mjs'
+import {isolateHistory} from '@codemirror/commands'
+
+const $=s=>document.querySelector(s)
+const NS='http://www.w3.org/2000/svg'
+
+// Work on the clean export, never the interactive canvas with selection handles.
+function drawingModel(svg,rendered){
+  const xml=new DOMParser().parseFromString(rendered,'image/svg+xml')
+  const nodes=new Map(),edges=[],groups=[]
+  for(const n of svg.querySelectorAll('g.node[data-id]')){
+    const id=n.dataset.id,r=n.getBoundingClientRect()
+    const label=n.d2Shape?.language?id:n.d2Shape?.label||n.querySelector('text')?.textContent||id
+    nodes.set(id,{label:label.slice(0,75),r})
+  }
+  for(const g of svg.querySelectorAll('g.cluster[data-id]')){
+    const r=g.getBoundingClientRect(),id=g.dataset.id
+    const ids=[...nodes.keys()].filter(key=>key.startsWith(id+'.'))
+    groups.push({id,ids,r})
+  }
+  const byClass=new Map([...xml.querySelectorAll('g[class]')].map(g=>[g.classList[0],g]))
+  for(const {src,dst,group} of svg.d2.edges){
+    const g=byClass.get(group?.classList[0])
+    if(g){g.dataset.storyEdge=edges.length;edges.push({src,dst,r:group.getBoundingClientRect()})}
+  }
+  return {nodes,groups,edges,boards:svg.d2?.boards||new Map(),root:xml.documentElement,inverse:svg.getScreenCTM().inverse()}
+}
+
+function frameScene(root,model,active){
+  const boxes=[...model.nodes,...model.groups.map(g=>[g.id,g])]
+    .filter(([id])=>active.has(id)).map(([,item])=>item.r)
+  for(const {src,dst,r,label} of model.edges){
+    if(!active.has(src)||!active.has(dst))continue
+    if(r)boxes.push(r)
+    if(label?.width)boxes.push(label)
+  }
+  if(!boxes.length)return
+  const corner=(fn,a,b)=>new DOMPoint(fn(...boxes.map(r=>r[a])),fn(...boxes.map(r=>r[b]))).matrixTransform(model.inverse)
+  const start=corner(Math.min,'left','top'),end=corner(Math.max,'right','bottom')
+  const width=end.x-start.x+56,height=end.y-start.y+56
+  root.setAttribute('viewBox',`${start.x-28} ${start.y-28} ${width} ${height}`)
+  root.setAttribute('width',width)
+  root.setAttribute('height',height)
+}
+
+function sceneImage(model,scenes,index){
+  const scene=scenes[index],board=model.boards.get(scene.board)
+  if(scene.board&&!board)throw Error('A D2 board is missing. Choose another view in Story.')
+  const root=(board?.root||model.root).cloneNode(true)
+  const active=sceneIds(scenes,index,model.nodes.keys())
+  for(const {id,ids} of model.groups)if(ids.some(key=>active.has(key)))active.add(id)
+  if(scene.mode==='only'||scene.mode==='reveal')frameScene(root,model,active)
+  function mute(g){
+    if(scene.mode==='focus')g.style.setProperty('opacity','0.13','important')
+    else if(scene.mode!=='all')g.remove()
+  }
+  for(const g of root.querySelectorAll('g.node[data-id],g.cluster[data-id]')){
+    if(!active.has(g.dataset.id))mute(g)
+  }
+  for(const g of root.querySelectorAll('[data-story-edge]')){
+    const {src,dst}=model.edges[g.dataset.storyEdge]
+    if(scene.mode!=='all'&&(!active.has(src)||!active.has(dst)))mute(g)
+    else if(scene.flow){
+      const path=g.querySelector('path.connection,path:not(.marker)')
+      if(path)path.classList.add('story-flow')
+    }
+  }
+  if(scene.flow){
+    if(board)for(const line of root.querySelectorAll('path.connection'))line.classList.add('story-flow')
+    const style=document.createElementNS(NS,'style')
+    style.textContent='@media (prefers-reduced-motion:no-preference){.story-flow{stroke-dasharray:9 6!important;animation:flow 1s linear infinite!important}@keyframes flow{to{stroke-dashoffset:-30}}}'
+    root.append(style)
+  }
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(root))
+}
+
+export function setupStory(editor,{source,rendered,notify}){
+  const dialog=$('#story'),picker=$('#sceneList'),list=$('#sceneNodes')
+  const title=$('#sceneTitle'),caption=$('#sceneCaption'),notes=$('#sceneNotes'),flow=$('#sceneFlow'),mode=$('#sceneMode')
+  let scenes,index,model,selection,original,enteredFullscreen=false
+  const playing=()=>dialog.classList.contains('playing')
+  function refresh(){
+    const s=scenes[index]
+    $('#sceneHeading').textContent=s?.title||'Untitled scene'
+    $('#sceneDetail').textContent=s?.caption||''
+    $('#scenePrompt').textContent=s?.notes||''
+    $('#sceneProgress').textContent=scenes.length?`${index+1} / ${scenes.length}`:'No scenes'
+    $('#sceneImage').hidden=!s
+    $('#sceneEditor').querySelectorAll('input,textarea,select,button:not(#sceneAdd)').forEach(el=>el.disabled=!s)
+    $('#scenePrev').disabled=$('#sceneUp').disabled=!s||index===0
+    $('#sceneNext').disabled=$('#sceneDown').disabled=!s||index===scenes.length-1
+    $('#storyPlay').disabled=!s
+    $('#sceneSelection').disabled=!selection.length||!s
+    $('#scenePicker').hidden=!s||s.mode==='all'
+    if(!s)return
+    if(s.board&&!model.boards.has(s.board)){
+      $('#sceneImage').hidden=true
+      $('#sceneDetail').textContent='This D2 board is missing. Choose another diagram view.'
+      return
+    }
+    picker.options[index].textContent=`${index+1}. ${s.title||'Untitled'}`
+    const visible=sceneIds(scenes,index,model.nodes.keys())
+    const missing=[...visible].filter(id=>!model.nodes.has(id))
+    $('#sceneWarning').textContent=missing.length?'Missing: '+missing.join(', '):
+      !visible.size&&model.nodes.size?'Choose components for this scene.':''
+    const image=$('#sceneImage')
+    image.src=sceneImage(model,scenes,index)
+    if(playing()&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      image.animate([{opacity:.25},{opacity:1}],{duration:250})
+  }
+  function show(i){
+    index=Math.max(0,Math.min(i,scenes.length-1))
+    const s=scenes[index]
+    picker.replaceChildren(...scenes.map((item,j)=>new Option(`${j+1}. ${item.title||'Untitled'}`,j)))
+    picker.selectedIndex=index
+    title.value=s?.title||''
+    caption.value=s?.caption||''
+    notes.value=s?.notes||''
+    flow.checked=!!s?.flow
+    mode.value=s?.board||s?.mode||'all'
+    for(const box of list.querySelectorAll('input'))box.checked=!!s?.ids.includes(box.value)
+    refresh()
+  }
+  function add(){
+    const at=scenes.length?index+1:0
+    scenes.splice(at,0,{title:at?`Scene ${at+1}`:'Architecture overview',caption:'',notes:'',
+      ids:[...selection],mode:selection.length?'focus':'all',flow:false})
+    show(at)
+  }
+  $('#storyBtn').onclick=()=>{
+    if(!rendered())return notify('Wait for a valid preview.')
+    original=source()
+    try{scenes=readStory(original)}catch{return notify('Check the @story comment in Code.')}
+    const svg=$('#drawing svg')
+    model=drawingModel(svg,rendered())
+    mode.querySelector('optgroup')?.remove()
+    if(model.boards.size){
+      const options=document.createElement('optgroup')
+      options.label='D2 boards'
+      for(const [key,b] of model.boards)options.append(new Option(`${b.kind} · ${b.title}`,key))
+      mode.append(options)
+    }
+    selection=[...svg.querySelectorAll('g.node.selected')].map(g=>g.dataset.id)
+    list.replaceChildren()
+    for(const [id,{label}] of model.nodes){
+      const row=document.createElement('label'),box=document.createElement('input')
+      box.type='checkbox'
+      box.value=id
+      row.append(box,label===id?id:`${label} · ${id}`)
+      list.append(row)
+    }
+    if(scenes.length)show(0)
+    else{
+      if(model.nodes.size||!model.boards.size)add()
+      for(const [board,b] of model.boards)scenes.push({board,title:b.title,mode:'all',caption:'',notes:'',flow:false,ids:[]})
+      if(model.boards.size)show(0)
+    }
+    dialog.showModal()
+  }
+  $('#sceneEditor').oninput=e=>{
+    if(e.target===picker)return
+    const s=scenes[index]
+    Object.assign(s,{title:title.value,caption:caption.value,notes:notes.value,flow:flow.checked})
+    if(e.target===mode){
+      s.board=model.boards.has(mode.value)?mode.value:undefined
+      s.mode=s.board?'all':mode.value
+    }
+    if(list.contains(e.target))s.ids=[...list.querySelectorAll(':checked')].map(el=>el.value)
+    if(e.target===notes)return
+    if(e.target===caption||e.target===title){
+      $('#sceneHeading').textContent=s.title
+      $('#sceneDetail').textContent=s.caption
+      picker.options[index].textContent=`${index+1}. ${s.title}`
+    }else refresh()
+  }
+  picker.onchange=()=>show(picker.selectedIndex)
+  $('#sceneAdd').onclick=add
+  $('#sceneRemove').onclick=()=>{scenes.splice(index,1);show(index)}
+  $('#sceneClear').onclick=()=>{scenes[index].ids=[];show(index)}
+  $('#sceneSelection').onclick=()=>{scenes[index].ids=[...selection];show(index)}
+  $('#sceneNeighbors').onclick=()=>{
+    const ids=new Set(scenes[index].ids),next=new Set(ids)
+    for(const {src,dst} of model.edges){
+      if(ids.has(src)&&model.nodes.has(dst))next.add(dst)
+      if(ids.has(dst)&&model.nodes.has(src))next.add(src)
+    }
+    scenes[index].ids=[...next]
+    show(index)
+  }
+  function move(delta){
+    scenes.splice(index+delta,0,...scenes.splice(index,1))
+    show(index+delta)
+  }
+  $('#sceneUp').onclick=()=>move(-1)
+  $('#sceneDown').onclick=()=>move(1)
+  $('#scenePrev').onclick=()=>show(index-1)
+  $('#sceneNext').onclick=()=>show(index+1)
+  function play(on){
+    dialog.classList.toggle('playing',on)
+    $('#scenePrompt').hidden=true
+    $('#sceneShowNotes').hidden=$('#storyStop').hidden=!on
+    if(on){
+      show(0)
+      $('#storyStop').focus()
+      if(!document.fullscreenElement&&document.documentElement.requestFullscreen)
+        document.documentElement.requestFullscreen().then(()=>enteredFullscreen=true).catch(()=>{})
+    }else{
+      if(enteredFullscreen&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})
+      enteredFullscreen=false
+    }
+  }
+  $('#storyPlay').onclick=()=>play(true)
+  $('#storyStop').onclick=()=>play(false)
+  $('#sceneShowNotes').onclick=()=>$('#scenePrompt').hidden=!$('#scenePrompt').hidden
+  dialog.onkeydown=e=>{
+    e.stopPropagation()
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){
+      e.preventDefault()
+      if(!playing())$('#storySave').click()
+      return
+    }
+    if(!playing())return
+    if(['ArrowRight','PageDown','ArrowLeft','PageUp','Home','End','Escape'].includes(e.key)){
+      e.preventDefault()
+      if(e.key==='Escape')play(false)
+      else show(({Home:0,End:scenes.length-1})[e.key]??index+(['ArrowLeft','PageUp'].includes(e.key)?-1:1))
+    }
+  }
+  dialog.oncancel=e=>{if(playing()){e.preventDefault();play(false)}}
+  $('#storyClose').onclick=()=>dialog.close()
+  $('#storySave').onclick=()=>{
+    if(original!==source())return notify('The diagram changed. Reopen Story.')
+    const next=writeStory(original,true,scenes)
+    dialog.close()
+    if(next!==original)editor.dispatch({changes:{from:0,to:original.length,insert:next},annotations:isolateHistory.of('full')})
+  }
+  return ()=>{
+    const story=readStory(source()),drawing=drawingModel($('#drawing svg'),rendered())
+    return story.map(({title,caption},i)=>({title,caption,image:sceneImage(drawing,story,i)}))
+  }
+}

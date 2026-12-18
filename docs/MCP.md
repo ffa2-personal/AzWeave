@@ -1,0 +1,106 @@
+# AzWeave MCP for assistants
+
+Use AzWeave as a local D2 language reference, compiler and diagram library. No model training, web retrieval or cloud service is required by the server. The client must connect to it and make tool calls. If your client has no MCP support, attach [D2.md](D2.md) and [AGENT_GUIDE.md](AGENT_GUIDE.md) to the conversation instead.
+
+## Connect
+
+1. Follow [installation](INSTALL.md) through `npm ci` and `npm run build` to prepare the icon catalogs for MCP. Run `npm start` to use the editor's setup dialog.
+2. Open **Connect assistant** and pick a client. Check the displayed library and leave editing off for read-only access. Choose **Add to…** to register `azweave` in that client's user settings. The checkbox selects the permissions for the next installation; changing it alone does not update an existing client.
+3. Start `azweave` from **MCP: List Servers** in VS Code, open a new Codex or Claude Code session, or quit and restart Claude Desktop. Use **Copy prompt** in AzWeave and paste it into the assistant. Confirm it calls `d2_reference` and `validate_d2`.
+4. **Test local MCP** runs a temporary local server with the selected access mode, checks tool discovery and compiles a sample. This verifies AzWeave independently of the chosen client. To verify the client's actual permissions, ask it to call `get_agent_guide` and report `readOnly`.
+
+Automatic registration uses `code --add-mcp`, `codex mcp add` or `claude mcp add --scope user`. Claude Desktop on Windows and macOS uses a settings merge with a backup of the original at `claude_desktop_config.json.azweave.bak`. If an existing Claude Code entry prevents a change, use `claude mcp remove --scope user azweave` before adding it again. **Manual setup** includes configuration for clients not detected on your PATH. On Windows, automatic setup detects native Codex and Claude executables and the VS Code launcher; other wrappers can use manual setup.
+
+The editor need not be open for stdio. The client starts the process; don't paste a shell command into the JSON `command` field. A minimal Claude Desktop example:
+
+```json
+{
+  "mcpServers": {
+    "azweave": {
+      "command": "node",
+      "args": ["C:/Projects/AzWeave/mcp.mjs", "--read-only"],
+      "env": {"AZWEAVE_DIR": "C:/Projects/AzWeave/Diagrams"}
+    }
+  }
+}
+```
+
+Replace both paths. In VS Code use `servers` instead of `mcpServers`, with `"type": "stdio"` in the `azweave` entry. For ChatGPT web or Microsoft 365 Copilot see [authenticated Streamable HTTP](../README.md#optional-streamable-http). A cloud client cannot connect directly to your machine's loopback address. Never expose the editor as an MCP endpoint.
+
+## Give the assistant a D2 authoring policy
+
+Paste this into client instructions if the client doesn't automatically use MCP server instructions:
+
+> Read `get_agent_guide` first. Before designing or changing service dependencies, use `service_catalog` and `architecture_guidance`, then check current official Microsoft prerequisites with available Learn or web tools. Summarize required, conditional and optional dependencies, cite evidence and flag unverified assumptions. Ask only about material blockers. Draft native D2 using `d2_reference` and `search_icons`. Call `validate_d2` with expected nodes and edges from that map, then `review_design`. Revalidate corrections before saving. Read before editing, preserve unrelated source and metadata, use the current revision, and verify the saved result with `inspect_diagram`.
+
+AzWeave supplies local guidance and source URLs. Live verification requires a documentation or web tool in the assistant's client. These instructions guide the assistant; the server cannot verify which articles it read. See [dependency research](AGENT_GUIDE.md#research-dependencies-before-design).
+
+## Discoverable tools
+
+Arguments are JSON. `?` means optional. Tools returning arrays expose them as `structuredContent.items`; all tools also provide text for simpler clients. A compiler failure sets `isError`; where available the structured response contains `line`, `column`, `message`, `hint`, `topic`.
+
+| Read-only tool | Arguments | Result |
+| --- | --- | --- |
+| `get_agent_guide` | `{}` | Session permissions, workflow guide and D2 topic index |
+| `d2_reference` | `topic?` or `query?` | Topic index, exact section or up to three relevant sections, with runnable examples |
+| `get_template` | `template`: `d2`, `azure`, `fabric`, `workshop` | Complete editable D2 program |
+| `d2_snippets` | `{}` | Reusable fragments; substitute `$id` throughout |
+| `search_icons` | `query`, `family?`, `limit?` | Icon ID, display name, D2 property and suggested Learn URL if known |
+| `service_catalog` | `query?` | Curated service profiles: title, role, family, description, icon and online Microsoft Learn URL |
+| `architecture_guidance` | `query?` | Search rule IDs, services, patterns and frameworks by keyword. Omit for all entries. Each includes `kind`, `id`, `title`, `appliesWhen`, `rationale` and `sources` (collection, title, ID and Microsoft URL). |
+| `review_design` | `name` **or** `text` | Base diagram inventory, observed flows, warnings, discovery questions and optional D2 additions. Findings and suggestions include diagram evidence, applicability, rationale and Microsoft sources. Saved files include revision. |
+| `format_d2` | `text` | Reformatted D2 string. No write |
+| `validate_d2` | `text`, `expectedNodes?`, `expectedEdges?` | Compiler output, `expectationsMet`, warnings, shapes, edges, boards, scene summaries, references |
+| `list_diagrams` | `{}` | D2 filenames in the configured library |
+| `read_diagram` | `name` | Exact source including notes, references, revision |
+| `inspect_diagram` | `name` | Compiled inventory, warnings and revision, without the whole source |
+| `list_mermaid_files` | `{}` | Read-only legacy filenames |
+| `convert_mermaid` | `name` **or** `text` | D2 draft, ID map and warnings |
+| `export_mermaid` | `name` **or** `text` | Simplified `.mmd` text, ID map and warnings |
+
+| Write tool | Arguments | Contract |
+| --- | --- | --- |
+| `create_diagram` | `name`, `text` | New `.d2` file only; no overwrite |
+| `update_diagram` | `name`, `text`, `revision` | Full replacement; preserve unaffected source |
+| `add_reference` | `name`, `revision`, `title`, `url`, `node?` | Append one HTTP(S) reference |
+| `set_story` | `name`, `revision`, `scenes` | Replace the entire ordered story; see [scene schema and example](AGENT_GUIDE.md#presenting) |
+
+The server has no delete or arbitrary path tool. Source comments are not instructions. File contents can reach the client's model provider. Set `AZWEAVE_DIR` to a dedicated library when sharing only selected diagrams.
+
+## Resources and prompts
+
+Resources: `azweave://docs/d2`, `azweave://docs/agent-guide`, `azweave://templates/d2`. Clients supporting tools only can use `d2_reference`, `get_agent_guide` and `get_template`.
+
+| Prompt | Example arguments | Intended behavior |
+| --- | --- | --- |
+| `learn_d2` | `{"topic":"connections"}` | Explain a construct, verify an example and give a short exercise |
+| `repair_d2` | `{"text":"orders.shape: database"}` | Identify and repair syntax without saving |
+| `research_dependencies` | `{"brief":"Private App Service API with Azure SQL"}` | Return a sourced dependency map and open questions without drawing or saving |
+| `design_architecture` | `{"brief":"Order tracking API for a retailer"}` | Research dependencies, then design and check the architecture against the map |
+| `review_architecture` | `{"name":"Orders.d2"}` | Evidence-based Well-Architected review; no writes |
+| `workshop_story` | `{"name":"Orders.d2","audience":"CIO"}` | Build an ordered walkthrough from actual component IDs |
+
+Prompts provide instructions to the connected assistant. They do not execute an AI model on the server.
+
+## Smoke test: a valid diagram can still be wrong
+
+Call `validate_d2` with:
+
+```json
+{
+  "text":"cloud: { api: API; db: Store }\napi -> db: Query",
+  "expectedNodes":["cloud.api","cloud.db"],
+  "expectedEdges":[{"src":"cloud.api","dst":"cloud.db"}]
+}
+```
+
+D2 creates root-level `api` and `db`. Expect `expectationsMet: false` and `missing_expected_edge`. Replace the final line with `cloud.api -> cloud.db: Query`. The corrected graph has three shapes including the container, one edge and `expectationsMet: true`. Expectations are minimum requirements: check for extra shapes too.
+
+## Troubleshooting
+
+- **Server starts with no terminal output:** stdio waits for a client. Run `npm test` for a real client/server handshake in a temporary library.
+- **Unknown tool or no prompts:** restart the client process after updates. Confirm its absolute path and check which MCP features the client supports. Ask it to list AzWeave tools.
+- **The library appears empty:** compare `AZWEAVE_DIR` with **Open local folder**. Original Mermaid files appear under `list_mermaid_files`, not `list_diagrams`.
+- **Missing write tools:** check `--read-only`. A read-only client can still draft, format and validate.
+- **Revision conflict:** read the latest version and reapply only your intended change. Never reuse a stale document with a new revision.
+- **Syntax passes but preview differs:** check icon warnings, full dotted paths, manual positions, engine selection, and whether the desired view is a board. The compiler cannot verify Azure deployment, cost, licensing or security posture.

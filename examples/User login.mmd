@@ -1,0 +1,13 @@
+sequenceDiagram
+    actor User
+    participant App
+    participant Server
+    User->>App: Sign in
+    App->>Server: Verify credentials
+    alt Valid credentials
+        Server-->>App: Session created
+        App-->>User: Show dashboard
+    else Invalid credentials
+        Server-->>App: Access denied
+        App-->>User: Try again
+    end

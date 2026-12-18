@@ -1,0 +1,64 @@
+import http from 'node:http'
+import fs from 'node:fs'
+import {join, extname} from 'node:path'
+import {spawn} from 'node:child_process'
+import {api,dir,fail} from './src/server/store.mjs'
+import {setupInfo,install,testLocal} from './src/server/assistant-setup.mjs'
+
+const root = import.meta.dirname
+const port = Number(process.env.AZWEAVE_PORT||3789)
+const host = `127.0.0.1:${port}`
+const url = `http://${host}`
+const opener=process.platform==='win32'?'explorer.exe':process.platform==='darwin'?'open':'xdg-open'
+const open = target => spawn(opener,[target],{stdio:'ignore',detached:true}).on('error',e=>console.error(e.message)).unref()
+const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.svg':'image/svg+xml'}
+const server = http.createServer(async(req,res)=>{
+  try {
+    if(req.headers.host!==host || (req.headers.origin && req.headers.origin!==url)) fail('Forbidden',403)
+    res.setHeader('Content-Security-Policy',`default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'`)
+    res.setHeader('X-Content-Type-Options','nosniff')
+    if(req.method==='POST' && req.url.startsWith('/api/') && req.headers['content-type']==='application/json'){
+      let body=''
+      req.setEncoding('utf8')
+      for await(const chunk of req) {
+        body+=chunk
+        if(body.length>8000000) fail('File too large.',413)
+      }
+      const action=req.url.slice(5)
+      let result={}
+      if(action==='folder')open(dir)
+      else if(action==='d2')result=await (await import('./src/core/d2-engine.mjs')).runD2(JSON.parse(body))
+      else if(action==='convertMermaid')result=await (await import('./src/core/interchange.mjs')).convertMermaid(JSON.parse(body).text)
+      else if(action==='exportMermaid')result=await (await import('./src/core/interchange.mjs')).exportMermaid(JSON.parse(body).text)
+      else if(action==='setup')result=setupInfo(dir)
+      else if(action==='review')result=await (await import('./src/intelligence/intelligence.mjs')).review(JSON.parse(body).text)
+      else if(action==='checkDraft')result=await (await import('./src/core/inspect.mjs')).inspect(JSON.parse(body).text)
+      else if(action==='installAssistant'||action==='testAssistant'){
+        if(req.headers.origin!==url)fail('Use Connect assistant in the local editor.',403)
+        const options=JSON.parse(body)
+        result=action==='installAssistant'?await install(dir,options):await testLocal(dir,options.write)
+      }
+      else result=api(action,JSON.parse(body))
+      res.setHeader('Content-Type','application/json')
+      return res.end(JSON.stringify(result))
+    }
+    const name=req.url==='/'?'index.html':req.url.slice(1)
+    if(req.method!=='GET' || !/^[\w.-]+$/.test(name) || !types[extname(name)]) fail('Not found',404)
+    const data=fs.readFileSync(join(root,'public',name))
+    res.setHeader('Content-Type',types[extname(name)])
+    res.end(data)
+  } catch(e) {
+    res.statusCode=e.status||400
+    res.end(e.code==='EEXIST'?'Name already in use.':e.message)
+  }
+})
+const launch=process.argv.includes('--open')
+server.on('error',async e=>{
+  if(e.code==='EADDRINUSE' && launch && (await fetch(url)).headers.get('x-merm')) return open(url)
+  throw e
+})
+server.prependListener('request',(_,res)=>res.setHeader('X-Merm','local'))
+server.listen(port,'127.0.0.1',()=>{
+  console.log(`AzWeave is running at ${url}\nFiles: ${dir}\nKeep this window open while editing.`)
+  if(launch) open(url)
+})

@@ -1,0 +1,23 @@
+/Diagrams/
+/Exports/
+/node_modules/
+/public/app.js*
+/generated/
+/Start Knotfin.cmd
+/Start Merm.cmd
+/public/*.LEGAL.txt
+/public/*.woff2
+.env*
+*.log
+.vscode/
+*.tmp
+*.bak
+*.zip
+*.pem
+*.key
+.mcp.json
+.claude/
+.idea/
+.DS_Store
+Thumbs.db
+coverage/

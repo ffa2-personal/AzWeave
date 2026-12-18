@@ -1,0 +1,166 @@
+import {isolateHistory} from '@codemirror/commands'
+import {appendRef} from '../core/references.mjs'
+import {findServices} from '../intelligence/services.mjs'
+import {guidance} from '../intelligence/guidance.mjs'
+
+const $=s=>document.querySelector(s)
+function add(parent,tag,text){
+  const el=document.createElement(tag)
+  el.textContent=text
+  parent.append(el)
+  return el
+}
+export function setupIntelligence({editor,api,source,current}){
+  const dialog=$('#ideas'),list=$('#ideaList'),status=$('#ideaStatus'),search=$('#findService')
+  const lookup=$('#findGuidance')
+  let original,file,report,version=0
+  function message(text,error=false){
+    status.classList.toggle('error',error)
+    status.textContent=text
+    if(error)status.scrollIntoView({block:'nearest'})
+  }
+  function card(title,body){
+    const box=add(list,'div','')
+    add(box,'b',title)
+    if(body)add(box,'p',body)
+    return box
+  }
+  function action(box,title,fn){
+    const button=add(box,'button',title)
+    button.onclick=async()=>{
+      const token=version
+      button.disabled=true
+      try{await fn(token)}catch(e){if(version===token)message(e.message,true)}
+      finally{button.disabled=false}
+    }
+  }
+  function learn(box,service){
+    const link=add(box,'a','Microsoft Learn ↗')
+    link.href=service.learn
+    link.target='_blank'
+    link.rel='noopener noreferrer'
+  }
+  function apply(next,token){
+    if(token!==version||!dialog.open)return
+    if(!file||current()!==file||original!==source())throw Error('Diagram changed. Reopen Intelligence to refresh.')
+    editor.dispatch({changes:{from:0,to:original.length,insert:next},annotations:isolateHistory.of('full')})
+    dialog.close()
+  }
+  function showCatalog(){
+    list.replaceChildren()
+    const items=findServices(search.value.trim())
+    message(`${items.length} curated service profiles`)
+    for(const s of items){
+      const box=card(`${s.title} · ${s.role}`,s.description)
+      learn(box,s)
+      if(!file)continue
+      const key=s.icon.split(':')[1].replaceAll('-','_')
+      let id=key,i=1
+      while(original.toLowerCase().includes(id))id=key+'_'+(++i)
+      action(box,'Add to diagram',async token=>{
+        const next=original+`\n${id}: ${JSON.stringify(s.title)} {icon: "${s.icon}"}\n`
+        const result=await api('checkDraft',{text:next})
+        if(!result.shapes.some(n=>n.id===id&&n.icon===s.icon))throw Error('Could not add this service at the root.')
+        apply(next,token)
+      })
+    }
+  }
+  search.oninput=showCatalog
+  function explain(box,rule,expanded=false){
+    const details=add(box,'details','')
+    add(details,'summary','Why this matters · Microsoft sources')
+    details.open=expanded
+    const note=add(details,'div','')
+    note.className='guidanceNote'
+    add(note,'p',rule.rationale)
+    for(const s of rule.sources){
+      const a=add(note,'a',`${s.collection} · ${s.title} ↗`)
+      a.href=s.url
+      a.target='_blank'
+      a.rel='noopener noreferrer'
+    }
+  }
+  function showGuidance(){
+    list.replaceChildren()
+    const matches=guidance(lookup.value)
+    message(matches.length?`${matches.length} guidance entries`:'No matches. Try a service, pattern or framework name.')
+    for(const rule of matches){
+      const box=card(rule.title,`Applies when: ${rule.appliesWhen}`)
+      if(rule.question)add(box,'p',rule.question)
+      explain(box,rule,true)
+    }
+  }
+  lookup.oninput=showGuidance
+  function showReview(data,view){
+    const {nodes,flows,findings,warnings,suggestions}=data
+    const known=nodes.filter(n=>n.service)
+    message(`${nodes.length} shapes · ${flows.length} connections · ${known.length} recognized services`)
+    if(view==='review'){
+      for(const w of warnings)card(w.id||w.code,w.message)
+      for(const f of findings){
+        const box=card(`${f.pillar} · ${f.title}`,f.question)
+        add(box,'p',`${f.evidence} ${f.ids.join(', ')}`).className='fine'
+        add(box,'p',`Applies when: ${f.appliesWhen}`)
+        explain(box,f)
+      }
+      if(!findings.length&&!warnings.length)card('No matching review rules','Add service icons for targeted questions. This is not a deployment assessment.')
+      for(const n of known){
+        const box=card(`${n.id} · ${n.service.title}`,n.service.description)
+        learn(box,n.service)
+      }
+      return
+    }
+    for(const n of known.filter(n=>!n.linked)){
+      const box=card(`Document ${n.id}`,n.service.title)
+      learn(box,n.service)
+      action(box,'Attach Learn link',token=>apply(appendRef(original,{node:n.id,title:n.service.title+' · Microsoft Learn',url:n.service.learn},true),token))
+    }
+    for(const s of suggestions){
+      const box=card(`${s.create?'Add':'Connect'} ${s.target.title}`,`${s.evidence} ${s.title}.`)
+      add(box,'p',`Applies when: ${s.appliesWhen}`)
+      explain(box,s)
+      add(box,'pre',s.d2)
+      learn(box,s.target)
+      action(box,'Apply suggestion',async token=>{
+        const next=original+'\n'+s.d2+'\n'
+        const result=await api('checkDraft',{text:next})
+        if(!result.edges.some(e=>e.src===s.src&&e.dst===s.dst))throw Error('The expected connection was not created.')
+        apply(next,token)
+      })
+    }
+    if(!list.children.length)card('No matching additions','Use Services to add a component to this diagram.')
+  }
+  async function show(view){
+    const token=++version
+    for(const tab of document.querySelectorAll('#ideaTabs button'))tab.setAttribute('aria-pressed',String(view===tab.dataset.view))
+    $('#ideaBody').scrollTop=0
+    list.replaceChildren()
+    search.hidden=view!=='catalog'
+    lookup.hidden=view!=='guidance'
+    $('#ideaContext').textContent=({review:'Base diagram · Discovery questions, not deployment failures.',
+      suggest:'Optional additions based on service icons. Check the proposed data flow before applying.',
+      catalog:'Microsoft Learn articles open online in your browser.',
+      guidance:'AzWeave design guidance based on Microsoft documentation. Open a source to read the full article online.'})[view]
+    message('')
+    try{
+      if(view==='catalog')return showCatalog()
+      if(view==='guidance')return showGuidance()
+      if(!original.trim())return message('Open or create a diagram to see reviews and suggestions.')
+      message('Checking the diagram locally…')
+      const data=report??await api('review',{text:original})
+      if(token!==version)return
+      report=data
+      showReview(data,view)
+    }catch(e){if(token===version)message(e.message,true)}
+  }
+  for(const tab of document.querySelectorAll('#ideaTabs button'))tab.onclick=()=>show(tab.dataset.view)
+  dialog.onclose=()=>{version++}
+  $('#intelligence').onclick=()=>{
+    original=source()
+    file=current()
+    report=null
+    lookup.value=search.value=''
+    dialog.showModal()
+    show(original.trim()?'review':'catalog')
+  }
+}

@@ -4,6 +4,8 @@ import {EditorState} from '@codemirror/state'
 import {foldService,foldGutter,foldKeymap} from '@codemirror/language'
 import {Blocks,X,Sparkles} from 'lucide'
 import {setupIntelligence} from './intelligence.js'
+import {setupExplorer} from './explorer.js'
+import {copyGeometry} from './diagram-checks.js'
 import {Plug,Link,Trash2,LayoutTemplate,Map as MapIcon} from 'lucide'
 import {setupMinimap} from './canvas-tools.js'
 import {attachLinks,setupPanels} from './panels.js'
@@ -33,7 +35,7 @@ function notify(message){
   toastTimer=setTimeout(()=>$('output').hidden=true,4500)
 }
 async function api(action,data={}){
-  if(['d2','review','checkDraft'].includes(action))data={...data,sourceFormat:sourceFormat(name)}
+  if(['d2','compareLayout','review','checkDraft'].includes(action))data={sourceFormat:sourceFormat(name),...data}
   const r=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
   if(!r.ok) throw Error(await r.text())
   return r.json()
@@ -77,6 +79,15 @@ function state(doc){
 }
 const editor=new EditorView({parent:$('#editor'),state:state('')})
 const d2=setupD2(editor,api,notify,()=>{auto=true;focused=null})
+const explorer=setupExplorer({api,notify,applyGeometry(xml){
+  const from=new DOMParser().parseFromString(xml,'image/svg+xml')
+  const clean=new DOMParser().parseFromString(rendered,'image/svg+xml')
+  copyGeometry(from,clean)
+  copyGeometry(from,drawing.firstElementChild)
+  rendered=new XMLSerializer().serializeToString(clean)
+  minimap.render(rendered)
+}})
+$('#exploreBtn').onclick=()=>explorer.open()
 const iconLibrary=setupAzure(editor,d2.icon,(...args)=>visual.insertGroup(...args))
 setupPanels(editor,api)
 setupIntelligence({editor,api,source,current:()=>name})
@@ -223,6 +234,15 @@ function outline(svg){
       item.row=document.createElement('details')
       item.row.innerHTML='<summary></summary><div class="branch"></div>'
       item.row.firstChild.append(item.button)
+      if(!svg.d2.sequence){
+        const fold=document.createElement('button')
+        fold.textContent='−'
+        fold.title=`Collapse ${item.title} in Explore`
+        fold.setAttribute('aria-label',fold.title)
+        fold.className='foldPreview'
+        fold.onclick=e=>{e.preventDefault();explorer.open(item.element.dataset.id)}
+        item.row.firstChild.append(fold)
+      }
       item.row.open=true
     }else{
       item.row=item.button
@@ -264,6 +284,7 @@ function schedule(reset=false){
   const id=++sequence
   clearTimeout(renderTimer)
   rendered=null
+  explorer.update(name,null,null)
   $('#storyBtn').disabled=true
   $('[data-format=story]').hidden=true
   if(reset){
@@ -299,6 +320,7 @@ function schedule(reset=false){
       attachLinks(svg,code)
       $('pre').hidden=true
       rendered=new XMLSerializer().serializeToString(svg)
+      explorer.update(name,svg,rendered)
       $('#storyBtn').disabled=false
       try{$('[data-format=story]').hidden=!readStory(code).length}catch{}
       minimap.render(rendered)

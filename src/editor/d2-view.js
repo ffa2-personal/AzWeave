@@ -71,12 +71,16 @@ export function d2Connectors(svg,ids){
   const {nodes,edges}=svg.d2
   const updates=[],restores=[]
   for(const {src,dst,group,id} of edges){
+    if(!ids.has(src)&&!ids.has(dst))continue
     if(!group||!nodes.has(src)||!nodes.has(dst))continue
     const line=group.querySelector('path.connection')
     if(!line)continue
-    const original=group.cloneNode(true)
-    restores.push(()=>group.replaceChildren(...original.childNodes))
     const labels=[...group.querySelectorAll(':scope > text,:scope > rect,:scope > g')]
+    const initial=labels.map(el=>el.getAttribute('transform')||'')
+    for(const el of [line,...labels])for(const key of el===line?['mask','d','transform']:['transform']){
+      const value=el.getAttribute(key)
+      restores.push(()=>value===null?el.removeAttribute(key):el.setAttribute(key,value))
+    }
     const center=line.getPointAtLength(line.getTotalLength()/2)
     updates.push((dx,dy)=>{
       line.removeAttribute('mask')
@@ -84,11 +88,10 @@ export function d2Connectors(svg,ids){
         const n=nodes.get(key)
         return ids.has(key)?{...n,pos:{x:n.pos.x+dx,y:n.pos.y+dy}}:n
       }
-      if(src===dst&&!ids.has(src))return
       if(src===dst)line.setAttribute('transform',`translate(${dx},${dy})`)
       else line.setAttribute('d','M'+route(shifted(src),shifted(dst),[...nodes.keys()].map(shifted),svg.ports.get(id)).map(p=>`${p.x},${p.y}`).join('L'))
       const p=src===dst?{x:center.x+dx,y:center.y+dy}:line.getPointAtLength(line.getTotalLength()/2)
-      for(const label of labels)label.setAttribute('transform',`translate(${p.x-center.x},${p.y-center.y})`)
+      labels.forEach((label,i)=>label.setAttribute('transform',`translate(${p.x-center.x},${p.y-center.y}) ${initial[i]}`))
     })
   }
   return {move:(x,y)=>updates.forEach(fn=>fn(x,y)),restore:()=>restores.forEach(fn=>fn())}
@@ -150,7 +153,7 @@ export function setupD2(editor,api,notify,refit){
     status.textContent='Measuring current layout…'
     dialog.showModal()
     try{
-      const current=await api('d2',{text,compare:true})
+      const current=await api('compareLayout',{text,compare:true})
       if(!active())return
       const signature=layoutSignature(current)
       const {options,wrapped}=current.comparison
@@ -193,7 +196,7 @@ export function setupD2(editor,api,notify,refit){
           if(!active())return
           status.textContent=`Testing ${option.layout.toUpperCase()} · ${option.flow} (${index+1} of ${batch.length})…`
           try{
-            const result=await api('d2',{text:option.text})
+            const result=await api('compareLayout',{text:option.text})
             if(!active())return
             if(layoutSignature(result)!==signature){skipped++;continue}
             preview(result,option)

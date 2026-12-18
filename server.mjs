@@ -28,6 +28,8 @@ const server = http.createServer(async(req,res)=>{
       let result={}
       if(action==='folder')open(dir)
       else if(action==='d2')result=await (await import('./src/core/d2-engine.mjs')).runD2(JSON.parse(body))
+      // A slow optional comparison must not occupy the editor's compiler queue.
+      else if(action==='compareLayout')result=await (await import('./src/core/d2-engine.mjs?comparison')).runD2(JSON.parse(body))
       else if(action==='convertMermaid')result=await (await import('./src/core/interchange.mjs')).convertMermaid(JSON.parse(body).text)
       else if(action==='exportMermaid')result=await (await import('./src/core/interchange.mjs')).exportMermaid(JSON.parse(body).text)
       else if(action==='setup')result=setupInfo(dir)

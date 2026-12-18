@@ -52,8 +52,11 @@ async function compile({text,format=false,check=false,move,sourceFormat='d2',inc
     const nodes=new Map(diagram.shapes.map(s=>[s.id,s]))
     const children=new Map()
     for(const node of nodes.values()){
-      const parent=node.id.slice(0,node.id.lastIndexOf('.'))
-      if(node.id.includes('.')&&nodes.has(parent)){
+      // Dots inside quoted key segments do not introduce an ancestor.
+      let end=node.id.lastIndexOf('.')
+      while(end>0&&!nodes.has(node.id.slice(0,end)))end=node.id.lastIndexOf('.',end-1)
+      if(end>0){
+        const parent=node.id.slice(0,end)
         if(!children.has(parent))children.set(parent,[])
         children.get(parent).push(node)
       }

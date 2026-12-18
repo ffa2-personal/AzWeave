@@ -1,0 +1,331 @@
+import {visibleGraph,projectionSource,hierarchy} from '../core/visibility.mjs'
+import {selectView} from '../core/architecture-views.mjs'
+import {buildD2} from './d2-view.js'
+import {checkDrawing,copyGeometry} from './diagram-checks.js'
+
+const $=selector=>document.querySelector(selector)
+function add(parent,tag,text){
+  const el=document.createElement(tag)
+  el.textContent=text
+  parent.append(el)
+  return el
+}
+function button(parent,text,onclick){
+  const el=add(parent,'button',text)
+  el.onclick=onclick
+  return el
+}
+const title=node=>node.label?.replace(/\s+/g,' ')||node.id
+
+export function setupExplorer({api,notify,applyGeometry}){
+  const dialog=$('#explorer'),canvas=$('#exploreCanvas'),info=$('#exploreInfo'),view=$('#perspective')
+  const list=$('#exploreList'),search=$('#findComponent'),flows=$('#flowDetails div'),checks=$('#geometryDetails div')
+  let graph,original,ancestors,selection,projection,svg,token=0,scale=1,file,clean,fullCamera
+  const collapsed=new Set(),extra=new Set(),cache=new Map()
+  const nodeElements=new Map(),edgeElements=new Map()
+  function setScale(value){
+    if(!svg)return
+    const {width,height}=svg.viewBox.baseVal
+    scale=Math.min(6,Math.max(.005,value))
+    svg.setAttribute('width',width*scale)
+    svg.setAttribute('height',height*scale)
+  }
+  function fit(){
+    if(!svg)return
+    const {width,height}=svg.viewBox.baseVal
+    setScale(Math.min(1.4,(canvas.clientWidth-10)/width,(canvas.clientHeight-10)/height))
+  }
+  function zoom(factor){
+    if(!svg)return
+    const x=canvas.scrollLeft+canvas.clientWidth/2,y=canvas.scrollTop+canvas.clientHeight/2
+    setScale(scale*factor)
+    canvas.scrollTo(x*factor-canvas.clientWidth/2,y*factor-canvas.clientHeight/2)
+  }
+  function focus(el){
+    if(!svg||!el)return
+    svg.querySelectorAll('.located').forEach(group=>group.classList.remove('located'))
+    el.classList.add('located')
+    const r=el.getBoundingClientRect()
+    setScale(Math.min(1.5,scale*(canvas.clientWidth-64)/r.width,scale*(canvas.clientHeight-64)/r.height))
+    el.scrollIntoView({block:'center',inline:'center'})
+  }
+  function toggle(id){
+    if(collapsed.has(id))collapsed.delete(id)
+    else collapsed.add(id)
+    render(id)
+  }
+  function reveal(id){
+    if(nodeElements.has(id)){
+      focus(nodeElements.get(id))
+      return
+    }
+    extra.add(id)
+    for(const parent of ancestors.get(id))collapsed.delete(parent)
+    render(id,true)
+  }
+  function outline(){
+    list.replaceChildren()
+    const query=search.value.trim().toLowerCase()
+    for(const node of graph.nodes.values()){
+      const {id,group}=node
+      if(query?!`${title(node)} ${id} ${node.icon||''}`.toLowerCase().includes(query):!projection.visible.has(id))continue
+      const row=add(list,'div','')
+      row.style.paddingLeft=(query?0:Math.min(4,ancestors.get(id).length)*10)+'px'
+      if(group&&projection.visible.has(id)){
+        const closed=collapsed.has(id)
+        const fold=button(row,closed?'+':'−',()=>toggle(id))
+        fold.setAttribute('aria-label',`${closed?'Expand':'Collapse'} ${id}`)
+        fold.setAttribute('aria-expanded',String(!closed))
+        fold.dataset.group=id
+      }
+      const reason=selection.reasons.get(id)
+      const item=button(row,(reason?'':'+ ')+title(node),()=>reveal(id))
+      item.title=`${id} · ${reason||'Include in this view'}`
+      if(group)item.style.fontWeight='650'
+      if(!group&&!query)item.style.paddingLeft='29px'
+    }
+    if(!list.children.length)add(list,'p','No matching components.')
+  }
+  function connectionList(){
+    flows.replaceChildren()
+    const groups=[...projection.links]
+    for(const node of projection.visible.values())if(node.internal.length)
+      groups.push({src:node.id,originals:node.internal})
+    for(const {src,dst,arrow,originals} of groups){
+      const name=dst?`${src} ${arrow} ${dst}`:`${src} · internal`
+      const details=add(flows,'details','')
+      add(details,'summary',`${name} (${originals.length})`)
+      for(const edge of originals){
+        button(details,edge.label||edge.id,()=>focus(edgeElements.get(edge.id)||nodeElements.get(src)))
+        if(edge.label)add(details,'p',edge.id)
+      }
+    }
+    if(!groups.length)add(flows,'p','No connections in this view.')
+  }
+  let applied
+  async function diagnose(improve=false){
+    if(!svg||!$('#geometryDetails').open)return
+    const current=svg
+    await document.fonts.ready
+    if(current!==svg||!dialog.open||!$('#geometryDetails').open)return
+    checks.replaceChildren()
+    const before=checkDrawing(svg)
+    const issues=improve?checkDrawing(svg,true):before
+    add(checks,'p',`${improve?before.length+' → ':''}${issues.length} potential conflicts · curves are sampled.`)
+    if(improve){
+      // Copy geometry only. Keep interaction state and hidden data out of exports.
+      const xml=new DOMParser().parseFromString(clean.xml,'image/svg+xml')
+      copyGeometry(svg,xml)
+      clean.xml=new XMLSerializer().serializeToString(xml)
+      clean.adjusted=true
+    }
+    if(clean.adjusted){
+      if(clean.original)button(checks,'Apply to preview',()=>{
+        applyGeometry(clean.xml)
+        applied=clean.xml
+        dialog.close()
+        notify('Preview and visual exports updated until the next edit.')
+      })
+      button(checks,'Restore routes',()=>render())
+    }else if(clean.original&&applied)button(checks,'Restore original preview',()=>{
+      applyGeometry(original)
+      applied=null
+      render()
+    })
+    else if(issues.length)button(checks,'Improve connectors',()=>diagnose(true))
+    for(const issue of issues){
+      const label=issue.ids.map(id=>svg.d2.nodes.get(id)?.label||svg.d2.edges.find(e=>e.id===id)?.label||id)
+      button(checks,`${issue.kind}: ${label.join(' / ')}`,()=>{
+        const id=issue.ids[0]
+        focus(svg.d2.edges.find(e=>e.id===id)?.group||[...svg.querySelectorAll('g[data-id]')].find(g=>g.dataset.id===id))
+      })
+    }
+  }
+  function rememberCamera(){
+    if(svg&&clean?.original)fullCamera={scale,x:canvas.scrollLeft,y:canvas.scrollTop}
+  }
+  async function render(target,zoomTarget=false){
+    const request=++token
+    rememberCamera()
+    svg=null
+    clean=null
+    nodeElements.clear()
+    edgeElements.clear()
+    canvas.replaceChildren()
+    checks.replaceChildren()
+    $('#saveViewSvg').disabled=$('#saveViewPng').disabled=true
+    selection=selectView(graph,view.value,extra)
+    projection=visibleGraph(graph,collapsed,selection.included)
+    outline()
+    connectionList()
+    const filtered=['security','network'].includes(view.value)
+    const note=filtered&&!graph.model?' D2 has no declared semantic fields; only catalog evidence is available.':''
+    if(!projection.visible.size){
+      info.textContent='No matching evidence. Search to include components or return to Full.'+note
+      button(info,'Show full diagram',()=>{view.value='full';reset()})
+      return
+    }
+    info.textContent='Arranging visible components…'
+    try{
+      const originalView=view.value==='full'&&!collapsed.size
+      let result,byKey
+      if(originalView){
+        result={svg:applied||original,shapes:[...graph.nodes.values()],edges:graph.edges,warnings:[]}
+        byKey=graph.nodes
+      }else{
+        const source=projectionSource(projection)
+        byKey=source.byKey
+        result=cache.get(source.text)
+        if(!result){
+          result=await api('d2',{text:source.text,sourceFormat:'d2'})
+          if(!dialog.open||request!==token)return
+          if(cache.size>=8)cache.delete(cache.keys().next().value)
+          cache.set(source.text,result)
+        }
+      }
+      const drawing=buildD2({...result,warnings:[]})
+      if(drawing.d2.nodes.size!==byKey.size||drawing.d2.edges.length!==projection.links.length)
+        throw Error('The layout changed the visible graph. Return to Full.')
+      const pending=projection.links.slice()
+      for(const edge of drawing.d2.edges){
+        const left=edge.srcArrow!=='none',right=edge.dstArrow!=='none'
+        let from=byKey.get(edge.src)?.id,to=byKey.get(edge.dst)?.id
+        if((left&&!right)||(left===right&&from>to))[from,to]=[to,from]
+        const arrow=left&&right?'<->':left||right?'->':'--'
+        const index=pending.findIndex(link=>link.src===from&&link.dst===to&&link.arrow===arrow)
+        if(index<0)throw Error('A flow changed direction. Return to Full.')
+        for(const source of pending.splice(index,1)[0].originals)edgeElements.set(source.id,edge.group)
+      }
+      svg=drawing
+      const {width,height}=svg.viewBox.baseVal
+      svg.setAttribute('width',width)
+      svg.setAttribute('height',height)
+      svg.style.maxWidth='none'
+      const label=document.createElementNS(svg.namespaceURI,'title')
+      label.textContent=`AzWeave · ${view.selectedOptions[0].textContent} view`
+      svg.prepend(label)
+      clean={xml:new XMLSerializer().serializeToString(svg),width,height,original:originalView}
+      // The main preview remains in the same document. Give its copy private
+      // mask IDs so moving a caption only changes this preview's cutout.
+      for(const mask of svg.querySelectorAll('mask[id]')){
+        const ref=`url(#${mask.id})`
+        mask.id='explore-'+mask.id
+        for(const el of svg.querySelectorAll('[mask]'))if(el.getAttribute('mask')===ref)el.setAttribute('mask',`url(#${mask.id})`)
+      }
+      for(const el of svg.querySelectorAll('g[data-id]')){
+        const node=byKey.get(el.dataset.id)
+        if(!node)continue
+        nodeElements.set(node.id,el)
+        if(!node.group)continue
+        el.setAttribute('role','button')
+        el.setAttribute('tabindex','0')
+        el.setAttribute('aria-expanded',String(!collapsed.has(node.id)))
+        el.setAttribute('aria-label',title(node))
+        el.onclick=event=>{event.preventDefault();toggle(node.id)}
+        el.onkeydown=event=>{
+          if(['Enter',' '].includes(event.key)){event.preventDefault();toggle(node.id)}
+        }
+      }
+      canvas.append(svg)
+      if(originalView&&fullCamera){
+        setScale(fullCamera.scale)
+        canvas.scrollTo(fullCamera.x,fullCamera.y)
+      }else fit()
+      if(target){
+        if(zoomTarget)focus(nodeElements.get(target))
+        else [...list.querySelectorAll('[data-group]')].find(b=>b.dataset.group===target)?.focus()
+      }
+      info.textContent=`${projection.visible.size} shapes · ${projection.links.length} connectors · ${graph.nodes.size-projection.visible.size} hidden shapes · ${projection.omitted} filtered flows.${note}`
+      $('#saveViewSvg').disabled=$('#saveViewPng').disabled=false
+      diagnose()
+    }catch(e){if(request===token)info.textContent=e.message}
+  }
+  function reset(){
+    extra.clear()
+    collapsed.clear()
+    search.value=''
+    for(const id of selectView(graph,view.value).collapsed)collapsed.add(id)
+    render()
+  }
+  async function save(format){
+    if(!clean)return
+    const {xml,width,height}=clean
+    const name=`${file.replace(/\.(d2|azweave)$/i,'')} - ${view.value}.${format}`
+    let blob=new Blob([xml],{type:'image/svg+xml'})
+    if(format==='png'){
+      const image=new Image()
+      image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml)
+      await image.decode()
+      const c=document.createElement('canvas'),ratio=Math.min(2,8192/Math.max(width,height))
+      c.width=Math.ceil(width*ratio)
+      c.height=Math.ceil(height*ratio)
+      const ctx=c.getContext('2d')
+      ctx.fillStyle='white'
+      ctx.fillRect(0,0,c.width,c.height)
+      ctx.drawImage(image,0,0,c.width,c.height)
+      blob=await new Promise(resolve=>c.toBlob(resolve))
+    }
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(blob)
+    link.download=name
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  }
+  $('#saveViewSvg').onclick=()=>save('svg').catch(e=>info.textContent=e.message)
+  $('#saveViewPng').onclick=()=>save('png').catch(e=>info.textContent=e.message)
+  $('#geometryDetails').ontoggle=()=>diagnose(false)
+  $('#explorePlus').onclick=()=>zoom(1.4)
+  $('#exploreMinus').onclick=()=>zoom(1/1.4)
+  $('#exploreFit').onclick=fit
+  view.onchange=$('#resetView').onclick=reset
+  search.oninput=outline
+  $('#foldAll').onclick=()=>{
+    for(const node of graph.nodes.values())if(node.group)collapsed.add(node.id)
+    render()
+  }
+  $('#unfoldAll').onclick=()=>{collapsed.clear();render()}
+  dialog.addEventListener('close',()=>{token++;rememberCamera();svg=null;canvas.replaceChildren()})
+  return {
+    update(name,root,xml){
+      token++
+      cache.clear()
+      const changed=name!==file
+      graph=root?.d2
+      original=xml
+      applied=null
+      $('#exploreBtn').hidden=!graph?.nodes.size||!!graph.sequence
+      if(!graph){
+        if(dialog.open)dialog.close()
+        nodeElements.clear()
+        edgeElements.clear()
+        list.replaceChildren()
+        flows.replaceChildren()
+        checks.replaceChildren()
+        svg=clean=projection=selection=ancestors=null
+        return
+      }
+      ancestors=hierarchy(graph.nodes)
+      fullCamera=null
+      if(changed){
+        file=name
+        collapsed.clear()
+        extra.clear()
+        view.value='full'
+        search.value=''
+      }
+      for(const id of collapsed)if(!graph.nodes.get(id)?.group)collapsed.delete(id)
+      for(const id of extra)if(!graph.nodes.has(id))extra.delete(id)
+    },
+    open(group){
+      if(!graph||graph.sequence)return notify('Wait for an architecture preview.')
+      if(group){
+        view.value='full'
+        search.value=''
+        for(const parent of ancestors.get(group)||[])collapsed.delete(parent)
+        collapsed.add(group)
+      }
+      dialog.showModal()
+      render(group)
+    }
+  }
+}

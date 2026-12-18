@@ -94,6 +94,22 @@ Flowcharts support nodes, nested groups, labeled connections, common shapes, loc
 
 ## D2 canvas tools
 
+**Explore** opens a read-only copy of the current base diagram. Use **Collapse all** to see the system boundaries, then expand one group or search for a component. **Connections** lists the original calls behind a bundled line. The **−** control beside a group in Outline opens Explore with that group folded.
+
+| View | What you see |
+| --- | --- |
+| Full | The original layout when all groups are expanded |
+| Executive | Top-level groups folded into summary cards alongside ungrouped components |
+| Logical | Components and direct flows with simplified styling |
+| Network | Recognized network services, declared network boundaries and endpoints of connections with protocol or connectivity details |
+| Security | Identity and security services, declared identities and endpoints of authenticated calls |
+
+Hover over a component in the list for its ID and inclusion reason. Use search to include additional components. Plain D2 has less evidence than `.azweave`, so check the filtered results before sharing. **Reset view** restores the selected preset. **Full** restores the original drawing. Changing the view never edits the file.
+
+**Check layout** flags crossings, shared routes and crowded captions. **Improve connectors** tries moving captions and adding short detours on straight lines. It measures curves approximately and keeps their shape. Inspect the result and use **Restore routes** to discard the changes.
+
+Use **Export view SVG** or **PNG** inside Explore to share the current view. In **Full** with every group expanded, **Apply to preview** also updates the main drawing and its SVG, PNG and offline HTML exports. To undo this, reopen **Full → Check layout → Restore original preview**. Editing the source or reloading also resets these adjustments.
+
 **Large diagrams:** select **Compare layouts…** in the layout menu above Code. It previews ELK and Dagre in two directions, wrapping long plain captions. TALA is included automatically for small diagrams and available separately for larger ones. The first alternative gives the largest fit on a 16:9 screen. Check crossings and labels before applying. Close to keep your original, or use Undo after applying. Applying resets manual positions. Locked diagrams, sequences and boards are excluded.
 
 Use **Outline** to search labels, dotted IDs or icon codes and click a result to zoom to it. **Fit** returns to the whole design.

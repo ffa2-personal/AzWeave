@@ -117,6 +117,7 @@
         </div>
         <pre id="syntaxError" hidden></pre>
         <div id="zoom">
+          <button id="exploreBtn" hidden title="Explore groups, views and connections"><i data-lucide="blocks"></i>Explore</button>
           <button id="minus" title="Zoom out"><i data-lucide="minus"></i></button>
           <button id="percent" title="Actual size">100%</button>
           <button id="plus" title="Zoom in"><i data-lucide="plus"></i></button>
@@ -138,6 +139,35 @@
 </select><input required maxlength="140" aria-label="Diagram name"><p></p>
   <div><button type="button" class="outline">Cancel</button><button class="primary">Create</button></div>
 </form></dialog>
+<dialog id="explorer" aria-labelledby="exploreTitle">
+  <div class="panelHead">
+    <h2 id="exploreTitle">Explore</h2>
+    <select id="perspective" aria-label="Architecture view">
+      <option value="full">Full</option><option value="executive">Executive</option>
+      <option value="logical">Logical</option><option value="network">Network</option>
+      <option value="security">Security</option>
+    </select>
+    <button id="foldAll">Collapse all</button><button id="unfoldAll">Expand all</button>
+    <button id="resetView">Reset view</button>
+    <button id="closeExplore" title="Close explorer" data-close><i data-lucide="x"></i></button>
+  </div>
+  <div id="exploreBody">
+    <div id="exploreSide">
+      <input type="search" id="findComponent" aria-label="Find component" placeholder="Find a component or ID">
+      <div id="exploreList"></div>
+      <details id="flowDetails"><summary>Connections</summary><div></div></details>
+      <details id="geometryDetails"><summary>Check layout</summary><div></div></details>
+    </div>
+    <div id="exploreMain">
+      <div id="exploreInfo" role="status"></div>
+      <div id="exploreCanvas"></div>
+      <div id="exploreTools">
+        <button id="exploreMinus" aria-label="Explore zoom out">−</button><button id="exploreFit">Fit</button><button id="explorePlus" aria-label="Explore zoom in">+</button>
+        <button id="saveViewSvg">Export view SVG</button><button id="saveViewPng">PNG</button>
+      </div>
+    </div>
+  </div>
+</dialog>
 <dialog id="compareLayouts" aria-labelledby="compareTitle">
   <div class="panelHead"><h2 id="compareTitle">Compare layouts</h2><button type="button" title="Close" data-close><i data-lucide="x"></i></button></div>
   <p id="compareStatus" role="status"></p>

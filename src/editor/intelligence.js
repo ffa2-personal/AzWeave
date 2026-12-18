@@ -4,7 +4,8 @@ import {findServices,serviceProperty} from '../intelligence/services.mjs'
 import {isAzWeave} from '../core/formats.mjs'
 import {guidance} from '../intelligence/guidance.mjs'
 import {resourceCount,searchResources} from '../intelligence/azure-resources.mjs'
-import {byStatus,overdue,targetLabel} from '../core/records.mjs'
+import {byStatus,overdue,targetLabel,findingTarget} from '../core/records.mjs'
+import {upsertRecord} from '../core/azweave-records.mjs'
 
 const $=s=>document.querySelector(s)
 function add(parent,tag,text){
@@ -49,6 +50,76 @@ export function setupIntelligence({editor,api,source,current,locate}){
     if(!file||current()!==file||original!==source())throw Error('Diagram changed. Reopen Intelligence to refresh.')
     editor.dispatch({changes:{from:0,to:original.length,insert:next},annotations:isolateHistory.of('full')})
     dialog.close()
+  }
+  // Record edits keep the dialog open: one undo step in Code, then the view reads the new source.
+  async function edit(next,token,view){
+    if(token!==version||!dialog.open)return
+    if(!file||current()!==file||original!==source())throw Error('Diagram changed. Reopen Intelligence to refresh.')
+    let from=0,to=original.length,end=next.length
+    while(from<to&&from<end&&original[from]===next[from])from++
+    while(to>from&&end>from&&original[to-1]===next[end-1]){to--;end--}
+    editor.dispatch({changes:{from,to,insert:next.slice(from,end)},annotations:isolateHistory.of('full')})
+    original=next
+    report=null
+    const top=$('#ideaBody').scrollTop
+    await show(view)
+    $('#ideaBody').scrollTop=top
+  }
+  // An inline form opened by its own button; build returns what Save runs.
+  function form(box,title,save,build){
+    const open=add(box,'button',title)
+    open.onclick=()=>{
+      open.hidden=true
+      const panel=add(box,'div','')
+      panel.className='recordForm'
+      action(panel,save,build(panel))
+      add(panel,'button','Cancel').onclick=()=>{
+        panel.remove()
+        open.hidden=false
+      }
+      panel.querySelector('input,textarea').focus()
+    }
+  }
+  function field(panel,tag,label,value=''){
+    const el=add(panel,tag,'')
+    el.setAttribute('aria-label',label)
+    el.placeholder=label
+    el.value=value
+    return el
+  }
+  // save receives upsertRecord arguments for the new decision.
+  function decide(box,title,{label,rationale,base,fields},save){
+    form(box,title,'Save decision',panel=>{
+      const name=field(panel,'input','Decision title',label),state=field(panel,'select','Status')
+      for(const status of ['proposed','agreed','rejected','superseded'])add(state,'option',status)
+      const why=field(panel,'textarea','Rationale (optional)',rationale)
+      return token=>save({kind:'decision',base,label:name.value,fields:{...fields,status:state.value,rationale:why.value.trim()||undefined}},token)
+    })
+  }
+  // Turn a Review finding into a question or a decision in Code.
+  function track(box,f,flows){
+    if(f.tracked){
+      box.classList.add('tracked')
+      const {kind,id,status}=f.tracked
+      return add(box,'p',[`Tracked by ${kind} ${id}`,status].filter(Boolean).join(' · ')).className='fine'
+    }
+    const fields={on:findingTarget(f,flows),rule:f.id}
+    action(box,'Track question',token=>edit(upsertRecord(original,{kind:'question',base:f.id,label:f.question,fields:{...fields,status:'open'}}).text,token,'review'))
+    decide(box,'Record decision',{label:f.title,base:f.id,fields},(decision,token)=>edit(upsertRecord(original,decision).text,token,'review'))
+  }
+  function resolve(box,q){
+    const set=(fields,token,text=original)=>edit(upsertRecord(text,{kind:'question',id:q.id,fields}).text,token,'questions')
+    if(q.status==='open'){
+      form(box,'Answer','Save answer',panel=>{
+        const reply=field(panel,'textarea','Answer')
+        return token=>set({answer:reply.value,status:'answered'},token)
+      })
+      action(box,'Drop',token=>set({status:'dropped'},token))
+    }
+    if(q.status!=='dropped'&&!q.decision)decide(box,'Promote to decision',{label:q.text,rationale:q.answer,base:q.id,fields:{on:q.on,rule:q.rule}},(decision,token)=>{
+      const made=upsertRecord(original,decision)
+      return set({decision:made.id},token,made.text)
+    })
   }
   function showCatalog(){
     list.replaceChildren()
@@ -142,9 +213,10 @@ export function setupIntelligence({editor,api,source,current,locate}){
           late.title='The due date has passed on this device.'
         }
         if(q.answer)add(box,'p',q.answer)
+        resolve(box,q)
       }
     }
-    if(!questions.length)card('No questions recorded','In a # azweave: 0.2 file, add them in Code: questions: { sql-network: "Will the API reach SQL privately?" {on: db} }')
+    if(!questions.length)card('No questions recorded','Use Track question on a Review finding, or add them in Code to a # azweave: 0.2 file: questions: { sql-network: "Will the API reach SQL privately?" {on: db} }')
   }
   function showModel({model,warnings}){
     const {services,boundaries,connections,requirements}=model
@@ -193,9 +265,11 @@ export function setupIntelligence({editor,api,source,current,locate}){
       for(const w of warnings)card(w.id||w.code,w.message)
       for(const f of findings){
         const box=card(`${f.pillar} · ${f.title}`,f.question)
+        box.dataset.finding=f.id
         add(box,'p',`${f.evidence} ${f.ids.join(', ')}`).className='fine'
         add(box,'p',`Applies when: ${f.appliesWhen}`)
         explain(box,f)
+        if(isAzWeave(file))track(box,f,flows)
       }
       if(!findings.length&&!warnings.length)card('No matching review rules','Add service icons for targeted questions. This is not a deployment assessment.')
       for(const n of known){
@@ -233,7 +307,7 @@ export function setupIntelligence({editor,api,source,current,locate}){
     lookup.hidden=view!=='guidance'
     $('#ideaContext').textContent=({review:'Base diagram · Discovery questions, not deployment failures.',
       model:'Declared architecture intent from this .azweave file. Edit in Code or export the model as JSON.',
-      questions:'What is still undecided, as recorded in this .azweave file. Answer or drop a question in Code.',
+      questions:'What is still undecided, as recorded in this .azweave file. Answering, dropping or promoting a question edits Code; Undo reverts it.',
       suggest:'Optional additions based on service icons. Check the proposed data flow before applying.',
       catalog:'Search services or Bicep resource types, e.g. Microsoft.Web/sites. Versions come from a local snapshot, not your subscription.',
       guidance:'AzWeave design guidance based on Microsoft documentation. Open a source to read the full article online.'})[view]

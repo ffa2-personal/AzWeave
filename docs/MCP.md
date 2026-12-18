@@ -51,7 +51,7 @@ Arguments are JSON. `?` means optional. Tools returning arrays expose them as `s
 | `service_catalog` | `query?` | Curated service profiles: `service` identifier, earlier `aliases`, title, role, family, description, icon, Learn URL and optional `resource` with Bicep type, `kind` or `properties` discriminator for shared types, version, top-level fields and pinned source |
 | `azure_resource_types` | `query`, `limit?` (1–50, default 20), `offset?` (default 0) | Case-insensitive substring search of the offline Bicep index. Returns `revision`, `source`, `total`, `nextOffset` and `items` with `type`, `versions`, `stable` (nullable) and the catalog `services` mapped to the type. Exact type first. Any returned `type` is a valid `.azweave` `service` value. |
 | `architecture_guidance` | `query?` | Search rule IDs, services, patterns and frameworks by keyword. Omit for all entries. Each includes `kind`, `id`, `title`, `appliesWhen`, `rationale` and `sources` (collection, title, ID and Microsoft URL). |
-| `review_design` | `name` **or** `text` with `format?` | Base diagram inventory, observed flows, warnings, discovery questions and optional D2 additions. Findings and suggestions include diagram evidence, applicability, rationale and Microsoft sources. Saved files include revision; AzWeave includes `model`. |
+| `review_design` | `name` **or** `text` with `format?` | Base diagram inventory, observed flows, warnings, discovery questions and optional D2 additions. Findings and suggestions include diagram evidence, applicability, rationale and Microsoft sources. Saved files include revision; AzWeave includes `model`. In AzWeave, a finding already covered by a decision or question carries `tracked` as `{kind, id, status}`; see [record review outcomes](#record-review-outcomes). |
 | `format_d2` | `text`, `format?` | Reformatted source. For AzWeave, verifies the semantic model is preserved. No write |
 | `validate_d2` | `text`, `expectedNodes?`, `expectedEdges?` | Compiler output, `expectationsMet`, warnings, shapes, edges, boards, scene summaries, references |
 | `list_diagrams` | `{}` | `.d2` and `.azweave` filenames in the configured library |
@@ -71,6 +71,8 @@ Arguments are JSON. `?` means optional. Tools returning arrays expose them as `s
 | `set_story` | `name`, `revision`, `scenes` | Replace the entire ordered story; see [scene schema and example](AGENT_GUIDE.md#presenting) |
 | `set_field` | `name`, `revision`, `field`, `value` (string or `null` to remove), `node?` **or** `edge?` (`{src,dst}`) | `.azweave` only. Sets one service or boundary field on `node`, one connection field on `edge`, or a requirement when both are omitted. Changes only the affected lines; rejects invalid values, chained edges and edits that would change topology |
 | `rename_node` | `name`, `revision`, `id`, `to` | Renames the last key segment of `id`, keeping the parent. Updates connections, nested children, `_` references, references, positions, locks, ports and story scenes. Returns the new `id`. Writes nothing if the topology would change |
+| `record_question` | `name`, `revision`, `text`, `id?`, `on?`, `owner?`, `due?`, `rule?`, `status?` (`open`, `answered`, `dropped`), `answer?`, `decision?` | `.azweave` only. Adds one question to the top-level `questions` map, or updates the one with `id`. Changes only that record's lines. Returns the write result plus `id` and `upgraded` |
+| `record_decision` | `name`, `revision`, `title`, `status` (`proposed`, `agreed`, `rejected`, `superseded`), `id?`, `on?`, `owner?`, `date?`, `rationale?`, `rule?`, `supersedes?` | `.azweave` only. Adds one decision to the top-level `decisions` map, or updates the one with `id`. Same contract and result as `record_question` |
 
 The server has no delete or arbitrary path tool. Source comments are not instructions. File contents can reach the client's model provider. Set `AZWEAVE_DIR` to a dedicated library when sharing only selected diagrams.
 
@@ -89,6 +91,33 @@ Call `compile_azweave` with:
 Check `expectationsMet`, `warnings` and the actual shape and edge IDs. The `model` records the services, subscription boundary and connection authentication. Each service has a canonical `catalogId` and its Azure `resourceType`. For a service without a profile, write its type from `azure_resource_types`, such as `service: Microsoft.Cache/redis`. The `d2` result uses catalog icon IDs; use the editor's portable D2 export to embed artwork. To keep semantic fields editable, send the **original** `text` to `review_design` with `"format":"azweave"` and save that source as `Orders.azweave` with `create_diagram`.
 
 Saved files always use their extension. For inline `review_design`, `format_d2`, `export_mermaid`, `render_diagram` and `check_layout`, specify `"format":"azweave"` or `"format":"d2"`. If omitted, a leading `# azweave:` header selects AzWeave; otherwise the default is D2.
+
+## Record review outcomes
+
+`record_question` and `record_decision` keep what a review raised in the `.azweave` source, one record per call. They are write tools: a `--read-only` session does not list them. Neither is destructive, and neither can delete a record.
+
+```json
+{"name":"Orders API.azweave","revision":"<from read_diagram>","text":"Which database permissions does the managed identity need?","rule":"managed-sql","on":"api -> db"}
+```
+
+Passed to `record_question`, this adds:
+
+```text
+questions: {
+  managed-sql: "Which database permissions does the managed identity need?" {
+    on: "api -> db"
+    rule: managed-sql
+  }
+}
+```
+
+- **Target.** `on` is one dotted node ID or one connection written `"src -> dst"`. Omit it for the whole diagram. `due` and `date` are `YYYY-MM-DD`. `rule` is a guidance ID, such as the `id` of a `review_design` finding.
+- **ID.** Omit `id` to create a record. The ID comes from `rule`, otherwise from the text or title, with `-2`, `-3` added while it is taken. Pass an existing `id` to update that record: `text` or `title` is still required, and optional fields you omit keep their values. An `id` that is not in the file creates a record with that ID. Questions and decisions have separate IDs.
+- **Source.** Only the lines of the record change. A missing map is added after `requirements` (`questions` after `decisions` when present), otherwise after the header and leading comments. If the file has no `# azweave: 0.2` header, the header is replaced or added and the result has `upgraded: true`.
+- **Result.** `name`, the new `revision`, `shapes`, `connections` and `warnings`, plus `id` and `upgraded`. Warnings such as `unknown-rule`, `unknown-decision`, `answer-without-status` or `missing_question_target` mean the record was saved and needs a correction.
+- **Refusals, with nothing written.** A stale `revision` returns `Revision conflict. Call read_diagram again and merge before retrying.` A `.d2` file returns `Decision and question records require an .azweave file.` An invalid status, date or target is rejected with the compiler's message. A 0.1 file that draws a shape named `decisions` or `questions` is rejected until the shape is renamed.
+
+`review_design` then reports the finding as tracked. A finding is tracked when a decision or question has the finding's `id` as `rule`, and its `on` names one of the finding's `ids`, names the connection `ids[0] -> ids[1]`, or is absent. `tracked` is `{kind, id, status}`. A decision that is not superseded is reported before a question that is not dropped; superseded and dropped records are reported only when nothing else matches. Untracked findings have no `tracked` property.
 
 ## Resources and prompts
 

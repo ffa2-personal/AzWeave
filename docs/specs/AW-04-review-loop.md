@@ -1,6 +1,6 @@
 # AW-04 Review → question → decision loop
 
-**Priority** P0 · **Size** M · **Depends on** AW-02, AW-03
+**Priority** P0 · **Size** M · **Depends on** AW-02, AW-03 · **Status** Done on `feature/aw-04-review-loop`
 
 ## Why
 

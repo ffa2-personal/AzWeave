@@ -62,7 +62,9 @@ Change the recovery time from an hour to five minutes. The picture may look iden
 
 ## Where does the advice come from?
 
-Think of **Intelligence** as a checklist beside the drawing desk. AzWeave uses a locally maintained catalog of Microsoft services and review rules based on Microsoft guidance. For example, if the plan says the website uses a digital identity to access the database, the review can ask which permissions that identity needs.
+Think of **Intelligence** as a checklist beside the drawing desk. Microsoft publishes a parts catalog for Azure called the Bicep resource definitions. AzWeave keeps a searchable copy of the list and connects selected entries to everyday service names. The [knowledge base](../knowledge/README.md) works offline.
+
+The parts catalog tells you what exists. Review rules based on Microsoft guidance help you decide what to ask. For example, if the plan says the website uses a digital identity to access the database, the review can ask which permissions that identity needs.
 
 You can follow the links to Microsoft Learn to check the guidance yourself. AzWeave doesn't need access to your Azure account to review a drawing, and it doesn't inspect or change a running store.
 

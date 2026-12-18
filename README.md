@@ -59,6 +59,8 @@ Choose **TALA**, **ELK** or **Dagre** for automatic layout. **Edit** lets you dr
 
 ## Intelligence
 
+**Where do the services come from?** Search **Intelligence → Services** for `Microsoft.Web/sites`. Both App Service and Azure Functions use that Azure resource type. Expand **Bicep** on either profile to see the API version and fields from Microsoft's published definitions. The [local knowledge base](knowledge/README.md) also indexes thousands of Azure resource types beyond the curated profiles. No Azure sign-in is needed.
+
 Open **Intelligence** in the library sidebar. **Review** checks the base diagram and suggests customer questions tied to real node IDs. These are discussion prompts, not a deployment assessment. **Suggestions** offers Learn links and possible connections as editable D2. **Services** searches 29 curated profiles, including Azure, Fabric, Foundry, Entra and Power Platform. Microsoft Learn articles open online. Profiles are matched by icon code, not guessed from labels.
 
 **Guidance** searches a curated knowledge base spanning Azure Architecture Center patterns and reference architectures, Well-Architected recommendations, the Cloud Adoption Framework and service documentation. In Review and Suggestions, expand **Why this matters** for the trade-off and Microsoft sources. Rules use observed icons, group membership and connections. For example, an App Service → Azure SQL connection prompts a question about managed identity; it doesn't establish how the application authenticates.

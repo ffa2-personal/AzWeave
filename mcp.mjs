@@ -20,6 +20,7 @@ import {runD2} from './src/core/d2-engine.mjs'
 import {review} from './src/intelligence/intelligence.mjs'
 import {guidance} from './src/intelligence/guidance.mjs'
 import {findServices,profile} from './src/intelligence/services.mjs'
+import {searchResources} from './src/intelligence/azure-resources.mjs'
 
 const readOnly=process.argv.includes('--read-only')
 const name=z.string().regex(/^[^/\\]+\.(d2|azweave)$/i,'Use a filename ending in .d2 or .azweave, no paths.')
@@ -107,8 +108,11 @@ function createServer(){
   tool('format_d2','Format D2 or AzWeave without saving. Check topology with validate_d2 or compile_azweave separately.',
     {text,format},true,args=>runD2({text:args.text,sourceFormat:documentSource(args).format,format:true}))
   tool('list_diagrams','List editable local .d2 and .azweave filenames.',{},true,()=>api('list'))
-  tool('service_catalog','Find curated Microsoft service roles, descriptions, icon codes and Microsoft Learn articles. Omit query for all profiles.',
+  tool('service_catalog','Find curated Microsoft services, roles, icon codes, Learn articles and mapped Bicep definitions. Omit query for all profiles.',
     {query:z.string().trim().min(1).optional()},true,({query})=>findServices(query))
+  tool('azure_resource_types','Search the local Microsoft Bicep index by resource type, e.g. Microsoft.Web/sites. Returns API versions and mapped service IDs, not regional or subscription availability.',
+    {query:z.string().trim().min(1).max(256),offset:z.number().int().min(0).optional(),limit:z.number().int().min(1).max(50).optional()},
+    true,({query,...options})=>searchResources(query,options))
   tool('architecture_guidance','Search local architecture patterns, Well-Architected and Cloud Adoption guidance by keyword, service or rule ID. Returns applicability, rationale and Microsoft source URLs. No diagram required.',
     {query:z.string().trim().min(1).max(200).optional()},true,({query})=>guidance(query))
   tool('review_design','Review a D2 or AzWeave architecture by name OR draft text. Returns diagram evidence, conditional questions and suggestions with rationale and Microsoft source URLs. No writes.',

@@ -1,5 +1,6 @@
 import {d2Icon,searchIcons} from '../core/azure.js'
 import {learnUrl} from '../core/references.mjs'
+import {resourceFor} from './azure-resources.mjs'
 
 // Exact catalog IDs only. The role describes the service, not its configuration.
 const profiles=[
@@ -36,7 +37,7 @@ const profiles=[
 export const services=profiles.map(([icon,role,description,path])=>{
   const {title,family}=d2Icon(icon)
   const service=icon==='azure:app-services'?'azure.app-service':icon.replace(':','.')
-  return {icon,service,title,family,role,description,learn:path?'https://learn.microsoft.com/en-us/'+path:learnUrl(title)}
+  return {icon,service,title,family,role,description,resource:resourceFor(service),learn:path?'https://learn.microsoft.com/en-us/'+path:learnUrl(title)}
 })
 export function serviceProperty(icon,semantic){
   const service=semantic&&profile(icon)?.service
@@ -48,6 +49,6 @@ export function profile(icon){
 }
 export function findServices(query=''){
   const matches=new Set(searchIcons(query).map(i=>i.code))
-  return services.filter(s=>matches.has(s.icon)||`${s.role} ${s.description} ${s.service}`.toLowerCase().includes(query.toLowerCase()))
+  return services.filter(s=>matches.has(s.icon)||`${s.role} ${s.description} ${s.service} ${s.resource?.type??''}`.toLowerCase().includes(query.toLowerCase()))
     .sort((a,b)=>Number(b.icon===query)-Number(a.icon===query))
 }

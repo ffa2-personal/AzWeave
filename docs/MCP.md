@@ -48,7 +48,8 @@ Arguments are JSON. `?` means optional. Tools returning arrays expose them as `s
 | `get_template` | `template`: `d2`, `azure`, `fabric`, `workshop`, `azweave` | Complete editable D2 program or, for `azweave`, the semantic Orders API example |
 | `d2_snippets` | `{}` | Reusable fragments; substitute `$id` throughout |
 | `search_icons` | `query`, `family?`, `limit?` | Icon ID, display name, D2 property and suggested Learn URL if known |
-| `service_catalog` | `query?` | Curated service profiles: `service` identifier, title, role, family, description, icon and online Microsoft Learn URL |
+| `service_catalog` | `query?` | Curated service profiles: `service` identifier, title, role, family, description, icon, Learn URL and optional `resource` with Bicep type, version, top-level fields and pinned source |
+| `azure_resource_types` | `query`, `limit?` (1–50, default 20), `offset?` (default 0) | Case-insensitive substring search of the offline Bicep index. Returns `revision`, `source`, `total`, `nextOffset` and `items` with `type`, `versions`, `stable` (nullable) and mapped `services`. Exact type first. |
 | `architecture_guidance` | `query?` | Search rule IDs, services, patterns and frameworks by keyword. Omit for all entries. Each includes `kind`, `id`, `title`, `appliesWhen`, `rationale` and `sources` (collection, title, ID and Microsoft URL). |
 | `review_design` | `name` **or** `text` with `format?` | Base diagram inventory, observed flows, warnings, discovery questions and optional D2 additions. Findings and suggestions include diagram evidence, applicability, rationale and Microsoft sources. Saved files include revision; AzWeave includes `model`. |
 | `format_d2` | `text`, `format?` | Reformatted source. For AzWeave, verifies the semantic model is preserved. No write |

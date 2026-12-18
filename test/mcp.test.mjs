@@ -85,6 +85,15 @@ test('local assistant can edit a diagram without overwriting concurrent changes'
   assert.ok(guidance.structuredContent.items.some(r=>r.sources.some(s=>s.url.includes('/private-endpoint-dns'))))
   const profiles=await viewer.callTool({name:'service_catalog',arguments:{query:'azure:app-services'}})
   assert.match(profiles.structuredContent.items[0].learn,/app-service\/overview/)
+  const mapped=profiles.structuredContent.items[0].resource
+  assert.equal(mapped.type,'Microsoft.Web/sites')
+  assert.ok(mapped.fields.includes('identity'))
+  const resources=await viewer.callTool({name:'azure_resource_types',arguments:{query:'microsoft.web/sites',limit:1}})
+  const {items:[site],nextOffset,revision:upstream}=resources.structuredContent
+  assert.equal(site.stable,mapped.version)
+  assert.ok(mapped.source.includes(upstream))
+  assert.deepEqual(site.services,['azure.app-service','azure.function-apps'])
+  assert.equal(nextOffset,1)
   const reviewed=await viewer.callTool({name:'review_design',arguments:{name}})
   assert.equal(reviewed.structuredContent.revision,inspected.revision)
   assert.ok(reviewed.structuredContent.findings.some(f=>f.ids.includes('A')))

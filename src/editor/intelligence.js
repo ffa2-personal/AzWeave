@@ -3,6 +3,7 @@ import {appendRef} from '../core/references.mjs'
 import {findServices,serviceProperty} from '../intelligence/services.mjs'
 import {isAzWeave} from '../core/formats.mjs'
 import {guidance} from '../intelligence/guidance.mjs'
+import {resourceCount,searchResources} from '../intelligence/azure-resources.mjs'
 
 const $=s=>document.querySelector(s)
 function add(parent,tag,text){
@@ -49,12 +50,22 @@ export function setupIntelligence({editor,api,source,current}){
   }
   function showCatalog(){
     list.replaceChildren()
-    const items=findServices(search.value.trim())
-    message(`${items.length} curated service profiles`)
+    const query=search.value.trim(),items=findServices(query)
+    message(`Service profiles: ${items.length} · Azure resource types indexed: ${resourceCount}`)
     for(const s of items){
       const box=card(`${s.title} · ${s.role}`,s.description)
       if(isAzWeave(file))add(box,'code',`service: ${s.service}`)
       learn(box,s)
+      if(s.resource){
+        const {type,version,fields,source}=s.resource
+        const details=add(box,'details','')
+        add(details,'summary',`Bicep · ${type}`)
+        add(details,'p',`Stable API in snapshot: ${version}\nTop-level fields (including read-only): ${fields.join(', ')}`)
+        const link=add(details,'a','Microsoft type definition ↗')
+        link.href=source
+        link.target='_blank'
+        link.rel='noopener noreferrer'
+      }
       if(!file)continue
       const key=s.icon.split(':')[1].replaceAll('-','_')
       let id=key,i=1
@@ -65,6 +76,18 @@ export function setupIntelligence({editor,api,source,current}){
         if(!result.shapes.some(n=>n.id===id&&n.icon===s.icon))throw Error('Could not add this service at the root.')
         apply(next,token)
       })
+    }
+    if(query){
+      const results=searchResources(query)
+      if(results.total){
+        add(list,'h3',`Bicep resource types · ${results.items.length} of ${results.total}`)
+        for(const {type,stable,versions} of results.items){
+          const box=card(type,stable?`Latest stable API in snapshot: ${stable}`:'No stable API in snapshot')
+          const details=add(box,'details','')
+          add(details,'summary','All indexed API versions')
+          add(details,'p',versions.join(', '))
+        }
+      }
     }
   }
   search.oninput=showCatalog
@@ -168,7 +191,7 @@ export function setupIntelligence({editor,api,source,current}){
     $('#ideaContext').textContent=({review:'Base diagram · Discovery questions, not deployment failures.',
       model:'Declared architecture intent from this .azweave file. Edit in Code or export the model as JSON.',
       suggest:'Optional additions based on service icons. Check the proposed data flow before applying.',
-      catalog:'Microsoft Learn articles open online in your browser.',
+      catalog:'Search services or Bicep resource types, e.g. Microsoft.Web/sites. Versions come from a local snapshot, not your subscription.',
       guidance:'AzWeave design guidance based on Microsoft documentation. Open a source to read the full article online.'})[view]
     message('')
     try{

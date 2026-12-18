@@ -14,6 +14,8 @@
     "build": "node scripts/build.mjs",
     "icons": "node scripts/icons.mjs",
     "check:guidance": "node scripts/check-guidance.mjs",
+    "knowledge:sync": "node scripts/sync-knowledge.mjs",
+    "knowledge:check": "node scripts/sync-knowledge.mjs --check",
     "mcp": "node mcp.mjs",
     "test": "node --test",
     "test:browser": "node scripts/browser-drag.mjs"

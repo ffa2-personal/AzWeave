@@ -1,0 +1,35 @@
+name: Check Microsoft knowledge sources
+on:
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Compare upstream Bicep definitions
+        run: npm run knowledge:check -- --candidate
+      - name: Save proposed snapshot for review
+        if: failure() && hashFiles('azure-types.candidate.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: proposed-azure-types
+          path: azure-types.candidate.json
+          retention-days: 14
+      - name: Prepare local service catalog
+        if: ${{ !cancelled() }}
+        run: |
+          npm ci
+          npm run icons
+      - name: Verify Microsoft Learn links
+        if: ${{ !cancelled() }}
+        run: npm run check:guidance

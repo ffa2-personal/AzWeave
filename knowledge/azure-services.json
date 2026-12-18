@@ -1,0 +1,19 @@
+{
+  "azure.app-service": "Microsoft.Web/sites",
+  "azure.function-apps": "Microsoft.Web/sites",
+  "azure.kubernetes-services": "Microsoft.ContainerService/managedClusters",
+  "azure.api-management-services": "Microsoft.ApiManagement/service",
+  "azure.sql-database": "Microsoft.Sql/servers/databases",
+  "azure.storage-accounts": "Microsoft.Storage/storageAccounts",
+  "azure.azure-cosmos-db": "Microsoft.DocumentDB/databaseAccounts",
+  "azure.azure-service-bus": "Microsoft.ServiceBus/namespaces",
+  "azure.event-hubs": "Microsoft.EventHub/namespaces",
+  "azure.data-factories": "Microsoft.DataFactory/factories",
+  "azure.virtual-networks": "Microsoft.Network/virtualNetworks",
+  "azure.private-endpoints": "Microsoft.Network/privateEndpoints",
+  "azure.key-vaults": "Microsoft.KeyVault/vaults",
+  "azure.application-insights": "Microsoft.Insights/components",
+  "azure.ai-foundry": "Microsoft.CognitiveServices/accounts",
+  "azure.azure-openai": "Microsoft.CognitiveServices/accounts",
+  "azure.cognitive-search": "Microsoft.Search/searchServices"
+}

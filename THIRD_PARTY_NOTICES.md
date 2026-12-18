@@ -23,6 +23,8 @@ Exports with embedded artwork remain subject to the icon terms.
 
 ## Software and fonts
 
+`knowledge/azure-types.json` contains metadata derived from [Azure/bicep-types-az](https://github.com/Azure/bicep-types-az) (Copyright (c) Microsoft Corporation). The [MIT permission and warranty terms](LICENSE) apply to that metadata with Microsoft's copyright notice. See also the [upstream license](https://github.com/Azure/bicep-types-az/blob/main/LICENSE).
+
 - [D2.js](https://github.com/terrastruct/d2/tree/master/d2js) (`@d2lang/d2`, MPL-2.0) provides the local WebAssembly compiler. See [D2 source](https://github.com/terrastruct/d2) and the [MPL](https://www.mozilla.org/MPL/2.0/).
 - [Mermaid](https://github.com/mermaid-js/mermaid) provides the flowchart parser for interchange.
 - [CodeMirror](https://codemirror.net/), [Lucide](https://lucide.dev/), [DOMPurify](https://github.com/cure53/DOMPurify), [esbuild](https://esbuild.github.io/), [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk), [Zod](https://zod.dev/), [fflate](https://github.com/101arrowz/fflate) and [Playwright](https://playwright.dev/) retain their upstream licenses.

@@ -21,9 +21,9 @@ export async function inspect(text,{expectedNodes=[],expectedEdges=[],format='d2
     if(!edges.some(e=>joins(e,src,dst)))warn('missing_expected_edge',`${src} -> ${dst}`,'Expected connection not found. Check endpoint IDs and direction.')
   }
   // The compiler cannot see wildcards or implicit shapes; only rendered topology settles a target.
-  for(const {id,on} of diagram.model?.decisions||[]){
+  for(const kind of ['decision','question'])for(const {id,on} of diagram.model?.[kind+'s']||[]){
     if(on&&!(on.node?ids.has(on.node):edges.some(e=>joins(e,on.src,on.dst))))
-      warn('missing_decision_target',id,`Decision target ${targetLabel(on)} not found. Use a full dotted node ID or one "src -> dst" connection.`)
+      warn(`missing_${kind}_target`,id,`Target ${targetLabel(on)} of this ${kind} not found. Use a full dotted node ID or one "src -> dst" connection.`)
   }
   const refs=references(text),scenes=readStory(text)
   if(refs.length!==(text.match(/^[ \t]*# @ref /gm)||[]).length)warn('invalid_reference',null,'Use # @ref with valid title and HTTP(S) URL.')

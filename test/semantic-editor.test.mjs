@@ -5,7 +5,7 @@ import {runD2,disposeD2} from '../src/core/d2-engine.mjs'
 import {copyNodes,pasteNodes} from '../src/core/canvas-source.mjs'
 import {review} from '../src/intelligence/intelligence.mjs'
 import {services,serviceProperty} from '../src/intelligence/services.mjs'
-import {byStatus,targetLabel} from '../src/core/records.mjs'
+import {byStatus,overdue,targetLabel} from '../src/core/records.mjs'
 
 after(disposeD2)
 const render=(text,options={})=>runD2({text,sourceFormat:'azweave',...options})
@@ -43,6 +43,26 @@ test('the Model panel receives decisions with review data and groups them by sta
   ])
   assert.deepEqual(model.decisions.map(d=>targetLabel(d.on)),['api → db','db','Whole diagram','cache','Whole diagram'])
   assert.deepEqual(byStatus([],order),[])
+})
+
+test('the Questions view lists open questions first and marks overdue ones from the local date',async()=>{
+  const text=readFileSync(new URL('../examples/Orders API decisions.azweave',import.meta.url),'utf8')
+  const {model,warnings}=await review(text+`questions: {
+  gone: "Do we need a cache?" {status: dropped}
+  restore: "When was restore last tested?" {due: 2026-12-10; on: db}
+}`,{format:'azweave'})
+  assert.deepEqual(warnings,[])
+  assert.deepEqual(byStatus(model.questions,['open','answered','dropped']).map(([status,items])=>[status,items.map(q=>q.id)]),[
+    ['open',['private-access','restore']],['answered',['sql-grants']],['dropped',['gone']]
+  ])
+  assert.equal(model.questions.filter(q=>q.status==='open').length,2)
+  const restore=model.questions.find(q=>q.id==='restore')
+  // Local calendar days: due today is not overdue, whatever the UTC date is.
+  assert.equal(overdue(restore,new Date(2026,11,10,23,59)),false)
+  assert.equal(overdue(restore,new Date(2026,11,11,0,1)),true)
+  assert.equal(overdue({...restore,status:'answered'},new Date(2027,0,1)),false)
+  assert.equal(overdue({status:'open'},new Date(2027,0,1)),false)
+  assert.equal(JSON.stringify(model).includes('overdue'),false)
 })
 
 test('review uses declared decisions and objectives; all catalog insertions compile',async()=>{

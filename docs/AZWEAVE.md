@@ -22,7 +22,7 @@ Expect one shape, `api`, with an App Service icon and no edges. If you see `api.
 
 Use the `.azweave` extension. Start the file with `# azweave: 0.2` to opt into version 0.2. The header `# azweave: 0.1` and files without a header select version 0.1. The compiler reports the selected version in `model.version` and rejects malformed headers and unsupported versions. The `# @azweave` editor position metadata is separate.
 
-Both versions recognize the same service, boundary, connection and requirement fields. Version 0.2 adds the top-level [`decisions`](#decisions) map. In a 0.1 or headerless file, `decisions` remains an ordinary D2 container, so existing diagrams render as before.
+Both versions recognize the same service, boundary, connection and requirement fields. Version 0.2 adds the top-level [`decisions`](#decisions) and [`questions`](#questions) maps. In a 0.1 or headerless file, `decisions` and `questions` remain ordinary D2 containers, so existing diagrams render as before.
 
 ## Source rules
 
@@ -86,7 +86,7 @@ Compilation does not deploy resources, verify permissions or prove that a design
 
 ### Decisions
 
-Version 0.2 only. Record why the design looks the way it does in top-level `decisions: { ... }` maps. Each child is one decision: its key is a stable ID of lowercase letters, digits and hyphens, and its label is the required title. Decisions are removed from the compiled D2 and never render as shapes. See [Orders API decisions.azweave](../examples/Orders%20API%20decisions.azweave).
+Version 0.2 only. Record why the design looks the way it does in top-level `decisions: { ... }` maps. Each child is one decision: its key is a stable ID of lowercase letters, digits and hyphens, and its label is the required title. Decisions are removed from the compiled D2 and never render as shapes. See [Orders API decisions.azweave](../examples/Orders%20API%20decisions.azweave), which also records open questions.
 
 ```d2
 # azweave: 0.2
@@ -121,9 +121,43 @@ The model lists each decision as `{id, title, status, on, owner, date, rationale
 
 Write `on` in the `->` direction. It matches the rendered connection, including a `<-`, `<->` or `--` edge between the same endpoints. Renaming a node does not update `on`; correct it when `missing_decision_target` appears. **Intelligence → Model** lists decisions by status and shows each target in the preview.
 
+### Questions
+
+Version 0.2 only. Keep what is still undecided in top-level `questions: { ... }` maps, so the list survives between workshops. Each child is one question: its key is a stable ID and its label is the required question text. Questions use the same syntax as decisions and are also removed from the compiled D2.
+
+```d2
+# azweave: 0.2
+questions: {
+  sql-network: "Will the API reach SQL over a private endpoint?" {
+    on: "api -> db"
+    owner: "Customer network team"
+    due: 2027-01-15
+    rule: private-dns
+  }
+  sql-grants: "Who creates the database user for the API's identity?" {
+    status: answered
+    on: db
+    answer: "The data platform team, in the release pipeline."
+    decision: sql-auth
+  }
+}
+```
+
+| Field | Rule |
+| --- | --- |
+| `status` | `open`, `answered` or `dropped`. Defaults to `open`. |
+| `on` | The same node or `"src -> dst"` target as a decision. Omit it for the whole diagram. |
+| `owner` | Who must answer. |
+| `due` | `YYYY-MM-DD`. |
+| `answer` | The answer, as text or a block string. Set `status: answered` with it. |
+| `rule` | The guidance ID that raised the question. |
+| `decision` | The ID of the decision in this file that resolved the question. |
+
+The model lists each question as `{id, text, status, on, owner, due, answer, rule, decision, line}`, and `model.questions` is present only when the file declares a `questions` map. **Intelligence → Questions** lists open questions first, then answered and dropped ones. The Intelligence button shows the number of open questions. An open question whose `due` date has passed is marked overdue from the date on your device; nothing about it is saved.
+
 ## Check the result
 
-`compile_azweave` returns the D2 drawing in `d2` and a `model` containing `version`, `services`, `boundaries`, `connections` and `requirements`, plus `decisions` when declared. Match service and boundary `id` values to shape paths and connection `src` and `dst` to the intended endpoints. Check `shapes`, `edges` and `warnings` too: a misspelled key can survive as ordinary D2.
+`compile_azweave` returns the D2 drawing in `d2` and a `model` containing `version`, `services`, `boundaries`, `connections` and `requirements`, plus `decisions` and `questions` when declared. Match service and boundary `id` values to shape paths and connection `src` and `dst` to the intended endpoints. Check `shapes`, `edges` and `warnings` too: a misspelled key can survive as ordinary D2.
 
 | Diagnostic | Action |
 | --- | --- |
@@ -141,9 +175,12 @@ Write `on` in the `->` direction. It matches the rendered connection, including 
 | `duplicate-decision` | Two decisions share an ID. Keep one; the last replaces the earlier one. |
 | `unknown-rule` | `rule` is not a guidance ID. Look it up with `architecture_guidance` or remove it. |
 | `unknown-supersedes` | `supersedes` names a decision that is not in this file. |
-| `missing_decision_target` | `on` names a node or connection that is not in the rendered diagram. Use full dotted IDs and the `"src -> dst"` form. |
+| `missing_decision_target`, `missing_question_target` | `on` names a node or connection that is not in the rendered diagram. Use full dotted IDs and the `"src -> dst"` form. |
+| `missing-text`, `duplicate-question` | Give the question a label, and keep one question per ID. |
+| `answer-without-status` | The question has an `answer` but is `open` or `dropped`. Set `status: answered`. |
+| `unknown-decision` | `decision` names a decision that is not in this file. |
 
-In a decision, `invalid-field` also covers a missing or unknown `status`, a `date` that is not `YYYY-MM-DD`, an `on` that is not one node or one `->` connection, and an ID with other characters. `unknown-field` reports keys that are not decision fields; they are ignored. Invalid values are omitted from the model.
+In a decision or question, `invalid-field` also covers a missing or unknown decision `status`, an unknown question `status` (the question stays `open`), a `date` or `due` that is not `YYYY-MM-DD`, an `on` that is not one node or one `->` connection, and an ID with other characters. `unknown-field` reports keys that are not fields of the record; they are ignored. Invalid values are omitted from the model.
 
 ## Compatibility and scope
 

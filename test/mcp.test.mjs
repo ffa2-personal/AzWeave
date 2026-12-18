@@ -48,6 +48,11 @@ test('published schema describes every compiled example and requires service IDs
   assert.equal(recorded.decisions.length,2)
   for(const [field,value] of [['status','maybe'],['date','10/12/2026'],['line','3'],['on','db'],['id','Bad ID']])
     assert.throws(()=>checkModel({...recorded,decisions:[{...recorded.decisions[0],[field]:value}]}),assert.AssertionError,field)
+  assert.equal(recorded.questions.length,2)
+  for(const [field,value] of [['status','agreed'],['due','soon'],['answer',1]])
+    assert.throws(()=>checkModel({...recorded,questions:[{...recorded.questions[0],[field]:value}]}),assert.AssertionError,field)
+  const {status,...unset}=recorded.questions[0]
+  assert.throws(()=>checkModel({...recorded,questions:[unset]}),/Missing status/)
 })
 
 test('read-only MCP v0.2 model matches published schema',async t=>{
@@ -64,7 +69,7 @@ test('read-only MCP v0.2 model matches published schema',async t=>{
   assert.equal(fs.readFileSync(join(dir,'Demo.azweave'),'utf8'),text)
 })
 
-test('compile_azweave returns decision records and reports stale targets',async t=>{
+test('compile_azweave returns decision and question records and reports stale targets',async t=>{
   const {dir,connect}=library(t)
   const client=await connect('--read-only')
   const call=async(name,args)=>{
@@ -81,8 +86,13 @@ test('compile_azweave returns decision records and reports stale targets',async 
     ['sql-auth','agreed',{src:'api',dst:'db'}],['sql-network','proposed',{node:'db'}]
   ])
   assert.match(compiled.model.decisions[0].rationale,/^Removes stored database passwords\.\nThe app still/)
+  assert.deepEqual(compiled.model.questions.map(q=>[q.id,q.status,q.on,q.decision]),[
+    ['private-access','open',{src:'api',dst:'db'},undefined],['sql-grants','answered',{node:'db'},'sql-auth']
+  ])
+  const lost=await call('compile_azweave',{text:text.replace(/"api -> db"(\s+owner: "Customer)/,'"api -> cache"$1').replace('decision: sql-auth','decision: sql-login')})
+  assert.deepEqual(lost.warnings.map(w=>[w.code,w.id]),[['unknown-decision','sql-grants'],['missing_question_target','private-access']])
   assert.deepEqual(compiled.shapes.map(s=>s.id).sort(),['api','db'])
-  assert.doesNotMatch(compiled.d2,/decisions:|sql-auth|rationale|passwords/)
+  assert.doesNotMatch(compiled.d2,/decisions:|questions:|sql-auth|rationale|passwords|private/)
   const stale=await call('compile_azweave',{text:text.replace('on: db','on: database')})
   assert.deepEqual(stale.warnings.map(w=>[w.code,w.id]),[['missing_decision_target','sql-network']])
   assert.equal(stale.expectationsMet,true)

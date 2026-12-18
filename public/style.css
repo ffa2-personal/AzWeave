@@ -45,6 +45,8 @@ strong{font-size:17px;letter-spacing:-.4px;font-weight:630}
 #status.busy svg{display:none}
 #connect{color:var(--muted);justify-content:start;padding:12px 7px;margin-bottom:5px}
 #intelligence{color:var(--accent);justify-content:start;padding:11px 7px}
+#questionCount{margin-left:auto;min-width:20px;padding:2px 6px;border-radius:999px;background:var(--selected);font-size:11px;font-weight:600;text-align:center}
+#ideaList .overdue{margin-left:8px;padding:1px 7px;border-radius:999px;color:#92600d;background:#fff4d9}
 #ideas{width:min(680px,96vw);padding-bottom:0;color:#18344e}
 #ideaTabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow:auto;padding-bottom:10px}
 #ideaTabs button{padding:8px 12px;color:#53657b}

@@ -89,6 +89,34 @@
           "line": {"type": "integer", "description": "1-based source line of the record."}
         }
       }
+    },
+    "questions": {
+      "type": "array",
+      "description": "Open and resolved questions. Present only when a 0.2 file declares a questions map.",
+      "items": {
+        "type": "object",
+        "required": ["id", "status", "line"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+          "text": {"type": "string"},
+          "status": {"type": "string", "enum": ["open", "answered", "dropped"]},
+          "on": {
+            "type": "object",
+            "description": "Either {node} or {src, dst} as full dotted IDs. Absent when the record applies to the whole diagram.",
+            "properties": {
+              "node": {"type": "string"},
+              "src": {"type": "string"},
+              "dst": {"type": "string"}
+            }
+          },
+          "owner": {"type": "string"},
+          "due": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+          "answer": {"type": "string"},
+          "rule": {"type": "string", "description": "Guidance ID; see architecture_guidance."},
+          "decision": {"type": "string", "description": "ID of the decision that resolved the question."},
+          "line": {"type": "integer", "description": "1-based source line of the record."}
+        }
+      }
     }
   }
 }

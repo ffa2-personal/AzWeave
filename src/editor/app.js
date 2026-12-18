@@ -98,7 +98,7 @@ const explorer=setupExplorer({api,notify,applyGeometry(xml){
 $('#exploreBtn').onclick=()=>explorer.open()
 const iconLibrary=setupAzure(editor,d2.icon,(...args)=>visual.insertGroup(...args))
 setupPanels(editor,api)
-setupIntelligence({editor,api,source,current:()=>name,locate})
+const intelligence=setupIntelligence({editor,api,source,current:()=>name,locate})
 function status(text){
   $('#status span').textContent=text||'Saved locally'
   $('#status').classList.toggle('busy',!!text)
@@ -313,6 +313,7 @@ function schedule(reset=false){
     $('#codeTab').click()
     $('#groups').hidden=true
     showLayoutInfo(null)
+    intelligence.questions()
     drawing.replaceChildren()
     $('pre').hidden=true
     auto=true
@@ -320,7 +321,7 @@ function schedule(reset=false){
   renderTimer=setTimeout(async()=>{
     const code=source()
     try{
-      if(!code.trim()) {visual.exit();$('#editMode').hidden=true;focused=null;drawing.replaceChildren();$('#treeTab').hidden=$('#groups').hidden=true;$('pre').hidden=true;showLayoutInfo(null);return}
+      if(!code.trim()) {visual.exit();$('#editMode').hidden=true;focused=null;intelligence.questions();drawing.replaceChildren();$('#treeTab').hidden=$('#groups').hidden=true;$('pre').hidden=true;showLayoutInfo(null);return}
       if(!drawing.firstElementChild)showLayoutInfo(null,null,[`Rendering ${layoutOf(code).toUpperCase()} preview…`])
       const result=await d2.render(code)
       while(id===sequence&&visual.busy)await new Promise(requestAnimationFrame)
@@ -330,6 +331,7 @@ function schedule(reset=false){
       drawing.replaceChildren(result.element)
       const svg=drawing.firstElementChild
       svg.ports=readPorts(code)
+      intelligence.questions(svg.d2?.model)
       const box=svg.viewBox.baseVal
       w=box.width||svg.width.baseVal.value
       h=box.height||svg.height.baseVal.value

@@ -418,6 +418,107 @@ api -> db # later shape`.replaceAll('\n','\r\n')
   assert.equal(modelSignature(compileAzWeave(formatted.text).model),modelSignature(model))
 })
 
+const questions=`questions: {
+  sql-network: "Will the API reach SQL over a private endpoint?" {
+    status: open
+    on: "api -> db"
+    owner: "Customer network team"
+    rule: private-dns
+  }
+  rpo-test: "When was restore last tested against 15m?" {
+    status: answered
+    on: db
+    answer: "Never. Test is scheduled for January."
+    decision: sql-auth
+  }
+}
+`
+
+test('0.2 questions compile into the model beside the decisions they reference',async t=>{
+  t.after(disposeD2)
+  const source='# azweave: 0.2\n'+questions+decisions+topology
+  const {text,model,warnings}=compileAzWeave(source)
+  assert.deepEqual(warnings,[])
+  assert.deepEqual(model.questions,[
+    {id:'sql-network',text:'Will the API reach SQL over a private endpoint?',status:'open',on:{src:'api',dst:'db'},owner:'Customer network team',rule:'private-dns',line:3},
+    {id:'rpo-test',text:'When was restore last tested against 15m?',status:'answered',on:{node:'db'},answer:'Never. Test is scheduled for January.',decision:'sql-auth',line:9}
+  ])
+  assert.equal(model.decisions.length,2)
+  assert.doesNotMatch(text,/questions|decisions|rpo-test|private|January/)
+  const {shapes,warnings:rendered}=await inspect(source,{format:'azweave'})
+  assert.deepEqual(shapes.map(s=>s.id).sort(),['api','db'])
+  assert.deepEqual(rendered,[])
+  // The spec's source on its own names a decision that the file does not record.
+  const alone=compileAzWeave('# azweave: 0.2\n'+questions+topology)
+  assert.deepEqual(alone.warnings.map(w=>[w.code,w.id]),[['unknown-decision','rpo-test']])
+  assert.match(alone.warnings[0].message,/^Line 13: /)
+  assert.equal(Object.hasOwn(alone.model,'decisions'),false)
+})
+
+test('question status defaults to open; answers and decision references are checked',()=>{
+  const compile=body=>compileAzWeave(`# azweave: 0.2\nquestions: {\n${body}\n}`)
+  const codes=body=>compile(body).warnings.map(w=>[w.code,w.id])
+  assert.deepEqual(compile('a: "Which region?"').model.questions,[{id:'a',text:'Which region?',status:'open',line:3}])
+  assert.deepEqual(compile('a: "Which region?" {owner: Ops; due: 2027-01-15}').model.questions,[{id:'a',text:'Which region?',status:'open',owner:'Ops',due:'2027-01-15',line:3}])
+  assert.deepEqual(codes('a: "Which region?"'),[])
+  assert.deepEqual(codes('a: Q {answer: Yes}'),[['answer-without-status','a']])
+  assert.deepEqual(codes('a: Q {status: open; answer: Yes}'),[['answer-without-status','a']])
+  assert.deepEqual(codes('a: Q {status: dropped; answer: Yes}'),[['answer-without-status','a']])
+  assert.deepEqual(codes('a: Q {status: answered; answer: |md\n  **Yes**, from January.\n|}'),[])
+  assert.equal(compile('a: Q {status: answered; answer: |md\n  **Yes**, from January.\n|}').model.questions[0].answer,'**Yes**, from January.')
+  assert.deepEqual(codes('a: Q {decision: nope}'),[['unknown-decision','a']])
+  assert.deepEqual(codes('a: Q {status: agreed; due: 15/01/2027; rule: nope}'),[['invalid-field','a'],['invalid-field','a'],['unknown-rule','a']])
+  assert.equal(compile('a: Q {status: agreed}').model.questions[0].status,'open')
+  assert.deepEqual(codes('a: {status: open}\na: Again\na: Last {supersedes: a}'),[['missing-text','a'],['duplicate-question','a'],['unknown-field','a'],['duplicate-question','a']])
+  const linked=compileAzWeave('# azweave: 0.2\nquestions: {a: Q {status: answered; decision: later}}\ndecisions: {later: D {status: agreed}}')
+  assert.deepEqual(linked.warnings,[])
+  assert.equal(linked.model.questions[0].decision,'later')
+})
+
+test('questions stay an ordinary D2 container in 0.1 and headerless files',async t=>{
+  t.after(disposeD2)
+  for(const header of ['# azweave: 0.1\n','']){
+    const source=header+questions+decisions+'api -> db'
+    const {text,model,warnings}=compileAzWeave(source)
+    assert.equal(text,source)
+    assert.deepEqual(warnings,[])
+    assert.equal(Object.hasOwn(model,'questions'),false)
+    const {shapes}=await runD2({text,check:true})
+    for(const id of ['questions','questions.sql-network','questions.rpo-test.answer','decisions.sql-auth'])assert.ok(shapes.some(s=>s.id===id),id)
+  }
+})
+
+test('decisions and questions are removed together without moving later lines',async t=>{
+  t.after(disposeD2)
+  const source=`# azweave: 0.2
+questions: {
+  # still open
+  net: "Private endpoint?" {on: db}
+}
+first: {service: azure.app-service}
+decisions: {
+  auth: "Managed identity" {
+    status: agreed # agreed
+    on: "first -> db"
+  }
+}
+first -> db: Query
+questions: {later: "Second map?" {on: nowhere}}
+last`
+  const {text,model,warnings,mapOffset}=compileAzWeave(source)
+  assert.deepEqual(warnings,[])
+  const before=source.split('\n'),after=text.split('\n')
+  assert.equal(after.length,before.length)
+  assert.deepEqual(after.map(line=>line.trim()),['# azweave: 0.2','','# still open','','','first: {icon: "azure:app-services"}','','','# agreed','','','','first -> db: Query','','last'])
+  for(const token of ['first:','first -> db: Query','last'])assert.equal(mapOffset(text.indexOf(token)),source.indexOf(token))
+  assert.deepEqual(model.questions.map(q=>[q.id,q.line]),[['net',4],['later',14]])
+  assert.deepEqual(model.decisions.map(d=>[d.id,d.line]),[['auth',8]])
+  const result=await inspect(source,{format:'azweave'})
+  assert.deepEqual(result.shapes.map(s=>s.id).sort(),['db','first','last'])
+  assert.deepEqual(result.warnings.map(w=>[w.code,w.id]),[['missing_question_target','later']])
+  assert.match(result.warnings[0].message,/nowhere/)
+})
+
 test('version syntax is checked on the header and editor metadata passes through',()=>{
   assert.throws(()=>compileAzWeave('# azweave: 0.3'),{
     message:'Line 1: Unsupported AzWeave version or malformed header. Use # azweave: 0.1 or 0.2.'

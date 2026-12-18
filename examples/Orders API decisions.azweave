@@ -1,5 +1,6 @@
 # azweave: 0.2
-# Synthetic workshop: the Orders API design with the decisions taken so far.
+# Synthetic workshop: the Orders API design with the decisions taken so far
+# and the questions still open.
 direction: right
 
 requirements: {
@@ -24,6 +25,21 @@ decisions: {
   sql-network: "Keep SQL public during the pilot" {
     status: proposed
     on: db
+  }
+}
+
+# What the next workshop still has to settle.
+questions: {
+  private-access: "Will the API reach SQL over a private endpoint?" {
+    on: "api -> db"
+    owner: "Customer network team"
+    rule: private-dns
+  }
+  sql-grants: "Who creates the database user for the API's identity?" {
+    status: answered
+    on: db
+    answer: "The data platform team, as part of the release pipeline."
+    decision: sql-auth
   }
 }
 

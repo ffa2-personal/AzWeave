@@ -16,9 +16,11 @@ const reservedMaps=['vars','classes','layers','steps','scenarios','style','label
 // Top-level record maps, active from 0.2. `label` is the model key of the D2 label.
 const records={
   decisions:{kind:'decision',label:'title',missing:'missing-title',statuses:['proposed','agreed','rejected','superseded'],
-    fields:['status','on','owner','date','rationale','rule','supersedes']}
+    fields:['status','on','owner','date','rationale','rule','supersedes']},
+  questions:{kind:'question',label:'text',missing:'missing-text',statuses:['open','answered','dropped'],defaultStatus:'open',
+    fields:['status','on','owner','due','answer','rule','decision']}
 }
-const blockFields=['rationale'],dateFields=['date']
+const blockFields=['rationale','answer'],dateFields=['date','due']
 const guidanceIds=new Set([...checks,...patterns].map(rule=>rule.id))
 
 // Bound both parsing and expansion (one long scope or annotation can be
@@ -485,9 +487,13 @@ export function compileAzWeave(text){
           record.on=dst===undefined?{node:src}:{src,dst}
         }
       }
-      const {supersedes}=values
+      const {supersedes,decision,answer}=values
       if(supersedes&&!known('decisions',supersedes.value))
         warn('unknown-supersedes',id,supersedes.field,`No decision "${supersedes.value}" in this file for ${kind} "${id}" to supersede.`)
+      if(decision&&!known('decisions',decision.value))
+        warn('unknown-decision',id,decision.field,`No decision "${decision.value}" in this file. Record it under decisions or remove the reference.`)
+      if(answer&&record.status!=='answered')
+        warn('answer-without-status',id,answer.field,`${kind} "${id}" has an answer but is ${record.status}. Set status: answered.`)
       return {...record,line}
     })
   }

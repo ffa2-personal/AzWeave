@@ -1,0 +1,57 @@
+# azweave: 0.2
+# Synthetic workshop: the Orders API design with the decisions taken so far
+# and the questions still open.
+direction: right
+
+requirements: {
+  recovery-time: "1h"
+  recovery-point: "15m"
+}
+
+decisions: {
+  # Agreed in the first workshop.
+  sql-auth: "Use managed identity from the API to SQL" {
+    status: agreed
+    on: "api -> db"
+    owner: "Data platform team"
+    date: 2026-12-10
+    rationale: |md
+      Removes stored database passwords.
+      The app still needs a database principal and grants for the insert.
+    |
+    rule: managed-sql
+  }
+  # Revisit before production: network access is undecided.
+  sql-network: "Keep SQL public during the pilot" {
+    status: proposed
+    on: db
+  }
+}
+
+# What the next workshop still has to settle.
+questions: {
+  private-access: "Will the API reach SQL over a private endpoint?" {
+    on: "api -> db"
+    owner: "Customer network team"
+    rule: private-dns
+  }
+  sql-grants: "Who creates the database user for the API's identity?" {
+    status: answered
+    on: db
+    answer: "The data platform team, as part of the release pipeline."
+    decision: sql-auth
+  }
+}
+
+api: "Orders API" {
+  service: azure.app-service
+  identity: system-assigned
+}
+db: "Orders database" {
+  service: azure.sql-database
+}
+
+api -> db: "Insert order" {
+  authentication: managed-identity
+  protocol: TDS
+}

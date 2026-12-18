@@ -22,10 +22,49 @@ For new designs and changes to services or connections, **research before choosi
 
 Use `get_template` with `{"template":"azweave"}` for a complete working starter. `service_catalog` returns the `service` identifiers for supported profiles. For other Azure services, use the exact `type` from `azure_resource_types`; it compiles without an icon or role-based review.
 
-1. Call `azweave_reference`. Start with `# azweave: 0.2` (without a header, files use 0.1; both currently accept the same fields) and ordinary D2 maps. Use `service: azure.app-service` or `service: azure.sql-database` to derive the icon. Keep `identity` on the workload and `authentication`, `connectivity` and `protocol` on the connection. Record proposed objectives in `requirements`. See the [Orders API workshop](AZWEAVE.md#workshop-orders-api).
+1. Call `azweave_reference`. Start with `# azweave: 0.2` (without a header, files use 0.1, where `decisions` and `questions` are ordinary D2 containers) and ordinary D2 maps. Use `service: azure.app-service` or `service: azure.sql-database` to derive the icon. Keep `identity` on the workload and `authentication`, `connectivity` and `protocol` on the connection. Record proposed objectives in `requirements`. See the [Orders API workshop](AZWEAVE.md#workshop-orders-api).
 2. Call `compile_azweave` with the complete source as `text` plus `expectedNodes` and `expectedEdges` from the dependency map. Check `expectationsMet`, `warnings`, `model`, `shapes` and `edges`. Call `review_design` with the original `text` and `"format":"azweave"` to include the declared objectives. Apply corrections to the editable `.azweave` source.
 3. Use `list_diagrams`, `read_diagram`, `create_diagram`, `update_diagram` and `inspect_diagram` with the exact `.azweave` filename as applicable. Recompile after every change and inspect after saving. Preserve the semantic fields even if their values are not visible in the drawing.
 4. For one value, use `set_field` instead of resending the file. For example, `{"name":"Orders API.azweave","revision":"<from inspect_diagram>","field":"recovery-point","value":"5m"}` changes a requirement, and adding `"edge":{"src":"api","dst":"db"}` with `"field":"connectivity"` sets a connection field. Pass `null` to remove a field. Set `service` before identity, region, SKU or redundancy. If a connection is part of a chain such as `a -> b -> c`, split it in the source first.
+
+### Record decisions
+
+In a `# azweave: 0.2` file, record each design choice the customer made or must make in the top-level `decisions` map instead of a comment. See [Decisions](AZWEAVE.md#decisions) for the fields.
+
+```azweave
+decisions: {
+  sql-auth: "Use managed identity from the API to SQL" {
+    status: proposed
+    on: "api -> db"
+    rationale: "Removes stored database passwords."
+    rule: managed-sql
+  }
+}
+```
+
+- Use `status: proposed` for your own recommendations. Set `agreed` or `rejected` only when the user or the brief says so, and record `owner` and `date` only when stated. Never invent them.
+- Point `on` at the node or the one `"src -> dst"` connection the decision is about, using IDs from `shapes` and `edges`. Omit it for a whole-diagram decision.
+- When a `review_design` finding or `architecture_guidance` entry prompted the decision, copy its `id` into `rule`.
+- To replace a decision, add a new one with `supersedes: <old-id>` and set the old one to `status: superseded`. Keep IDs stable; other tools refer to them.
+- After `compile_azweave`, check `model.decisions` and resolve `missing_decision_target`, `unknown-rule` and `unknown-supersedes`. `rename_node` does not rewrite `on`; update it in the same change. Do not add a `decisions` map to a 0.1 file without changing its header, and check for an existing shape named `decisions` first.
+
+### Record open questions
+
+When the brief or a review leaves something undecided, add it to the top-level `questions` map of a 0.2 file rather than guessing or leaving a comment. See [Questions](AZWEAVE.md#questions).
+
+```azweave
+questions: {
+  sql-network: "Will the API reach SQL over a private endpoint?" {
+    on: "api -> db"
+    owner: "Customer network team"
+    rule: private-dns
+  }
+}
+```
+
+- Ask one answerable question per record and point `on` at the affected node or connection. Copy the `id` of the `review_design` finding that raised it into `rule`. Add `owner` and `due` only when the user names them.
+- Leave `status` out while the question is open. When the user answers, set `status: answered`, record their words in `answer` and, if the answer became a decision, add that decision and reference it with `decision: <id>`. Use `status: dropped` for a question that no longer applies; keep the record.
+- Before a workshop, read `model.questions` from `compile_azweave` or the model resource and list the `open` ones with their owners. Resolve `unknown-decision`, `answer-without-status` and `missing_question_target` warnings before saving.
 
 ## Learn D2 before drafting
 

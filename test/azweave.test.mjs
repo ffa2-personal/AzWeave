@@ -588,6 +588,47 @@ test('version syntax is checked on the header and editor metadata passes through
     assert.equal(compileAzWeave(source).text,source)
 })
 
+test('inactive fields and unsupported D2 scopes explain where to declare semantics',()=>{
+  for(const version of ['0.1','0.2']){
+    const source=`# azweave: ${version}
+api: {region: eastus}
+api.identity: system-assigned
+*.region: west
+classes: {web: {service: azure.app-service}}
+vars: {sku: B1}
+layers: {other: {db: {service: azure.sql-database}}}
+steps.next.api: {region: eastus}
+scenarios: {failover: {api: {region: west}}}
+(api -> db)[0].protocol: HTTPS
+(api -> db)[1]: {connectivity: private}`
+    const {text,warnings,model}=compileAzWeave(source)
+    assert.equal(text,source)
+    assert.deepEqual(model.services,[])
+    assert.deepEqual(model.connections,[])
+    assert.deepEqual(warnings.map(w=>w.id),['region','api.identity','*.region','service','sku','service','region','region','(api -> db)[0].protocol','connectivity'])
+    warnings.forEach(({code,message},i)=>{
+      assert.equal(code,'unsupported-scope')
+      assert.ok(message.startsWith(`Line ${i+2}: `))
+      assert.match(message,/Declare it directly/)
+    })
+    assert.match(warnings.at(-1).message,/indexed override.*explicit connection/)
+  }
+})
+
+test('D2 topology checks report unmatched declarations and leave ordinary styling alone',async t=>{
+  t.after(disposeD2)
+  const draw=extra=>inspect('# azweave: 0.2\n# @layout elk\napi: {service: azure.app-service}\napi -> db: Read {protocol: TDS}\n'+extra,{format:'azweave'})
+  const styled=await draw('*: {style.fill: blue}\n(api -> db)[0].style.stroke: red\n"*" -> db: Probe\nscenarios: {other: {api -> db: Write}}')
+  assert.deepEqual(styled.warnings,[])
+  const wildcard=await draw('* -> db: Probe')
+  assert.ok(wildcard.warnings.some(w=>w.code==='unsupported-scope'&&w.id==='* -> db'))
+  assert.ok(wildcard.warnings.some(w=>w.code==='unmatched-connection'&&w.id==='api -> db'))
+  const hidden=await draw('(api -> db)[0]: null')
+  assert.deepEqual(hidden.warnings.map(w=>[w.code,w.id]),[['unmatched-connection','api -> db']])
+  assert.ok((await draw('api: null')).warnings.some(w=>w.code==='unmatched-node'&&w.id==='api'))
+  await assert.rejects(draw('(api -> db)[0].protocol: HTTPS'),/indexed override.*explicit connection/)
+})
+
 test('field typos warn without changing D2 children in either version',()=>{
   for(const version of ['0.1','0.2']){
     const header=`# azweave: ${version}\n`

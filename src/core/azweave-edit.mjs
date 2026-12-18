@@ -1,19 +1,63 @@
-import {compileAzWeave,serviceFields,boundaryFields,edgeFields,goals} from './azweave.mjs'
+import {compileAzWeave,serviceFields,boundaryFields,edgeFields,goals,validateField} from './azweave.mjs'
+import {connectionPairs,pairKey} from './traceability.mjs'
+import {joins} from './records.mjs'
 
 export const semanticFields=[...new Set([...serviceFields,...boundaryFields,...edgeFields,...goals])]
 const bare=/^[A-Za-z0-9][\w.%/:+-]*$/
 const same=(a,b)=>a.toLowerCase()===b.toLowerCase()
 export const splice=(text,from,to,value)=>text.slice(0,from)+value+text.slice(to)
-const literal=(value,previous)=>previous?.startsWith('"')||!bare.test(value)?JSON.stringify(value):value
+const literal=(value,previous)=>previous?.startsWith("'")?`'${value.replaceAll("'","''")}'`:
+  previous?.startsWith('"')||!bare.test(value)?JSON.stringify(value):value
 const active=(map,key)=>map.children.some(c=>c.key===key&&!c.children&&c.value!==null)
 
+// Keep indentation, quote style, spaces before a comment/brace and the CR of CRLF.
+export function valueEdit(text,entry,value,quote=literal,end=entry.end){
+  const raw=text.slice(entry.start,end)
+  const to=entry.start+raw.trimEnd().length
+  if(entry.value===null)return {from:to,to,value:': '+quote(value)}
+  const from=to-entry.value.length
+  return {from,to,value:(entry.value===''?' ':'')+quote(value,entry.value)}
+}
+
+// Indexed addresses follow the same ordered pairs as companion links. For
+// older callers without an index, an undirected edge can be named either way.
+function selectConnection({model,declarations},edge,inventory){
+  const {src,dst,index}=edge
+  if(index!==undefined&&(!Number.isSafeInteger(index)||index<0))throw Error('edge.index must be a non-negative integer.')
+  const matches=({src:a,dst:b,arrow})=>same(a,src)&&same(b,dst)||
+    index===undefined&&(arrow==='--'||arrow==='<->')&&same(a,dst)&&same(b,src)
+  const indices=[]
+  model.connections.forEach((c,i)=>{if(matches(c))indices.push(i)})
+  if(!indices.length)throw Error(`No connection ${src} -> ${dst}. Check the dotted IDs and direction with inspect_diagram.`)
+  if(index===undefined&&indices.length>1)
+    throw Error(`Multiple connections between ${src} and ${dst}. Supply edge.index, counting from 0 in the declared direction.`)
+  const connection=indices[index??0]
+  if(connection===undefined)throw Error(`No connection ${src} -> ${dst} at edge.index ${index}. Check inspect_diagram.`)
+  const declaration=declarations.edges.findLast(d=>d.connection<=connection)
+  if(declaration.entry.wildcard)throw Error('Declare wildcard connections explicitly in Code before editing them.')
+  if(declaration.arrows.length!==1)throw Error(`${src} -> ${dst} is part of a chain. Split it into separate connections in Code first.`)
+  if(inventory){
+    // Wildcards and overrides can change the rendered list. Never apply an
+    // index from that list to source unless the two agree in both directions.
+    const selected=model.connections[connection]
+    const pair=connectionPairs(inventory.edges,model.connections).get(pairKey(selected.src,selected.dst))
+    const reverse=!same(selected.src,src)
+    const ambiguous=index===undefined&&inventory.edges.filter(e=>reverse?
+      joins(e,selected.dst,selected.src):joins(e,selected.src,selected.dst)).length!==1
+    if(!pair.matched||ambiguous)throw Error(`Cannot pair the drawn and declared connections between ${src} and ${dst}. Edit the source in Code.`)
+  }
+  return {connection,entry:declaration.entry}
+}
+
 // Set or remove one semantic field in .azweave source, editing only the lines
-// involved. Target exactly one of {node}, {edge:{src,dst}} or neither for a
+// involved. Target exactly one of {node}, {edge:{src,dst,index?}} or neither for a
 // requirement. Returns {text,warnings}; throws if the field would not land in
 // the model, so callers never save a silently ignored or invalid value.
-export function setField(text,{node,edge,field,value=null}){
+export function setField(text,{node,edge,field,value=null},inventory){
   if(!semanticFields.includes(field))throw Error(`Unknown AzWeave field "${field}". Use one of ${semanticFields.join(', ')}.`)
   if(value!==null&&(typeof value!=='string'||!value.trim()||/[\r\n]/.test(value)))throw Error('Use a single-line value, or null to remove the field.')
+  const issue=value===null?null:validateField(field,value)
+  if(issue)throw Error(`${field}: ${issue}.`)
   const requirement=goals.includes(field)
   if(requirement===Boolean(node||edge)||(node&&edge))
     throw Error(requirement?'Requirements apply to the whole diagram; omit node and edge.':'Supply exactly one of node or edge.')
@@ -22,7 +66,7 @@ export function setField(text,{node,edge,field,value=null}){
   const before=compileAzWeave(text)
   const {declarations}=before
   const eol=text.includes('\r\n')?'\r\n':'\n'
-  let next
+  let next,selected
   if(requirement){
     const map=declarations.requirements.at(-1)
     if(map)next=setInMap(text,map,field,value,eol)
@@ -30,7 +74,7 @@ export function setField(text,{node,edge,field,value=null}){
     else{
       const at=preamble(text)
       const block=`requirements: {${eol}  ${field}: ${literal(value)}${eol}}${eol}`
-      next=splice(text,at,at,block+(at<text.length&&text[at]!=='\r'&&text[at]!=='\n'?eol:''))
+      next=splice(text,at,at,(at&&text[at-1]!=='\n'?eol:'')+block+(at<text.length&&text[at]!=='\r'&&text[at]!=='\n'?eol:''))
     }
   }else if(node){
     const maps=declarations.maps.filter(m=>same(m.id,node)).map(m=>m.entry)
@@ -45,36 +89,23 @@ export function setField(text,{node,edge,field,value=null}){
     }
     if(map)next=setInMap(text,map,field,value,eol)
     else if(value===null)next=text
-    else next=text.replace(/\s*$/,'')+eol+`${node}: {${field}: ${literal(value)}}`+eol
+    else next=text+(text.endsWith('\n')?'':eol)+`${node}: {${field}: ${literal(value)}}`+eol
   }else{
-    const matches=declarations.edges.filter(({endpoints,arrows})=>arrows.some((arrow,i)=>{
-      const [a,b]=[endpoints[i],endpoints[i+1]]
-      if(arrow==='->')return same(a,edge.src)&&same(b,edge.dst)
-      if(arrow==='<-')return same(b,edge.src)&&same(a,edge.dst)
-      return (same(a,edge.src)&&same(b,edge.dst))||(same(b,edge.src)&&same(a,edge.dst))
-    }))
-    const single=matches.filter(m=>m.arrows.length===1)
-    if(!single.length)throw Error(matches.length?`${edge.src} -> ${edge.dst} is part of a chain. Split it into separate connections in Code first.`:
-      `No connection ${edge.src} -> ${edge.dst}. Check the dotted IDs and direction with inspect_diagram.`)
-    if(value===null)next=single.reduceRight((t,{entry})=>entry.children?setInMap(t,entry,field,null,eol):t,text)
+    selected=selectConnection(before,edge,inventory)
+    const {entry}=selected
+    if(entry.children)next=setInMap(text,entry,field,value,eol)
+    else if(value===null)next=text
     else{
-      const {entry}=single[0]
-      if(entry.children)next=setInMap(text,entry,field,value,eol)
-      else{
-        let at=entry.end
-        while(at>entry.start&&/[ \t\r]/.test(text[at-1]))at--
-        next=splice(text,at,at,`${entry.value===null?':':''} {${field}: ${literal(value)}}`)
-      }
+      let at=entry.end
+      while(at>entry.start&&/[ \t\r]/.test(text[at-1]))at--
+      next=splice(text,at,at,`${entry.value===null?':':''} {${field}: ${literal(value)}}`)
     }
   }
   const after=compileAzWeave(next)
-  const invalid=after.warnings.filter(w=>w.code==='invalid-field'&&w.message.includes(` ${field}: `))
-  if(invalid.length>before.warnings.filter(w=>w.code==='invalid-field'&&w.message.includes(` ${field}: `)).length)
-    throw Error(invalid.at(-1).message.replace(/^Line \d+: /,''))
   const {model}=after
   const actual=requirement?[model.requirements[field]]:node?
     [...model.services,...model.boundaries].filter(r=>same(r.id,node)&&Object.hasOwn(r,field)).map(r=>r[field]):
-    model.connections.filter(c=>(same(c.src,edge.src)&&same(c.dst,edge.dst))||(c.arrow!=='->'&&c.arrow!=='<-'&&same(c.src,edge.dst)&&same(c.dst,edge.src))).map(c=>c[field])
+    [model.connections[selected.connection][field]]
   const present=actual.filter(v=>v!==undefined)
   if(value===null&&present.length)throw Error(`Another declaration still sets ${field}. Edit the remaining declarations in Code.`)
   if(value!==null&&!present.includes(value))throw Error(`Could not set ${field}. Edit this declaration in Code.`)
@@ -95,8 +126,8 @@ export function setInMap(text,map,field,value,eol,quote=literal){
   const fields=map.children.filter(c=>c.key===field&&!c.children)
   if(value===null)return fields.reduceRight((t,f)=>removeEntry(t,f),text)
   if(fields.length){
-    const f=fields.at(-1)
-    return splice(text,f.keyEnd+1,f.end,' '+quote(value,f.value))
+    const edit=valueEdit(text,fields.at(-1),value,quote)
+    return splice(text,edit.from,edit.to,edit.value)
   }
   const close=map.end-1
   if(text[close]!=='}')throw Error('Could not find the end of this map. Edit it in Code.')
@@ -126,12 +157,18 @@ export function removeEntry(text,f){
   const lineStart=text.lastIndexOf('\n',s-1)+1
   const nl=text.indexOf('\n',e)
   const lineEnd=nl<0?text.length:nl
-  if(!text.slice(lineStart,s).trim()&&!text.slice(e,lineEnd).replace(/^;/,'').trim())
-    return splice(text,lineStart,nl<0?lineEnd:lineEnd+1,'')
+  if(!text.slice(lineStart,s).trim()){
+    const tail=text.slice(e,lineEnd).replace(/^;/,'').trimStart()
+    if(!tail)return splice(text,lineStart,nl<0?lineEnd:lineEnd+1,'')
+    // A trailing comment becomes a standalone comment at the field's indent.
+    if(tail.startsWith('#')||tail.startsWith('"""'))return splice(text,s,lineEnd-tail.length,'')
+  }
   if(text[e]===';'){
     e++
     while(/[ \t]/.test(text[e]))e++
   }else{
+    // The parser ends at the delimiter, including any spaces or CR before it.
+    while(e>s&&/[ \t\r]/.test(text[e-1]))e--
     while(s>0&&/[ \t]/.test(text[s-1]))s--
     if(text[s-1]===';')s--
   }

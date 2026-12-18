@@ -286,7 +286,7 @@ test('parallel connections are read by index and never by default',async()=>{
   const swapped=await evaluate(orders.replace(/^api -> db[\s\S]+$/m,'')+read+'api -> db: "Insert order" {connectivity: private-endpoint}\n',spec)
   assert.deepEqual(brief(swapped),[['read-path','satisfied','private-endpoint','/connections/1/connectivity'],['write-path','violated','public','/connections/0/connectivity']])
   // A wildcard draws a connection the model does not declare, so the pairing is not settled.
-  for(const extra of ['* -> db: "Probe"\n','api -> *: "Probe"\n']){
+  for(const extra of ['* -> db: "Probe"\n','api -> *: "Probe"\n','(api -> db)[0]: null\n* -> db: "Probe"\n']){
     const blurred=await evaluate(orders+extra)
     assert.equal(blurred.index.links[0].connection,null,extra)
     assert.deepEqual([blurred.diagnostics,brief(blurred)],[[],[['sql-path','unknown',null,null]]])

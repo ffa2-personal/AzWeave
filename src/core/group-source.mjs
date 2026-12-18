@@ -21,7 +21,7 @@ export function groupIcon(code,id,icon){
 // D2 AST ranges use UTF-16 indices. Rewrite keys only, leaving text blocks,
 // labels, styles and comments intact. `_` refers to the enclosing scope.
 // Move ids into target, or rename a single id's last segment to `rename`.
-export function moveD2(code,ast,shapes,ids,target,rename){
+export function moveD2(code,ast,shapes,ids,target,rename,extraEdits){
   const existing=new Set(shapes.map(s=>s.id.toLowerCase())),changes=[],names=new Map()
   if(rename!==undefined&&(ids.length!==1||!/^[A-Za-z_][\w-]*$/.test(rename)))
     throw Error('Rename one node to a simple key: letters, digits, _ or -.')
@@ -74,6 +74,9 @@ export function moveD2(code,ast,shapes,ids,target,rename){
     }
   }
   walk(ast,[])
+  // Semantic records disappear during D2 compilation. Merge their source
+  // ranges with the AST edits before any change shifts the original offsets.
+  if(names.size&&extraEdits)for(const edit of extraEdits(to))changes.push(edit)
   for(const ref of references(code)){
     if(ref.node&&to(ref.node)!==ref.node)changes.push({...ref,value:refLine({...ref,node:to(ref.node)},true)})
   }

@@ -3,7 +3,7 @@
 // evidence for an approval. Only the public projection below leaves this module.
 import {inspect} from './inspect.mjs'
 import {parseSpec} from './architecture-spec.mjs'
-import {prepareBaseline,approve,readBaseline} from './baseline.mjs'
+import {prepareBaseline,approve,readBaseline,catalogChangeText} from './baseline.mjs'
 import {canonicalJson,sha256,utcTime} from './digest.mjs'
 import {trace} from './traceability.mjs'
 import {policyCheckId} from '../intelligence/policy-packs.mjs'
@@ -23,7 +23,11 @@ function replay(baseline,inputs,asOf){
   if(asOf<record.approval.approvedAt)throw Error('Export time must be at or after approval.')
   const {reviewer,approvedAt,action,acceptances}=record.approval
   const {approved,record:repeated,blockers}=approve(record,{reviewer,approvedAt,action,acceptances,inputs:{...inputs,evaluatedAt:record.evaluatedAt}})
-  if(!approved)throw Error(`Stale or invalid approval. ${blockersText(blockers)}`)
+  if(!approved){
+    const change=catalogChangeText(record.design.catalogRevision,inputs.model.catalog)
+    const reason=change?`Stale approval. ${change}`:'Stale or invalid approval.'
+    throw Error(`${reason} ${blockersText(blockers)}`)
+  }
   // Baselines prepared from an object have no exact companion text hash;
   // their full parsed companion is still covered by the design digest.
   if(record.sourceDigests?.companion===null)repeated.sourceDigests.companion=null

@@ -4,7 +4,7 @@
 // nothing is ever matched by label.
 import {joins,targetLabel} from './records.mjs'
 
-const pairKey=(src,dst)=>JSON.stringify([src,dst])
+export const pairKey=(src,dst)=>JSON.stringify([src,dst])
 const kindOf=target=>Object.entries(target)[0]
 // One address per target. An edge without an index names every parallel edge.
 export function targetKey(target){
@@ -36,6 +36,33 @@ const byId=(a,b)=>a.id<b.id?-1:a.id>b.id?1:0
 
 export const coverageText=({traced,eligible,fraction})=>eligible?`${traced}/${eligible} (${Math.round(fraction*100)}%)`:'N/A'
 
+// Editing, diagnostics and traceability must agree on whether an index in
+// the rendered graph can address a declaration in the source.
+export function connectionPairs(edges,connections){
+  const drawn=group(edges,edge=>pairKey(...endpoints(edge)))
+  const declared=group(connections.map((connection,index)=>({connection,index})),({connection:{src,dst}})=>pairKey(src,dst))
+  const pairs=new Map()
+  // A wildcard can replace a deleted edge with another of the same direction,
+  // so equal counts alone cannot establish which declaration survived. Only
+  // consider unmatched patterns: a quoted literal "*" can be a real node.
+  const sources=new Set(),destinations=new Set()
+  let anyPair=false
+  for(const [key,items] of declared){
+    if(drawn.get(key)?.length===items.length)continue
+    const {src,dst}=items[0].connection
+    if(src.includes('*')&&dst.includes('*'))anyPair=true
+    else if(src.includes('*'))destinations.add(dst)
+    else if(dst.includes('*'))sources.add(src)
+  }
+  for(const key of new Set([...drawn.keys(),...declared.keys()])){
+    const members=drawn.get(key)??[],found=declared.get(key)??[]
+    const matched=found.length===members.length&&!anyPair&&!sources.has(found[0].connection.src)&&
+      !destinations.has(found[0].connection.dst)&&members.every((edge,i)=>arrowOf(edge)===found[i].connection.arrow)
+    pairs.set(key,{members,found,matched})
+  }
+  return pairs
+}
+
 // `spec` is the result of parseSpec, `inventory` the rendered {shapes, edges} of
 // the base view and `model` the compiled model, or nothing before the design.
 // A node resolves by its full rendered ID, a decision or question by record ID
@@ -53,18 +80,16 @@ export function trace(spec,inventory,model){
   const byRequirement=new Map(requirements.map(requirement=>[requirement.id,[]]))
   const edges=inventory?.edges??[],shapes=group(inventory?.shapes,shape=>shape.id)
   const records={decision:group(model?.decisions,record=>record.id),question:group(model?.questions,record=>record.id)}
-  const pairs=group(edges.map(edge=>({edge})),({edge})=>pairKey(...endpoints(edge)))
+  const pairs=new Map()
   // Pair a rendered edge with its model connection only when the two lists for
   // the pair agree; wildcards and implicit edges leave the mapping unknown.
-  const declared=group((model?.connections??[]).map((connection,index)=>({connection,index})),({connection:{src,dst}})=>pairKey(src,dst))
-  for(const [key,members] of pairs){
-    const found=declared.get(key)??[]
-    const same=found.length===members.length&&members.every(({edge},i)=>arrowOf(edge)===found[i].connection.arrow)
-    members.forEach((member,i)=>{
-      const {src,dst,arrow,...fields}=same?found[i].connection:{}
-      member.connection=same?found[i].index:null
-      member.print=JSON.stringify([member.edge.label??'',arrowOf(member.edge),same?Object.entries(fields).sort():null])
-    })
+  for(const [key,{members,found,matched}] of connectionPairs(edges,model?.connections??[])){
+    if(!members.length)continue
+    pairs.set(key,members.map((edge,i)=>{
+      const {src,dst,arrow,...fields}=matched?found[i].connection:{}
+      return {edge,connection:matched?found[i].index:null,
+        print:JSON.stringify([edge.label??'',arrowOf(edge),matched?Object.entries(fields).sort():null])}
+    }))
   }
   entries.forEach(({requirement,target},index)=>{
     const pointer=`/links/${index}`,key=targetKey(target),[kind,value]=kindOf(target),pair=requirement+'\n'+key

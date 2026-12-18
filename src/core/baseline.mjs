@@ -413,5 +413,14 @@ export function diffDesigns(before,after){
   return {summary,changes}
 }
 
+// Explain a change without adding anything to the recorded diff. Only echo
+// catalog hashes in export errors: the previous record is user-supplied.
+export function catalogChangeText(from,to,superseded=false){
+  if(!isText(from)||!isText(to)||from===to)return ''
+  const revisions=[from,to].every(value=>/^[a-f0-9]{8}$/.test(value))?` (${from} → ${to})`:''
+  const reason=`The service catalog changed${revisions}. Its revision changes the design digest even when the source is unchanged. The earlier approval remains on record.`
+  return superseded?reason:reason+' Review the changes, supply any required evidence for the current design and obtain a new approval before exporting an approved contract.'
+}
+
 // The text of a record for a file the user chooses to keep.
 export const baselineText=record=>JSON.stringify(record,null,2)+'\n'

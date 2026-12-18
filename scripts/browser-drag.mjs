@@ -598,6 +598,40 @@ try{
   await page.locator('#geometryDetails summary').first().click()
   await page.keyboard.press('Escape')
   assert.deepEqual(await geometry('#drawing'),initialRoutes)
+  // A slow TALA layout: ELK shows first, and TALA replaces it once it is ready
+  // and no dialog is open. The source is never touched.
+  const slow='# @layout tala\nslow -> layout: Arranged later'
+  let releaseTala
+  await page.route('**/api/d2',async route=>{
+    const body=route.request().postDataJSON()
+    if(body.text!==slow)return route.fallback()
+    if(!body.wait){
+      const interim=await (await route.fetch({postData:JSON.stringify({...body,text:slow.replace('tala','elk')})})).json()
+      return route.fulfill({json:{...interim,pending:true,warnings:[{message:'TALA is still arranging this diagram.'}]}})
+    }
+    await new Promise(resolve=>{releaseTala=resolve})
+    await route.fulfill({response:await route.fetch({postData:JSON.stringify({...body,wait:undefined})})})
+  })
+  await page.locator('#file').setInputFiles({name:'Slow.d2',mimeType:'text/plain',buffer:Buffer.from(slow)})
+  await page.locator('dialog[open] form button.primary:text-is("Import")').click()
+  await page.waitForFunction(()=>document.querySelector('strong').textContent==='Slow.d2')
+  await waitForReady()
+  assert.equal(await page.locator('#layoutBadge').textContent(),'D2 · ELK')
+  assert.match(await page.locator('#notice').textContent(),/TALA is still arranging/)
+  while(!releaseTala)await page.waitForTimeout(20)
+  await page.locator('#exploreBtn').click()
+  await page.locator('#exploreCanvas svg').first().waitFor()
+  const arranged=page.waitForResponse(r=>r.url().endsWith('/api/d2')&&r.request().postDataJSON().wait===true)
+  releaseTala()
+  await (await arranged).finished()
+  await page.waitForTimeout(400)
+  assert.equal(await page.locator('#layoutBadge').textContent(),'D2 · ELK')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(()=>document.querySelector('#layoutBadge').textContent==='D2 · TALA')
+  assert.equal(await page.locator('#notice').isHidden(),true)
+  assert.equal(await page.locator('#drawing g.node[data-id]').count(),2)
+  assert.equal(fs.readFileSync(join(dir,'Slow.d2'),'utf8'),slow)
+  await page.unroute('**/api/d2')
   // Client → API → database with long captions. Dagre draws the first call as
   // a straight cubic through the group title; ELK leaves no room to avoid it.
   const flow=layout=>`# @layout ${layout}\ndirection: down\nclient: Client application\nazure: Azure subscription {\n  api: Orders API\n`+

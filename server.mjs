@@ -11,6 +11,9 @@ const host = `127.0.0.1:${port}`
 const url = `http://${host}`
 const opener=process.platform==='win32'?'explorer.exe':process.platform==='darwin'?'open':'xdg-open'
 const open = target => spawn(opener,[target],{stdio:'ignore',detached:true}).on('error',e=>console.error(e.message)).unref()
+// Finished TALA layouts are kept beside the diagrams. AZWEAVE_TALA_SECONDS
+// bounds one background layout (default 180).
+const tala={cache:join(dir,'.azweave-cache'),budget:(Number(process.env.AZWEAVE_TALA_SECONDS)||180)*1000}
 const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.svg':'image/svg+xml'}
 const server = http.createServer(async(req,res)=>{
   try {
@@ -27,7 +30,7 @@ const server = http.createServer(async(req,res)=>{
       const action=req.url.slice(5)
       let result={}
       if(action==='folder')open(dir)
-      else if(action==='d2')result=await (await import('./src/server/preview.mjs')).preview(JSON.parse(body))
+      else if(action==='d2')result=await (await import('./src/server/preview.mjs')).preview(JSON.parse(body),tala)
       // A slow optional comparison must not occupy the editor's compiler queue.
       else if(action==='compareLayout')result=await (await import('./src/core/d2-engine.mjs?comparison')).runD2(JSON.parse(body))
       else if(action==='convertMermaid')result=await (await import('./src/core/interchange.mjs')).convertMermaid(JSON.parse(body).text)

@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "azweave://schemas/implementation-snapshot-v1",
+  "title": "AzWeave implementation snapshot, version 1",
+  "description": "One offline, user-supplied inventory. All resource IDs and mappings belong to this environment and scope. IDs are exact local identifiers, never references to open.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "sourceKind", "environment", "capturedAt", "sourceDigest", "scope", "resources", "mappings"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "sourceKind": {"enum": ["iac", "observed"]},
+    "environment": {"$ref": "#/$defs/id"},
+    "capturedAt": {"type": "string", "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,3})?Z$"},
+    "sourceDigest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of UTF-8 canonical JSON excluding sourceDigest. Sort resources by id and mappings by modelId then resourceId, all in Unicode code point order. Preserve the supplied UTC spelling."
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "complete"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "complete": {"type": "boolean", "description": "True only for a complete inventory of this scope."}
+      }
+    },
+    "resources": {
+      "type": "array",
+      "description": "Resource IDs must be unique within this snapshot.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "type", "fields"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id"},
+          "type": {"type": "string", "pattern": "^[A-Za-z0-9.-]+(/[A-Za-z0-9._-]+)+$", "description": "Resource type without an API version, e.g. Microsoft.Web/sites."},
+          "fields": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "region": {"$ref": "#/$defs/value", "description": "Programmatic region, e.g. westeurope."},
+              "identity": {"$ref": "#/$defs/value", "description": "system-assigned, none or user-assigned. Only system-assigned intent is compared."}
+            }
+          }
+        }
+      }
+    },
+    "mappings": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "Explicit service to resource pairs, including expected IDs absent from this inventory. Ambiguity in either direction gives unknown.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["modelId", "resourceId"],
+        "properties": {
+          "modelId": {"$ref": "#/$defs/id"},
+          "resourceId": {"$ref": "#/$defs/id"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"},
+    "value": {"type": ["string", "null"], "description": "Unknown values and expressions are inert. Omit or use null for an unavailable field."}
+  }
+}

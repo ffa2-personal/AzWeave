@@ -971,6 +971,48 @@ try{
   // A companion belongs to the diagram it was selected for.
   await page.locator('[data-view=requirements]').click()
   await page.locator('#ideaList b:text-is("No companion selected")').waitFor()
+  // Compare two explicitly selected files even with no companion. Links must
+  // resolve in the contract, independent of the open Workshop source.
+  {
+    const before=fs.readFileSync(join(dir,'Workshop.azweave'),'utf8'),files=fs.readdirSync(dir,{recursive:true})
+    const fixture=ext=>fs.readFileSync(new URL(`../examples/drift/orders.${ext}`,import.meta.url),'utf8')
+    const inputs={...await baselineInputs(fixture('azweave')),companion:fixture('spec.json')}
+    const baseline=JSON.parse(signed(inputs))
+    const contract=await buildContract({...inputs,baseline},{state:'approved',asOf:approvedAt})
+    await baselineView('draft')
+    const choose=(label,text)=>page.getByLabel(label).setInputFiles({name:'local.json',mimeType:'application/json',buffer:Buffer.from(text)})
+    const compare=()=>page.getByRole('button',{name:'Compare implementation',exact:true}).click()
+    await choose('Approved contract JSON',JSON.stringify(contract))
+    await choose('Implementation snapshot JSON',fixture('observed.json'))
+    await page.getByLabel('Approved baseline digest').fill(baseline.baselineDigest)
+    await page.getByLabel('Expected contract digest').fill(verifyContract(contract).contractDigest)
+    await page.getByLabel('Expected environment').fill('other')
+    await page.getByLabel('Compare as of (UTC)').fill(approvedAt)
+    await page.getByLabel('Maximum snapshot age (ms)').fill('0')
+    await compare()
+    await page.locator('#ideaList [role=alert]:text-matches("environment mismatch")').waitFor()
+    await page.getByLabel('Expected environment').fill('pilot')
+    await compare()
+    await page.locator('[data-implementation=observed]').waitFor()
+    const region=page.locator('[data-comparison=different]').filter({hasText:'api · region'})
+    assert.match(await region.textContent(),/Intended: westeurope · Observed: eastus/)
+    await region.getByRole('link',{name:'Requirement orders-region'}).click()
+    assert.match(await page.locator('#ideaList :focus').textContent(),/Host the Orders API in West Europe/)
+    await region.getByRole('link',{name:'Decision pilot-site'}).click()
+    assert.match(await page.locator('#ideaList :focus').textContent(),/Use West Europe for the pilot/)
+    await choose('Implementation snapshot JSON',fixture('iac.json'))
+    assert.equal(await page.locator('[data-implementation]').count(),0)
+    await compare()
+    await page.locator('[data-implementation=iac]').waitFor()
+    assert.equal(await page.locator('[data-comparison=matched]').count(),2)
+    await page.getByLabel('Compare as of (UTC)').fill('2026-12-18T10:00:01Z')
+    assert.equal(await page.locator('[data-comparison]').count(),0)
+    await compare()
+    await page.locator('#ideaList p:text-matches("Stale snapshot")').waitFor()
+    assert.equal(await page.locator('[data-comparison=unknown]').count(),2)
+    assert.deepEqual(fs.readdirSync(dir,{recursive:true}),files)
+    assert.equal(fs.readFileSync(join(dir,'Workshop.azweave'),'utf8'),before)
+  }
   await page.keyboard.press('Escape')
   // Changes compares the buffer with the text the file had when it was opened.
   const changeLines=async()=>{

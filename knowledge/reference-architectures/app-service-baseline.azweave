@@ -1,0 +1,176 @@
+# azweave: 0.2
+# Reference architecture: App Service baseline, zone-redundant
+# Source: https://learn.microsoft.com/en-us/azure/architecture/web-apps/app-service/architectures/baseline-zone-redundant
+# Checked: 2026-12-18
+#
+# An original AzWeave starter written from the source's description. It is a
+# starting point for a workshop, not a deployment template: compare it with the
+# current page before relying on it.
+#
+# Required by the baseline: Application Gateway with Web Application Firewall,
+# App Service reached only through its private endpoint, private endpoints and
+# private DNS zones for SQL Database, Key Vault and Storage, managed identities,
+# DDoS protection on the virtual network and monitoring.
+# Left out because the source treats them as optional or as a separate view:
+# Azure Monitor health models, Azure Firewall for internet-bound egress, and
+# the self-hosted deployment agents subnet with Azure Pipelines.
+direction: right
+
+# Agree the targets with the customer before uncommenting. The source gives
+# no values; zone redundancy alone does not establish any of them.
+# requirements: {
+#   availability: "?"
+#   recovery-time: "?"
+#   recovery-point: "?"
+#   data-residency: "?"
+# }
+
+questions: {
+  targets: "Which availability, recovery time and recovery point targets must the web app meet?" {
+    rule: restore
+  }
+  zones: "Does the chosen region offer availability zones for every service shown, at the planned tiers?"
+  sign-in: "Will users sign in through App Service authentication with Microsoft Entra ID, and on which custom domain?" {
+    on: "app -> entra"
+  }
+  sql-grants: "Which database permissions does the app's managed identity need, and who grants them?" {
+    on: "app -> vnet.endpoints.sql"
+    rule: managed-sql
+  }
+  dns-ownership: "Who owns the private DNS zones and their links to the virtual network?" {
+    on: dns
+    rule: private-dns
+  }
+  waf-tuning: "Which Web Application Firewall exclusions does the application need before Prevention mode is enforced?" {
+    on: vnet.ingress.waf
+  }
+  public-egress: "Does the app call public endpoints that need a stable outbound address through Azure Firewall?" {
+    on: app
+  }
+  deployment: "Will releases run from self-hosted agents inside the virtual network, given that the app and its package storage block public access?" {
+    on: packages
+  }
+  defender: "Will Microsoft Defender for App Service be turned on for the subscription?" {
+    on: app
+  }
+}
+
+user: "Users"
+entra: "Microsoft Entra ID" {
+  service: entra.entra-id
+}
+ddos: "DDoS protection plan" {
+  service: azure.ddos-protection-plan
+}
+# Resource type: the bundled icons have no private DNS zone artwork.
+dns: "Private DNS zones" {
+  service: Microsoft.Network/privateDnsZones
+}
+
+vnet: "Virtual network" {
+  boundary: virtual-network
+  ingress: "Application Gateway subnet" {
+    boundary: subnet
+    gateway: "Application Gateway" {
+      service: azure.application-gateway
+      identity: user-assigned
+      redundancy: zone-redundant
+    }
+    waf: "Web Application Firewall policy" {
+      service: azure.web-application-firewall-policy
+    }
+    waf -> gateway: "Managed rules, Prevention mode"
+  }
+  # App Service sends traffic for private endpoints through this subnet. Only
+  # that traffic is routed here; the baseline does not route all outbound traffic.
+  integration: "App Service integration subnet" {
+    boundary: subnet
+  }
+  endpoints: "Private endpoints subnet" {
+    boundary: subnet
+    web: "App Service endpoint" {
+      service: azure.private-endpoint
+    }
+    sql: "SQL Database endpoint" {
+      service: azure.private-endpoint
+    }
+    vault: "Key Vault endpoint" {
+      service: azure.private-endpoint
+    }
+    storage: "Storage endpoint" {
+      service: azure.private-endpoint
+    }
+  }
+}
+
+app: "Web app" {
+  service: azure.app-service
+  identity: user-assigned
+  redundancy: zone-redundant
+}
+db: "SQL Database" {
+  service: azure.sql-database
+  redundancy: zone-redundant
+}
+vault: "Key Vault" {
+  service: azure.key-vault
+}
+packages: "Deployment storage" {
+  service: azure.storage-account
+  redundancy: zone-redundant
+}
+insights: "Application Insights" {
+  service: azure.application-insights
+}
+monitor: "Azure Monitor" {
+  service: azure.monitor
+}
+
+# Inbound flow
+user -> vnet.ingress.gateway: "HTTPS request" {
+  protocol: HTTPS
+}
+vnet.ingress.gateway -> vnet.endpoints.web: "Forward approved requests" {
+  protocol: HTTPS
+}
+vnet.endpoints.web -> app: "Private inbound access" {
+  connectivity: private-link
+}
+# The vault keeps the trusted services exception so the gateway can read the
+# certificate.
+vnet.ingress.gateway -> vault: "Read TLS certificate" {
+  authentication: managed-identity
+}
+app -> entra: "Authenticate users"
+
+# Outbound flow, through virtual network integration
+app -> vnet.endpoints.sql: "Query data" {
+  authentication: managed-identity
+  connectivity: virtual-network-integration
+  protocol: TDS
+}
+vnet.endpoints.sql -> db: "SQL traffic" {
+  connectivity: private-link
+}
+app -> vnet.endpoints.vault: "Resolve Key Vault references" {
+  authentication: managed-identity
+  connectivity: virtual-network-integration
+  protocol: HTTPS
+}
+vnet.endpoints.vault -> vault: "Secrets" {
+  connectivity: private-link
+}
+app -> vnet.endpoints.storage: "Pull deployment package" {
+  connectivity: virtual-network-integration
+  protocol: HTTPS
+}
+vnet.endpoints.storage -> packages: "Package download" {
+  connectivity: private-link
+}
+
+# Supporting services
+dns -> vnet: "Linked for private endpoint names"
+ddos -> vnet: "Protects public IP addresses"
+app -> insights: "Requests and dependencies"
+insights -> monitor: "Application telemetry"
+vnet.ingress.gateway -> monitor: "Resource logs and metrics"

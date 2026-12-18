@@ -36,6 +36,8 @@ To choose another library, set `AZWEAVE_DIR` to an absolute path before starting
 
 Choose **New diagram → AzWeave · API + SQL**. Open **Intelligence → Model** to see the service identities, authentication method and recovery targets in the [Orders API example](examples/Orders%20API.azweave). Change `recovery-point` in Code and reopen **Review** to see the updated recovery question.
 
+To start from a Microsoft baseline, choose one of the [reference architectures](knowledge/README.md#reference-architecture-starters) under **New diagram**: App Service, AKS, a Foundry chat application, a Fabric medallion lakehouse or a hub-and-spoke network. Each names its Microsoft Learn source and the date it was checked, and lists the baseline's usual open questions under **Intelligence → Questions**.
+
 ```d2
 api: "Orders API" {service: azure.app-service; identity: system-assigned}
 db: "Orders database" {service: azure.sql-database}
@@ -61,9 +63,11 @@ Choose **TALA**, **ELK** or **Dagre** for automatic layout. **Edit** lets you dr
 
 **Where do the services come from?** Search **Intelligence → Services** for `Microsoft.Web/sites`. Both App Service and Azure Functions use that Azure resource type. Expand **Bicep** on either profile to see the API version and fields from Microsoft's published definitions. The [local knowledge base](knowledge/README.md) also indexes thousands of Azure resource types beyond the curated profiles. No Azure sign-in is needed.
 
-Open **Intelligence** in the library sidebar. **Review** checks the base diagram and suggests customer questions tied to real node IDs. These are discussion prompts, not a deployment assessment. **Suggestions** offers Learn links and possible connections as editable D2. **Services** searches 72 curated profiles, including Azure, Fabric, Foundry, Entra and Power Platform. Microsoft Learn articles open online. Profiles are matched by icon code, not guessed from labels.
+Open **Intelligence** in the library sidebar. **Review** checks the base diagram and suggests customer questions tied to real node IDs. These are discussion prompts, not a deployment assessment. **Suggestions** offers Learn links and possible connections as editable D2. **Services** searches 81 curated profiles, including Azure, Fabric, Foundry, Entra and Power Platform. Microsoft Learn articles open online. Profiles are matched by icon code, not guessed from labels.
 
 **Guidance** searches a curated knowledge base spanning Azure Architecture Center patterns and reference architectures, Well-Architected recommendations, the Cloud Adoption Framework and service documentation. In Review and Suggestions, expand **Why this matters** for the trade-off and Microsoft sources. Rules use observed icons, group membership and connections. For example, an App Service → Azure SQL connection prompts a question about managed identity; it doesn't establish how the application authenticates.
+
+**Changes** lists what changed in the architecture since you opened the file, such as `Recovery point: 15m → 5m` or `api → db: connectivity added (private)`. Moving shapes and other layout edits are left out. Assistants get the same summary from `compare_designs`.
 
 Intelligence runs locally without an AI account or API key. For AI-assisted design, use [Connect assistant](#connect-an-assistant) to give your preferred MCP client access to `architecture_guidance`, `review_design` and `service_catalog`.
 
@@ -81,6 +85,7 @@ Open **Story** in Preview. Try the five-scene [Fabric sales intelligence](exampl
 ### Share a design
 
 - **Offline viewer (.html)**: a standalone drawing and reference links for colleagues without AzWeave. Only following a link needs connectivity. The viewer does not include the source editor.
+- **Design summary (.md)**: a Markdown handoff of what the source records: requirements, decisions, open and answered questions, services, connections and references, plus the Review questions that no record tracks yet. It is dated with today's date and named `{diagram}-summary.md`. Assistants get the same text from `design_summary`.
 - **SVG**: vector artwork with clickable reference badges when opened directly. **PNG**: a flat image for presentations.
 - **D2 source**: compact editable file for AzWeave. **D2 with embedded icons**: embeds the local icon data in the source for other D2 renderers. AzWeave-specific layout and reference comments are ignored by standard D2 tools, so use SVG or HTML to preserve the exact drawing.
 
@@ -108,7 +113,11 @@ Hover over a component in the list for its inclusion reasons. Each names the nod
 
 Use search to include additional components. Plain D2 has no declared fields, so Network and Security say that only catalog evidence is available and offer **Show full diagram** when nothing matches. Check the filtered results before sharing. **Reset view** restores the selected preset. **Full** restores the original drawing at the zoom you left it. Changing the view never edits the file, and source, model and preview exports always contain the full diagram.
 
-**Check layout** flags crossings, shared routes and crowded captions. **Improve connectors** tries moving captions and adding detours on straight lines, taking a caption along with the span it moves. It measures curves approximately and keeps their shape, and leaves a conflict listed when there is no room to avoid it. Inspect the result and use **Restore routes** to discard the changes.
+**Clear lines:** use the menu beside the layout choice to route connections around shapes, group titles and captions without moving any boxes. AzWeave spreads arrowheads along each side and keeps the sides you chose with `# @ports`. Clear lines is on by default for `.azweave` files. Choose **Engine lines** (`# @routing engine`) to turn it off. For `.d2` files, choose **Clear lines** (`# @routing clear`) to turn it on. The choice also applies to layers, scenarios and steps. While you drag a box, only its connections follow it. Releasing it reroutes the drawing.
+
+**Explore → Check layout** lists connections that kept their original routes. Select one in the full drawing to find it. If a shape is crowded, try a wider rectangle or move its label. If you reach the routing limit, split the drawing into smaller files: all boards in a file share one limit. D2 handles connections to table rows and class members.
+
+**Check layout** counts conflicts: lines through shapes or labels, shared routes, crowded captions and crossings that fall on a bend. Two lines crossing on straight runs are counted separately and need no fix. With **Engine lines**, **Improve connectors** tries moving captions and adding detours on straight lines, taking a caption along with the span it moves. It measures curves approximately and keeps their shape, and leaves a conflict listed when there is no room to avoid it. Inspect the result and use **Restore routes** to discard the changes.
 
 Use **Export view SVG** or **PNG** inside Explore to share the current view. The image contains only what the view shows, with the view name in a strip below the drawing. In **Full** with every group expanded, **Apply to preview** also updates the main drawing and its SVG, PNG and offline HTML exports. To undo this, reopen **Full → Check layout → Restore original preview**. Editing the source or reloading also resets these adjustments.
 
@@ -131,7 +140,7 @@ Click **Edit** in Preview. Use **Toggle full preview** for more room.
 - **Multi-select**: Shift-click (or Ctrl/Cmd-click) to toggle individual nodes. Shift-drag from empty space to add everything in a selection box. Drag any selected node to move them together. Undo restores the entire move. Click empty space or press Escape to clear.
 - **Groups**: click a group title or border, or open **Groups** on the Edit toolbar. Rename it, change the background, or choose **+ New group** and check the nodes to include. Select another group or **Canvas · No group**, check the nodes to move, then **Apply**. D2 uses dotted IDs for members, so moving a node can change its ID. Use Code for complex or quoted keys.
 - **Group icons**: drag a palette tile into a highlighted boundary to create a member. **+ Add icon inside** does the same through the picker. **Group icon** sets the group's own badge instead. Both options are also available under **Microsoft icons → Add to**.
-- **Connection points** (chain button): choose a connection or click its line directly, then choose Auto, Top, Right, Bottom or Left independently at either end. Manual routes use right angles and avoid other node boxes when space permits. Group backgrounds can be crossed; overlapping nodes can make a clear path impossible. Side choices are stored in `# @ports` comments.
+- **Connection points** (chain button): choose a connection or click its line directly, then choose Auto, Top, Right, Bottom or Left independently at either end. Manual routes use right angles and avoid other node boxes when space permits. Group backgrounds can be crossed; overlapping nodes can make a clear path impossible. Side choices are stored in `# @ports` comments and are kept by **Clear lines**.
 
 ## Connect an assistant
 

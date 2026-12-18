@@ -1,0 +1,110 @@
+direction: right
+users: Customers
+partners: Partner systems
+hub: "Hub virtual network" {
+  firewall: Azure Firewall
+  gateway: Application Gateway
+  bastion: Bastion
+  dns: Private DNS resolver
+}
+shared: "Shared services subscription" {
+  vault: Key Vault
+  monitor: Azure Monitor
+  identity: Microsoft Entra ID
+  registry: Container Registry
+}
+orders: "Orders spoke" {
+  web: "Web front end"
+  api: "API service"
+  worker: "Background worker"
+  data: "Data subnet" {
+    db: "SQL database"
+    cache: "Redis cache"
+    queue: "Service Bus"
+  }
+}
+billing: "Billing spoke" {
+  web: "Web front end"
+  api: "API service"
+  worker: "Background worker"
+  data: "Data subnet" {
+    db: "SQL database"
+    cache: "Redis cache"
+    queue: "Service Bus"
+  }
+}
+catalog: "Catalog spoke" {
+  web: "Web front end"
+  api: "API service"
+  worker: "Background worker"
+  data: "Data subnet" {
+    db: "SQL database"
+    cache: "Redis cache"
+    queue: "Service Bus"
+  }
+}
+shipping: "Shipping spoke" {
+  web: "Web front end"
+  api: "API service"
+  worker: "Background worker"
+  data: "Data subnet" {
+    db: "SQL database"
+    cache: "Redis cache"
+    queue: "Service Bus"
+  }
+}
+users -> hub.gateway: HTTPS
+partners -> hub.firewall: "Site-to-site VPN"
+hub.gateway -> hub.firewall: Inspect
+hub.firewall -> orders.web: Forward
+orders.web -> orders.api: REST
+orders.api -> orders.data.db: "TDS with managed identity"
+orders.api -> orders.data.cache: Read through
+orders.api -> orders.data.queue: Publish
+orders.data.queue -> orders.worker: Consume
+orders.worker -> orders.data.db: Write
+orders.api -> shared.vault: Secrets
+orders.web -> shared.monitor: Telemetry
+orders.api -> shared.identity: Token
+orders.worker -> shared.registry: Pull image
+orders.api -> hub.dns: Resolve
+hub.firewall -> billing.web: Forward
+billing.web -> billing.api: REST
+billing.api -> billing.data.db: "TDS with managed identity"
+billing.api -> billing.data.cache: Read through
+billing.api -> billing.data.queue: Publish
+billing.data.queue -> billing.worker: Consume
+billing.worker -> billing.data.db: Write
+billing.api -> shared.vault: Secrets
+billing.web -> shared.monitor: Telemetry
+billing.api -> shared.identity: Token
+billing.worker -> shared.registry: Pull image
+billing.api -> hub.dns: Resolve
+hub.firewall -> catalog.web: Forward
+catalog.web -> catalog.api: REST
+catalog.api -> catalog.data.db: "TDS with managed identity"
+catalog.api -> catalog.data.cache: Read through
+catalog.api -> catalog.data.queue: Publish
+catalog.data.queue -> catalog.worker: Consume
+catalog.worker -> catalog.data.db: Write
+catalog.api -> shared.vault: Secrets
+catalog.web -> shared.monitor: Telemetry
+catalog.api -> shared.identity: Token
+catalog.worker -> shared.registry: Pull image
+catalog.api -> hub.dns: Resolve
+hub.firewall -> shipping.web: Forward
+shipping.web -> shipping.api: REST
+shipping.api -> shipping.data.db: "TDS with managed identity"
+shipping.api -> shipping.data.cache: Read through
+shipping.api -> shipping.data.queue: Publish
+shipping.data.queue -> shipping.worker: Consume
+shipping.worker -> shipping.data.db: Write
+shipping.api -> shared.vault: Secrets
+shipping.web -> shared.monitor: Telemetry
+shipping.api -> shared.identity: Token
+shipping.worker -> shared.registry: Pull image
+shipping.api -> hub.dns: Resolve
+orders.api -> billing.api: Charge
+orders.data.queue -> shipping.worker: Order placed
+billing.api -> catalog.api: Price lookup
+shipping.api -> orders.api: Status

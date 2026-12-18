@@ -46,19 +46,23 @@ Arguments are JSON. `?` means optional. Tools returning arrays expose them as `s
 | `compile_azweave` | `text`, `expectedNodes?`, `expectedEdges?` | Portable `d2`, semantic `model` (catalog revision; each service with `catalogId` and `resourceType`), `expectationsMet`, warnings and compiled inventory |
 | `d2_reference` | `topic?` or `query?` | Topic index, exact section or up to three relevant sections, with runnable examples |
 | `get_template` | `template`: `d2`, `azure`, `fabric`, `workshop`, `azweave` | Complete editable D2 program or, for `azweave`, the semantic Orders API example |
+| `list_reference_architectures` | `{}` | [Reference architecture starters](../knowledge/README.md#reference-architecture-starters): `id`, `title`, Microsoft Learn `source` and the `checked` date for each |
+| `get_reference_architecture` | `id` from the list, such as `app-service-baseline` | The same fields plus the complete `.azweave` source as `text`. Requirements are commented placeholders and questions are open |
 | `d2_snippets` | `{}` | Reusable fragments; substitute `$id` throughout |
 | `search_icons` | `query`, `family?`, `limit?` | Icon ID, display name, D2 property and suggested Learn URL if known |
 | `service_catalog` | `query?` | Curated service profiles: `service` identifier, earlier `aliases`, title, role, family, description, icon, Learn URL and optional `resource` with Bicep type, `kind` or `properties` discriminator for shared types, version, top-level fields and pinned source |
 | `azure_resource_types` | `query`, `limit?` (1–50, default 20), `offset?` (default 0) | Case-insensitive substring search of the offline Bicep index. Returns `revision`, `source`, `total`, `nextOffset` and `items` with `type`, `versions`, `stable` (nullable) and the catalog `services` mapped to the type. Exact type first. Any returned `type` is a valid `.azweave` `service` value. |
 | `architecture_guidance` | `query?` | Search rule IDs, services, patterns and frameworks by keyword. Omit for all entries. Each includes `kind`, `id`, `title`, `appliesWhen`, `rationale` and `sources` (collection, title, ID and Microsoft URL). |
 | `review_design` | `name` **or** `text` with `format?` | Base diagram inventory, observed flows, warnings, discovery questions and optional D2 additions. Findings and suggestions include diagram evidence, applicability, rationale and Microsoft sources. Saved files include revision; AzWeave includes `model`. |
+| `design_summary` | `name` **or** `text` with `format?`, `date?` (`YYYY-MM-DD`) | `markdown` and `warnings`. A handoff summary: requirements, decisions by status, open and answered questions, review questions that no record tracks, services, connections and references. Sections without content are omitted; `.d2` sources have no requirements, decisions or recorded questions. The same input gives the same text, and a date appears only when `date` is supplied. |
 | `format_d2` | `text`, `format?` | Reformatted source. For AzWeave, verifies the semantic model is preserved. No write |
 | `validate_d2` | `text`, `expectedNodes?`, `expectedEdges?` | Compiler output, `expectationsMet`, warnings, shapes, edges, boards, scene summaries, references |
 | `list_diagrams` | `{}` | `.d2` and `.azweave` filenames in the configured library |
 | `read_diagram` | `name` | Exact source including notes, references, revision |
 | `inspect_diagram` | `name` | Compiled inventory, warnings, revision and (for AzWeave) `model`, without the whole source |
 | `render_diagram` | `name` **or** `text` with `format?`, `scale?` (0.1–4, default 1) | The drawing as an embedded `image/svg+xml` resource with bundled icons inlined, after the JSON text. Structured `width` and `height` in pixels (long side capped at 1600), `shapes`, `edges`, `layout`, `warnings` and, for saved files, `revision`. See [visual feedback](#see-and-check-the-drawing). |
-| `check_layout` | `name` **or** `text` with `format?` | `issues`, each with `kind`, real `shapes` and `edges` IDs, `message`, `action` and a suggested `fix`. Also `total`, `notes`, `layout`, shape and connection counts and, for saved files, `revision`. |
+| `check_layout` | `name` **or** `text` with `format?` | `issues`, each with `kind`, real `shapes` and `edges` IDs, `message`, `action` and a suggested `fix`. Also `total`, `crossings` and `crossingTotal` (information, no fix), `routing` and `unrouted` when the clear router drew the file, `notes`, `layout`, shape and connection counts and, for saved files, `revision`. |
+| `compare_designs` | `before` and `after`, each `name` **or** `text` with `format?` | `summary` lines in plain English and `changes` per section, ignoring layout metadata. Also `storyChanged`, `warnings` and `revisions`. See [what changed](#say-what-changed). |
 | `list_mermaid_files` | `{}` | Read-only legacy filenames |
 | `convert_mermaid` | `name` **or** `text` | D2 draft, ID map and warnings |
 | `export_mermaid` | `name` **or** `text` with `format?` | Simplified `.mmd` text, ID map and warnings. AzWeave compiles to D2 first; Mermaid omits the semantic model. |
@@ -88,7 +92,7 @@ Call `compile_azweave` with:
 
 Check `expectationsMet`, `warnings` and the actual shape and edge IDs. The `model` records the services, subscription boundary and connection authentication. Each service has a canonical `catalogId` and its Azure `resourceType`. For a service without a profile, write its type from `azure_resource_types`, such as `service: Microsoft.Cache/redis`. The `d2` result uses catalog icon IDs; use the editor's portable D2 export to embed artwork. To keep semantic fields editable, send the **original** `text` to `review_design` with `"format":"azweave"` and save that source as `Orders.azweave` with `create_diagram`.
 
-Saved files always use their extension. For inline `review_design`, `format_d2`, `export_mermaid`, `render_diagram` and `check_layout`, specify `"format":"azweave"` or `"format":"d2"`. If omitted, a leading `# azweave:` header selects AzWeave; otherwise the default is D2.
+Saved files always use their extension. For inline `review_design`, `design_summary`, `format_d2`, `export_mermaid`, `render_diagram` and `check_layout`, specify `"format":"azweave"` or `"format":"d2"`. If omitted, a leading `# azweave:` header selects AzWeave; otherwise the default is D2.
 
 ## Resources and prompts
 
@@ -144,19 +148,55 @@ Call `check_layout` with:
 {"text":"# @layout elk\ndirection: down\nclient: Client\nazure: Azure {\n  api: API\n  db: Azure SQL\n  api -> db: Query\n}\nclient -> azure.api: HTTPS"}
 ```
 
-Expect one `label-crossed` issue with `shapes: ["azure"]`, `edges: ["(client -> azure.api)[0]"]` and `action: "direction"`: the connector enters the container through its title. Change the second line to `direction: right` as the `fix` suggests and check again. `issues` is empty.
+Expect one `label-crossed` issue with `shapes: ["azure"]`, `edges: ["(client -> azure.api)[0]"]` and `action: "direction"`: the connector enters the container through its title. Change the second line to `direction: right` as the `fix` suggests and check again. `issues` is empty. Adding a `# @routing clear` line instead also clears it, without changing the direction.
 
 | `kind` | Meaning | Usual `action` |
 | --- | --- | --- |
 | `label-crossed` | A connector runs over a label. `edges[0]` is the connector; the label belongs to the listed shape or to `edges[1]`. A connector's own caption is not reported while D2 masks the line beneath it. | `direction`, `shorten-label` |
 | `edge-through-node` | A connector passes through a shape it does not connect. | `group` |
 | `overlap` | Two labels, a caption and a shape, or two shapes overlap. | `shorten-label`, `near` |
-| `edge-crossing` | Two connectors cross. Some graphs cannot avoid this. | `group` |
+| `crossing-on-bend` | Two connectors cross where one of them turns, so the eye can follow the wrong line. | `routing`, `direction` |
 | `shared-route` | Two connectors run along the same line for more than 30 units. | `direction` |
 | `oversized-container` | A container leaves more than 240 units empty across an axis and its contents span under half of it. | `resize`, `shorten-label` |
 | `tiny-icon` | A shape's icon covers under a tenth of its box or is smaller than 24 units. | `resize`, `shorten-label` |
 
+Two connectors crossing on straight runs are not a conflict. They are returned in `crossings`, each with `kind: "edge-crossing"`, the two `edges` and a `message` but no `action` or `fix`, and counted in `crossingTotal`. `total` counts `issues` only.
+
+Both tools use the base board's share of the file's routing budget, so its routes match Preview for the same layout. They skip routing and rendering layers, scenarios and steps. `render_diagram` reports the number skipped in `warnings`; `check_layout` reports it in `notes`. Inspect child boards in the editor.
+
+When Clear lines is active (`.azweave` unless it says `# @routing engine`, `.d2` with `# @routing clear`), `check_layout` returns `routing: "clear"` and `unrouted`. These IDs identify connections that kept their original routes because no path or attachment point was available, or a routing limit was reached. Check `notes` for the reason, quicker searches, reduced clearances, potential shared lines and captions that did not fit. Connections to tables, classes and sequence members are listed separately. A `.d2` file with line conflicts and no routing choice gets a suggestion to add `# @routing clear`.
+
 When the shapes involved have manual positions, `action` is `unpin` and the fix names the IDs to remove from the `# @azweave` positions line. Apply one fix with `update_diagram`, `set_field` or `rename_node`, then check again. Positions come from the compiled layout and the rendered SVG. Label boxes outside connector captions are estimated from text length, so confirm a borderline report in the image. Only the base board is checked, sequence diagrams are skipped, and at most 100 issues are returned.
+
+## Say what changed
+
+`compare_designs` compiles two designs and reports the architecture differences, not the text differences. It is read-only and works in `--read-only` sessions. Each side is a saved `name` or inline `text`; an inline side takes `format`, or is read as AzWeave when it starts with a `# azweave:` header. Empty `text` is an empty design. To describe an edit, pass the source you read as `before` and the saved file as `after`:
+
+```json
+{"before":{"text":"<source from read_diagram>","format":"azweave"},"after":{"name":"Orders API.azweave"}}
+```
+
+For the Orders API example with `recovery-point` changed to `5m` and `connectivity: private` added to `api -> db`, `summary` is `["Recovery point: 15m → 5m","api → db: connectivity added (private)"]`.
+
+| Result | Contents |
+| --- | --- |
+| `summary` | One line per change, ordered: requirements, decisions (status changes first), questions (newly answered first), connections, services, boundaries, shapes, connection labels, then `Story changed`. Empty when nothing in the architecture changed. |
+| `changes` | `shapes`, `edges`, `services`, `boundaries`, `connections`, `requirements`, `decisions` and `questions`. Each has `added`, `removed` and `changed`, where a change is `{id, field, from, to}`. A field that was absent has no `from`; a field that was removed has no `to`. `shapes.renamed` lists `{from, to}`. |
+| `storyChanged` | `true` when the presentation scenes differ. The scenes themselves are not returned. |
+| `warnings` | The compiler and lint warnings of each design, with `side` set to `before` or `after`. |
+| `revisions` | `before` and `after` revision for a saved side, `null` for inline text. |
+
+| Section | `id` | Compared fields |
+| --- | --- | --- |
+| `shapes` | Dotted shape ID | `label`, `icon`, `parent` (the enclosing group) |
+| `edges` | `src arrow dst`, with ` #2` and up for parallel connections; `index` counts from 0 | `label` |
+| `services` | Shape ID | `service`, `identity`, `region`, `sku`, `redundancy` |
+| `boundaries` | Shape ID | `boundary`, `address-space`, `region` |
+| `connections` | Same as `edges` | `authentication`, `connectivity`, `protocol` |
+| `requirements` | Requirement key | `value`; `added` and `removed` hold `{key, value}` |
+| `decisions`, `questions` | Record `id` | Every field except the source `line` |
+
+A shape that disappears while another with the same icon and label appears is a rename when the match is unambiguous. Its services, connections and record targets follow the new ID, so a rename alone gives the single line `Renamed db → orders_db`. The same key under another group is reported as `Moved db out of cloud`. Positions, ports, canvas sizes and locks, routing, the layout engine, `direction`, comments and reference links never count. Output is sorted and has no timestamps, so two calls with the same input return the same result. The tool keeps no history; use Git for versions.
 
 ## Troubleshooting
 

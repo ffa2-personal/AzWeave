@@ -1,0 +1,212 @@
+import {inspect} from './inspect.mjs'
+import {readStory} from './story-source.mjs'
+import {serviceFields,boundaryFields,edgeFields} from './azweave.mjs'
+import {targetLabel} from './records.mjs'
+import {catalogEntry} from '../intelligence/services.mjs'
+
+// What changed in the architecture between two sources, not in their text.
+// Positions, ports, canvas and routing metadata never appear: only the
+// compiled shapes, edges and model are compared. The result is deterministic,
+// sorted by ID and free of timestamps, so callers can store and compare it.
+
+const order=(a,b)=>a<b?-1:a>b?1:0
+// Key order and source line numbers are not architecture.
+const stable=value=>JSON.stringify(value,(key,v)=>key==='line'?undefined:
+  v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>order(a,b))):v)
+const same=(a,b)=>stable(a)===stable(b)
+const symbol={'->':'→','<-':'←','--':'—','<->':'↔'}
+const arrowOf=e=>e.srcArrow==='none'?e.dstArrow==='none'?'--':'->':e.dstArrow==='none'?'<-':'<->'
+const flow=({src,dst,arrow})=>`${src} ${symbol[arrow]??'→'} ${dst}`
+const title=key=>key.charAt(0).toUpperCase()+key.slice(1).replaceAll('-',' ')
+const show=value=>typeof value==='string'?value:value&&typeof value==='object'&&('node' in value||'src' in value)?targetLabel(value):stable(value)
+const quote=value=>typeof value==='string'?JSON.stringify(value):show(value)
+const long=value=>{
+  const text=show(value)
+  return text.length>80||text.includes('\n')
+}
+function line(prefix,field,from,to,format=show){
+  if(from!=null&&long(from)||to!=null&&long(to))return `${prefix}: ${field} changed`
+  if(from==null)return `${prefix}: ${field} added (${format(to)})`
+  if(to==null)return `${prefix}: ${field} removed (was ${format(from)})`
+  return `${prefix}: ${field} ${format(from)} → ${format(to)}`
+}
+
+async function design({text,format}={},side){
+  if(typeof text!=='string')throw Error(`Supply the ${side} design as text.`)
+  if(!text.trim())return {shapes:[],edges:[],warnings:[],scenes:[]}
+  format??=/^\s*#\s*azweave:/i.test(text)?'azweave':'d2'
+  try{return {...await inspect(text,{format}),scenes:readStory(text)}}
+  catch(e){throw Error(`Could not compile the ${side} design. ${e.message}`)}
+}
+
+// Same endpoints and arrow in source order share a key; index tells them apart.
+function numbered(items,arrow){
+  const seen=new Map()
+  return items.map(item=>{
+    const pair=`${item.src} ${arrow(item)} ${item.dst}`,index=seen.get(pair)??0
+    seen.set(pair,index+1)
+    return {...item,arrow:arrow(item),index,key:index?`${pair} #${index+1}`:pair}
+  })
+}
+// Requirements are a key-value map today. Accept a list of records as well.
+function requirementMap(requirements){
+  if(Array.isArray(requirements))return new Map(requirements.map((item,i)=>[String(item?.id??item?.key??i),item]))
+  return new Map(requirements&&typeof requirements==='object'?Object.entries(requirements):[])
+}
+function normalize({shapes,edges,model={}},rename=id=>id){
+  const ids=shapes.map(s=>s.id)
+  const on=target=>target&&Object.fromEntries(Object.entries(target).map(([key,value])=>[key,typeof value==='string'?rename(value):value]))
+  const ends=item=>({...item,src:rename(item.src),dst:rename(item.dst)})
+  const pick=(item,fields)=>Object.fromEntries([['id',rename(item.id)],...fields.filter(f=>item[f]!=null).map(f=>[f,item[f]])])
+  const records=(items=[])=>new Map(items.map(({line,...item})=>[item.id,{...item,...(item.on&&{on:on(item.on)})}]))
+  return {
+    shapes:new Map(shapes.map((s,i)=>{
+      // The parent is read before renaming, so a shape moved between groups keeps its old one.
+      const id=rename(s.id),parent=ids.filter(p=>s.id.startsWith(p+'.')).sort((a,b)=>b.length-a.length)[0]
+      return [id,{id,label:s.label,...(s.icon&&{icon:s.icon}),...(parent&&{parent:rename(parent)})}]
+    })),
+    edges:new Map(numbered(edges.map(ends),arrowOf).map(({key,src,dst,arrow,index,label})=>[key,{id:key,src,dst,arrow,index,...(label&&{label})}])),
+    services:new Map((model.services??[]).map(s=>[rename(s.id),{...pick(s,serviceFields),title:catalogEntry(s.catalogId??s.service)?.title}])),
+    boundaries:new Map((model.boundaries??[]).map(b=>[rename(b.id),pick(b,boundaryFields)])),
+    connections:new Map(numbered((model.connections??[]).map(ends),c=>c.arrow).map(({key,src,dst,arrow,index,...c})=>
+      [key,{id:key,src,dst,arrow,...Object.fromEntries(edgeFields.filter(f=>c[f]!=null).map(f=>[f,c[f]]))}])),
+    requirements:requirementMap(model.requirements),
+    decisions:records(model.decisions),
+    questions:records(model.questions)
+  }
+}
+
+// One removed and one added shape with the same icon and label is a rename.
+// A renamed container carries its children, so outer shapes are matched first.
+function renames(before,after){
+  const pairs=[]
+  const rename=id=>{
+    for(const {from,to} of pairs){
+      if(id===from)id=to
+      else if(id.startsWith(from+'.'))id=to+id.slice(from.length)
+    }
+    return id
+  }
+  const signature=s=>stable([s.icon??null,s.label])
+  const depth=id=>id.split('.').length
+  const next=new Set(after.shapes.map(s=>s.id))
+  for(;;){
+    const previous=new Set(before.shapes.map(s=>rename(s.id)))
+    const removed=before.shapes.filter(s=>!next.has(rename(s.id))),added=after.shapes.filter(s=>!previous.has(s.id))
+    const match=removed.sort((a,b)=>depth(a.id)-depth(b.id)||order(a.id,b.id)).map(old=>{
+      const twins=added.filter(s=>signature(s)===signature(old))
+      return twins.length===1&&removed.filter(s=>signature(s)===signature(old)).length===1&&{from:rename(old.id),to:twins[0].id,id:old.id}
+    }).find(Boolean)
+    if(!match)return {pairs:pairs.map(({id,to})=>({from:id,to})).sort((a,b)=>order(a.from,b.from)),rename}
+    pairs.push(match)
+  }
+}
+
+function section(before,after,fields){
+  const added=[],removed=[],changed=[]
+  for(const [id,item] of after)if(!before.has(id))added.push(item)
+  for(const [id,item] of before){
+    const now=after.get(id)
+    if(!now){removed.push(item);continue}
+    for(const field of fields??[...new Set([...Object.keys(item),...Object.keys(now)])].filter(f=>f!=='id').sort())
+      if(!same(item[field],now[field]))changed.push({id,field,from:item[field],to:now[field]})
+  }
+  const byId=(a,b)=>order(a.id,b.id)
+  return {added:added.sort(byId),removed:removed.sort(byId),changed:changed.sort((a,b)=>order(a.id,b.id)||order(a.field,b.field))}
+}
+const first=(changed,rank)=>changed.map((c,i)=>[rank(c),i,c]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(([,,c])=>c)
+
+export async function compareDesigns(before,after){
+  const [was,now]=await Promise.all([design(before,'before'),design(after,'after')])
+  const {pairs,rename}=renames(was,now)
+  const a=normalize(was,rename),b=normalize(now)
+  const changes={
+    shapes:{...section(a.shapes,b.shapes,['label','icon','parent']),renamed:pairs},
+    edges:section(a.edges,b.edges,['label']),
+    services:section(a.services,b.services,serviceFields),
+    boundaries:section(a.boundaries,b.boundaries,boundaryFields),
+    connections:section(a.connections,b.connections,edgeFields)
+  }
+  const requirements={added:[],removed:[],changed:[]}
+  for(const [key,value] of b.requirements)if(!a.requirements.has(key))requirements.added.push({key,value})
+  for(const [key,value] of a.requirements){
+    if(!b.requirements.has(key))requirements.removed.push({key,value})
+    else if(!same(value,b.requirements.get(key)))requirements.changed.push({id:key,field:'value',from:value,to:b.requirements.get(key)})
+  }
+  for(const list of Object.values(requirements))list.sort((x,y)=>order(x.key??x.id,y.key??y.id))
+  changes.requirements=requirements
+  changes.decisions=section(a.decisions,b.decisions)
+  changes.decisions.changed=first(changes.decisions.changed,c=>c.field==='status'?0:1)
+  changes.questions=section(a.questions,b.questions)
+  const answered=c=>c.field==='status'&&c.from==='open'&&c.to==='answered'
+  changes.questions.changed=first(changes.questions.changed,c=>answered(c)?0:c.field==='status'?1:2)
+  const storyChanged=!same(was.scenes,now.scenes)
+
+  const summary=[]
+  for(const {key,value} of requirements.added)summary.push(`${title(key)} added: ${show(value)}`)
+  for(const {id,from,to} of requirements.changed)summary.push(long(from)||long(to)?`${title(id)} changed`:`${title(id)}: ${show(from)} → ${show(to)}`)
+  for(const {key,value} of requirements.removed)summary.push(`${title(key)} removed (was ${show(value)})`)
+
+  for(const {id,field,from,to} of changes.decisions.changed)
+    summary.push(field==='status'&&from!=null&&to!=null?`Decision ${id}: ${from} → ${to}`:line(`Decision ${id}`,field,from,to,quote))
+  for(const d of changes.decisions.added)summary.push(`Added decision ${d.id}${d.title?`: ${quote(d.title)}`:''}${d.status?` (${d.status})`:''}`)
+  for(const d of changes.decisions.removed)summary.push(`Removed decision ${d.id}`)
+
+  const answers=new Set(changes.questions.changed.filter(answered).map(c=>c.id))
+  for(const c of changes.questions.changed){
+    const {id,field,from,to}=c
+    if(answered(c)){
+      const answer=b.questions.get(id).answer
+      summary.push(`Question ${id} answered${answer?`: ${quote(answer)}`:''}`)
+    }else if(field==='status'&&from!=null&&to!=null)summary.push(`Question ${id}: ${from} → ${to}`)
+    else if(field!=='answer'||!answers.has(id))summary.push(line(`Question ${id}`,field,from,to,quote))
+  }
+  for(const q of changes.questions.added)summary.push(`Added question ${q.id}${q.text?`: ${quote(q.text)}`:''}${q.status&&q.status!=='open'?` (${q.status})`:''}`)
+  for(const q of changes.questions.removed)summary.push(`Removed question ${q.id}`)
+
+  // A connection is one line whether or not it carries semantic fields.
+  for(const {id,field,from,to} of changes.connections.changed)summary.push(line(flow(b.connections.get(id)),field,from,to))
+  const linked=new Set()
+  for(const e of changes.edges.added){
+    const fields=edgeFields.filter(f=>b.connections.get(e.id)?.[f]!=null).map(f=>`${f}: ${b.connections.get(e.id)[f]}`)
+    linked.add(e.id)
+    summary.push(`Added connection ${flow(e)}${fields.length?` (${fields.join(', ')})`:''}`)
+  }
+  for(const c of changes.connections.added)if(!linked.has(c.id))summary.push(`Added connection ${flow(c)}`)
+  for(const e of changes.edges.removed){
+    linked.add(e.id)
+    summary.push(`Removed connection ${flow(e)}`)
+  }
+  for(const c of changes.connections.removed)if(!linked.has(c.id))summary.push(`Removed connection ${flow(c)}`)
+
+  const declared=new Set(),reidentified=new Set()
+  const named=s=>`${s.id}${s.title??s.service?` (${s.title??s.service})`:''}`
+  for(const s of changes.services.added)summary.push(`Added service ${named(s)}`)
+  for(const s of changes.services.removed)summary.push(`Removed service ${named(s)}`)
+  for(const {id,field,from,to} of changes.services.changed){
+    if(field==='service')reidentified.add(id)
+    summary.push(line(id,field,from,to))
+  }
+  for(const x of changes.boundaries.added)summary.push(`Added boundary ${x.id}${x.boundary?` (${x.boundary})`:''}`)
+  for(const x of changes.boundaries.removed)summary.push(`Removed boundary ${x.id}${x.boundary?` (${x.boundary})`:''}`)
+  for(const {id,field,from,to} of changes.boundaries.changed)summary.push(line(id,field,from,to))
+  for(const kind of ['services','boundaries'])for(const list of [changes[kind].added,changes[kind].removed])for(const {id} of list)declared.add(id)
+
+  // The same key under another parent is a move, reported below.
+  const key=id=>id.slice(id.lastIndexOf('.')+1)
+  for(const {from,to} of pairs)if(key(from)!==key(to))summary.push(`Renamed ${from} → ${to}`)
+  const labelled=s=>`${s.id}${s.label&&s.label!==s.id?` (${s.label})`:''}`
+  for(const s of changes.shapes.added)if(!declared.has(s.id))summary.push(`Added ${labelled(s)}`)
+  for(const s of changes.shapes.removed)if(!declared.has(s.id))summary.push(`Removed ${labelled(s)}`)
+  for(const {id,field,from,to} of changes.shapes.changed){
+    if(field==='parent')summary.push(to?`Moved ${id} into ${to}`:`Moved ${id} out of ${from}`)
+    // The icon follows the declared service, which already has its own line.
+    else if(field!=='icon'||!reidentified.has(id)&&!declared.has(id))summary.push(line(id,field,from,to,field==='label'?quote:show))
+  }
+  for(const {id,from,to} of changes.edges.changed)summary.push(line(flow(b.edges.get(id)),'label',from,to,quote))
+  if(storyChanged)summary.push('Story changed')
+
+  const warnings=[['before',was],['after',now]].flatMap(([side,{warnings}])=>
+    warnings.map(w=>typeof w==='string'?{side,message:w}:{side,code:w.code,id:w.id,message:w.message}))
+  return {summary,changes,storyChanged,warnings}
+}

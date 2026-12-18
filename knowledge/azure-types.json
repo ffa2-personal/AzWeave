@@ -38,6 +38,22 @@
         "type"
       ]
     },
+    "Microsoft.Automation/automationAccounts": {
+      "version": "2024-10-23",
+      "ref": "automation/microsoft.automation/2024-10-23/types.json#/48",
+      "fields": [
+        "apiVersion",
+        "etag",
+        "id",
+        "identity",
+        "location",
+        "name",
+        "properties",
+        "systemData",
+        "tags",
+        "type"
+      ]
+    },
     "Microsoft.Cache/redisEnterprise": {
       "version": "2026-09-01",
       "ref": "redisenterprise/microsoft.cache/2026-09-01/types.json#/162",
@@ -201,9 +217,41 @@
         "type"
       ]
     },
+    "Microsoft.Dashboard/grafana": {
+      "version": "2025-08-01",
+      "ref": "dashboard_0/microsoft.dashboard/2025-08-01/types.json#/95",
+      "fields": [
+        "apiVersion",
+        "id",
+        "identity",
+        "location",
+        "name",
+        "properties",
+        "sku",
+        "systemData",
+        "tags",
+        "type"
+      ]
+    },
     "Microsoft.DataFactory/factories": {
       "version": "2018-06-01",
       "ref": "datafactory/microsoft.datafactory/2018-06-01/types.json#/48",
+      "fields": [
+        "apiVersion",
+        "eTag",
+        "id",
+        "identity",
+        "location",
+        "name",
+        "properties",
+        "systemData",
+        "tags",
+        "type"
+      ]
+    },
+    "Microsoft.DataProtection/backupVaults": {
+      "version": "2026-07-01",
+      "ref": "dataprotection/microsoft.dataprotection/2026-07-01/types.json#/113",
       "fields": [
         "apiVersion",
         "eTag",
@@ -434,6 +482,20 @@
         "zones"
       ]
     },
+    "Microsoft.Network/ddosProtectionPlans": {
+      "version": "2026-05-01",
+      "ref": "network/microsoft.network/2026-05-01/types.json#/3321",
+      "fields": [
+        "apiVersion",
+        "etag",
+        "id",
+        "location",
+        "name",
+        "properties",
+        "tags",
+        "type"
+      ]
+    },
     "Microsoft.Network/dnsZones": {
       "version": "2018-05-01",
       "ref": "_legacy/dns/microsoft.network/2018-05-01/types.json#/75",
@@ -571,6 +633,23 @@
         "type"
       ]
     },
+    "Microsoft.RecoveryServices/vaults": {
+      "version": "2026-11-01",
+      "ref": "recoveryservices/microsoft.recoveryservices/2026-11-01/types.json#/180",
+      "fields": [
+        "apiVersion",
+        "etag",
+        "id",
+        "identity",
+        "location",
+        "name",
+        "properties",
+        "sku",
+        "systemData",
+        "tags",
+        "type"
+      ]
+    },
     "Microsoft.Search/searchServices": {
       "version": "2026-11-01",
       "ref": "search/microsoft.search/2026-11-01/types.json#/125",
@@ -584,6 +663,19 @@
         "sku",
         "systemData",
         "tags",
+        "type"
+      ]
+    },
+    "Microsoft.SecurityInsights/onboardingStates": {
+      "version": "2025-09-01",
+      "ref": "securityinsights/microsoft.securityinsights/2025-09-01/types.json#/721",
+      "fields": [
+        "apiVersion",
+        "etag",
+        "id",
+        "name",
+        "properties",
+        "systemData",
         "type"
       ]
     },

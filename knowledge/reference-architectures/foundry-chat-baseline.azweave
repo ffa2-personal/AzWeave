@@ -1,0 +1,280 @@
+# azweave: 0.2
+# Reference architecture: Chat with RAG on Microsoft Foundry and Azure AI Search
+# Source: https://learn.microsoft.com/en-us/azure/architecture/ai-ml/architecture/baseline-microsoft-foundry-chat
+# Checked: 2026-12-18
+#
+# An original AzWeave starter written from the source's description. It is a
+# starting point for a workshop, not a deployment template: compare it with the
+# current page before relying on it.
+#
+# Required by the baseline: the chat UI on App Service behind Application
+# Gateway with Web Application Firewall, a prompt agent in Foundry Agent
+# Service reached through a private endpoint, and the standard agent setup
+# with its three dedicated dependencies (Azure Cosmos DB, Storage and
+# Foundry IQ on Azure AI Search), a delegated agent subnet and Azure Firewall
+# for egress.
+# The chat UI follows the App Service baseline; see that starter for its
+# zone redundancy and deployment guidance.
+# Left out because the source treats them as conditional or as alternatives:
+# a subnet for workload-owned MCP servers, a dedicated Key Vault for Foundry
+# connections that need API keys, hosted agents with Container Registry,
+# Microsoft Purview and Microsoft Defender for Cloud.
+direction: right
+
+# Agree the targets with the customer before uncommenting. The source gives
+# no values. Model processing locations depend on the deployment type, so a
+# region alone does not establish data residency.
+# requirements: {
+#   availability: "?"
+#   recovery-time: "?"
+#   recovery-point: "?"
+#   data-residency: "?"
+# }
+
+questions: {
+  targets: "Which availability, recovery time and recovery point targets must the chat application meet?"
+  model-choice: "Which model can be deployed in the chosen region, and does Foundry Agent Service support it with the tools the agent needs?" {
+    on: foundry.model
+  }
+  knowledge: "Where does the grounding knowledge live today, and does Foundry IQ fit its freshness and query needs?" {
+    on: search
+    rule: rag-evaluation
+  }
+  evaluation: "How will retrieval and answer quality be evaluated before each release?" {
+    on: "foundry.agent -> foundry.model"
+  }
+  history: "May the service keep chat history, or must the client manage it for zero data retention?" {
+    on: memory
+  }
+  conversation-ownership: "How does the chat UI check that a signed-in user owns the conversation it forwards?" {
+    on: "app -> vnet.endpoints.foundry"
+  }
+  agent-egress: "Which public tools or APIs may the agent call, so the firewall allows only those names?" {
+    on: "vnet.agents -> vnet.egress.firewall"
+    rule: agent-access
+  }
+  web-search: "Is the web search tool acceptable, given that its calls do not pass through the agent subnet?" {
+    on: foundry.agent
+  }
+  content-filters: "Do the default content filter thresholds meet the workload's content safety requirements?" {
+    on: foundry.model
+    rule: content-safety
+  }
+  api-keys: "Does any Foundry connection need an API key, and so a dedicated Key Vault for Foundry?" {
+    on: foundry
+  }
+  portal-access: "Who needs the Foundry portal in production, and how do they reach it privately?" {
+    on: "authors -> vnet.management.bastion"
+  }
+  waf-tuning: "Which Web Application Firewall exclusions do chat messages need to avoid false positives?" {
+    on: vnet.ingress.waf
+  }
+  purview: "Does the organization need Microsoft Purview auditing and classification of prompts and responses?"
+  regions: "Must the chat application survive the loss of a region?"
+}
+
+user: "Application users"
+authors: "Agent developers"
+internet: "Internet"
+entra: "Microsoft Entra ID" {
+  service: entra.entra-id
+}
+ddos: "DDoS protection plan" {
+  service: azure.ddos-protection-plan
+}
+# Resource type: the bundled icons have no private DNS zone artwork.
+dns: "Private DNS zones" {
+  service: Microsoft.Network/privateDnsZones
+}
+
+vnet: "Virtual network" {
+  boundary: virtual-network
+  ingress: "Application Gateway subnet" {
+    boundary: subnet
+    gateway: "Application Gateway" {
+      service: azure.application-gateway
+      identity: user-assigned
+      redundancy: zone-redundant
+    }
+    waf: "Web Application Firewall policy" {
+      service: azure.web-application-firewall-policy
+    }
+    waf -> gateway: "Inspection rules"
+  }
+  integration: "App Service integration subnet" {
+    boundary: subnet
+  }
+  # Delegated to Foundry Agent Service. A data proxy here carries the agent's
+  # outbound calls.
+  agents: "Agent egress subnet" {
+    boundary: subnet
+  }
+  endpoints: "Private endpoints subnet" {
+    boundary: subnet
+    web: "App Service endpoint" {
+      service: azure.private-endpoint
+    }
+    vault: "Key Vault endpoint" {
+      service: azure.private-endpoint
+    }
+    packages: "Deployment storage endpoint" {
+      service: azure.private-endpoint
+    }
+    foundry: "Foundry endpoint" {
+      service: azure.private-endpoint
+    }
+    search: "Foundry IQ endpoint" {
+      service: azure.private-endpoint
+    }
+    memory: "Azure Cosmos DB endpoint" {
+      service: azure.private-endpoint
+    }
+    files: "Agent storage endpoint" {
+      service: azure.private-endpoint
+    }
+  }
+  egress: "Azure Firewall subnet" {
+    boundary: subnet
+    firewall: "Azure Firewall" {
+      service: azure.firewall
+    }
+  }
+  management: "Azure Bastion subnet" {
+    boundary: subnet
+    bastion: "Azure Bastion" {
+      service: azure.bastion
+    }
+  }
+  jump: "Jump box subnet" {
+    boundary: subnet
+    box: "Jump box" {
+      service: azure.virtual-machine
+    }
+  }
+  build: "Build agents subnet" {
+    boundary: subnet
+    agent: "Build agents" {
+      service: azure.virtual-machine
+    }
+  }
+}
+
+app: "Chat UI" {
+  service: azure.app-service
+  identity: system-assigned
+  redundancy: zone-redundant
+}
+vault: "Key Vault" {
+  service: azure.key-vault
+}
+packages: "Deployment storage" {
+  service: azure.storage-account
+}
+
+foundry: "Microsoft Foundry resource and project" {
+  agent: "Foundry Agent Service" {
+    service: azure.foundry-agent-service
+    identity: system-assigned
+  }
+  model: "Azure OpenAI model deployment" {
+    service: azure.foundry-models
+  }
+  agent -> model: "Prompt with grounding context"
+}
+
+# Dedicated to Foundry Agent Service, which manages their contents. Other
+# workload components should not use them.
+search: "Foundry IQ (Azure AI Search)" {
+  service: azure.ai-search
+}
+memory: "Agent state and chat history" {
+  service: azure.cosmos-db
+}
+files: "Agent file storage" {
+  service: azure.storage-account
+}
+
+insights: "Application Insights" {
+  service: azure.application-insights
+}
+monitor: "Azure Monitor" {
+  service: azure.monitor
+}
+
+# Chat UI, as in the App Service baseline
+user -> vnet.ingress.gateway: "Chat request" {
+  protocol: HTTPS
+}
+vnet.ingress.gateway -> vnet.endpoints.web: "Forward approved requests" {
+  protocol: HTTPS
+}
+vnet.endpoints.web -> app: "Private inbound access" {
+  connectivity: private-link
+}
+vnet.ingress.gateway -> vault: "Read TLS certificate" {
+  authentication: managed-identity
+}
+# The source shows a private endpoint for this vault but does not say which
+# component calls through it.
+vnet.endpoints.vault -> vault: "Private access" {
+  connectivity: private-link
+}
+app -> vnet.endpoints.packages: "Pull deployment package" {
+  connectivity: virtual-network-integration
+  protocol: HTTPS
+}
+vnet.endpoints.packages -> packages: "Package download" {
+  connectivity: private-link
+}
+app -> entra: "Authenticate users"
+
+# Agent invocation
+app -> vnet.endpoints.foundry: "Invoke the agent" {
+  authentication: managed-identity
+  connectivity: virtual-network-integration
+  protocol: HTTPS
+}
+vnet.endpoints.foundry -> foundry.agent: "Responses API" {
+  connectivity: private-link
+}
+
+# Agent dependencies, through the delegated subnet
+foundry.agent -> vnet.agents: "Outbound calls" {
+  authentication: managed-identity
+}
+vnet.agents -> vnet.endpoints.search: "Query grounding data" {
+  protocol: HTTPS
+}
+vnet.endpoints.search -> search: "Search" {
+  connectivity: private-link
+}
+vnet.agents -> vnet.endpoints.memory: "Persist the conversation" {
+  protocol: HTTPS
+}
+vnet.endpoints.memory -> memory: "Conversation items" {
+  connectivity: private-link
+}
+vnet.agents -> vnet.endpoints.files: "Store uploaded files" {
+  protocol: HTTPS
+}
+vnet.endpoints.files -> files: "Files" {
+  connectivity: private-link
+}
+# A user-defined route sends internet-bound calls to the firewall.
+vnet.agents -> vnet.egress.firewall: "External tool calls" {
+  protocol: HTTPS
+}
+vnet.egress.firewall -> internet: "Approved names only"
+
+# Private access to the Foundry portal and deployments
+authors -> vnet.management.bastion: "Remote session"
+vnet.management.bastion -> vnet.jump.box: "RDP or SSH"
+vnet.jump.box -> vnet.endpoints.foundry: "Foundry portal"
+vnet.build.agent -> vnet.endpoints.packages: "Upload package"
+
+# Supporting services
+dns -> vnet: "Linked for private endpoint names"
+ddos -> vnet.ingress: "Protects the public IP address"
+app -> insights: "Requests and dependencies"
+foundry.agent -> insights: "Agent telemetry"
+insights -> monitor: "Application telemetry"

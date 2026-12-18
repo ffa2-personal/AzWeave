@@ -8,6 +8,8 @@ import {disposeD2} from '../src/core/d2-engine.mjs'
 
 after(disposeD2)
 const stored=folder=>fs.existsSync(folder)?fs.readdirSync(folder):[]
+// A file has no undefined fields.
+const plain=value=>JSON.parse(JSON.stringify(value))
 
 test('a slow TALA preview shows ELK, finishes in the background and is then reused',async t=>{
   const cache=fs.mkdtempSync(join(tmpdir(),'azweave-tala-'))
@@ -59,6 +61,46 @@ test('the newest TALA request wins and an interrupted one falls back without a s
   assert.equal(late.layout,'elk')
   assert.equal(stored(cache).length,1)
   assert.equal((await preview({text:first},{timeout:10000,cache})).layout,'tala')
+})
+
+test('a stored TALA layout carries the routes of the clear connector router',async t=>{
+  const cache=fs.mkdtempSync(join(tmpdir(),'azweave-tala-'))
+  t.after(()=>fs.rmSync(cache,{recursive:true,force:true}))
+  const body='# @layout tala\ndirection: right\ng: Group { a: A; b: B }\nc: C\ng.a -> g.b: Call\ng.b -> c: Reply\nc -> g.a'
+  const lines=svg=>[...svg.matchAll(/<path d="([^"]+)"[^>]*class="connection/g)].map(m=>m[1])
+  const text='# @routing clear\n'+body
+  const routed=await preview({text,wait:true},{cache})
+  assert.equal(routed.layout,'tala')
+  assert.equal(routed.routing.engine,'clear')
+  assert.deepEqual(routed.routing.unrouted,[])
+  assert.equal(stored(cache).length,1)
+  // The file holds the drawing and the routes the editor reroutes from while dragging.
+  const file=JSON.parse(fs.readFileSync(join(cache,stored(cache)[0]),'utf8'))
+  assert.deepEqual(file,plain(routed))
+  assert.equal(file.routing.edges.length,3)
+  for(const [i,edge] of file.routing.edges.entries()){
+    assert.ok(edge.route.length>1)
+    // Each stored path starts and ends where its route does; D2 trims up to 4 units for an arrowhead.
+    const d=lines(file.svg)[i].match(/-?[\d.]+/g).map(Number),ends=[edge.route[0],edge.route.at(-1)]
+    for(const [k,p] of [[0,ends[0]],[d.length-2,ends[1]]])assert.ok(Math.abs(d[k]-p.x)+Math.abs(d[k+1]-p.y)<=4,`${edge.id} is not drawn along its route`)
+  }
+  // A restart answers from the file, routes included, with no time to lay out again.
+  const restarted=await import('../src/server/preview.mjs?routed')
+  assert.deepEqual(await restarted.preview({text},{timeout:1,cache}),plain(routed))
+  // Only the "# @routing" line differs: another layout is stored, with the engine's own lines.
+  const engine=await preview({text:'# @routing engine\n'+body,wait:true},{cache})
+  assert.equal(engine.layout,'tala')
+  assert.equal(engine.routing,undefined)
+  assert.equal(stored(cache).length,2)
+  assert.deepEqual(engine.shapes,routed.shapes)
+  assert.notDeepEqual(lines(engine.svg),lines(routed.svg))
+  assert.equal((await preview({text:body,wait:true},{cache})).routing,undefined)
+  assert.equal(stored(cache).length,3)
+  // An .azweave source is routed without the line, and stored that way.
+  const semantic=await preview({text:body,sourceFormat:'azweave',wait:true},{cache})
+  assert.equal(semantic.routing.engine,'clear')
+  assert.deepEqual(lines(semantic.svg),lines(routed.svg))
+  assert.equal(stored(cache).length,4)
 })
 
 test('errors surface, other layouts bypass TALA handling and an unusable cache folder is ignored',async t=>{

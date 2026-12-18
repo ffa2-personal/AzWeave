@@ -1,5 +1,12 @@
 export const isD2Name=name=>/\.d2$/i.test(name)
 export const layoutOf=text=>text.match(/^# @layout (tala|elk|dagre)\s*$/m)?.[1]||'tala'
+// .azweave drawings use the clear connector router unless the source opts out;
+// .d2 drawings keep the layout engine's routes unless the source opts in.
+export const routingOf=(text,semantic=false)=>text.match(/^# @routing (clear|engine)[ \t]*\r?$/m)?.[1]||(semantic?'clear':'engine')
+export function setRouting(text,value,semantic=false){
+  const code=text.replace(/^# @routing (clear|engine)[ \t]*\r?\n?/m,'')
+  return value===(semantic?'clear':'engine')?code:`# @routing ${value}\n`+code
+}
 const manual=/^# @azweave (\{[^\r\n]*\})[ \t]*\r?$/m
 export function pins(text){
   const line=text.match(manual)

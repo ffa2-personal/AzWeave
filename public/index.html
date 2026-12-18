@@ -33,6 +33,7 @@
       <button data-format="png">PNG image</button><button data-format="svg">SVG image</button><button data-format="mmd">Mermaid (.mmd)</button>
       <button data-format="azweave" hidden>AzWeave source (.azweave)</button>
       <button data-format="json" hidden>Architecture model (.json)</button>
+      <button data-format="md">Design summary (.md)</button>
       <button data-format="d2">D2 source (.d2)</button>
       <button data-format="portable">D2 with embedded icons</button>
     </div>
@@ -54,6 +55,7 @@
       </div>
       <div id="d2Tools">
         <select id="d2Layout" aria-label="D2 layout"><option value="tala">TALA</option><option value="elk">ELK</option><option value="dagre">Dagre</option><option value="compare">Compare layouts…</option></select>
+        <select id="d2Routing" aria-label="Connector routing" title="Clear lines keep every connector and caption off boxes, titles and other captions. Boxes stay where they are."><option value="engine">Engine lines</option><option value="clear">Clear lines</option></select>
         <select id="d2Insert" aria-label="Insert D2 snippet"><option value="">+ Insert snippet</option></select>
         <button id="d2Format" title="Format D2 source">Format</button>
       </div>
@@ -340,6 +342,7 @@
     <button data-view="model" hidden>Model</button><button data-view="questions" hidden>Questions</button>
     <button data-view="catalog">Services</button>
     <button data-view="guidance">Guidance</button>
+    <button data-view="changes">Changes</button>
   </div>
   <div id="ideaBody">
     <div id="ideaContext"></div>

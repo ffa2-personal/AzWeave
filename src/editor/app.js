@@ -17,9 +17,10 @@ import {viewer} from './viewer.js'
 import {setupStory} from './story.js'
 import {readStory} from '../core/story-source.mjs'
 import {Presentation} from 'lucide'
-import {starters,layoutOf} from '../core/d2-source.mjs'
+import {starters,layoutOf,routingOf} from '../core/d2-source.mjs'
 import {isAzWeave,nativeName,stem,sourceFormat} from '../core/formats.mjs'
 import previewStarter from '../../examples/Orders API.azweave'
+import {referenceStarters} from './reference-starters.js'
 import {readPorts} from '../core/routing.mjs'
 import {joins} from '../core/records.mjs'
 import {defaultKeymap,history,historyKeymap,undo,redo,undoDepth,redoDepth,indentWithTab} from '@codemirror/commands'
@@ -36,7 +37,7 @@ function notify(message){
   toastTimer=setTimeout(()=>$('output').hidden=true,4500)
 }
 async function api(action,data={}){
-  if(['d2','compareLayout','review','checkDraft'].includes(action))data={sourceFormat:sourceFormat(name),...data}
+  if(['d2','compareLayout','review','checkDraft','summary'].includes(action))data={sourceFormat:sourceFormat(name),...data}
   const r=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
   if(!r.ok) throw Error(await r.text())
   return r.json()
@@ -52,6 +53,8 @@ const highlight=EditorView.decorations.compute(['doc'],state=>{
   return Decoration.set(marks)
 })
 let names=[],name='',revision,saved='',saveTimer,pending,renderTimer,sequence=0
+// Edits save within a moment, so Changes compares with the text the file had when it was opened.
+let opened=''
 const source=()=>editor.state.doc.toString()
 function position(state){
   const pos=state.selection.main.head,line=state.doc.lineAt(pos)
@@ -86,7 +89,7 @@ function state(doc){
 }
 const editor=new EditorView({parent:$('#editor'),state:state('')})
 historyButtons(editor.state)
-const d2=setupD2(editor,api,notify,()=>{auto=true;focused=null})
+const d2=setupD2(editor,api,notify,()=>{auto=true;focused=null},()=>isAzWeave(name))
 const explorer=setupExplorer({api,notify,applyGeometry(xml){
   const from=new DOMParser().parseFromString(xml,'image/svg+xml')
   const clean=new DOMParser().parseFromString(rendered,'image/svg+xml')
@@ -98,7 +101,7 @@ const explorer=setupExplorer({api,notify,applyGeometry(xml){
 $('#exploreBtn').onclick=()=>explorer.open()
 const iconLibrary=setupAzure(editor,d2.icon,(...args)=>visual.insertGroup(...args))
 setupPanels(editor,api)
-const intelligence=setupIntelligence({editor,api,source,current:()=>name,locate})
+const intelligence=setupIntelligence({editor,api,source,current:()=>name,locate,baseline:()=>opened})
 function status(text){
   $('#status span').textContent=text||'Saved locally'
   $('#status').classList.toggle('busy',!!text)
@@ -299,6 +302,7 @@ function outline(svg){
 }
 function schedule(reset=false){
   $('#d2Layout').value=layoutOf(source())
+  $('#d2Routing').value=routingOf(source(),isAzWeave(name))
   $('#refs b').textContent=references(source()).length
   const id=++sequence
   clearTimeout(renderTimer)
@@ -450,7 +454,7 @@ async function load(n){
   name=n||''
   revision=doc.revision
   editor.setState(state(doc.text))
-  saved=source()
+  saved=opened=source()
   position(editor.state)
   historyButtons(editor.state)
   localStorage.setItem('last',name)
@@ -477,6 +481,11 @@ async function refresh(preferred){
   await load(names.includes(preferred)?preferred:names[0])
 }
 const dialog=$('dialog'),input=$('form input'),starter=$('#starter')
+const baselines=new Map(referenceStarters.map(reference=>['reference:'+reference.id,reference]))
+const referenceGroup=document.createElement('optgroup')
+referenceGroup.label='Reference architectures (.azweave preview)'
+for(const [value,{title}] of baselines)referenceGroup.append(new Option('AzWeave · '+title,value))
+starter.append(referenceGroup)
 function promptFor(action,n='',text,message=''){
   const deleting=action==='Delete'
   const creating=action==='Create'
@@ -494,14 +503,15 @@ function promptFor(action,n='',text,message=''){
     try{
       await flush()
       const typed=input.value.trim()
-      const format=creating?(starter.value==='azweave'?'azweave':'d2'):sourceFormat(n)
+      const reference=baselines.get(starter.value)
+      const format=creating?(starter.value==='azweave'||reference?'azweave':'d2'):sourceFormat(n)
       if(!deleting&&nativeName(typed)&&sourceFormat(typed)!==format)
         throw Error(`Use .${format} for this ${creating?'template':'diagram'}.`)
       const base=stem(typed)
       if(!deleting&&!base)throw Error('Enter a name.')
       const next=base+'.'+format
       if(text!==undefined){
-        const template=format==='azweave'?previewStarter:starters[starter.value]
+        const template=reference?.text??(format==='azweave'?previewStarter:starters[starter.value])
         await api('create',{name:next,text:creating?template:text})
       }
       else{
@@ -584,6 +594,12 @@ $('#formats').onclick=async e=>{
   let blob=new Blob([rendered],{type:'image/svg+xml'})
   if(format==='d2'||format==='azweave')blob=new Blob([format==='azweave'?source():code],{type:'text/plain'})
   if(format==='json')blob=new Blob([JSON.stringify(projection.model,null,2)+'\n'],{type:'application/json'})
+  if(format==='md'){
+    link.download=title+'-summary.md'
+    const now=new Date(),date=[now.getFullYear(),now.getMonth()+1,now.getDate()].map(part=>String(part).padStart(2,'0')).join('-')
+    try{blob=new Blob([(await api('summary',{text:source(),name,date})).markdown],{type:'text/markdown'})}
+    catch(error){return notify(error.message)}
+  }
   if(format==='mmd'){
     const result=await api('exportMermaid',{text:code})
     if(semantic)result.warnings.unshift('Mermaid omits the AzWeave semantic model.')

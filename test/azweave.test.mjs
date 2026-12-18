@@ -227,7 +227,17 @@ for(const [service,icon,resourceType] of [
   ['azure.machine-learning','azure:azure-machine-learning','Microsoft.MachineLearningServices/workspaces'],
   ['power.power-apps','power:power-apps',null],
   ['power.power-automate','power:power-automate',null],
-  ['power.dataverse','power:dataverse',null]
+  ['power.dataverse','power:dataverse',null],
+  // Defender for Cloud, Azure Policy and Entra External ID have no single representative ARM type.
+  ['azure.sentinel','azure:azure-sentinel','Microsoft.SecurityInsights/onboardingStates'],
+  ['azure.defender-for-cloud','azure:microsoft-defender-for-cloud',null],
+  ['azure.ddos-protection-plan','azure:ddos-protection-plans','Microsoft.Network/ddosProtectionPlans'],
+  ['azure.policy','azure:policy',null],
+  ['azure.entra-external-id','azure:external-id',null],
+  ['azure.recovery-services-vault','azure:recovery-services-vaults','Microsoft.RecoveryServices/vaults'],
+  ['azure.backup-vault','azure:backup-vault','Microsoft.DataProtection/backupVaults'],
+  ['azure.managed-grafana','azure:azure-managed-grafana','Microsoft.Dashboard/grafana'],
+  ['azure.automation-account','azure:automation-accounts','Microsoft.Automation/automationAccounts']
 ])test(`${service} compiles with its icon and resource type`,()=>{
   const {model,warnings}=compileAzWeave(`x: {service: ${service}}`)
   assert.deepEqual(warnings,[])
@@ -277,6 +287,21 @@ test('Azure resource types are valid services, mapped to a profile only when una
   assert.match(typo.warnings[0].message,/Did you mean Microsoft\.Cache\/Redis\?/)
   assert.deepEqual(typo.model.services[0],{id:'cache',service:'Microsoft.Cache/rediss',icon:null,catalogId:null,resourceType:null})
   assert.match(compileAzWeave('x: {service: Nope.Nothing/at-all-here}').warnings[0].message,/Use a catalog ID/)
+})
+
+test('a management group is a boundary, and services without a profile use their resource type',()=>{
+  const group=compileAzWeave('platform: "Platform" {boundary: management-group; icon: "azure:management-groups"; vault: {service: azure.backup-vault}}')
+  assert.deepEqual(group.warnings,[])
+  assert.deepEqual(group.model.boundaries,[{id:'platform',boundary:'management-group'}])
+  assert.deepEqual(group.model.services.map(s=>s.id),['platform.vault'])
+  // Azure Site Recovery replicates into a Recovery Services vault.
+  const vault=compileAzWeave('dr: {service: Microsoft.RecoveryServices/vaults}')
+  assert.deepEqual(vault.warnings.map(w=>w.code),['catalog-service'])
+  assert.equal(vault.model.services[0].catalogId,'azure.recovery-services-vault')
+  // Managed Prometheus stores metrics in an Azure Monitor workspace.
+  const metrics=compileAzWeave('metrics: {service: Microsoft.Monitor/accounts}')
+  assert.deepEqual(metrics.warnings,[])
+  assert.deepEqual(metrics.model.services,[{id:'metrics',service:'Microsoft.Monitor/accounts',icon:null,catalogId:null,resourceType:'Microsoft.Monitor/accounts'}])
 })
 
 test('0.2 opts into the version gate without changing Orders API compilation',async()=>{

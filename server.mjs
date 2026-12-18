@@ -41,6 +41,14 @@ const server = http.createServer(async(req,res)=>{
         result=action==='review'?await (await import('./src/intelligence/intelligence.mjs')).review(text,{format}):
           await (await import('./src/core/inspect.mjs')).inspect(text,{format})
       }
+      else if(action==='summary'){
+        const {text,sourceFormat:format,name,date}=JSON.parse(body)
+        result=await (await import('./src/core/summary.mjs')).designSummary(text,{format,name,date})
+      }
+      else if(action==='compare'){
+        const {before,after}=JSON.parse(body)
+        result=await (await import('./src/core/semantic-diff.mjs')).compareDesigns(before,after)
+      }
       else if(action==='installAssistant'||action==='testAssistant'){
         if(req.headers.origin!==url)fail('Use Connect assistant in the local editor.',403)
         const options=JSON.parse(body)

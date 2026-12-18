@@ -1,0 +1,122 @@
+# azweave: 0.2
+# Reference architecture: Hub-and-spoke network
+# Source: https://learn.microsoft.com/en-us/azure/architecture/networking/architecture/hub-spoke
+# Checked: 2026-12-18
+#
+# An original AzWeave starter written from the source's description. It is a
+# starting point for a workshop, not a deployment template: compare it with the
+# current page before relying on it.
+#
+# Required by the pattern: a hub virtual network peered with each spoke, and
+# Azure Firewall as the egress point for the spokes.
+# Conditional: the gateway and its subnet are needed only for cross-premises
+# connectivity, and can be a VPN gateway, an ExpressRoute gateway or both.
+# Optional: direct peering between spokes of one environment, and Azure
+# Virtual Network Manager to manage peerings and routes at scale. The source
+# draws Virtual Network Manager around the networks; it is left as a question.
+# The source shows three virtual machines in each spoke as example workloads.
+direction: right
+
+# Agree the targets with the customer before uncommenting. The source gives
+# no values.
+# requirements: {
+#   availability: "?"
+#   recovery-time: "?"
+#   data-residency: "?"
+# }
+
+questions: {
+  cross-premises: "Is cross-premises connectivity needed, and through VPN, ExpressRoute or both?" {
+    on: hub.gateway
+  }
+  address-plan: "Which address ranges do the hub and each spoke use, and do they overlap with on-premises networks?" {
+    rule: network-ownership
+  }
+  ownership: "Which team owns the hub and its subscription, and which teams own the spokes?" {
+    on: hub
+    rule: landing-zone
+  }
+  spoke-to-spoke: "Which spokes must reach each other, and through the firewall or by direct peering?" {
+    on: "nonprod_a -> nonprod_b"
+  }
+  dns: "Which DNS service do all spokes use for cross-premises names and private endpoint records?"
+  ingress: "Will the firewall also inspect inbound traffic, or will workloads publish through their own gateway?" {
+    on: hub.firewall
+  }
+  network-manager: "Would Azure Virtual Network Manager repay its cost for this number of virtual networks?"
+  regions: "Do workloads run in more than one region, so that each region needs its own hub?"
+  spoke-logs: "Which spoke workloads send logs to the shared Azure Monitor sink?" {
+    on: monitor
+  }
+}
+
+remote: "Cross-premises network"
+internet: "Internet"
+
+hub: "Hub virtual network" {
+  boundary: virtual-network
+  bastion: "Azure Bastion" {
+    service: azure.bastion
+  }
+  firewall: "Azure Firewall" {
+    service: azure.firewall
+  }
+  # An ExpressRoute gateway is the alternative; both use a GatewaySubnet.
+  gateway: "VPN gateway" {
+    service: azure.vpn-gateway
+  }
+}
+
+prod_a: "Production spoke A" {
+  boundary: virtual-network
+  workload: "Workload virtual machines" {
+    service: azure.virtual-machine
+  }
+}
+prod_b: "Production spoke B" {
+  boundary: virtual-network
+  workload: "Workload virtual machines" {
+    service: azure.virtual-machine
+  }
+}
+nonprod_a: "Nonproduction spoke A" {
+  boundary: virtual-network
+  workload: "Workload virtual machines" {
+    service: azure.virtual-machine
+  }
+}
+nonprod_b: "Nonproduction spoke B" {
+  boundary: virtual-network
+  workload: "Workload virtual machines" {
+    service: azure.virtual-machine
+  }
+}
+
+monitor: "Azure Monitor" {
+  service: azure.monitor
+}
+
+# Connectivity
+remote -> hub.gateway: "Cross-premises connection"
+hub <-> prod_a: "Virtual network peering"
+hub <-> prod_b: "Virtual network peering"
+hub <-> nonprod_a: "Virtual network peering"
+hub <-> nonprod_b: "Virtual network peering"
+# Optional, and only between spokes of the same environment and workload.
+nonprod_a <-> nonprod_b: "Direct peering (optional)"
+
+# Egress: user-defined routes send spoke traffic to the firewall.
+prod_a.workload -> hub.firewall: "Forced tunnel"
+prod_b.workload -> hub.firewall: "Forced tunnel"
+hub.firewall -> internet: "Inspected egress"
+
+# Remote access to virtual machines in connected spokes
+hub.bastion -> prod_a.workload: "RDP and SSH"
+hub.bastion -> prod_b.workload: "RDP and SSH"
+hub.bastion -> nonprod_a.workload: "RDP and SSH"
+hub.bastion -> nonprod_b.workload: "RDP and SSH"
+
+# Azure Monitor is the log and metric sink for the hub resources.
+hub.bastion -> monitor: "Diagnostics"
+hub.firewall -> monitor: "Diagnostics"
+hub.gateway -> monitor: "Diagnostics"

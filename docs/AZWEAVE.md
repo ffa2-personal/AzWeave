@@ -6,6 +6,8 @@ Use `.azweave` to keep architecture decisions and requirements beside the diagra
 
 In the editor, choose **New diagram → AzWeave · API + SQL**. The file extension selects the compiler. Use **Intelligence → Services** to browse catalog IDs and add services. Open **Intelligence → Model** to check the declarations and **Review** for questions about those decisions. Change the values in Code and reopen Intelligence to refresh the report.
 
+To start from a Microsoft baseline instead, choose one of the [reference architectures](../knowledge/README.md#reference-architecture-starters) in the same list. Each is a 0.2 file with open questions and commented requirement placeholders.
+
 **Export → AzWeave source** saves the editable file. **Architecture model** saves JSON for analysis, without visual layout. **Compiled D2** uses AzWeave catalog IDs; choose portable D2 to embed the icons. Neither D2 export nor Mermaid retains all semantic properties. Back up the `.azweave` file itself.
 
 Call `azweave_reference` or read `azweave://docs/azweave` for the language reference. Try this MCP input with `compile_azweave`:
@@ -86,7 +88,7 @@ Compilation does not deploy resources, verify permissions or prove that a design
 
 ### Review compares declarations
 
-For `.azweave` sources, Review also compares requirements with declared fields and asks about the gaps. It asks about a `region` outside the `data-residency` geography, or a data store with no `region`. It asks about compute or storage without `redundancy` when `availability` is 99.9% or higher, and about a data store without `redundancy` when `recovery-point` is one hour or less. It asks which calls use a declared `identity` when no outgoing connection declares `authentication`, and which identity a `managed-identity` connection uses when its source service declares none. Residency checks recognize the codes `EU`, `UK`, `US`, `CA`, `BR`, `CH`, `NO`, `AU`, `JP`, `KR`, `APAC` and `IN` and common Azure region names; any other value produces no question. Each question cites Microsoft guidance and is a prompt for discussion, not a verdict. Plain `.d2` files produce none of them.
+For `.azweave` sources, Review also compares requirements with declared fields and asks about the gaps. It asks about a `region` outside the `data-residency` geography, or a data store with no `region`. It asks about compute or storage without `redundancy` when `availability` is 99.9% or higher, and about a data store without `redundancy` when `recovery-point` is one hour or less. It asks which service protects each data store when `recovery-time` or `recovery-point` is declared and no Recovery Services vault or Backup vault is shown. It asks which calls use a declared `identity` when no outgoing connection declares `authentication`, and which identity a `managed-identity` connection uses when its source service declares none. Residency checks recognize the codes `EU`, `UK`, `US`, `CA`, `BR`, `CH`, `NO`, `AU`, `JP`, `KR`, `APAC` and `IN` and common Azure region names; any other value produces no question. Each question cites Microsoft guidance and is a prompt for discussion, not a verdict. Plain `.d2` files produce none of them.
 
 ### Decisions
 
@@ -185,6 +187,18 @@ The model lists each question as `{id, text, status, on, owner, due, answer, rul
 | `unknown-decision` | `decision` names a decision that is not in this file. |
 
 In a decision or question, `invalid-field` also covers a missing or unknown decision `status`, an unknown question `status` (the question stays `open`), a `date` or `due` that is not `YYYY-MM-DD`, an `on` that is not one node or one `->` connection, and an ID with other characters. `unknown-field` reports keys that are not fields of the record; they are ignored. Invalid values are omitted from the model.
+
+### Connector routing
+
+An `.azweave` drawing uses Clear lines. Once the shapes are in place, AzWeave looks for right-angle paths around shapes, container titles and captions. Shapes stay put, `# @ports` sides are kept, and layers, scenarios and steps share the same routing limit. Straight lines may cross; `check_layout` counts those crossings separately from conflicts. A connection with no clear path, no free attachment point or no remaining search budget keeps its original route. **Explore → Check layout** lists these connections. The MCP tools `render_diagram` and `check_layout` cover the base drawing only.
+
+To keep the layout engine's own lines, add this comment on its own line, or choose **Engine lines** beside the layout menu:
+
+```azweave
+# @routing engine
+```
+
+The router changes the drawing only. The model, IDs and compiled D2 are the same either way.
 
 ## Compatibility and scope
 

@@ -15,9 +15,15 @@ export function setPorts(code,d2,key,pair){
   return clean+'\n'+(data.size?`${d2?'#':'%%'} @ports ${JSON.stringify(Object.fromEntries(data))}\n`:'')
 }
 function ports(b,side){
+  // A D2 table row or class member supplies its exact point on the shape.
+  if(b.anchor){
+    const {x,y}=b.anchor
+    const gaps={left:x-b.pos.x,right:b.pos.x+b.width-x,top:y-b.pos.y,bottom:b.pos.y+b.height-y}
+    side=Object.keys(gaps).sort((a,b)=>Math.abs(gaps[a])-Math.abs(gaps[b]))[0]
+  }
   return (Object.hasOwn(sides,side)?[side]:Object.keys(sides)).map(key=>{
     const [dx,dy]=sides[key]
-    const tip={x:b.pos.x+(1+dx)*b.width/2,y:b.pos.y+(1+dy)*b.height/2}
+    const tip=b.anchor??{x:b.pos.x+(1+dx)*b.width/2,y:b.pos.y+(1+dy)*b.height/2}
     return {tip,x:tip.x+dx*14,y:tip.y+dy*14,axis:dx?1:2}
   })
 }
@@ -34,7 +40,10 @@ function simplify(points){
 }
 // Search a rectilinear visibility grid. Direction is part of the state so
 // short paths with fewer bends win. Container backgrounds are traversable.
-export function route(a,b,obstacles=[],pair=[]){
+export function route(a,b,obstacles=[],pair=[],spend){
+  // The clear router may have very little work left for a fixed-side
+  // fallback. A grid with just the two endpoints has constant size.
+  if(spend&&!spend(obstacles.length))return route(a,b,[],pair)
   const starts=ports(a,pair[0]),ends=ports(b,pair[1])
   const blocks=[a,b,...obstacles.filter(n=>n.id!==a.id&&n.id!==b.id&&!n.group)]
   for(const padding of [9,1,0]){
@@ -70,6 +79,8 @@ export function route(a,b,obstacles=[],pair=[]){
     for(const p of from)push(xs.indexOf(p.x),ys.indexOf(p.y),p.axis,0,null,p)
     let winner,limit=Infinity
     while(heap.length&&heap[0].score<limit){
+      // Unlike the clear router's grid, each step scans the obstacles.
+      if(spend&&!spend(rects.length))return route(a,b,[],pair)
       const p=heap[0],last=heap.pop()
       if(heap.length){
         let i=0

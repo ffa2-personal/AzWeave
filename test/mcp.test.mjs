@@ -45,6 +45,20 @@ test('published schema describes every compiled example and requires service IDs
   assert.throws(()=>checkModel(model),/Missing id/)
 })
 
+test('read-only MCP v0.2 model matches published schema',async t=>{
+  const {dir,connect}=library(t)
+  const text='# azweave: 0.2\ncloud: { boundary: subscription; web: {service: azure.app-service; identiy: example}; db: {service: azure.sql-database}; web -> db: Query {authentication: managed-identity} }'
+  fs.writeFileSync(join(dir,'Demo.azweave'),text)
+  const client=await connect('--read-only')
+  const read=async uri=>JSON.parse((await client.readResource({uri})).contents[0].text)
+  const model=await read('azweave://diagrams/Demo.azweave/model')
+  checkModel(model,await read('azweave://schemas/model'))
+  assert.equal(model.version,'0.2')
+  assert.equal(model.services.length,2)
+  assert.equal(model.connections.length,1)
+  assert.equal(fs.readFileSync(join(dir,'Demo.azweave'),'utf8'),text)
+})
+
 test('read-only clients complete prompts and templates and read exact source and model',async t=>{
   const {dir,connect}=library(t)
   const name='Orders API.azweave',text=fs.readFileSync(join(examples,name),'utf8')

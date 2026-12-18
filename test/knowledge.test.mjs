@@ -31,18 +31,22 @@ test('unfiltered service search returns every profile with a distinct review ico
 })
 
 test('all mapped services point to an indexed stable schema and pinned source',()=>{
-  for(const {id,resource:{type,kind}={}} of catalog.services.filter(s=>s.resource)){
+  for(const {id,resource:{type,kind,properties}={}} of catalog.services.filter(s=>s.resource)){
     const {resource}=services.find(s=>s.service===id)
     const entry=searchResources(type).items[0]
     assert.equal(entry.type.toLowerCase(),type.toLowerCase(),`${id}: ${type} must be indexed`)
     assert.equal(resource.version,entry.stable)
     assert.equal(resource.kind,kind)
+    assert.deepEqual(resource.properties,properties)
+    // A kind discriminator must be a top-level field of the definition.
+    if(kind)assert.ok(resource.fields.includes('kind'),`${id}: ${type} has no kind field`)
     assert.ok(entry.services.includes(id))
     assert.ok(resource.fields.includes('name'))
     assert.ok(resource.source.startsWith(`https://github.com/Azure/bicep-types-az/blob/${snapshot.revision}/generated/`))
   }
   for(const [type,shared] of Object.entries(Object.groupBy(catalog.services.filter(s=>s.resource),s=>s.resource.type.toLowerCase())))
-    assert.ok(shared.filter(s=>!s.resource.kind).length<=1,`${type}: shared types need a kind on all but one entry`)
+    assert.ok(shared.filter(s=>!s.resource.kind&&!s.resource.properties).length<=1,`${type}: shared types need a discriminator on all but one entry`)
+  assert.deepEqual(services.find(s=>s.service==='azure.vpn-gateway').resource.properties,{gatewayType:'Vpn'})
   assert.equal(services.find(s=>s.service==='fabric.lakehouse').resource,undefined)
 })
 

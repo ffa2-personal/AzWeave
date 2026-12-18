@@ -1,7 +1,7 @@
 import catalog from '../../knowledge/catalog.json' with {type:'json'}
 import {d2Icon,searchIcons} from '../core/azure.js'
 import {learnUrl} from '../core/references.mjs'
-import {resourceFor,indexedType,servicesForType,similarType} from './azure-resources.mjs'
+import {resourceFor,indexedType,servicesForType,sharedType,similarType} from './azure-resources.mjs'
 
 // Catalog IDs name the product, not its icon file. Aliases keep earlier IDs
 // compiling. The role describes the service, not its configuration.
@@ -15,7 +15,9 @@ export const catalogEntry=id=>byId.get(id)
 
 // A service value is a catalog ID or alias, or an Azure resource type from the
 // local Bicep index. A type maps to a profile only when exactly one entry uses
-// it; shared types such as Microsoft.Web/sites are left for the author to pick.
+// it and needs no discriminator; shared types such as Microsoft.Web/sites, or
+// Microsoft.Cdn/profiles for Front Door and classic CDN, are left for the
+// author to pick.
 export function resolveService(value){
   if(!value.includes('/')){
     const entry=catalogEntry(value)
@@ -24,7 +26,7 @@ export function resolveService(value){
   const resourceType=indexedType(value)
   if(!resourceType)return {suggestion:similarType(value)}
   const candidates=servicesForType(resourceType)
-  return {resourceType,candidates,entry:candidates.length===1?catalogEntry(candidates[0]):undefined}
+  return {resourceType,candidates,entry:candidates.length===1&&!sharedType(candidates[0])?catalogEntry(candidates[0]):undefined}
 }
 
 // FNV-1a over the catalog, so models record which catalog compiled them.

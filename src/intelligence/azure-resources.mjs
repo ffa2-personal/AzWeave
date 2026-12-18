@@ -10,6 +10,8 @@ export const resourceCount=types.length
 // Indexed spelling of an Azure resource type, matched case-insensitively.
 export const indexedType=value=>byType.get(value.toLowerCase())
 export const servicesForType=type=>[...mappings].filter(([,r])=>r.type.toLowerCase()===type.toLowerCase()).map(([id])=>id)
+// A kind or property discriminator means other products share the type.
+export const sharedType=service=>Boolean(mappings.get(service)?.kind||mappings.get(service)?.properties)
 
 function distance(a,b){
   let row=Array.from({length:b.length+1},(_,i)=>i)
@@ -35,9 +37,9 @@ export function similarType(value){
 
 export function resourceFor(service){
   if(!mappings.has(service))return
-  const {type,kind}=mappings.get(service)
+  const {type,kind,properties}=mappings.get(service)
   const {version,ref,fields}=schemas[type]
-  return {type,...(kind&&{kind}),version,fields,source:base+ref.split('#')[0],ref}
+  return {type,...(kind&&{kind}),...(properties&&{properties}),version,fields,source:base+ref.split('#')[0],ref}
 }
 
 export function searchResources(query,{offset=0,limit=20}={}){

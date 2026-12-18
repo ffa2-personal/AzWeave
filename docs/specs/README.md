@@ -8,9 +8,9 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 
 | Track | Done | In progress | Next up |
 | --- | --- | --- | --- |
-| Group navigation | Nested folding, search and keyboard focus | VIS-01 · `feature/vis-01-groups` · verify revision and undo history per interaction | VIS-03 acceptance after VIS-02 |
-| Connector routing | Diagnostics and detours on straight spans between curves | VIS-02 · `feature/vis-02-routing` · fully curved paths and drag measurements | Share collision checks with AW-19 |
-| Service catalog | AW-15a, AW-15b, AW-16 wave A (24 of 25 profiles) | Private DNS zone needs a distinct icon | Wave B |
+| Group navigation | Nested folding, search, keyboard focus; source, revision, undo history and graph IDs checked per interaction; no TALA requests | VIS-01 · `feature/vis-01-groups` · document the reference machine; compare the Explore canvas after Expand all; test the Edit/Story round trip | VIS-03 acceptance after VIS-02 |
+| Connector routing | Diagnostics and detours on straight spans between curves | VIS-02 · `feature/vis-02-routing` · fully curved and arc (`A`, relative) paths; self-loops; re-check neighbors after drag; client → API → database fixture at two zooms; determinism, PNG export and Improve timing on the shared fixture | Share collision checks with AW-19 |
+| Service catalog | AW-15a, AW-15b, AW-16 wave A (24 of 25 profiles); shared resource types need an explicit catalog ID | Private DNS zone needs a distinct icon | Wave B |
 | Language | AW-01 · header and typo diagnostics | – | AW-02 and AW-03 |
 | MCP and plugin | AW-17, AW-18 including model schema | – | AW-19 after VIS-02 |
 

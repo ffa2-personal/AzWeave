@@ -21,7 +21,7 @@ import {starters,layoutOf} from '../core/d2-source.mjs'
 import {isAzWeave,nativeName,stem,sourceFormat} from '../core/formats.mjs'
 import previewStarter from '../../examples/Orders API.azweave'
 import {readPorts} from '../core/routing.mjs'
-import {defaultKeymap,history,historyKeymap,undo,redo,indentWithTab} from '@codemirror/commands'
+import {defaultKeymap,history,historyKeymap,undo,redo,undoDepth,redoDepth,indentWithTab} from '@codemirror/commands'
 
 const $=s=>document.querySelector(s)
 const icons={Plus,Search,FolderOpen,ArrowUpRight,PanelLeft,Pencil,CircleCheck,Upload,Download,ChevronDown,CodeXml,Undo2,Redo2,Copy,Eye,Maximize,Minus,Scan,FileCode,Ellipsis}
@@ -65,11 +65,17 @@ const groups=foldService.of((state,start,end)=>{
     if(/^\s*\}/.test(line.text)&&!--depth)return {from:end,to:line.to}
   }
 })
+// Undo and redo are disabled when there is nothing to apply.
+function historyButtons(state){
+  $('#undo').disabled=!undoDepth(state)
+  $('#redo').disabled=!redoDepth(state)
+}
 function state(doc){
   return EditorState.create({doc,extensions:[history(),lineNumbers(),highlight,EditorView.lineWrapping,
     groups,foldGutter(),keymap.of([indentWithTab,...defaultKeymap,...historyKeymap,...foldKeymap]),
     EditorView.updateListener.of(u=>{
       position(u.state)
+      historyButtons(u.state)
       if(!u.docChanged)return
       status('Saving…')
       clearTimeout(saveTimer)
@@ -78,6 +84,7 @@ function state(doc){
     })]})
 }
 const editor=new EditorView({parent:$('#editor'),state:state('')})
+historyButtons(editor.state)
 const d2=setupD2(editor,api,notify,()=>{auto=true;focused=null})
 const explorer=setupExplorer({api,notify,applyGeometry(xml){
   const from=new DOMParser().parseFromString(xml,'image/svg+xml')
@@ -418,6 +425,7 @@ async function load(n){
   editor.setState(state(doc.text))
   saved=source()
   position(editor.state)
+  historyButtons(editor.state)
   localStorage.setItem('last',name)
   $('strong').textContent=name
   $('#language').textContent=isAzWeave(name)?'AzWeave · Preview':'D2'
@@ -598,6 +606,7 @@ async function syncLibrary(){
       editor.setState(state(doc.text))
       saved=source()
       position(editor.state)
+      historyButtons(editor.state)
       schedule(true)
       notify('Loaded changes from disk')
     }

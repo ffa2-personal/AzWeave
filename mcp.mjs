@@ -200,7 +200,7 @@ function createServer(){
   tool('format_d2','Format D2 or AzWeave without saving. Check topology with validate_d2 or compile_azweave separately.',
     {text,format},true,args=>runD2({text:args.text,sourceFormat:documentSource(args).format,format:true}))
   tool('list_diagrams','List editable local .d2 and .azweave filenames.',{},true,()=>api('list'))
-  tool('service_catalog','Find curated Microsoft services: canonical .azweave service IDs and earlier aliases, roles, icon codes, Learn articles and mapped Bicep definitions (with kind for shared types). Omit query for all profiles.',
+  tool('service_catalog','Find curated Microsoft services: canonical .azweave service IDs and earlier aliases, roles, icon codes, Learn articles and mapped Bicep definitions (with a kind or properties discriminator for shared types). Omit query for all profiles.',
     {query:z.string().trim().min(1).optional()},true,({query})=>findServices(query))
   tool('azure_resource_types','Search the local Microsoft Bicep index by resource type, e.g. Microsoft.Web/sites. Returns API versions and the catalog service IDs mapped to each type, not regional or subscription availability. Any returned type is a valid .azweave service value.',
     {query:z.string().trim().min(1).max(256),offset:z.number().int().min(0).optional(),limit:z.number().int().min(1).max(50).optional()},

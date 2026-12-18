@@ -5,7 +5,7 @@ AzWeave combines a generated resource index with curated service names and desig
 | Question | Source |
 | --- | --- |
 | What resource types and API versions are published? | Microsoft's [Bicep type index](https://github.com/Azure/bicep-types-az/tree/main/generated), normalized into [azure-types.json](azure-types.json). |
-| Which Azure resource corresponds to a service? | The `resource` of each entry in the [service catalog](catalog.json), a reviewed mapping to a representative resource type. A `kind` distinguishes products that share a type, such as App Service and Functions. |
+| Which Azure resource corresponds to a service? | The `resource` of each entry in the [service catalog](catalog.json), a reviewed mapping to a representative resource type. A `kind` or `properties` discriminator distinguishes products that share a type, such as App Service and Functions. |
 | What fields does that type expose? | Selected Bicep `types.json` definitions. Each mapped schema records its upstream reference and top-level field names, including read-only fields. |
 | What should I ask about this design? | [Service profiles](../src/intelligence/services.mjs), [review rules](../src/intelligence/guidance.mjs) and [Microsoft Learn sources](../src/intelligence/guidance-sources.mjs). |
 
@@ -17,7 +17,7 @@ The index groups resource paths case-insensitively, retaining one spelling. The 
 
 ## Coverage and gaps
 
-Wave A covers 24 of 25 requested services. `azure.container-apps` uses the bundled Worker Container App icon. The WAF policy represents Application Gateway, Event Grid represents custom topics, and Logic Apps represents Consumption workflows. Front Door represents Standard/Premium profiles. The catalog's `kind` distinguishes products; for VPN Gateway it records `properties.gatewayType` (`Vpn`). Front Door and Azure Managed Redis report their kinds as read-only metadata.
+Wave A covers 24 of 25 requested services. `azure.container-apps` uses the bundled Worker Container App icon. The WAF policy represents Application Gateway, Event Grid represents custom topics, and Logic Apps represents Consumption workflows. Front Door represents Standard/Premium profiles. The catalog's `kind` distinguishes products. VPN Gateway has no `kind` field, so its entry records `"properties": {"gatewayType": "Vpn"}` instead. Front Door and Azure Managed Redis report their kinds as read-only metadata. Classic CDN, ExpressRoute gateways and Azure Cache for Redis Enterprise share these three types, so a bare resource type reports `shared-resource-type` instead of choosing the profile.
 
 Load Balancer and NAT Gateway use `Network` because neither enforces HTTP API policies. Front Door and Application Gateway use `Gateway`. A direct arrow from either to a `Compute` service prompts a question about bypassing the edge.
 
@@ -34,7 +34,7 @@ Add one entry to [catalog.json](catalog.json):
 - `role`: an existing role. Check every rule in `src/intelligence/guidance.mjs` that matches it.
 - `description`: one sentence ending in a period.
 - `learn` (optional): a path under `learn.microsoft.com/en-us/`. Without it, the title's default article is used.
-- `resource` (optional): `{"type": ..., "kind": ...}` for ARM services. Every entry sharing a type except one needs a `kind`.
+- `resource` (optional): `{"type": ..., "kind": ...}` for ARM services. Every entry sharing a type except one needs a discriminator. Use `kind` only when the definition has that top-level field; otherwise record the distinguishing property, such as `"properties": {"gatewayType": "Vpn"}`. Add a discriminator when products outside the catalog share the type, too: a bare resource type then reports `shared-resource-type` instead of choosing the profile.
 
 Run `npm run knowledge:sync` to fetch the schema of a newly mapped type, then `npm run check:guidance` and `npm test`. `test/knowledge.test.mjs` checks icons, roles, aliases and resource mappings.
 

@@ -557,6 +557,24 @@ try{
     nodes:[...svg.d2.nodes].map(([id,node])=>[id,node.pos]),
     edges:svg.d2.edges.map(e=>e.id),ports:[...svg.ports]
   }))
+  // Explore must never edit: after each interaction the source bytes, server
+  // revision and full graph IDs are unchanged and there is nothing to undo.
+  const revisionOf=name=>page.evaluate(async n=>(await (await fetch('/api/read',{method:'POST',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n})})).json()).revision,name)
+  const graphIds=()=>page.locator('#drawing > svg').evaluate(svg=>[[...svg.d2.nodes.keys()],svg.d2.edges.map(e=>e.id)])
+  async function untouched(name,text,revision,ids){
+    assert.equal(await page.locator('#undo').isDisabled(),true,`${name}: Explore added undo history`)
+    assert.equal(await page.locator('#redo').isDisabled(),true)
+    assert.equal(fs.readFileSync(join(dir,name),'utf8'),text)
+    assert.equal(await revisionOf(name),revision)
+    assert.deepEqual(await graphIds(),ids)
+  }
+  // No Explore interaction may request TALA, directly or as a comparison.
+  const talaRequests=[]
+  page.on('request',r=>{
+    if(r.url().endsWith('/api/compareLayout')||r.url().endsWith('/api/d2')&&/@layout tala/.test(r.postDataJSON()?.text))
+      talaRequests.push(r.url())
+  })
   const sparse=`# @layout elk
 region0: { "east.zone": Apps {a; b; a -> b: internal} }
 region0."east.zone".a -> client: first
@@ -565,12 +583,17 @@ region0."east.zone".b <- client: reply
 west: { apps: Apps { c } }`
   await loadWorkshop('Sparse.azweave',sparse)
   const beforeSparse=await snapshot()
+  const sparseState=['Sparse.azweave',sparse,await revisionOf('Sparse.azweave'),await graphIds()]
+  await untouched(...sparseState)
   const nested='region0."east.zone"'
   const fold=id=>page.locator(`#exploreList [data-group='${id}']`)
   const settled=()=>page.locator('#saveViewSvg:enabled').waitFor({timeout:6000})
   await page.locator('#exploreBtn').click()
+  await settled()
+  await untouched(...sparseState)
   await fold(nested).press('Enter')
   await settled()
+  await untouched(...sparseState)
   assert.equal(await fold(nested).evaluate(el=>el===document.activeElement),true)
   assert.equal(await fold('west.apps').getAttribute('aria-expanded'),'true')
   assert.match(await page.locator('#exploreCanvas').textContent(),/2 components · 1 internal/)
@@ -584,35 +607,41 @@ west: { apps: Apps { c } }`
     await entry.locator('summary').click()
     assert.deepEqual(await entry.locator('p').allTextContents(),ids)
   }
+  await untouched(...sparseState)
   const parent=page.locator('#exploreCanvas [role=button][aria-label="region0"]')
   await parent.press('Space')
   await settled()
+  await untouched(...sparseState)
   assert.equal(await parent.evaluate(el=>el===document.activeElement),true)
   assert.equal(await parent.getAttribute('aria-expanded'),'false')
   await page.keyboard.press('Enter')
   await settled()
+  await untouched(...sparseState)
   assert.equal(await fold(nested).getAttribute('aria-expanded'),'false')
   await page.locator('#foldAll').click()
   await settled()
+  await untouched(...sparseState)
   await page.locator('#findComponent').fill(`${nested}.a`)
   await page.keyboard.press('Enter')
   await settled()
+  await untouched(...sparseState)
   assert.equal(await page.locator('#exploreCanvas .located:focus').getAttribute('aria-label'),`a (${nested}.a)`)
   await page.locator('#findComponent').fill('')
   assert.equal(await fold(nested).getAttribute('aria-expanded'),'true')
   assert.equal(await fold('west').getAttribute('aria-expanded'),'false')
   await page.locator('#foldAll').click()
   await settled()
+  await untouched(...sparseState)
   assert.equal(await parent.evaluate(el=>el===document.activeElement),true)
   await page.keyboard.press('Escape')
+  await untouched(...sparseState)
   await page.locator('#exploreBtn').click()
   await settled()
   assert.equal(await fold('region0').getAttribute('aria-expanded'),'false')
   await page.keyboard.press('Escape')
+  await untouched(...sparseState)
   assert.deepEqual(await snapshot(),beforeSparse)
-  await page.locator('#undo').click()
   assert.equal(await downloadText('azweave'),sparse)
-  assert.equal(fs.readFileSync(join(dir,'Sparse.azweave'),'utf8'),sparse)
   // Dense nested workshop: three levels, repeated labels, parallel and reverse flows.
   const id=i=>`region${i%3}.tier.apps.node${i}`
   const fixture=['# @layout elk','direction: right',
@@ -627,14 +656,19 @@ west: { apps: Apps { c } }`
   await loadWorkshop('Nested.d2',fixture)
   const beforeDense=await snapshot()
   assert.equal(beforeDense.ports.length,1)
+  const denseRevision=await revisionOf('Nested.d2')
+  const denseState=['Nested.d2',fixture,denseRevision,await graphIds()]
+  await untouched(...denseState)
   const requests=[]
   page.on('request',r=>{if(r.url().endsWith('/api/d2'))requests.push(r.postDataJSON().text)})
   const originalDrawing=await page.locator('#drawing').innerHTML()
   await page.locator('#exploreBtn').click()
   await page.locator('#exploreCanvas svg').first().waitFor()
+  await untouched(...denseState)
   assert.equal(await fold('region0').getAttribute('aria-expanded'),'true')
   await page.locator('#perspective').selectOption('executive')
   await page.locator('#saveViewSvg:enabled').waitFor()
+  await untouched(...denseState)
   const executiveDownload=page.waitForEvent('download')
   await page.locator('#saveViewSvg').click()
   const executive=fs.readFileSync(await (await executiveDownload).path(),'utf8')
@@ -642,11 +676,14 @@ west: { apps: Apps { c } }`
   assert.doesNotMatch(executive,/Workshop service|tier\.apps|Audit/)
   await page.locator('#perspective').selectOption('full')
   await page.locator('#saveViewSvg:enabled').waitFor()
-  const timings=await page.evaluate(async()=>{
+  await untouched(...denseState)
+  const timings=await page.evaluate(async revision=>{
     const elapsed=[],feedback=[]
     const full=document.querySelector('#drawing > svg')
     const state=()=>JSON.stringify([[...full.d2.nodes.keys()],full.d2.edges.map(e=>e.id),[...full.ports]])
     const initial=state()
+    const read=async()=>(await (await fetch('/api/read',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({name:'Nested.d2'})})).json()).revision
     for(let i=0;i<22;i++){
       const start=performance.now()
       document.querySelector(i%2?'#unfoldAll':'#foldAll').click()
@@ -659,20 +696,26 @@ west: { apps: Apps { c } }`
       await new Promise(requestAnimationFrame)
       if(i>=2)elapsed.push(performance.now()-start)
       if(!full.isConnected||state()!==initial)throw Error('Folding changed the full graph')
+      // Timed samples are already recorded; these checks don't affect them.
+      if(!document.querySelector('#undo').disabled||!document.querySelector('#redo').disabled)throw Error('Folding added undo history')
+      if(await read()!==revision)throw Error('Folding changed the saved revision')
     }
     return [feedback,elapsed].map(samples=>Math.round(samples.sort((a,b)=>a-b)[18]))
-  })
+  },denseRevision)
   console.log(`Nested preview: 20 warm toggles, p95 feedback ${timings[0]} ms, settled ${timings[1]} ms`)
+  await untouched(...denseState)
   assert.deepEqual(await snapshot(),beforeDense)
   assert.ok(requests.length>0&&requests.every(text=>text.startsWith('# @layout elk')))
   await page.locator('#perspective').selectOption('security')
+  await untouched(...denseState)
   await page.getByText('Show full diagram',{exact:true}).click()
   await page.locator('#saveViewPng:enabled').waitFor()
+  await untouched(...denseState)
   await page.keyboard.press('Escape')
+  await untouched(...denseState)
   assert.equal(await page.locator('#drawing').innerHTML(),originalDrawing)
-  await page.locator('#undo').click()
   assert.equal(await downloadText('d2'),fixture)
-  assert.equal(fs.readFileSync(join(dir,'Nested.d2'),'utf8'),fixture)
+  assert.deepEqual(talaRequests,[],'Explore must not request TALA')
   assert.deepEqual(errors,[])
   console.log('PASS: Mermaid migration; D2 templates, references, canvas, stories and exports; AzWeave editing, model, exports, reimport and rename.')
 }finally{

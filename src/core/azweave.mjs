@@ -363,6 +363,7 @@ export function compileAzWeave(text){
         const {entry:known,resourceType=null,candidates,suggestion}=resolveService(fields.service)
         const icon=known?.icon??null,at=serviceKeys.at(-1)
         if(candidates?.length>1)warn('shared-resource-type',id,at,`${resourceType} is used by ${candidates.join(', ')}. Use one of these catalog IDs for an icon and review rules.`)
+        else if(candidates?.length&&!known)warn('shared-resource-type',id,at,`${resourceType} is also used by products outside the catalog. Use ${candidates[0]} if that is the intended product, for an icon and review rules.`)
         else if(known&&resourceType&&fields.service.includes('/'))warn('catalog-service',id,at,`${resourceType} is the resource type of ${known.service}; prefer service: ${known.service}.`)
         else if(known&&known.service!==fields.service)warn('alias-service',id,at,`"${fields.service}" is an alias; prefer ${known.service}.`)
         else if(!known&&!resourceType)warn('unknown-service',id,at,`Unknown service "${fields.service}". `+(suggestion?`Did you mean ${suggestion}?`:

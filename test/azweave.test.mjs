@@ -230,6 +230,15 @@ test('Azure resource types are valid services, mapped to a profile only when una
   assert.deepEqual(shared.warnings.map(w=>w.code),['shared-resource-type'])
   assert.match(shared.warnings[0].message,/azure\.app-service, azure\.functions/)
 
+  // Classic CDN, ExpressRoute gateways and Azure Cache for Redis Enterprise
+  // share these types, so the single profile is suggested, not chosen.
+  for(const [type,service] of [['Microsoft.Cdn/profiles','azure.front-door'],['Microsoft.Network/virtualNetworkGateways','azure.vpn-gateway'],['Microsoft.Cache/redisEnterprise','azure.managed-redis']]){
+    const {model,warnings}=compileAzWeave(`x: {service: ${type}}`)
+    assert.deepEqual(model.services[0],{id:'x',service:type,icon:null,catalogId:null,resourceType:type})
+    assert.deepEqual(warnings.map(w=>w.code),['shared-resource-type'])
+    assert.match(warnings[0].message,new RegExp(`outside the catalog\\. Use ${service.replace('.','\\.')} if`))
+  }
+
   const typo=compileAzWeave('cache: {service: Microsoft.Cache/rediss}')
   assert.deepEqual(typo.warnings.map(w=>w.code),['unknown-service'])
   assert.match(typo.warnings[0].message,/Did you mean Microsoft\.Cache\/Redis\?/)

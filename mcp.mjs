@@ -19,7 +19,7 @@ import {convertMermaid,exportMermaid} from './src/core/interchange.mjs'
 import {writeStory} from './src/core/story-source.mjs'
 import {readFileSync,watch} from 'node:fs'
 import {parseSpec,maxSpecSource} from './src/core/architecture-spec.mjs'
-import {trace,coverageText} from './src/core/traceability.mjs'
+import {trace,impact,coverageText} from './src/core/traceability.mjs'
 import {verificationSummary,outcomeCounts,checksText,fitnessScope} from './src/intelligence/fitness.mjs'
 import {maxPolicySource} from './src/intelligence/policy-packs.mjs'
 import policySchema from './schemas/architecture-policy-v1.schema.json' with {type:'json'}
@@ -87,8 +87,8 @@ function documentSource({name,text,format}){
   if(name)return {...api('read',{name}),format:sourceFormat(name)}
   return {text,format:format??(/^\s*#\s*azweave:/i.test(text)?'azweave':'d2')}
 }
-async function write(action,args){
-  const {warnings,shapes,edges}=await inspect(args.text,{format:sourceFormat(args.name)})
+async function write(action,args,inspected){
+  const {warnings,shapes,edges}=inspected??await inspect(args.text,{format:sourceFormat(args.name)})
   if(action==='save'&&args.scenes){
     const invalid=warnings.find(w=>['missing_scene_node','missing_board'].includes(w.code))
     if(invalid)throw Error(`${invalid.message} ${invalid.id}`)
@@ -432,27 +432,37 @@ function createServer(){
       if(args.node&&!(await inspect(doc.text,{format:sourceFormat(args.name)})).shapes.some(n=>n.id===args.node))throw Error('Unknown reference node. Use inspect_diagram to find its dotted ID.')
       return write('save',{...args,text:appendRef(doc.text,args,true)})
     })
-  tool('rename_node','Rename one node key in place, keeping its parent. Updates connections, nested children, _ references, reference links, positions, locks, ports and story scenes. Writes nothing if the topology would change. Use the revision from read_diagram or inspect_diagram.',
-    {name,revision,id:z.string().min(1).describe('Current dotted node ID from inspect_diagram.'),
+  tool('rename_node','Rename one node key in place, keeping its parent. Updates connections, nested children, _ references, inline decision and question targets, reference links, positions, locks, ports and story scenes. For .azweave, supply spec inline to report affected requirements, dangling links and suggested targets in impact. The companion is never edited. Writes nothing if topology would change. Use the revision from read_diagram or inspect_diagram.',
+    {name,revision,spec:companion.optional(),id:z.string().min(1).describe('Current dotted node ID from inspect_diagram.'),
       to:z.string().regex(/^[A-Za-z_][\w-]*$/,'Use a simple key: letters, digits, _ or -.').describe('New last key segment, e.g. orders_db.')},false,async args=>{
       const doc=api('read',args)
-      const {text}=await runD2({text:doc.text,sourceFormat:sourceFormat(args.name),move:{ids:[args.id],rename:args.to}})
+      const format=sourceFormat(args.name)
+      if(args.spec!==undefined&&format!=='azweave')throw Error('Supply a companion only for an .azweave file.')
+      const {text}=await runD2({text:doc.text,sourceFormat:format,move:{ids:[args.id],rename:args.to}})
       const id=args.id.slice(0,Math.max(0,args.id.lastIndexOf('.')+1))+args.to
-      return {...await write('save',{...args,text}),id}
+      const after=await inspect(text,{format}),result={id}
+      if(args.spec!==undefined){
+        const before=await inspect(doc.text,{format})
+        const spec=parseSpec(args.spec,before.model)
+        if(spec.diagnostics.length)throw Error(`Invalid companion. Correct ${spec.diagnostics.map(d=>d.code).join(', ')} before renaming.`)
+        result.impact=impact(trace(spec,before,before.model),trace(spec,after,after.model),{renames:[{from:args.id,to:id}]})
+      }
+      return {...await write('save',{...args,text},after),...result}
     })
   tool('set_field','Set or remove one .azweave field without resending the file: a service or boundary field on node, a connection field on edge, or a requirement with neither. Edits only the affected lines and rejects invalid values. Use the revision from read_diagram or inspect_diagram.',
     {name,revision,node:z.string().min(1).optional().describe('Dotted node ID for service or boundary fields.'),
-      edge:z.object({src:z.string().min(1),dst:z.string().min(1)}).optional().describe('Directed connection for authentication, connectivity or protocol.'),
+      edge:z.object({src:z.string().min(1),dst:z.string().min(1),
+        index:z.number().int().nonnegative().optional().describe('Zero-based index for this ordered pair in compiled order. Required for parallel connections.')}).strict().optional().describe('Directed connection for authentication, connectivity or protocol.'),
       field:z.enum(semanticFields),value:z.string().min(1).max(500).nullable().describe('New value, or null to remove the field.')},false,async args=>{
       if(sourceFormat(args.name)!=='azweave')throw Error('set_field edits .azweave files. Use update_diagram for .d2.')
       const doc=api('read',args)
       const before=await inspect(doc.text,{format:'azweave'})
       if(args.node&&!before.shapes.some(s=>s.id===args.node))throw Error('Unknown node. Use inspect_diagram to find its dotted ID.')
-      const {text}=setField(doc.text,args)
+      const {text}=setField(doc.text,args,before)
       const after=await inspect(text,{format:'azweave'})
       const ids=diagram=>JSON.stringify([diagram.shapes.map(s=>s.id).sort(),diagram.edges.map(e=>e.id).sort()])
       if(ids(before)!==ids(after))throw Error('This edit would change the diagram topology. Edit the source in Code.')
-      return {...await write('save',{...args,text}),field:args.field,value:args.value}
+      return {...await write('save',{...args,text},after),field:args.field,value:args.value}
     })
   // Both record tools share one handler; label names the argument holding the record's text.
   const record=(kind,label)=>async({name,revision,id,[label]:value,...fields})=>{

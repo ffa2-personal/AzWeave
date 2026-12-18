@@ -33,7 +33,7 @@ function parse(text){
   const root=[],stack=[root],comments=[],lines=[0]
   let version=versions[0]
   for(let i=0;i<text.length;i++)if(text[i]==='\n')lines.push(i+1)
-  let start=0,colon=-1,arrows=[],arrayDepth=0,items=0,tokenStart=true,indexed=false
+  let start=0,colon=-1,arrows=[],arrayDepth=0,items=0,tokenStart=true,indexed=false,wildcard=false
   function line(i){
     let lo=0,hi=lines.length
     while(lo<hi){
@@ -48,12 +48,13 @@ function parse(text){
   }
   function finish(end){
     const key=text.slice(start,colon<0?end:colon).trim()
-    const entry={start,end,key,keyEnd:colon<0?end:colon,arrows,indexed,value:colon<0?null:text.slice(colon+1,end).trim()}
+    const entry={start,end,key,keyEnd:colon<0?end:colon,arrows,indexed,wildcard,value:colon<0?null:text.slice(colon+1,end).trim()}
     if(key&&++items>maxItems)fail(start,'Too many AzWeave entries.')
     if(key)stack.at(-1).push(entry)
     colon=-1
     arrows=[]
     indexed=false
+    wildcard=false
     tokenStart=true
     start=end+1
     return entry
@@ -117,6 +118,7 @@ function parse(text){
     else if(c===':'&&colon<0){colon=i;tokenStart=true}
     else if(c==='.'&&colon<0)tokenStart=true
     else if(c==='('&&colon<0&&first)indexed=true
+    else if(c==='*'&&colon<0)wildcard=true
     else if(c==='\n'||c===';')finish(i)
     else if(c==='{'){
       const entry=finish(i)
@@ -279,7 +281,7 @@ export function compileAzWeave(text){
   const model={version,catalog:catalogRevision,services:[],connections:[],boundaries:[],requirements:{}}
   const warnings=[],edits=[]
   // Source locations of semantic maps, for structured edits (azweave-edit.mjs).
-  const declarations={maps:[],edges:[],requirements:[]}
+  const declarations={maps:[],edges:[],requirements:[],targets:[]}
   const serviceById=new Map(),boundaryById=new Map(),pendingIcons=new Map(),names=new Map(),drafts=new Map()
   let remaining=maxExpansion,hasRequirements=false,nameCount=0
   function charge(size){
@@ -413,6 +415,18 @@ export function compileAzWeave(text){
       index.set(id,{text,values,line:line(item.start)})
     }
   }
+  // A semantic-looking scalar can be ordinary D2. Leave it in place and
+  // explain where the author can declare the fact in the base model.
+  function checkScope(entry,context){
+    const {key,value,children,arrows,indexed}=entry
+    const field=key.slice(key.lastIndexOf('.')+1).trim()
+    if(!children&&value!==null&&(!arrows.length||indexed)&&(semanticFields.includes(field)||goals.includes(field))){
+      const where=edgeFields.includes(field)?'an explicit connection':goals.includes(field)?'the top-level requirements map':
+        field==='region'?'a service or boundary map':boundaryFields.includes(field)?'a boundary map':'a service map'
+      warn('unsupported-scope',key,entry,`"${field}" ${context??'in this scope'} is outside the base model. Declare it directly in ${where} in the base diagram.`)
+    }
+    if(context)for(const child of children??[])checkScope(child,context)
+  }
   function walk(entries,scope){
     for(const entry of entries){
       const {key,children=[],arrows}=entry
@@ -429,7 +443,14 @@ export function compileAzWeave(text){
         replace(entry)
         continue
       }
-      if(reservedMaps.includes(key)||entry.indexed)continue
+      const prefix=key.split('.',1)[0].trim()
+      if(reservedMaps.includes(prefix)||entry.indexed){
+        checkScope(entry,entry.indexed?'in an indexed override':`inside "${prefix}"`)
+        continue
+      }
+      if(entry.wildcard&&(arrows.length||children.some(c=>semanticFields.includes(c.key)||c.arrows.length)))
+        warn('unsupported-scope',key,entry,'The base model does not expand D2 wildcards. Declare each semantic node and connection explicitly.')
+      checkScope(entry)
       if(arrows.length){
         let from=entry.start
         const endpoints=arrows.map(([at,after])=>{
@@ -438,7 +459,7 @@ export function compileAzWeave(text){
           return resolve(scope,name).join('.')
         })
         endpoints.push(resolve(scope,text.slice(from,entry.keyEnd).trim()).join('.'))
-        declarations.edges.push({endpoints,arrows:arrows.map(([,,arrow])=>arrow),entry})
+        declarations.edges.push({endpoints,arrows:arrows.map(([,,arrow])=>arrow),entry,connection:model.connections.length})
         const fields=readFields(children,edgeFields,key)
         charge(arrows.length*Object.values(fields).reduce((size,value)=>size+value.length,0))
         for(const [i,[,,arrow]] of arrows.entries()){
@@ -494,6 +515,7 @@ export function compileAzWeave(text){
         else{
           const [src,dst]=value.map(end=>resolve([],end).join('.'))
           record.on=dst===undefined?{node:src}:{src,dst}
+          declarations.targets.push({entry:values.on.field,on:record.on})
         }
       }
       const {supersedes,decision,answer}=values
@@ -537,4 +559,4 @@ export function compileAzWeave(text){
 export const modelSignature=model=>JSON.stringify(model,(key,value)=>key==='line'?undefined:value)
 
 // Internal: the parser and record tables for structured edits (azweave-records.mjs).
-export {parse as parseAzWeave,records as recordMaps,scalar as readScalar,block as readBlock}
+export {parse as parseAzWeave,records as recordMaps,scalar as readScalar,block as readBlock,validate as validateField}

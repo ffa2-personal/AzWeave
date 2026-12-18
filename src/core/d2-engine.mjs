@@ -5,6 +5,8 @@ import {route,readPorts} from './routing.mjs'
 import {clearance,fileBudget,routeConnectors,routingInput} from './connector-router.mjs'
 import {moveD2,remapPorts,groupKey} from './group-source.mjs'
 import {compileAzWeave,modelSignature} from './azweave.mjs'
+import {mapTarget,targetEdits} from './azweave-records.mjs'
+import {connectionPairs} from './traceability.mjs'
 import {layoutOptions} from './layout-options.mjs'
 
 let engine,queue=Promise.resolve()
@@ -44,8 +46,16 @@ async function compile({text,format=false,check=false,move,sourceFormat='d2',inc
     if(semantic&&(!check||move||compare))remapRanges(graph.ast,compiled.mapOffset)
     if(move){
       if(move.target&&!groupKey.test(move.target))throw Error('Invalid target group.')
-      const {code,to}=moveD2(text,graph.ast,diagram.shapes,move.ids,move.target,move.rename)
-      const {diagram:updated}=await engine.compile(semantic?compileAzWeave(code).text:code,{layout,pad:32})
+      const targets=compiled?.declarations.targets
+      const {code,to}=moveD2(text,graph.ast,diagram.shapes,move.ids,move.target,move.rename,
+        targets?.length?remap=>targetEdits(text,targets,remap):undefined)
+      const revised=semantic?compileAzWeave(code):null
+      if(targets?.length){
+        const expected=targets.map(({on})=>mapTarget(on,to))
+        const actual=revised.declarations.targets.map(({on})=>on)
+        if(JSON.stringify(expected)!==JSON.stringify(actual))throw Error('Could not preserve decision and question targets. Edit the source in Code.')
+      }
+      const {diagram:updated}=await engine.compile(revised?.text??code,{layout,pad:32})
       const expected=new Set(diagram.shapes.map(s=>to(s.id)))
       if(updated.shapes.length!==expected.size||updated.shapes.some(s=>!expected.has(s.id))||
         updated.connections.length!==diagram.connections.length)throw Error(`This ${move.rename===undefined?'move':'rename'} would change other nodes. Edit the source in Code.`)
@@ -53,6 +63,18 @@ async function compile({text,format=false,check=false,move,sourceFormat='d2',inc
     }
     const positions=pins(text)
     const nodes=new Map(diagram.shapes.map(s=>[s.id,s]))
+    if(semantic){
+      for(const {id} of [...compiled.model.services,...compiled.model.boundaries]){
+        if(!nodes.has(id))extra.warnings.push({code:'unmatched-node',id,
+          message:`No base shape matches "${id}". Check the dotted path, scope and D2 overrides.`})
+      }
+      for(const [key,{matched}] of connectionPairs(diagram.connections,compiled.model.connections)){
+        if(matched)continue
+        const id=JSON.parse(key).join(' -> ')
+        extra.warnings.push({code:'unmatched-connection',id,
+          message:`Drawn and declared connections for ${id} differ. Check scopes, wildcards and overrides; declare each base connection explicitly.`})
+      }
+    }
     const children=new Map()
     for(const node of nodes.values()){
       // Dots inside quoted key segments do not introduce an ancestor.
@@ -146,6 +168,8 @@ async function compile({text,format=false,check=false,move,sourceFormat='d2',inc
   }catch(error){
     let message=error.message
     try{message=JSON.parse(message).map(e=>e.errmsg).join('\n')}catch{}
+    const scope=compiled?.warnings.find(w=>w.code==='unsupported-scope')
+    if(scope)message+=`\n${scope.message}`
     throw Error(message)
   }
 }

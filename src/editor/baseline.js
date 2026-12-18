@@ -1,4 +1,4 @@
-import {prepareBaseline,approve,verifyBaseline,baselineText} from '../core/baseline.mjs'
+import {prepareBaseline,approve,verifyBaseline,baselineText,catalogChangeText} from '../core/baseline.mjs'
 import {coverageText} from '../core/traceability.mjs'
 import {checksText} from '../intelligence/fitness.mjs'
 import {observationsText} from '../intelligence/evidence.mjs'
@@ -73,6 +73,8 @@ export function setupBaseline({picker,api,add,card,action,message,refresh,requir
       const changes=found.diff?.summary??[]
       add(box,'p',found.designMatches?found.sourceMatches?'The design and its source are unchanged since this baseline.':'The design is unchanged since this baseline. The source text differs in formatting or layout only.':
         found.diff?`Design changes since this baseline: ${changes.length}`:'The current companion has problems, so it cannot be compared.')
+      const catalog=found.diff?.changes.environment?.changed.find(change=>change.id==='catalogRevision')
+      if(catalog)add(box,'p',catalogChangeText(catalog.from,catalog.to,found.state==='superseded')).dataset.catalogChange=''
       for(const line of changes)add(box,'p',line).dataset.change=''
       if(found.impact?.requirements.length)add(box,'p',`Review again: ${found.impact.requirements.join(', ')}`).dataset.impact=''
       for(const {requirement,message:text} of found.brokenReferences)add(box,'p',`Broken link${requirement?` of ${requirement}`:''}: ${text}`).dataset.broken=''

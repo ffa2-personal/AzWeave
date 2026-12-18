@@ -126,6 +126,28 @@ test('2. require the reviewed inputs, reject earlier export, re-evaluate expiry,
   assert.equal(original,JSON.stringify(snapshot))
 })
 
+test('approved export explains a catalog change and keeps the evidence and stale candidate blockers',async()=>{
+  const {model,shapes,edges}=await inspect(source,{format:'azweave'})
+  const inputs={source,companion,model:{...model,catalog:'00000000'},inventory:{shapes,edges},evaluatedAt,evaluate:true}
+  const evidence=structuredClone(snapshot.evidence)
+  evidence.records[0].designDigest=prepareBaseline(inputs).designDigest
+  inputs.evidence=evidence
+  const candidate=prepareBaseline(inputs)
+  const {record:baseline}=approve(candidate,{inputs,reviewer:'PRIVATE_REVIEWER',action:'approve',approvedAt,acceptances:candidate.requirements.acceptance})
+  const original=JSON.stringify(baseline)
+  await assert.rejects(buildContract({source,companion,evidence,baseline},approved),({message})=>{
+    assert.ok(message.includes(`catalog changed (00000000 → ${model.catalog})`))
+    assert.match(message,/design digest.*approval remains on record.*evidence for the current design.*new approval/)
+    assert.match(message,/evidence-unknown: restore; stale-candidate:/)
+    assert.doesNotMatch(message,/PRIVATE_|private-record|1738529/)
+    return true
+  })
+  assert.equal(JSON.stringify(baseline),original)
+  assert.deepEqual(readBaseline(baseline).problems,[])
+  await assert.rejects(buildContract({...snapshot,evidence},approved),/^Error: Stale or invalid approval\. evidence-unknown:/)
+  await assert.rejects(buildContract({source,companion,evidence,baseline:{...baseline,baselineDigest:null}},approved),/intact approved baseline/)
+})
+
 test('2. rehashed false claims about acceptance, coverage, approval time, evidence or checks fail replay',async()=>{
   for(const change of [r=>{r.approval.acceptances=[]},r=>{r.approval.acceptances[0].criterion='another'},
     r=>{r.approval.acceptances.push(r.approval.acceptances[0])},r=>{r.coverage.traced=0},r=>{r.requirements.mandatory=0},

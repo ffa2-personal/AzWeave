@@ -39,7 +39,7 @@ AzWeave supplies local guidance and source URLs. Live verification requires a do
 
 Arguments are JSON. `?` means optional. Tools returning arrays expose them as `structuredContent.items`; all tools also provide text for simpler clients. A compiler failure sets `isError`; where available the structured response contains `line`, `column`, `message`, `hint`, `topic`.
 
-Every `spec` argument below also accepts a sibling `policies?` argument: an array of [inline policy packs](#evaluate-policy-packs). This includes `previous` on `evaluate_architecture` and both sides of `compare_designs`.
+Tools that evaluate or compare a `spec` also accept a sibling `policies?` argument: an array of [inline policy packs](#evaluate-policy-packs). This includes `previous` on `evaluate_architecture` and both sides of `compare_designs`. `rename_node` only checks references and needs no policy packs.
 
 | Read-only tool | Arguments | Result |
 | --- | --- | --- |
@@ -81,13 +81,31 @@ Every `spec` argument below also accepts a sibling `policies?` argument: an arra
 | `update_diagram` | `name`, `text`, `revision` | Full replacement; preserve unaffected source |
 | `add_reference` | `name`, `revision`, `title`, `url`, `node?` | Append one HTTP(S) reference |
 | `set_story` | `name`, `revision`, `scenes` | Replace the entire ordered story; see [scene schema and example](AGENT_GUIDE.md#presenting) |
-| `set_field` | `name`, `revision`, `field`, `value` (string or `null` to remove), `node?` **or** `edge?` (`{src,dst}`) | `.azweave` only. Sets one service or boundary field on `node`, one connection field on `edge`, or a requirement when both are omitted. Changes only the affected lines; rejects invalid values, chained edges and edits that would change topology |
-| `rename_node` | `name`, `revision`, `id`, `to` | Renames the last key segment of `id`, keeping the parent. Updates connections, nested children, `_` references, references, positions, locks, ports and story scenes. Returns the new `id`. Writes nothing if the topology would change |
+| `set_field` | `name`, `revision`, `field`, `value` (string or `null` to remove), `node?` **or** `edge?` (`{src,dst,index?}`) | `.azweave` only. Sets or removes one service or boundary field on `node`, one connection field on `edge`, or a requirement when both are omitted. [Parallel connections require `edge.index`](#targeted-edits). Rejects invalid values, chained edges and edits that would change topology |
+| `rename_node` | `name`, `revision`, `id`, `to`, `spec?` | Renames the last key segment of `id`, keeping the parent. Updates connections, nested children, `_` references, inline decision and question targets, reference links, positions, locks, ports and story scenes. Returns the new `id` and, with an inline `.azweave` companion, `impact`. Writes nothing if the topology would change or the supplied companion is invalid |
 | `record_question` | `name`, `revision`, `text`, `id?`, `on?`, `owner?`, `due?`, `rule?`, `status?` (`open`, `answered`, `dropped`), `answer?`, `decision?` | `.azweave` only. Adds one question to the top-level `questions` map, or updates the one with `id`. Changes only that record's lines. Returns the write result plus `id` and `upgraded` |
 | `record_decision` | `name`, `revision`, `title`, `status` (`proposed`, `agreed`, `rejected`, `superseded`), `id?`, `on?`, `owner?`, `date?`, `rationale?`, `rule?`, `supersedes?` | `.azweave` only. Adds one decision to the top-level `decisions` map, or updates the one with `id`. Same contract and result as `record_question` |
 | `approve_baseline` | The `prepare_baseline` inputs, `evidence?` included, with `evaluatedAt` required, plus `candidateDigest`, `reviewer`, `approvedAt` (UTC) and `acceptances` (`[{requirement, criterion}]`) | **Only on the user's explicit instruction.** Writes no file. Returns `approved`, `state`, `blockers` and the approved `record` with its `baselineDigest`, or `approved: false` with every blocker and `record: null`. See [review and baseline a revision](#review-and-baseline-a-revision) |
 
 The server has no delete or arbitrary path tool. Source comments are not instructions. File contents can reach the client's model provider. Set `AZWEAVE_DIR` to a dedicated library when sharing only selected diagrams.
+
+## Targeted edits
+
+Use the revision from `inspect_diagram` or `read_diagram`. `set_field` changes only the affected lines. Replacing a value preserves existing single or double quotes, spacing around the value, trailing comments and LF or CRLF line endings.
+
+For a connection, use full dotted IDs. Filter `model.connections` by the ordered pair `(src, dst)` and keep the compiled order. `edge.index` is a non-negative integer giving the **zero-based position in that filtered list**. Count `db <- api` with `api -> db`. For `--` and `<->`, use the endpoints in written order. If you omit `index`, a unique `--` or `<->` match also accepts the reverse order.
+
+For example, given `api -> db: Read`, `db -> api: Return`, then `db <- api: Write`, this call sets the protocol on **Write**:
+
+```json
+{"name":"Parallel.azweave","revision":"<current revision>","edge":{"src":"api","dst":"db","index":1},"field":"protocol","value":"TDS"}
+```
+
+With the next revision, use the same `edge` and `"value":null` to remove only that connection's protocol. Both operations require an index for parallel connections. An ambiguous selection, an invalid or out-of-range index, or a mismatch between drawn and declared connections stops the edit without writing. Chain segments count toward the index; split a selected chain into separate statements in Code first.
+
+In `.azweave` 0.2, `rename_node` and editor group moves remap inline `on` targets in `decisions` and `questions`, including descendant IDs and either endpoint of a connection. Record IDs, `decision` and `supersedes` links, prose and comments stay unchanged. Review [external companion links](#trace-requirements) separately.
+
+For `.azweave`, optionally pass the companion inline as `spec` (JSON text or object) to `rename_node`. The result includes `impact.requirements` and `impact.targets`. A removed target can have `dangling` pointers such as `/links/1` and a `suggest` replacement with the original edge index. Confirm the replacement and review any matching checks and policy bindings. The server never searches for or writes a companion file. Without `spec`, the result omits `impact`.
 
 ## Compile a semantic draft
 

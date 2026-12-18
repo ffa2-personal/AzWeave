@@ -27,14 +27,16 @@ The language defines *how* to declare a service. The catalog defines *which* ser
 | Resource-type services | `service: Microsoft.Cache/redis` is valid for any type in the local Bicep index, with or without a curated profile | AW-15b |
 | Curated coverage | Wave A: hosting, edge, networking and databases (~25 services). Wave B: Fabric items, analytics, AI, Power Platform. Wave C: security, governance, resilience | AW-16 |
 
-Coverage today: 29 curated profiles, of which 17 have a resource mapping. Every other service gets `unknown-service`, which is the main practical limit of v0.1.
+Coverage after AW-16 wave C: 81 curated profiles, 55 with resource mappings.
+An indexed Azure resource type is also a valid `service` value. For a shared
+type, use the catalog ID to select a specific profile.
 
 ## Versions at a glance
 
 | Version | Theme | Status | Adds |
 | --- | --- | --- | --- |
 | 0.1 | Describe the design | Shipped (preview) | Services, boundaries, connection properties, four requirements |
-| 0.2 | Record the conversation | Next | Decisions, questions, a shared reference syntax, more fields, controlled vocabularies, typo diagnostics, model JSON Schema |
+| 0.2 | Record the conversation | Partially implemented | Decisions, questions, shared targets, typo diagnostics and model JSON Schema are available. More fields and controlled vocabularies remain planned |
 | 0.3 | Reuse and variants | Planned | Semantic classes, environments, alternatives through D2 boards, versioned catalog IDs |
 | 0.4 | Checkable intent | Exploratory | User-written expectations checked against the model |
 | 1.0 | Stable | Goal | Formal grammar, conformance suite, compatibility promise, deprecation policy, migration tool |
@@ -45,9 +47,9 @@ Services (`service`, `identity`, `region`, `sku`, `redundancy`), boundaries (`bo
 
 Known limitations, carried into later versions:
 
-- Fields are active only inside a map that has `service`, `boundary` or an arrow. Elsewhere they silently render as D2 children.
+- Node and connection fields are active only in the appropriate declaration map. Misplaced scalars can still render as D2 children; `unsupported-scope` explains where to put them.
 - Values are free text, so `managed-identity`, `ManagedIdentity` and `MSI` all count as different values.
-- Classes, wildcards, indexed overrides and boards affect the drawing but not the model.
+- The model describes the base diagram. Classes, wildcards, indexed overrides and boards can change what D2 draws. Check `unsupported-scope`, `unmatched-node` and `unmatched-connection` before relying on a target.
 - Catalog IDs aren't versioned.
 
 ## 0.2: Record the conversation
@@ -63,7 +65,7 @@ Known limitations, carried into later versions:
 | Shared reference syntax | One way to point at the architecture, used by every field that needs a target (see below) | AW-02 |
 | More fields | `owner`, `environment`, `tier`, `data`, `encryption`, `latency`, `throughput` | AW-08 |
 | Controlled vocabularies | Recommended values for `identity`, `authentication`, `connectivity`, `redundancy`, `data` (see below) | New |
-| Model JSON Schema | `schemas/model-0.2.json`, published with every model export | New |
+| Model JSON Schema | [`schemas/azweave-model.schema.json`](../schemas/azweave-model.schema.json) | AW-18 |
 
 ### Reference syntax
 
@@ -80,7 +82,7 @@ Targets are checked against the rendered D2 topology, not the source text, so th
 
 ### Controlled vocabularies
 
-Free text stays legal, but the compiler recognizes these values and normalizes common spellings, with a hint diagnostic:
+Proposed for AW-08: keep free text legal, recognize these values and normalize common spellings with a hint diagnostic.
 
 | Field | Recognized values |
 | --- | --- |
@@ -90,7 +92,7 @@ Free text stays legal, but the compiler recognizes these values and normalizes c
 | `redundancy` | `none`, `local`, `zone`, `geo`, `geo-zone` |
 | `data` | `public`, `internal`, `confidential`, `restricted` |
 
-Review rules and exports match only recognized values, so a rule never misreads free text.
+Under this proposal, Review rules and exports would match only recognized values.
 
 **Exit criteria for 0.2:** AW-01, AW-02, AW-03 and AW-08 merged; the JSON Schema validates every example; a v0.1 regression suite passes byte for byte.
 

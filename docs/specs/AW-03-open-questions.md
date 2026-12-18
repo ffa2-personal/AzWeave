@@ -47,7 +47,7 @@ questions: {
 
 ### Compiler
 
-Reuse the AW-02 code path. Factor out a `readRecords(entry,{fields,statuses,defaultStatus})` helper so that `decisions` and `questions` share parsing, normalization of `on`, and warnings. The model gets `model.questions=[{id,text,status,on,owner,due,answer,rule,decision,line}]`.
+Reuse the AW-02 code path for parsing, normalization of `on`, warnings and the source spans in `declarations.targets`. The model gets `model.questions=[{id,text,status,on,owner,due,answer,rule,decision,line}]`. The shared [AW-17 rewrite](AW-17-targeted-edits.md) remaps these inline targets during `rename_node` and editor group moves.
 
 Additional warnings: `answer-without-status` (an answer while the status is still `open`), `unknown-decision`.
 
@@ -75,6 +75,7 @@ Emit `missing_question_target`, mirroring AW-02.
 5. In v0.1, `questions` remains an ordinary D2 key.
 6. The Questions view lists open items first. The badge shows `1` for the example.
 7. Both `decisions` and `questions` in the same file share line-preserving removal. Compiled D2 line numbers match the source for later shapes.
+8. Moving `db` into `cloud` changes `on: "api -> db"` to `on: "api -> cloud.db"`. Renaming `cloud` also updates descendant targets. Question IDs, text, answers, comments and `decision` links stay unchanged. Undoing the editor move restores the original source.
 
 ## Out of scope
 

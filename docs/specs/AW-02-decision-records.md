@@ -53,6 +53,7 @@ decisions: {
 
 - In `walk()`, handle top-level `decisions` the same way as `requirements`: read the children, then `replace(entry)` so that comments and line numbers survive.
 - Model shape: `model.decisions=[{id,title,status,on,owner,date,rationale,rule,supersedes,line}]`. Omit absent fields. `on` is normalized to `{node:'api'}` or `{src:'api',dst:'db'}`. Endpoint paths are resolved with the existing `resolve([],...)` so case folding matches D2.
+- Keep the source span of each parsed `on` with its resolved target in `declarations.targets`. [AW-17](AW-17-targeted-edits.md) uses these spans for `rename_node` and editor group moves. Inline connection targets name the pair without an `edge.index`.
 - Warnings: `invalid-field` (bad status or date), `duplicate-decision` (the last one wins), `unknown-rule`, `unknown-supersedes`, `missing-title`.
 - `rationale` is the only field that allows a block string. For it, `validate()` must accept `|...|`.
 
@@ -81,6 +82,7 @@ In `showModel()`, add a **Decisions** section grouped by status (agreed, propose
 6. Comment lines inside `decisions` keep their line numbers in the compiled text (same test approach as requirements).
 7. `compile_azweave` through MCP returns `model.decisions`.
 8. The Model panel lists decisions grouped by status (browser or DOM test).
+9. Renaming a group updates a decision's `on` when it names a descendant or a connection involving one. Moving a node into or out of a group does the same. Preserve decision IDs, `supersedes`, titles, rationale and comments, even when they contain the old node ID.
 
 ## Out of scope
 

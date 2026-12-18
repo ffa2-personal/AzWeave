@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `set_field` preserves line endings, quote style and trailing comment spacing. Supply a zero-based `edge.index` to change or remove a field on one of several parallel connections.
+- `rename_node` and editor group moves update inline decision and question targets. Pass an optional inline `spec` to `rename_node` to review affected requirements and suggested link changes. Companion files stay untouched.
+- The compiler reports misplaced semantic fields. The editor and MCP also flag mismatches between declarations and the rendered base diagram.
+- Baseline comparisons and approved export errors explain when a catalog change requires a fresh review.
+
 ## 1.1.0-preview.1 — AzWeave language v0.1
 
 - Prepare [GitHub Spec Kit planning files](docs/SPEC_KIT.md) from a verified contract in Baseline or with the read-only `prepare_spec_kit_context` tool. Preview the architecture context, checklist and task and test mapping. Changed or removed IDs keep their existing references for human review.

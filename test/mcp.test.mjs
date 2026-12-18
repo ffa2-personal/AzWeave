@@ -889,6 +889,8 @@ test('AzWeave drafts and saved files retain semantics across MCP operations',asy
   const wrong=await read('compile_azweave',{text,expectedNodes:['missing'],expectedEdges:[{src:edge.dst,dst:edge.src}]})
   assert.equal(wrong.expectationsMet,false)
   for(const code of ['missing_expected_node','missing_expected_edge'])assert.ok(wrong.warnings.some(w=>w.code===code))
+  const unsupported=await read('compile_azweave',{text:'api -> db: Read\n(api -> db)[0]: null\nscenarios: {other: {api: {region: eastus}}}'})
+  assert.deepEqual(unsupported.warnings.map(w=>w.code),['unsupported-scope','unmatched-connection'])
   const formatted=await read('format_d2',{text,format:'azweave'})
   assert.match(formatted.text,/authentication: managed-identity/)
   const preview=await read('export_mermaid',{text})
@@ -936,6 +938,7 @@ test('AzWeave drafts and saved files retain semantics across MCP operations',asy
   assert.equal((await client.callTool({name:'set_field',arguments:{name,revision:target.revision,node:'ghost',field:'sku',value:'B1'}})).isError,true)
   const renamed=await write('rename_node',{name,revision:target.revision,id:edge.dst,to:'orders'})
   assert.equal(renamed.id,'cloud.orders')
+  assert.equal(Object.hasOwn(renamed,'impact'),false)
   const after=await read('inspect_diagram',{name})
   assert.deepEqual(after.model.connections.map(c=>[c.src,c.dst,c.connectivity]),[['cloud.web','cloud.orders','private-endpoint']])
   assert.equal(after.model.requirements['recovery-point'],'15m')
@@ -944,9 +947,61 @@ test('AzWeave drafts and saved files retain semantics across MCP operations',asy
   assert.equal((await client.callTool({name:'rename_node',arguments:{name,revision:renamed.revision,id:'cloud.web',to:'orders'}})).isError,true)
   const plain='Plain.d2'
   const d2=await write('create_diagram',{name:plain,text:'a -> b'})
+  assert.equal((await client.callTool({name:'rename_node',arguments:{name:plain,revision:d2.revision,id:'a',to:'client',spec:{schemaVersion:1,requirements:[]}}})).isError,true)
   assert.equal((await client.callTool({name:'set_field',arguments:{name:plain,revision:d2.revision,node:'a',field:'sku',value:'B1'}})).isError,true)
   await write('rename_node',{name:plain,revision:d2.revision,id:'a',to:'client'})
   assert.equal((await read('read_diagram',{name:plain})).text,'client -> b')
+})
+
+test('targeted writes address one parallel edge and carry inline targets through renames',async t=>{
+  const {dir,connect}=library(t),client=await connect()
+  const name='Parallel.azweave',edge={src:'api',dst:'db'}
+  const source=['# azweave: 0.2','decisions: {db: "Keep db" {status: agreed; on: db}}',
+    'questions: {path: "Use db?" {on: "api -> db"; decision: db}}',
+    'api -> db: Read {connectivity: private}','api -> db: Write {',
+    '  protocol: TDS','  connectivity: public  # review this path','}',''].join('\r\n')
+  const saved=()=>fs.readFileSync(join(dir,name),'utf8')
+  const call=async(tool,args={})=>{
+    const result=await client.callTool({name:tool,arguments:{name,...args}})
+    assert.ok(!result.isError,result.content[0].text)
+    return result.structuredContent
+  }
+  const {revision}=await call('create_diagram',{text:source})
+  const indexed={...edge,index:1},field='connectivity'
+  for(const target of [edge,{...edge,index:2},{...edge,index:-1},{...edge,index:0.5}]){
+    for(const value of ['private-endpoint',null]){
+      const result=await client.callTool({name:'set_field',arguments:{name,revision,edge:target,field,value}})
+      assert.equal(result.isError,true)
+      assert.match(result.content[0].text,/index/i)
+      assert.equal(saved(),source)
+    }
+  }
+  const first=await call('set_field',{revision,edge:indexed,field,value:'private-endpoint'})
+  assert.equal(saved(),source.replace('public','private-endpoint'))
+  const second=await call('set_field',{revision:first.revision,edge:indexed,field:'protocol',value:null})
+  assert.equal(saved(),source.replace('public','private-endpoint').replace('  protocol: TDS\r\n',''))
+  const args={name,revision:second.revision,id:'db',to:'orders'}
+  const invalid=await client.callTool({name:'rename_node',arguments:{...args,spec:'Parallel.spec.json'}})
+  assert.equal(invalid.isError,true)
+  assert.match(invalid.content[0].text,/Invalid companion/)
+  assert.equal((await call('read_diagram')).revision,second.revision)
+  const spec={schemaVersion:1,requirements:[{id:'private',statement:'Private access.',kind:'constraint',priority:'mandatory',
+    status:'agreed',acceptance:'Private endpoint.',verification:'model'}],
+    links:[{node:'db'},{edge:indexed},{node:'api'},{decision:'db'}].map(target=>({requirement:'private',target}))}
+  const companion=join(dir,'Parallel.spec.json'),original=JSON.stringify(spec)
+  fs.writeFileSync(companion,original)
+  const renamed=await call('rename_node',{...args,spec})
+  assert.equal(fs.readFileSync(companion,'utf8'),original)
+  assert.deepEqual(renamed.impact.requirements,['private'])
+  assert.deepEqual(renamed.impact.targets.map(({reason,dangling,suggest})=>[reason,dangling,suggest]),[
+    ['dependency',undefined,undefined],['removed',['/links/1'],{edge:{...indexed,dst:'orders'}}],['removed',['/links/0'],{node:'orders'}]])
+  const {model,warnings,revision:current}=await call('inspect_diagram')
+  assert.equal(current,renamed.revision)
+  assert.deepEqual(warnings,[])
+  assert.deepEqual(model.connections.map(c=>[c.dst,c.connectivity]),[['orders','private'],['orders','private-endpoint']])
+  assert.deepEqual(model.decisions[0].on,{node:'orders'})
+  assert.deepEqual(model.questions[0].on,{src:'api',dst:'orders'})
+  assert.deepEqual([model.questions[0].decision,model.decisions[0].title],['db','Keep db'])
 })
 
 test('record tools turn a finding into a question and a decision, in write sessions and under a revision check',async t=>{

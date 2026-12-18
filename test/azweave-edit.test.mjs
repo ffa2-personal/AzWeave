@@ -52,10 +52,77 @@ test('set_field refuses edits that would be ignored or invalid',()=>{
   ]
   const text='a: {service: azure.app-service; sku: B1}\nb\na -> b\nc -> d -> e\n'
   for(const [args,message] of cases)assert.throws(()=>setField(text,args),message)
-  // Removal clears every separate declaration, but never silently leaves a chain's value.
-  const edge={src:'a',dst:'b'},field='protocol',value=null
-  assert.equal(setField('a -> b: {protocol: x}\na -> b: {protocol: y}\n',{edge,field,value}).text,'a -> b: {}\na -> b: {}\n')
-  assert.throws(()=>setField('a -> b -> c: {protocol: x}\na -> b: {protocol: y}\n',{edge,field,value}),/Another declaration still sets protocol/)
+  // Replacing one invalid value with another does not increase the warning count.
+  assert.throws(()=>setField('requirements: {availability: 101%}',{field:'availability',value:'102%'}),/percentage/)
+})
+
+test('field replacements preserve the original value delimiters, comments and line endings',()=>{
+  for(const eol of ['\n','\r\n']){
+    const text=['# azweave: 0.2','requirements: {recovery-time:  15m  }',
+      'api: {','  service: azure.app-service','  region:\twesteurope','  sku: "B1"  # B1 is the old SKU',
+      '}','api -> db: {protocol: \'TDS\'; connectivity: private  }',''].join(eol)
+    const edge={src:'api',dst:'db'}
+    for(const [target,field,old,value] of [
+      [{},'recovery-time','15m','5m'],[{node:'api'},'region','westeurope','eastus'],
+      [{node:'api'},'sku','B1','B2'],[{edge},'protocol','TDS','HTTPS'],[{edge},'connectivity','private','public']
+    ]){
+      assert.equal(setField(text,{...target,field,value}).text,text.replace(old,value))
+      assert.equal(setField(text,{...target,field,value:old}).text,text)
+    }
+    assert.equal(setField(text,{node:'api',field:'sku',value:null}).text,text.replace('sku: "B1"  ',''))
+    for(const suffix of [eol,'  # note'+eol,'  ']){
+      const line=`api: {service: azure.app-service; region: west${suffix}}${eol}`
+      assert.equal(setField(line,{node:'api',field:'region',value:null}).text,line.replace('; region: west',''))
+    }
+  }
+})
+
+test('an index selects one parallel connection for both writes and removals',async t=>{
+  t.after(disposeD2)
+  const text='a -> b: Read {protocol: x}\nb -> a: Return {protocol: y}\nb <- a: Write {protocol: z}\n'
+  const inventory=await runD2({text,sourceFormat:'azweave',check:true})
+  const change=(index,value)=>setField(text,{edge:{src:'a',dst:'b',index},field:'protocol',value},inventory).text
+  for(const value of [null,'HTTPS']){
+    assert.throws(()=>change(undefined,value),/edge.index/)
+    for(const index of [-1,0.5,2,null,'0'])assert.throws(()=>change(index,value),/edge.index/)
+  }
+  assert.equal(change(0,'HTTPS'),text.replace('protocol: x','protocol: HTTPS'))
+  assert.equal(change(1,'HTTPS'),text.replace('protocol: z','protocol: HTTPS'))
+  assert.equal(change(1,null),text.replace('protocol: z',''))
+  const reverse={edge:{src:'b',dst:'a'},field:'protocol',value:null}
+  assert.equal(setField(text,reverse,inventory).text,text.replace('protocol: y',''))
+  assert.throws(()=>setField(text,reverse,{edges:[]}),/Cannot pair/)
+  const chain='a -> b -> c: {protocol: x}\na -> b: {protocol: y}\n'
+  const edit=index=>setField(chain,{edge:{src:'a',dst:'b',index},field:'protocol',value:null}).text
+  assert.throws(()=>edit(0),/part of a chain/)
+  assert.equal(edit(1),chain.replace('protocol: y',''))
+  const twoWay='a <-> b: Both\n'
+  assert.equal(setField(twoWay,{...reverse,value:'HTTPS'}).text,'a <-> b: Both {protocol: HTTPS}\n')
+  assert.throws(()=>setField(twoWay,{...reverse,edge:{...reverse.edge,index:0}}),/No connection/)
+  const masked='a -> b: Read {protocol: HTTPS}\n(a -> b)[0]: null\n* -> b: Probe'
+  const drawn=await runD2({text:masked,sourceFormat:'azweave',check:true})
+  assert.deepEqual(drawn.edges.map(e=>e.label),['Probe'])
+  assert.throws(()=>setField(masked,{edge:{src:'a',dst:'b',index:0},field:'protocol',value:null},drawn),/Cannot pair/)
+})
+
+test('moves and renames update only parsed decision and question targets, including descendants',async t=>{
+  t.after(disposeD2)
+  const text=['# azweave: 0.2','decisions: {','  db: "Keep cloud.db" {','    status: agreed',
+    '    on:  cloud.db  # cloud.db','    rationale: "on: cloud.db"','  }','}',
+    'questions: {ask: "Call cloud.api?" {on: "cloud.api -> cloud.db"; decision: db}; other: "Other?" {on: cloud2}}',
+    'cloud: {','  api: API {service: azure.app-service}','  db: DB {service: azure.sql-database}',
+    '  api -> db: Query {protocol: TDS}','}','cloud2: Other',''].join('\r\n')
+  const move=async move=>(await runD2({text,sourceFormat:'azweave',move})).text
+  const renamed=await move({ids:['cloud'],rename:'platform'})
+  assert.equal(renamed,text.replace('on:  cloud.db','on:  platform.db')
+    .replace('"cloud.api -> cloud.db"','"platform.api -> platform.db"').replace('cloud: {','platform: {'))
+  const moved=compileAzWeave(await move({ids:['cloud.db'],target:''})).model
+  assert.deepEqual(moved.decisions[0].on,{node:'db'})
+  assert.deepEqual(moved.questions[0].on,{src:'cloud.api',dst:'db'})
+  assert.equal(moved.questions[0].decision,'db')
+  const plain='# azweave: 0.1\napi: API\nquestions: {nested: {on: api}}\n'
+  const unchanged=await runD2({text:plain,sourceFormat:'azweave',move:{ids:['api'],rename:'web'}})
+  assert.equal(unchanged.text,plain.replace('api: API','web: API'))
 })
 
 test('rename updates nested children, scopes, references, pins, locks, ports and stories',async t=>{

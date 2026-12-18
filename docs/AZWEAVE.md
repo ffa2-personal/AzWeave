@@ -33,6 +33,10 @@ Both versions recognize the same service, boundary, connection and requirement f
 - Put fields directly in the declaration map. Keep semantic declarations out of D2 classes, variables, boards and indexed edge overrides. Use a separate `->` statement for each call so the caller and destination are unambiguous.
 - Keep labels, grouping and styling in D2. Avoid semantic field names as diagram IDs. When adapting D2, check for collisions such as a child named `region` and rename it and its references before adding fields.
 
+**Scope warnings:** `unsupported-scope` identifies a misplaced field or wildcard that the base model cannot expand. For example, put `region` inside `api: {service: azure.app-service; region: eastus}`. A separate `api.region: eastus` can draw a child. Keep indexed overrides for D2 presentation settings.
+
+After rendering, `unmatched-node` means a declared service or boundary has no corresponding base shape. `unmatched-connection` means the drawn and declared connections cannot be paired reliably. Check dotted paths, wildcard expansion and deleted edges. Write each call explicitly before editing or evaluating its fields. These warnings are available in **Intelligence → Model** and via `compile_azweave` and `inspect_diagram`.
+
 ### Nodes and containers
 
 `service` activates `identity`, `region`, `sku` and `redundancy` in the same map. `boundary` activates `address-space` and `region`. Without the corresponding declaration, these keys can become ordinary D2 children. A boundary does not assign its region to its members.
@@ -72,6 +76,8 @@ The model records each segment of a chain separately. `arrow` keeps the source o
 | `protocol` | Which protocol carries the operation, such as `TDS` for SQL? |
 
 The edge label describes the operation. For example, `Insert order` explains why the database is needed; `protocol: TDS` describes how the request travels. Keep the authentication method on the connection even when the caller has an `identity`.
+
+For [MCP `set_field`](MCP.md#targeted-edits), count connections from 0 in compiled order for the same `(src, dst)` pair. For parallel connections, include `edge.index` to set or remove a field on just one of them. For example, `{"src":"api","dst":"db","index":1}` selects the second `api -> db` connection, including one written `db <- api`. Chain segments count, but split a chain before editing one segment. Value replacements preserve existing single or double quotes, surrounding spacing, trailing comments and LF or CRLF line endings.
 
 ### Requirements
 
@@ -125,7 +131,7 @@ api -> db
 
 The model lists each decision as `{id, title, status, on, owner, date, rationale, rule, supersedes, line}`, omitting absent fields. `on` becomes `{node}` or `{src, dst}` and `line` is the source line of the record. `model.decisions` is present only when the file declares a `decisions` map. A repeated ID replaces the earlier decision.
 
-Write `on` in the `->` direction. It matches the rendered connection, including a `<-`, `<->` or `--` edge between the same endpoints. Renaming a node does not update `on`; correct it when `missing_decision_target` appears. **Intelligence → Model** lists decisions by status and shows each target in the preview. Write decisions in Code, or [record them from Review](#from-review-to-a-decision).
+Write `on` in the `->` direction. It matches the rendered connection, including a `<-`, `<->` or `--` edge between the same endpoints. Inline `on` names an endpoint pair and has no parallel connection index. **Intelligence → Model** lists decisions by status and shows each target in the preview. Write decisions in Code, or [record them from Review](#from-review-to-a-decision).
 
 ### Questions
 
@@ -160,6 +166,12 @@ questions: {
 | `decision` | The ID of the decision in this file that resolved the question. |
 
 The model lists each question as `{id, text, status, on, owner, due, answer, rule, decision, line}`, and `model.questions` is present only when the file declares a `questions` map. **Intelligence → Questions** lists open questions first, then answered and dropped ones. The Intelligence button shows the number of open questions. An open question whose `due` date has passed is marked overdue from the date on your device; nothing about it is saved.
+
+### Renaming and moving targets
+
+MCP `rename_node` and editor group moves update inline `on` values in both decisions and questions. For example, moving `db` into `cloud` changes `on: db` to `on: cloud.db` and `on: "api -> db"` to `on: "api -> cloud.db"`. Descendants follow their group, including when both endpoints move. Record IDs, `decision` and `supersedes` links, titles, answers, rationale and comments stay as written.
+
+If you change IDs by hand in Code, update the affected `on` values yourself. Review external [requirements companion](#requirements-companion) links separately after any rename or group move. In the editor, select the companion in **Requirements** and open **Changes**. Over MCP, include `spec` on `rename_node` to get affected requirements and suggested link targets.
 
 ### From Review to a decision
 
@@ -231,7 +243,7 @@ An optional `links` array records where each requirement is addressed, so a revi
 | `{"decision": "audit-team"}` | The [decision](#decisions) with that ID. |
 | `{"question": "sql-network"}` | The [question](#questions) with that ID. |
 
-Links are explicit. AzWeave never matches a target by label, never follows a link to neighbouring shapes and never rewrites a link. After a rename, the link is reported as broken until you edit it.
+Links are explicit. AzWeave never matches a target by label, never follows a link to neighbouring shapes and never rewrites a companion link. After a rename or group move, review links that use the old IDs and edit them in the companion.
 
 **Intelligence → Requirements** shows **Traced** as counts and a percentage, such as `1/2 (50%)`: the agreed mandatory requirements that have at least one resolved node, connection or *agreed* decision, out of all agreed mandatory requirements. With none to count it shows `N/A`. A question, or a decision that is proposed, rejected or superseded, is listed under the requirement as context and adds no coverage. Decisions that no requirement links to are listed separately. A link shows where a requirement is addressed. It does not show that the design meets it.
 

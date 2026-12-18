@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {build} from 'esbuild'
-import {prepareBaseline,approve,verifyBaseline,readBaseline,chain,diffDesigns,baselineText,baselineSchemaVersion,states,outcomes,blockerCodes,approvalCodes} from '../src/core/baseline.mjs'
+import {prepareBaseline,approve,verifyBaseline,readBaseline,chain,diffDesigns,baselineText,catalogChangeText,baselineSchemaVersion,states,outcomes,blockerCodes,approvalCodes} from '../src/core/baseline.mjs'
 import {parseSpec} from '../src/core/architecture-spec.mjs'
 import {checkReport} from '../src/intelligence/fitness.mjs'
 import {reportEnvelope} from '../src/intelligence/evidence.mjs'
@@ -209,6 +209,30 @@ test('3. an approved snapshot stays byte-identical after a successor is approved
   assert.match(prepareBaseline(later,draft).blockers[0].message,/It is draft, not approved\.$/)
   assert.deepEqual(verifyBaseline(draft,later).problems.map(problem=>problem.code),['not-approved'])
   assert.deepEqual(readBaseline({...draft,baselineDigest:first.baselineDigest}).problems.map(problem=>problem.code),['not-approved'])
+})
+
+test('a catalog update leaves the earlier approval intact and requires a fresh review for identical sources',async()=>{
+  const current=await inputs(decided),earlier={...current,model:{...current.model,catalog:'00000000'}}
+  const first=freeze(sign(prepareBaseline(earlier),earlier).record),text=baselineText(first)
+  const comparison=verifyBaseline(first,current)
+  assert.deepEqual([comparison.valid,comparison.state,comparison.sourceMatches,comparison.companionMatches,comparison.designMatches],
+    [true,'approved',true,true,false])
+  const [change]=comparison.diff.changes.environment.changed
+  assert.deepEqual(change,{id:'catalogRevision',field:'value',from:'00000000',to:catalogRevision})
+  const explanation=catalogChangeText(change.from,change.to)
+  assert.ok(explanation.includes(`00000000 → ${catalogRevision}`))
+  assert.match(explanation,/design digest.*source is unchanged.*approval remains on record.*new approval/)
+  assert.equal(catalogChangeText(catalogRevision,catalogRevision),'')
+  assert.doesNotMatch(catalogChangeText('file:///PRIVATE',catalogRevision),/PRIVATE/)
+  assert.deepEqual(found(sign(first,current)),[['stale-candidate',first.candidateDigest]])
+  const candidate=prepareBaseline(current,first)
+  assert.deepEqual(candidate.diff,comparison.diff)
+  assert.deepEqual(found(sign(candidate,current,{previous:first,acceptances:[]})).map(([code])=>code),['acceptance-required','acceptance-required'])
+  const second=sign(candidate,current,{previous:first}).record
+  assert.equal(second.supersedes,first.baselineDigest)
+  assert.equal(verifyBaseline(first,current,[second]).state,'superseded')
+  assert.doesNotMatch(catalogChangeText(change.from,change.to,true),/new approval/)
+  assert.equal(baselineText(first),text)
 })
 
 test('4. a missing reviewer, approval action or timestamp prevents approval',async()=>{

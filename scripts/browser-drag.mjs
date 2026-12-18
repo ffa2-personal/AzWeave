@@ -821,7 +821,12 @@ try{
   assert.equal(await contractDownload.count(),0)
   // A previous baseline is compared with the current design; a record edited after approval is refused.
   const selectBaseline=text=>page.locator('#baselineFile').setInputFiles({name:'Dated.baseline.json',mimeType:'application/json',buffer:Buffer.from(text)})
+  await selectBaseline(signed({...reviewed,model:{...reviewed.model,catalog:'00000000'}}))
+  const catalogNotice=page.locator('#ideaList [data-previous=approved] [data-catalog-change]')
+  await catalogNotice.waitFor()
+  assert.match(await catalogNotice.textContent(),/catalog changed \(00000000 → [a-f0-9]{8}\).*new approval/)
   await selectBaseline(firstText)
+  await catalogNotice.waitFor({state:'detached'})
   await page.locator('#ideaList [data-previous=approved]').waitFor()
   assert.deepEqual(await previewContract('approved',approvedAt),approvedContract)
   await selectBaseline(firstText.replace('A. Reviewer','B. Reviewer'))
@@ -1387,6 +1392,34 @@ try{
     await page.waitForFunction(n=>document.querySelector('strong').textContent===n,name)
     await waitForReady()
     console.log(`${name}: import through first preview ${Date.now()-start} ms`)
+  }
+  // Moving a component in the editor carries both kinds of inline target.
+  {
+    const name='Move records.azweave'
+    const text=`# azweave: 0.2
+# @layout elk
+decisions: {store: "Keep db" {status: agreed; on: db}}
+questions: {path: "Use db?" {on: "api -> db"}}
+cloud: {api: API {service: azure.app-service}}
+db: DB {service: azure.sql-database}
+api -> db: Read`
+    await loadWorkshop(name,text)
+    await page.locator('#editMode').click()
+    await page.locator('#groupBtn').click()
+    await page.locator('#groupTarget').selectOption('cloud')
+    await page.locator('#groupMembers input[value="db"]').check()
+    await page.locator('#applyGroup').click()
+    await page.waitForFunction(()=>!document.querySelector('#groupDialog').open||document.querySelector('#groupError').textContent)
+    assert.equal(await page.locator('#groupError').textContent(),'')
+    await page.locator('#drawing [data-id="cloud.db"]').first().waitFor()
+    await waitForReady()
+    const changed=fs.readFileSync(join(dir,name),'utf8')
+    assert.ok(changed.includes('"Keep db" {status: agreed; on: cloud.db}'))
+    assert.ok(changed.includes('"Use db?" {on: "api -> cloud.db"}'))
+    await page.locator('#editMode').click()
+    await page.locator('#undo').click()
+    await waitForReady()
+    assert.equal(fs.readFileSync(join(dir,name),'utf8'),text)
   }
   const snapshot=()=>page.locator('#drawing > svg').evaluate(svg=>({
     nodes:[...svg.d2.nodes].map(([id,node])=>[id,node.pos]),

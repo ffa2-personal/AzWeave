@@ -1,5 +1,5 @@
 import {compileAzWeave,parseAzWeave,recordMaps,readScalar,readBlock,since} from './azweave.mjs'
-import {splice,setInMap,removeEntry,preamble} from './azweave-edit.mjs'
+import {splice,setInMap,removeEntry,preamble,valueEdit} from './azweave-edit.mjs'
 
 // Source-preserving edits to the top-level decisions and questions maps of
 // .azweave source. The editor and MCP share them, like setField in azweave-edit.mjs.
@@ -50,8 +50,23 @@ function upgrade(text,eol){
 // Replace the value of a field, or a record's label up to its map. Keeps the
 // space or carriage return before a trailing comment, brace or line end.
 function setValue(text,entry,value,end=entry.end){
-  const to=end-text.slice(entry.start,end).match(/\s*$/)[0].length
-  return entry.value===null?splice(text,to,to,': '+literal(value)):splice(text,entry.keyEnd+1,to,' '+literal(value,entry.value))
+  const edit=valueEdit(text,entry,value,literal,end)
+  return splice(text,edit.from,edit.to,edit.value)
+}
+
+// The compiler resolves `on` after it has seen all shape IDs. Only rewrite
+// those value spans; record IDs, titles, answers and comments are independent.
+export function mapTarget(on,to){
+  return on.node!==undefined?{node:to(on.node)}:{src:to(on.src),dst:to(on.dst)}
+}
+export function targetEdits(text,targets,to){
+  const changes=[]
+  for(const {entry,on} of targets){
+    const mapped=mapTarget(on,to)
+    if(mapped.node===on.node&&mapped.src===on.src&&mapped.dst===on.dst)continue
+    changes.push(valueEdit(text,entry,mapped.node??`${mapped.src} -> ${mapped.dst}`))
+  }
+  return changes
 }
 
 // Append one record to its map, on its own lines unless the map is written on one line.

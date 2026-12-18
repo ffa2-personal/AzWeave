@@ -1,0 +1,107 @@
+# azweave: 0.2
+# Reference architecture: Fabric medallion lakehouse
+# Source: https://learn.microsoft.com/en-us/fabric/onelake/onelake-medallion-lakehouse-architecture
+# Checked: 2026-12-18
+#
+# An original AzWeave starter written from the source's description. It is a
+# starting point for a workshop, not a deployment template: compare it with the
+# current page before relying on it.
+#
+# Required by the pattern: bronze (raw), silver (enriched) and gold (curated)
+# layers kept apart in OneLake, with data refined as it moves between them.
+# This file follows the source's first deployment pattern, a lakehouse for
+# each layer read through the SQL analytics endpoint. The alternatives are
+# left as questions: a warehouse for the gold layer, shortcuts in place of
+# copies, and materialized lake views in place of pipelines between layers.
+# The data sources are the source's examples and have no service identity.
+direction: right
+
+# Agree the targets with the customer before uncommenting. The source gives
+# no values.
+# requirements: {
+#   recovery-time: "?"
+#   recovery-point: "?"
+#   data-residency: "?"
+# }
+
+questions: {
+  gold-store: "Is the gold layer a lakehouse read through the SQL analytics endpoint, or a warehouse?" {
+    on: prepare.onelake.gold
+  }
+  workspaces: "Does each layer get its own workspace, as the source recommends, or do they share one?" {
+    on: prepare.onelake
+  }
+  shortcuts: "Which sources already sit in OneLake, ADLS Gen2, Amazon S3 or Google storage and can be shortcuts instead of copies?" {
+    on: "sources -> prepare.onelake.bronze"
+  }
+  bronze-format: "Which sources keep their original format in bronze, and which land as Delta tables?" {
+    on: prepare.onelake.bronze
+  }
+  lake-views: "Would materialized lake views replace hand-built transformations between the layers?" {
+    on: prepare.transform
+  }
+  retention: "How long must Delta table history be kept in each layer?" {
+    rule: restore
+  }
+  access: "Who may read each layer, and through which engine?" {
+    rule: least-privilege
+  }
+  domains: "Do business domains each need their own set of layers?"
+  capacity: "Which Fabric capacity and region host these items?" {
+    rule: analytics-cost
+  }
+}
+
+sources: "Data sources" {
+  files: "Files"
+  databases: "Databases"
+  apps: "Business apps"
+  streams: "Sensors, IoT and other streaming"
+}
+
+prepare: "Prepare and transform" {
+  ingest: "Pipelines" {
+    service: fabric.pipeline
+  }
+  transform: "Notebooks, Spark jobs and dataflows" {
+    notebooks: "Notebooks and Spark jobs" {
+      service: fabric.notebook
+    }
+    dataflows: "Dataflows" {
+      service: fabric.dataflow-gen2
+    }
+  }
+  onelake: "OneLake" {
+    service: fabric.onelake
+    bronze: "Bronze: raw" {
+      service: fabric.lakehouse
+    }
+    silver: "Silver: enriched" {
+      service: fabric.lakehouse
+    }
+    gold: "Gold: curated" {
+      service: fabric.lakehouse
+    }
+  }
+  ingest -> onelake.bronze: "Land data as it arrives"
+  # The source draws these engines as one group that reads and writes every layer.
+  transform.notebooks <-> onelake.bronze: "Read raw data"
+  transform.notebooks <-> onelake.silver: "Standardize and deduplicate"
+  transform.notebooks <-> onelake.gold: "Shape for reporting"
+  transform.dataflows <-> onelake.bronze: "Read raw data"
+  transform.dataflows <-> onelake.silver: "Standardize and deduplicate"
+  transform.dataflows <-> onelake.gold: "Shape for reporting"
+}
+
+analyze: "Analyze" {
+  # Every lakehouse has a SQL analytics endpoint; it is not a separate item.
+  sql: "SQL analytics endpoint"
+  reports: "Power BI" {
+    service: fabric.power-bi
+  }
+}
+
+sources -> prepare.ingest: "Copy"
+sources -> prepare.onelake.bronze: "Shortcut"
+prepare.onelake.gold -> analyze.sql: "SQL queries"
+prepare.onelake.gold -> analyze.reports: "Direct Lake"

@@ -1,0 +1,192 @@
+# azweave: 0.2
+# Reference architecture: AKS baseline
+# Source: https://learn.microsoft.com/en-us/azure/architecture/reference-architectures/containers/aks/baseline-aks
+# Checked: 2026-12-18
+#
+# An original AzWeave starter written from the source's description. It is a
+# starting point for a workshop, not a deployment template: compare it with the
+# current page before relying on it.
+#
+# Required by the baseline: a hub with Azure Firewall for all cluster egress
+# and Azure Bastion for management, a peered spoke with Application Gateway
+# and Web Application Firewall, an internal load balancer, a private cluster
+# with separate system and user node pools, private endpoints for Container
+# Registry and Key Vault, managed identities, and Azure Monitor logs and
+# Prometheus metrics.
+# Conditional: the hub gateway subnet is a placeholder for a VPN or
+# ExpressRoute gateway when on-premises connectivity is needed.
+# Left out because the source treats them as optional or as choices: an Azure
+# Monitor health model, cluster backup, a jump box, GitOps bootstrapping with
+# Flux, Azure Policy assignments and Microsoft Defender for Containers.
+direction: right
+
+# Agree the targets with the customer before uncommenting. The source gives
+# no values; availability zones alone do not establish any of them.
+# requirements: {
+#   availability: "?"
+#   recovery-time: "?"
+#   recovery-point: "?"
+#   data-residency: "?"
+# }
+
+questions: {
+  targets: "Which availability, recovery time and recovery point targets must the workload on this cluster meet?"
+  cross-premises: "Does the cluster need on-premises connectivity, and through VPN or ExpressRoute?" {
+    on: hub.gateway
+  }
+  hub-ownership: "Does a platform team already run the hub, its firewall policy and its DNS zones?" {
+    on: hub
+    rule: landing-zone
+  }
+  address-plan: "Which address ranges are free for the spoke subnets, the pod overlay and the service range?" {
+    on: spoke
+    rule: network-ownership
+  }
+  egress-rules: "Which external endpoints must the firewall allow beyond those AKS itself requires?" {
+    on: "spoke.nodes.cluster -> hub.firewall"
+  }
+  tls: "Is TLS to the in-cluster gateway proxy enough, or must traffic to the workload pods be encrypted too?" {
+    on: "spoke.ingress_ips.balancer -> spoke.nodes.cluster"
+  }
+  workload-identity: "Which Azure resources does the workload reach, and with which workload identities?" {
+    on: spoke.nodes.cluster
+  }
+  operator-access: "Will operators reach the private API server through Azure Bastion tunnelling, or through a jump box?" {
+    on: "hub.bastion -> spoke.api"
+  }
+  state: "Does the workload keep state in the cluster that needs a backup beyond redeploying from source control?" {
+    on: spoke.nodes.cluster
+  }
+  regions: "Must the workload survive the loss of a region, with a second cluster in another region?"
+  bootstrapping: "Will clusters be bootstrapped through GitOps, and who owns that repository?"
+  policy: "Which Azure Policy initiatives apply to the cluster, and in Audit or Deny mode?"
+  defender: "Will Microsoft Defender for Containers scan images and raise runtime alerts?" {
+    on: registry
+  }
+}
+
+clients: "Clients"
+operators: "Cluster operators"
+remote: "On-premises network"
+internet: "Internet"
+entra: "Microsoft Entra ID" {
+  service: entra.entra-id
+}
+
+hub: "Hub virtual network" {
+  boundary: virtual-network
+  firewall: "Azure Firewall" {
+    service: azure.firewall
+  }
+  bastion: "Azure Bastion" {
+    service: azure.bastion
+  }
+  # Placeholder subnet for a VPN gateway or an ExpressRoute gateway.
+  gateway: "VPN or ExpressRoute gateway" {
+    service: azure.vpn-gateway
+  }
+}
+
+spoke: "Spoke virtual network" {
+  boundary: virtual-network
+  ingress: "Application Gateway subnet" {
+    boundary: subnet
+    gateway: "Application Gateway" {
+      service: azure.application-gateway
+      identity: user-assigned
+    }
+    waf: "Web Application Firewall policy" {
+      service: azure.web-application-firewall-policy
+    }
+    waf -> gateway: "Inspection rules"
+  }
+  ingress_ips: "Internal load balancer subnet" {
+    boundary: subnet
+    balancer: "Internal load balancer" {
+      service: azure.load-balancer
+    }
+  }
+  nodes: "Cluster nodes subnet" {
+    boundary: subnet
+    # A system node pool runs cluster services and the gateway proxy; a user
+    # node pool runs the workload. Both share this subnet.
+    cluster: "AKS cluster" {
+      service: azure.kubernetes-service
+      identity: system-assigned
+    }
+  }
+  # API server virtual network integration makes this a private cluster.
+  api: "API server subnet" {
+    boundary: subnet
+  }
+  endpoints: "Private Link endpoints subnet" {
+    boundary: subnet
+    registry: "Container Registry endpoint" {
+      service: azure.private-endpoint
+    }
+    vault: "Key Vault endpoint" {
+      service: azure.private-endpoint
+    }
+  }
+}
+
+registry: "Container Registry" {
+  service: azure.container-registry
+}
+vault: "Key Vault" {
+  service: azure.key-vault
+}
+logs: "Log Analytics workspace" {
+  service: azure.log-analytics-workspace
+}
+# Resource type: no curated profile for the Azure Monitor workspace that
+# holds managed Prometheus metrics.
+metrics: "Azure Monitor workspace" {
+  service: Microsoft.Monitor/accounts
+}
+
+# Network topology
+hub <-> spoke: "Virtual network peering"
+remote -> hub.gateway: "Cross-premises connection"
+
+# Ingress
+clients -> spoke.ingress.gateway: "HTTPS request" {
+  protocol: HTTPS
+}
+spoke.ingress.gateway -> spoke.ingress_ips.balancer: "Re-encrypted request" {
+  protocol: HTTPS
+}
+spoke.ingress_ips.balancer -> spoke.nodes.cluster: "To the gateway proxy"
+spoke.ingress.gateway -> vault: "Read TLS certificate" {
+  authentication: managed-identity
+}
+
+# Egress: user-defined routes send all cluster egress to the firewall.
+spoke.nodes.cluster -> hub.firewall: "All egress"
+hub.firewall -> internet: "Allowed destinations"
+
+# Azure services over Private Link
+spoke.nodes.cluster -> spoke.endpoints.registry: "Pull images" {
+  authentication: managed-identity
+  protocol: HTTPS
+}
+spoke.endpoints.registry -> registry: "Images" {
+  connectivity: private-link
+}
+spoke.nodes.cluster -> spoke.endpoints.vault: "Sync certificates and secrets" {
+  authentication: workload-identity
+  protocol: HTTPS
+}
+spoke.endpoints.vault -> vault: "Secrets" {
+  connectivity: private-link
+}
+
+# Management
+operators -> hub.bastion: "Tunnel"
+hub.bastion -> spoke.api: "Cluster management"
+spoke.nodes.cluster -> entra: "Cluster access and workload identities"
+
+# Monitoring
+spoke.nodes.cluster -> logs: "Container and control plane logs"
+spoke.nodes.cluster -> metrics: "Prometheus metrics"
+hub.firewall -> logs: "Network logs"

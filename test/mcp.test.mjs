@@ -587,3 +587,46 @@ test('read-only clients compare a saved design with a draft without writing',asy
   assert.deepEqual(fs.readdirSync(dir),[name])
   assert.equal(fs.readFileSync(join(dir,name),'utf8'),text)
 })
+
+test('read-only sessions list and return reference architecture starters without writing',async t=>{
+  const {dir,connect}=library(t)
+  const viewer=await connect('--read-only')
+  const call=async(name,args={})=>{
+    const result=await viewer.callTool({name,arguments:args})
+    assert.ok(!result.isError,result.content[0].text)
+    return result.structuredContent
+  }
+  const {tools}=await viewer.listTools()
+  for(const id of ['list_reference_architectures','get_reference_architecture']){
+    const tool=tools.find(t=>t.name===id)
+    assert.equal(tool.annotations.readOnlyHint,true)
+    assert.equal(tool.annotations.destructiveHint,false)
+    assert.match(tool.description,/No writes/)
+  }
+  for(const id of ['create_diagram','update_diagram','add_reference','rename_node','set_field','set_story'])
+    assert.ok(!tools.some(t=>t.name===id),id)
+  const {items}=await call('list_reference_architectures')
+  assert.deepEqual(items.map(r=>r.id),['aks-baseline','app-service-baseline','fabric-medallion-lakehouse','foundry-chat-baseline','hub-spoke-network'])
+  for(const item of items){
+    assert.deepEqual(Object.keys(item),['id','title','source','checked'])
+    assert.match(item.source,/^https:\/\/learn\.microsoft\.com\//)
+  }
+  const folder=join(import.meta.dirname,'..','knowledge','reference-architectures')
+  for(const {id,title,source,checked} of items){
+    const starter=await call('get_reference_architecture',{id})
+    assert.deepEqual(starter,{id,title,source,checked,text:fs.readFileSync(join(folder,id+'.azweave'),'utf8')})
+  }
+  assert.equal((await viewer.callTool({name:'get_reference_architecture',arguments:{id:'missing'}})).isError,true)
+  const {text}=await call('get_reference_architecture',{id:'fabric-medallion-lakehouse'})
+  const compiled=await call('compile_azweave',{text,expectedNodes:['prepare.onelake.gold'],expectedEdges:[{src:'prepare.onelake.gold',dst:'analyze.reports'}]})
+  assert.equal(compiled.expectationsMet,true)
+  assert.deepEqual(compiled.warnings,[])
+  assert.equal(compiled.model.version,'0.2')
+  assert.ok(compiled.model.questions.every(q=>q.status==='open'))
+  const reviewed=await call('review_design',{text})
+  assert.deepEqual(reviewed.warnings,[])
+  assert.ok(reviewed.findings.length)
+  const {guide}=await call('get_agent_guide')
+  assert.match(guide,/list_reference_architectures[\s\S]+get_reference_architecture/)
+  assert.deepEqual(fs.readdirSync(dir),[])
+})

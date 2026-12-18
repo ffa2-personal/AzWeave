@@ -27,6 +27,15 @@ Use `get_template` with `{"template":"azweave"}` for a complete working starter.
 3. Use `list_diagrams`, `read_diagram`, `create_diagram`, `update_diagram` and `inspect_diagram` with the exact `.azweave` filename as applicable. Recompile after every change and inspect after saving. Preserve the semantic fields even if their values are not visible in the drawing.
 4. For one value, use `set_field` instead of resending the file. For example, `{"name":"Orders API.azweave","revision":"<from inspect_diagram>","field":"recovery-point","value":"5m"}` changes a requirement, and adding `"edge":{"src":"api","dst":"db"}` with `"field":"connectivity"` sets a connection field. Pass `null` to remove a field. Set `service` before identity, region, SKU or redundancy. If a connection is part of a chain such as `a -> b -> c`, split it in the source first.
 
+### Start from a reference architecture
+
+When the brief matches a common Microsoft baseline, call `list_reference_architectures` and then `get_reference_architecture` with an `id` such as `app-service-baseline`, `aks-baseline`, `foundry-chat-baseline`, `fabric-medallion-lakehouse` or `hub-spoke-network`. Both tools are read-only. The result has `title`, `source`, `checked` and the complete `.azweave` source in `text`.
+
+- A starter is AzWeave's reading of the `source` page on the `checked` date, not the page itself. Read the current page before relying on it, cite it, and say so if it has changed.
+- The opening comments separate what the baseline requires from what the starter leaves out. Remove what the brief does not need and add only dependencies you have researched.
+- Requirements are commented placeholders. Uncomment a target only when the user states a value. Keep the open `questions`, drop those that do not apply with `status: dropped`, and record no decision the customer has not made.
+- Compile the adapted text with `compile_azweave`, run `review_design` and `check_layout`, then save it under a new name with `create_diagram`. The starters themselves cannot be changed through MCP.
+
 ### Record decisions
 
 In a `# azweave: 0.2` file, record each design choice the customer made or must make in the top-level `decisions` map instead of a comment. See [Decisions](AZWEAVE.md#decisions) for the fields.
@@ -91,7 +100,7 @@ Call `validate_d2` with that object. Inspect `expectationsMet`, `warnings`, `sha
 | Request | Tool sequence |
 | --- | --- |
 | Explain or review | `list_diagrams` → `inspect_diagram` → `review_design`. Read full source only if necessary. Cite actual IDs. |
-| New architecture | Research dependencies → `get_template` or `d2_snippets` → `search_icons` → `validate_d2` → `review_design` → `check_layout` → `create_diagram` → `inspect_diagram` |
+| New architecture | Research dependencies → `get_template`, `get_reference_architecture` or `d2_snippets` → `search_icons` → `validate_d2` → `review_design` → `check_layout` → `create_diagram` → `inspect_diagram` |
 | Edit | `read_diagram` → research affected dependencies → minimal change → `validate_d2` → `review_design` for topology changes → `update_diagram` with the revision you read → `inspect_diagram` |
 | Small edit | `inspect_diagram` for IDs and revision → `set_field` (`.azweave` values) or `rename_node` (any format) → use the returned `revision` for the next edit. Never rename by find-and-replace in `update_diagram`; metadata, scopes and stories would be missed |
 | Tidy the drawing | `render_diagram` + `check_layout` → apply one `fix` → `check_layout` again. See [check what the reader sees](#check-what-the-reader-sees) |

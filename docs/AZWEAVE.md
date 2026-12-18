@@ -6,6 +6,8 @@ Use `.azweave` to keep architecture decisions and requirements beside the diagra
 
 In the editor, choose **New diagram → AzWeave · API + SQL**. The file extension selects the compiler. Use **Intelligence → Services** to browse catalog IDs and add services. Open **Intelligence → Model** to check the declarations and **Review** for questions about those decisions. Change the values in Code and reopen Intelligence to refresh the report.
 
+To start from a Microsoft baseline instead, choose one of the [reference architectures](../knowledge/README.md#reference-architecture-starters) in the same list. Each is a 0.2 file with open questions and commented requirement placeholders.
+
 **Export → AzWeave source** saves the editable file. **Architecture model** saves JSON for analysis, without visual layout. **Compiled D2** uses AzWeave catalog IDs; choose portable D2 to embed the icons. Neither D2 export nor Mermaid retains all semantic properties. Back up the `.azweave` file itself.
 
 Call `azweave_reference` or read `azweave://docs/azweave` for the language reference. Try this MCP input with `compile_azweave`:

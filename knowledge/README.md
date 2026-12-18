@@ -36,6 +36,22 @@ Sentinel, Defender for Cloud and the DDoS Protection plan use `Security`, Azure 
 - **Azure Site Recovery:** the bundled Azure icons have no Site Recovery icon, and replication is configured in a Recovery Services vault, which has no `kind` to tell the two apart. Use `azure.recovery-services-vault` and name the node after its purpose.
 - **Azure Monitor managed service for Prometheus:** the bundled Azure icons have no Prometheus or Azure Monitor workspace icon. Use `service: Microsoft.Monitor/accounts`, the Azure Monitor workspace that stores the metrics.
 
+## Reference architecture starters
+
+[reference-architectures](reference-architectures) holds one `.azweave` file for each common Microsoft baseline. Choose one under **New diagram → Reference architectures**, or call `list_reference_architectures` and `get_reference_architecture` over MCP.
+
+| ID | Baseline | Written as a resource type |
+| --- | --- | --- |
+| `app-service-baseline` | [App Service baseline, zone-redundant](https://learn.microsoft.com/en-us/azure/architecture/web-apps/app-service/architectures/baseline-zone-redundant) | DDoS protection plan, private DNS zones |
+| `aks-baseline` | [AKS baseline](https://learn.microsoft.com/en-us/azure/architecture/reference-architectures/containers/aks/baseline-aks) | Azure Monitor workspace |
+| `foundry-chat-baseline` | [Chat with RAG on Microsoft Foundry and Azure AI Search](https://learn.microsoft.com/en-us/azure/architecture/ai-ml/architecture/baseline-microsoft-foundry-chat) | DDoS protection plan, private DNS zones |
+| `fabric-medallion-lakehouse` | [Fabric medallion lakehouse](https://learn.microsoft.com/en-us/fabric/onelake/onelake-medallion-lakehouse-architecture) | None |
+| `hub-spoke-network` | [Hub-and-spoke network](https://learn.microsoft.com/en-us/azure/architecture/networking/architecture/hub-spoke) | None |
+
+Each file is AzWeave's own reading of the page, not a copy of it. Its first four lines are fixed: the `# azweave: 0.2` header, then `# Reference architecture:`, `# Source:` and `# Checked:` with the date the page was last compared. The comments that follow say what the baseline requires and what the starter leaves out. Services use catalog IDs, or a resource type where no profile exists. Requirements stay as commented placeholders, the baseline's usual open questions are recorded as `questions`, and no decisions, regions or address ranges are filled in.
+
+The starters are not kept in step with every revision of the source. The checked date shows how old the comparison is. To add or refresh one, read the current page, edit the file, update the date, add its import to `src/editor/reference-starters.js`, and run `npm run build`, `npm test` and `npm run check:guidance`, which also requests each source URL.
+
 ## Add a service to the catalog
 
 Add one entry to [catalog.json](catalog.json):

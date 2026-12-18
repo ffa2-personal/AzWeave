@@ -1,7 +1,7 @@
 import {isolateHistory} from '@codemirror/commands'
 import {appendRef} from '../core/references.mjs'
 import {findServices,serviceProperty} from '../intelligence/services.mjs'
-import {isAzWeave} from '../core/formats.mjs'
+import {isAzWeave,sourceFormat} from '../core/formats.mjs'
 import {guidance} from '../intelligence/guidance.mjs'
 import {resourceCount,searchResources} from '../intelligence/azure-resources.mjs'
 import {byStatus,overdue,targetLabel,findingTarget} from '../core/records.mjs'
@@ -18,11 +18,11 @@ function add(parent,tag,text){
 }
 const decisionOrder=['agreed','proposed','rejected','superseded'],questionOrder=['open','answered','dropped']
 const requirementOrder=['agreed','proposed','retired']
-export function setupIntelligence({editor,api,source,current,locate}){
+export function setupIntelligence({editor,api,source,current,locate,baseline}){
   const dialog=$('#ideas'),list=$('#ideaList'),status=$('#ideaStatus'),search=$('#findService')
   const lookup=$('#findGuidance'),picker=$('#specFile')
   // The companion as last selected for one diagram. Kept in memory only.
-  let original,file,report,companion,version=0
+  let original,file,report,companion,version=0,opened,changes
   function message(text,error=false){
     status.classList.toggle('error',error)
     status.textContent=text
@@ -64,7 +64,7 @@ export function setupIntelligence({editor,api,source,current,locate}){
     while(to>from&&end>from&&original[to-1]===next[end-1]){to--;end--}
     editor.dispatch({changes:{from,to,insert:next.slice(from,end)},annotations:isolateHistory.of('full')})
     original=next
-    report=null
+    report=changes=null
     const top=$('#ideaBody').scrollTop
     await show(view)
     $('#ideaBody').scrollTop=top
@@ -378,6 +378,18 @@ export function setupIntelligence({editor,api,source,current,locate}){
     }
     if(!list.children.length)card('No matching additions','Use Services to add a component to this diagram.')
   }
+  // Compiled on the local server; pins, ports and other layout metadata never count.
+  async function showChanges(token){
+    const none='No architecture changes since this file was opened.'
+    if(opened===original)return message(none)
+    message('Comparing with the opened file…')
+    const format=sourceFormat(file)
+    const data=changes??await api('compare',{before:{text:opened,format},after:{text:original,format}})
+    if(token!==version)return
+    changes=data
+    message(data.summary.length?`Architecture changes since this file was opened: ${data.summary.length}`:none)
+    for(const line of data.summary)card(line).dataset.change=''
+  }
   async function show(view){
     const token=++version
     for(const tab of document.querySelectorAll('#ideaTabs button'))tab.setAttribute('aria-pressed',String(view===tab.dataset.view))
@@ -390,6 +402,7 @@ export function setupIntelligence({editor,api,source,current,locate}){
       questions:'What is still undecided, as recorded in this .azweave file. Answering, dropping or promoting a question edits Code; Undo reverts it.',
       requirements:'Requirements and their links from a companion JSON file you select, read against this .azweave file. Edit the companion outside AzWeave.',
       suggest:'Optional additions based on service icons. Check the proposed data flow before applying.',
+      changes:'What changed in the architecture since this file was opened here. Moving shapes and other layout edits are left out.',
       catalog:'Search services or Bicep resource types, e.g. Microsoft.Web/sites. Versions come from a local snapshot, not your subscription.',
       guidance:'AzWeave design guidance based on Microsoft documentation. Open a source to read the full article online.'})[view]
     message('')
@@ -399,6 +412,7 @@ export function setupIntelligence({editor,api,source,current,locate}){
       // Requirements can precede the design, so an empty file still lists them.
       if(view==='requirements'&&!original.trim())return showRequirements()
       if(!original.trim())return message('Open or create a diagram to see reviews and suggestions.')
+      if(view==='changes')return await showChanges(token)
       message('Checking the diagram locally…')
       const data=report??await api('review',{text:original})
       if(token!==version)return
@@ -413,7 +427,8 @@ export function setupIntelligence({editor,api,source,current,locate}){
     file=current()
     $('[data-view=model]').hidden=$('[data-view=questions]').hidden=$('[data-view=requirements]').hidden=!isAzWeave(file)
     if(companion?.file!==file)companion=null
-    report=null
+    report=changes=null
+    opened=baseline()
     lookup.value=search.value=''
     dialog.showModal()
     show(original.trim()?'review':'catalog')

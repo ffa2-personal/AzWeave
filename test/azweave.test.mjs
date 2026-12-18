@@ -174,6 +174,38 @@ test('earlier catalog IDs compile as aliases with the same icon and a hint',()=>
   assert.match(unknown.model.catalog,/^[\da-f]{8}$/)
 })
 
+for(const [product,code,resourceType] of [
+  ['container-apps','worker-container-app','Microsoft.App/containerApps'],
+  ['static-web-apps','static-apps','Microsoft.Web/staticSites'],
+  ['virtual-machine','virtual-machine','Microsoft.Compute/virtualMachines'],
+  ['virtual-machine-scale-set','vm-scale-sets','Microsoft.Compute/virtualMachineScaleSets'],
+  ['container-registry','container-registries','Microsoft.ContainerRegistry/registries'],
+  ['application-gateway','application-gateways','Microsoft.Network/applicationGateways'],
+  ['front-door','front-door-and-cdn-profiles','Microsoft.Cdn/profiles'],
+  ['load-balancer','load-balancers','Microsoft.Network/loadBalancers'],
+  ['web-application-firewall-policy','web-application-firewall-policies-waf','Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies'],
+  ['firewall','firewalls','Microsoft.Network/azureFirewalls'],
+  ['network-security-group','network-security-groups','Microsoft.Network/networkSecurityGroups'],
+  ['dns','dns-zones','Microsoft.Network/dnsZones'],
+  ['bastion','bastions','Microsoft.Network/bastionHosts'],
+  ['vpn-gateway','virtual-network-gateways','Microsoft.Network/virtualNetworkGateways'],
+  ['expressroute-circuit','expressroute-circuits','Microsoft.Network/expressRouteCircuits'],
+  ['nat-gateway','nat','Microsoft.Network/natGateways'],
+  ['postgresql-flexible-server','azure-database-postgresql-server','Microsoft.DBForPostgreSql/flexibleServers'],
+  ['mysql-flexible-server','azure-database-mysql-server','Microsoft.DBForMySql/flexibleServers'],
+  ['sql-managed-instance','sql-managed-instance','Microsoft.Sql/managedInstances'],
+  ['managed-redis','azure-managed-redis','Microsoft.Cache/redisEnterprise'],
+  ['event-grid','event-grid-topics','Microsoft.EventGrid/topics'],
+  ['logic-apps','logic-apps','Microsoft.Logic/workflows'],
+  ['log-analytics-workspace','log-analytics-workspaces','Microsoft.OperationalInsights/workspaces'],
+  ['user-assigned-managed-identity','managed-identities','Microsoft.ManagedIdentity/userAssignedIdentities']
+])test(`azure.${product} compiles with its icon and ARM type`,()=>{
+  const service=`azure.${product}`
+  const {model,warnings}=compileAzWeave(`x: {service: ${service}}`)
+  assert.deepEqual(warnings,[])
+  assert.deepEqual(model.services,[{id:'x',service,icon:`azure:${code}`,catalogId:service,resourceType}])
+})
+
 test('Azure resource types are valid services, mapped to a profile only when unambiguous',async t=>{
   t.after(disposeD2)
   const plain=compileAzWeave('cache: "Session cache" {service: Microsoft.Cache/redis; sku: Standard}\napi -> cache')

@@ -4,6 +4,7 @@ const articles={
   queue:['Architecture pattern','Queue-Based Load Leveling','azure/architecture/patterns/queue-based-load-leveling'],
   consumers:['Architecture pattern','Competing Consumers','azure/architecture/patterns/competing-consumers'],
   gateway:['Architecture pattern','Gateway Offloading','azure/architecture/patterns/gateway-offloading'],
+  origin:['Azure Front Door','Secure traffic to origins','azure/frontdoor/origin-security'],
   retry:['Architecture pattern','Retry','azure/architecture/patterns/retry'],
   web:['Reference architecture','Baseline App Service architecture','azure/architecture/web-apps/app-service/architectures/baseline-zone-redundant'],
   api:['Reference architecture','Protect APIs with Application Gateway and API Management','azure/architecture/web-apps/api-management/architectures/protect-apis'],

@@ -39,6 +39,10 @@ export const checks=[
   check('Gateway','Security','Where are tokens checked and how is direct backend access restricted?',
     'gateway-access','Check API ingress','gateway api','A gateway is the intended enforcement point for public APIs.',
     'A route around the gateway can bypass shared checks. Application authorization still belongs with the workload.'),
+  check({src:['azure:front-door-and-cdn-profiles','azure:application-gateways'],dst:'Compute'},'Security',
+    "How is direct access to the origin restricted so traffic can't bypass the edge?",
+    'front-door-origin','Restrict access to the origin','origin web','Front Door or Application Gateway forwards traffic directly to a compute service.',
+    'Clients that reach the origin directly can bypass edge filtering. Check which network paths and callers the origin accepts.'),
   check('azure:virtual-networks','Networking','Who owns routing, DNS and connectivity to other networks?',
     'network-ownership','Define the network boundary','network hub','Workloads need shared connectivity or hybrid routing.',
     'A shared hub can centralize DNS and inspection, but adds dependencies. A standalone network might not need a hub.'),
@@ -101,7 +105,7 @@ export const patterns=[
 ]
 const normalize=text=>text.toLowerCase().replace(/[-_:./]+/g,' ')
 const entries=[...checks,...patterns].map(item=>{
-  const keys=[item.from,item.to,...[item.match].flatMap(m=>m?.src?[m.src,m.dst]:m)].filter(Boolean)
+  const keys=[item.from,item.to,...[item.match].flatMap(m=>m?.src?[m.src,m.dst]:m)].flat().filter(Boolean)
   const names=services.filter(s=>keys.includes(s.icon)||keys.includes(s.role)).map(s=>s.title+' '+s.icon)
   const refs=item.sources.map(s=>s.collection+' '+s.title)
   const keywords=[item.id,item.title,item.pillar,item.label,...refs,...names,...keys]

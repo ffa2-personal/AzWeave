@@ -14,6 +14,10 @@ summaries, semantic diffs and requirement checks.
 The [language roadmap](LANGUAGE_ROADMAP.md) covers `.azweave` itself, from
 v0.1 to a stable 1.0.
 
+## Proposed track for Spec-driven Architecture
+
+The [SDA delivery plan](specs/SDA.md) builds on AW-04 through AW-07. The first milestone traces an Orders API requirement to a connection, checks the declared design and records a reviewed baseline. Later milestones cover evidence, reusable policies, CI and implementation handoff.
+
 ## Current focus: navigating large architectures
 
 | Spec | Workshop outcome |

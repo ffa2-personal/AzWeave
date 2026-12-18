@@ -2,6 +2,17 @@
 
 These specs strengthen what sets AzWeave apart: **architecture decisions, customer workshops and handoff**. Drawing is left to D2. Each spec is sized so that one agent session can implement, test and document it.
 
+## Status
+
+Update this table when a spec starts or lands. Claim a spec by setting **In progress** with the branch name before starting, so parallel agents don't overlap.
+
+| Track | Done | In progress | Next up |
+| --- | --- | --- | --- |
+| Large diagrams | – | VIS-01, VIS-02, VIS-03: initial Explore panel landed; acceptance work remains (see [ROADMAP](../ROADMAP.md)) | Finish VIS-02 so AW-19 can reuse its collision checks |
+| Service catalog | AW-15a, AW-15b | – | AW-16 wave A |
+| Language | – | – | AW-01, then AW-02 and AW-03 |
+| MCP and plugin | AW-17 | – | AW-18; AW-19 after VIS-02 |
+
 ## Priority and relevance
 
 | ID | Spec | Priority | Size | Depends on | Relevance |
@@ -30,6 +41,16 @@ These specs strengthen what sets AzWeave apart: **architecture decisions, custom
 | [VIS-01](VIS-01-collapsible-groups.md) | Collapsible groups | P0 | M | – | Explore one subsystem at a time while keeping external flows visible |
 | [VIS-02](VIS-02-connector-routing.md) | Connector routing and label clearance | P1 | L | VIS-01 graph mapping | Detect conflicts before changing routes |
 | [VIS-03](VIS-03-architecture-views.md) | Architecture views | P2 | L | VIS-01, VIS-02 | Present four perspectives from the same source |
+
+### MCP, skills and plugin
+
+| ID | Spec | Priority | Size | Depends on | Relevance |
+| --- | --- | --- | --- | --- | --- |
+| [AW-17](AW-17-targeted-edits.md) | `set_field` and `rename_node` | P0 | M | – | Small, safe edits instead of resending whole files |
+| [AW-19](AW-19-visual-feedback.md) | `render_diagram` and `check_layout` | P0 | M | VIS-02 | Assistants can see and fix crossed labels and overlaps |
+| [AW-18](AW-18-mcp-protocol-features.md) | Completions, diagram resources, model schema | P1 | M | – | Better behavior in every MCP client at low cost |
+| [AW-20](AW-20-reference-architectures.md) | Reference architecture starters | P1 | M | AW-16 wave A | Start a workshop from a validated baseline |
+| [AW-21](AW-21-plugin-and-skills.md) | Plugin, design and workshop skills, slash commands | P1 | M | – | One install; SE workshop know-how as a skill |
 
 ### Language and service catalog delivery order
 

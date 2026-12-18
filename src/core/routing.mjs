@@ -10,7 +10,8 @@ export function setPorts(code,d2,key,pair){
   const data=readPorts(code)
   if(pair.every(s=>s==='auto'))data.delete(key)
   else data.set(key,pair)
-  const clean=code.replace(meta,'').replace(/\n+$/,'')
+  // Remove the whole line so repeated edits don't leave blank lines behind.
+  const clean=code.replace(/^(?:%%|#) @ports \{[^\r\n]*\}[ \t]*(?:\r?\n|$)/m,'').replace(/\n+$/,'')
   return clean+'\n'+(data.size?`${d2?'#':'%%'} @ports ${JSON.stringify(Object.fromEntries(data))}\n`:'')
 }
 function ports(b,side){

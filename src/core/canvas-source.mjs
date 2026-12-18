@@ -15,7 +15,8 @@ export function canvasState(code){
   return {sizes,locks}
 }
 export function setCanvasState(code,d2,{sizes,locks}){
-  const clean=code.replace(meta,'').trimEnd()+'\n'
+  // Remove the whole line so repeated edits don't leave blank lines behind.
+  const clean=code.replace(/^(?:#|%%) @canvas \{[^\n]*\}[ \t]*(?:\r?\n|$)/m,'').trimEnd()+'\n'
   if(!sizes.size&&!locks.size)return clean
   return append(clean,`${d2?'#':'%%'} @canvas `+JSON.stringify({sizes:Object.fromEntries(sizes),locks:[...locks]}))
 }

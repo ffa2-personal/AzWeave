@@ -24,6 +24,8 @@ The [SDA delivery plan](specs/SDA.md) builds on AW-04 through AW-07. Its worked 
 
 The [architecture check command](ARCHITECTURE_CI.md) runs locally and in CI. The editor, MCP and CLI share review readiness and default and strict exit codes. Export a draft or approved [implementation contract](AZWEAVE.md#implementation-contract) from Baseline or via `build_contract`.
 
+After handoff, [compare an approved contract](AZWEAVE.md#compare-implementation) with a normalized IaC or observed inventory in Baseline or via `compare_implementation`. The first version compares declared region and system-assigned identity. Direct ARM template import depends on AW-13.
+
 ## Current focus: navigating large architectures
 
 | Spec | Workshop outcome |

@@ -1,7 +1,8 @@
 import DOMPurify from 'dompurify'
 import {d2Icon} from '../core/azure.js'
-import {append,layoutOf,pin,pins,snippets,unique,unpin} from '../core/d2-source.mjs'
+import {append,layoutOf,pin,pins,setRouting,snippets,unique,unpin} from '../core/d2-source.mjs'
 import {route} from '../core/routing.mjs'
+import {routeConnectors} from '../core/connector-router.mjs'
 import {serviceProperty} from '../intelligence/services.mjs'
 import {layoutSignature} from '../core/layout-options.mjs'
 import {isolateHistory} from '@codemirror/commands'
@@ -58,6 +59,7 @@ export function buildD2(result){
   }
   svg.d2={nodes,edges:result.edges.map(e=>({...e,group:groups.get(encode(e.id))})),world:svg.querySelector('.d2-svg')||svg}
   svg.d2.fragments=result.fragments
+  svg.d2.routing=result.routing
   svg.d2.model=result.model
   svg.d2.compiledD2=result.compiledD2
   svg.d2.sequence=result.sequence
@@ -70,9 +72,36 @@ export function d2Positions(svg){
   return Object.fromEntries([...svg.d2.nodes.values()].filter(s=>!s.group).map(s=>[s.id,[s.pos.x,s.pos.y]]))
 }
 export function d2Connectors(svg,ids){
-  const {nodes,edges}=svg.d2
+  const {nodes,edges,routing}=svg.d2
   const updates=[],restores=[]
+  // With the clear router, the lines attached to a moving box are routed
+  // again around the paths every other line keeps. Release routes them all.
+  const attached=new Map(),routed=new Map((routing?.edges||[]).map(e=>[e.id,e]))
+  for(const {src,dst,group,id} of routing?.boxes.length?edges:[]){
+    const line=group?.querySelector('path.connection'),known=routed.get(id)
+    if((!ids.has(src)&&!ids.has(dst))||!line||!known)continue
+    const labels=known.box?[...group.querySelectorAll(':scope > text,:scope > rect,:scope > g')]:[]
+    attached.set(id,{line,labels,initial:labels.map(el=>el.getAttribute('transform')||''),box:known.box})
+    for(const el of [line,...labels])for(const key of el===line?['mask','d']:['transform']){
+      const value=el.getAttribute(key)
+      restores.push(()=>value===null?el.removeAttribute(key):el.setAttribute(key,value))
+    }
+  }
+  if(attached.size)updates.push((dx,dy)=>{
+    const boxes=routing.boxes.map(b=>ids.has(b.id)?{...b,x:b.x+dx,y:b.y+dy}:b)
+    const {routes}=routeConnectors({boxes,walls:routing.walls,edges:routing.edges,ports:svg.ports},{only:new Set(attached.keys())})
+    for(const [id,{line,labels,initial,box}] of attached){
+      const found=routes.get(id)
+      if(!found)continue
+      line.removeAttribute('mask')
+      line.setAttribute('d','M'+found.points.map(p=>`${p.x},${p.y}`).join('L'))
+      const to=found.caption
+      if(to)labels.forEach((label,i)=>label.setAttribute('transform',
+        `translate(${to.x+to.width/2-box.x-box.width/2},${to.y+to.height/2-box.y-box.height/2}) ${initial[i]}`))
+    }
+  })
   for(const {src,dst,group,id} of edges){
+    if(attached.has(id))continue
     if(!ids.has(src)&&!ids.has(dst))continue
     if(!group||!nodes.has(src)||!nodes.has(dst))continue
     const line=group.querySelector('path.connection')
@@ -98,7 +127,7 @@ export function d2Connectors(svg,ids){
   }
   return {move:(x,y)=>updates.forEach(fn=>fn(x,y)),restore:()=>restores.forEach(fn=>fn())}
 }
-export function setupD2(editor,api,notify,refit){
+export function setupD2(editor,api,notify,refit,semantic){
   const source=()=>editor.state.doc.toString()
   function replace(text){
     $('#codeTab').click()
@@ -235,6 +264,8 @@ export function setupD2(editor,api,notify,refit){
     const code=unpin(source()).replace(/^# @layout (tala|elk|dagre)[ \t]*\r?\n?/m,'')
     replace(`# @layout ${e.target.value}\n`+code)
   }
+  // Only the "# @routing" line changes: positions, ports and layout stay.
+  $('#d2Routing').onchange=e=>replace(setRouting(source(),e.target.value,semantic()))
   return {
     async render(text){
       const result=await api('d2',{text})

@@ -2,6 +2,7 @@ import {visibleGraph,projectionSource,hierarchy} from '../core/visibility.mjs'
 import {selectView} from '../core/architecture-views.mjs'
 import {buildD2} from './d2-view.js'
 import {checkDrawing,copyGeometry} from './diagram-checks.js'
+import {isConflict} from '../core/collisions.mjs'
 
 const $=selector=>document.querySelector(selector)
 function add(parent,tag,text){
@@ -121,9 +122,11 @@ export function setupExplorer({api,notify,applyGeometry}){
     await document.fonts.ready
     if(current!==svg||!dialog.open||!$('#geometryDetails').open)return
     checks.replaceChildren()
-    const before=checkDrawing(svg)
-    const issues=improve?checkDrawing(svg,true):before
-    add(checks,'p',`${improve?before.length+' → ':''}${issues.length} potential conflicts · curves are sampled.`)
+    const found=checkDrawing(svg),before=found.filter(isConflict)
+    const after=improve?checkDrawing(svg,true):found,issues=after.filter(isConflict)
+    // Lines crossing on straight runs are counted apart: they need no fix.
+    const crossings=after.length-issues.length
+    add(checks,'p',`${improve?before.length+' → ':''}${issues.length} potential conflicts · ${crossings} crossing${crossings===1?'':'s'} · curves are sampled.`)
     if(improve){
       // Copy geometry only. Keep interaction state and hidden data out of exports.
       const xml=new DOMParser().parseFromString(clean.xml,'image/svg+xml')
@@ -144,7 +147,8 @@ export function setupExplorer({api,notify,applyGeometry}){
       applied=null
       render()
     })
-    else if(issues.length)button(checks,'Improve connectors',()=>diagnose(true))
+    // The clear router already owns every path; a detour has nothing to add.
+    else if(issues.length&&!graph.routing)button(checks,'Improve connectors',()=>diagnose(true))
     for(const issue of issues){
       const label=issue.ids.map(id=>svg.d2.nodes.get(id)?.label||svg.d2.edges.find(e=>e.id===id)?.label||id)
       button(checks,`${issue.kind}: ${label.join(' / ')}`,()=>{
@@ -186,6 +190,8 @@ export function setupExplorer({api,notify,applyGeometry}){
         byKey=graph.nodes
       }else{
         const source=projectionSource(projection)
+        // A folded view is drawn the way the full one is.
+        if(graph.routing)source.text+='\n# @routing clear'
         byKey=source.byKey
         result=cache.get(source.text)
         if(!result){

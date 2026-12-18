@@ -17,7 +17,7 @@ import {viewer} from './viewer.js'
 import {setupStory} from './story.js'
 import {readStory} from '../core/story-source.mjs'
 import {Presentation} from 'lucide'
-import {starters,layoutOf} from '../core/d2-source.mjs'
+import {starters,layoutOf,routingOf} from '../core/d2-source.mjs'
 import {isAzWeave,nativeName,stem,sourceFormat} from '../core/formats.mjs'
 import previewStarter from '../../examples/Orders API.azweave'
 import {readPorts} from '../core/routing.mjs'
@@ -86,7 +86,7 @@ function state(doc){
 }
 const editor=new EditorView({parent:$('#editor'),state:state('')})
 historyButtons(editor.state)
-const d2=setupD2(editor,api,notify,()=>{auto=true;focused=null})
+const d2=setupD2(editor,api,notify,()=>{auto=true;focused=null},()=>isAzWeave(name))
 const explorer=setupExplorer({api,notify,applyGeometry(xml){
   const from=new DOMParser().parseFromString(xml,'image/svg+xml')
   const clean=new DOMParser().parseFromString(rendered,'image/svg+xml')
@@ -299,6 +299,7 @@ function outline(svg){
 }
 function schedule(reset=false){
   $('#d2Layout').value=layoutOf(source())
+  $('#d2Routing').value=routingOf(source(),isAzWeave(name))
   $('#refs b').textContent=references(source()).length
   const id=++sequence
   clearTimeout(renderTimer)

@@ -8,7 +8,9 @@ import {isolateHistory} from '@codemirror/commands'
 
 const $=s=>document.querySelector(s)
 const safeId=/^[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*$/
-const encode=id=>btoa(String.fromCharCode(...new TextEncoder().encode(id.replaceAll('&','&amp;').replaceAll('>','&gt;').replaceAll('<','&lt;'))))
+// D2 escapes the full scoped ID before base64 encoding its SVG class.
+const entities={'&':'&amp;','>':'&gt;','<':'&lt;','"':'&#34;',"'":'&#39;'}
+const encode=id=>btoa(String.fromCharCode(...new TextEncoder().encode(id.replace(/[&><"']/g,c=>entities[c]))))
 export function portableD2(code){
   return code.replace(/(\bicon:\s*)(["']?)([\w-]+:[\w-]+)\2/g,(all,prefix,quote,id)=>{
     const item=d2Icon(id)

@@ -16,11 +16,12 @@ function button(parent,text,onclick){
   return el
 }
 const title=node=>node.label?.replace(/\s+/g,' ')||node.id
+const accessibleName=node=>title(node)===node.id?node.id:`${title(node)} (${node.id})`
 
 export function setupExplorer({api,notify,applyGeometry}){
   const dialog=$('#explorer'),canvas=$('#exploreCanvas'),info=$('#exploreInfo'),view=$('#perspective')
   const list=$('#exploreList'),search=$('#findComponent'),flows=$('#flowDetails div'),checks=$('#geometryDetails div')
-  let graph,original,ancestors,selection,projection,svg,token=0,scale=1,file,clean,fullCamera
+  let graph,original,ancestors,selection,projection,svg,token=0,scale=1,file,clean,fullCamera,selected
   const collapsed=new Set(),extra=new Set(),cache=new Map()
   const nodeElements=new Map(),edgeElements=new Map()
   function setScale(value){
@@ -49,19 +50,28 @@ export function setupExplorer({api,notify,applyGeometry}){
     setScale(Math.min(1.5,scale*(canvas.clientWidth-64)/r.width,scale*(canvas.clientHeight-64)/r.height))
     el.scrollIntoView({block:'center',inline:'center'})
   }
-  function toggle(id){
+  function locate(id,origin){
+    selected=projection.representative.get(id)
+    const el=nodeElements.get(selected)
+    if(!el)return
+    focus(el)
+    const fold=origin==='outline'&&[...list.querySelectorAll('[data-group]')].find(b=>b.dataset.group===selected)
+    if(fold)fold.focus()
+    else el.focus({preventScroll:true})
+  }
+  function toggle(id,origin){
     if(collapsed.has(id))collapsed.delete(id)
     else collapsed.add(id)
-    render(id)
+    render(id,origin)
   }
   function reveal(id){
     if(nodeElements.has(id)){
-      focus(nodeElements.get(id))
+      locate(id)
       return
     }
-    extra.add(id)
+    if(!selection.included.has(id))extra.add(id)
     for(const parent of ancestors.get(id))collapsed.delete(parent)
-    render(id,true)
+    render(id)
   }
   function outline(){
     list.replaceChildren()
@@ -73,13 +83,15 @@ export function setupExplorer({api,notify,applyGeometry}){
       row.style.paddingLeft=(query?0:Math.min(4,ancestors.get(id).length)*10)+'px'
       if(group&&projection.visible.has(id)){
         const closed=collapsed.has(id)
-        const fold=button(row,closed?'+':'−',()=>toggle(id))
+        const fold=button(row,closed?'+':'−',()=>toggle(id,'outline'))
         fold.setAttribute('aria-label',`${closed?'Expand':'Collapse'} ${id}`)
         fold.setAttribute('aria-expanded',String(!closed))
         fold.dataset.group=id
       }
       const reason=selection.reasons.get(id)
       const item=button(row,(reason?'':'+ ')+title(node),()=>reveal(id))
+      item.dataset.component=id
+      item.setAttribute('aria-label',accessibleName(node))
       item.title=`${id} · ${reason||'Include in this view'}`
       if(group)item.style.fontWeight='650'
       if(!group&&!query)item.style.paddingLeft='29px'
@@ -144,7 +156,7 @@ export function setupExplorer({api,notify,applyGeometry}){
   function rememberCamera(){
     if(svg&&clean?.original)fullCamera={scale,x:canvas.scrollLeft,y:canvas.scrollTop}
   }
-  async function render(target,zoomTarget=false){
+  async function render(target,origin){
     const request=++token
     rememberCamera()
     svg=null
@@ -158,6 +170,7 @@ export function setupExplorer({api,notify,applyGeometry}){
     projection=visibleGraph(graph,collapsed,selection.included)
     outline()
     connectionList()
+    const active=document.activeElement
     const filtered=['security','network'].includes(view.value)
     const note=filtered&&!graph.model?' D2 has no declared semantic fields; only catalog evidence is available.':''
     if(!projection.visible.size){
@@ -216,11 +229,11 @@ export function setupExplorer({api,notify,applyGeometry}){
         const node=byKey.get(el.dataset.id)
         if(!node)continue
         nodeElements.set(node.id,el)
+        el.setAttribute('tabindex',node.group?'0':'-1')
+        el.setAttribute('aria-label',accessibleName(node))
         if(!node.group)continue
         el.setAttribute('role','button')
-        el.setAttribute('tabindex','0')
         el.setAttribute('aria-expanded',String(!collapsed.has(node.id)))
-        el.setAttribute('aria-label',title(node))
         el.onclick=event=>{event.preventDefault();toggle(node.id)}
         el.onkeydown=event=>{
           if(['Enter',' '].includes(event.key)){event.preventDefault();toggle(node.id)}
@@ -231,16 +244,14 @@ export function setupExplorer({api,notify,applyGeometry}){
         setScale(fullCamera.scale)
         canvas.scrollTo(fullCamera.x,fullCamera.y)
       }else fit()
-      if(target){
-        if(zoomTarget)focus(nodeElements.get(target))
-        else [...list.querySelectorAll('[data-group]')].find(b=>b.dataset.group===target)?.focus()
-      }
+      if(target&&document.activeElement===active)locate(target,origin)
       info.textContent=`${projection.visible.size} shapes · ${projection.links.length} connectors · ${graph.nodes.size-projection.visible.size} hidden shapes · ${projection.omitted} filtered flows.${note}`
       $('#saveViewSvg').disabled=$('#saveViewPng').disabled=false
       diagnose()
     }catch(e){if(request===token)info.textContent=e.message}
   }
   function reset(){
+    selected=null
     extra.clear()
     collapsed.clear()
     search.value=''
@@ -279,17 +290,30 @@ export function setupExplorer({api,notify,applyGeometry}){
   $('#exploreFit').onclick=fit
   view.onchange=$('#resetView').onclick=reset
   search.oninput=outline
+  search.onkeydown=event=>{
+    if(event.key!=='Enter'||event.isComposing)return
+    const matches=[...list.querySelectorAll('[data-component]')]
+    const match=matches.find(b=>b.dataset.component===search.value.trim())||matches[0]
+    if(match){event.preventDefault();match.click()}
+  }
   $('#foldAll').onclick=()=>{
     for(const node of graph.nodes.values())if(node.group)collapsed.add(node.id)
-    render()
+    render(selected)
   }
-  $('#unfoldAll').onclick=()=>{collapsed.clear();render()}
+  $('#unfoldAll').onclick=()=>{collapsed.clear();selected=null;render()}
   dialog.addEventListener('close',()=>{token++;rememberCamera();svg=null;canvas.replaceChildren()})
   return {
     update(name,root,xml){
       token++
       cache.clear()
-      const changed=name!==file
+      if(name!==file){
+        file=name
+        selected=null
+        collapsed.clear()
+        extra.clear()
+        view.value='full'
+        search.value=''
+      }
       graph=root?.d2
       original=xml
       applied=null
@@ -306,13 +330,7 @@ export function setupExplorer({api,notify,applyGeometry}){
       }
       ancestors=hierarchy(graph.nodes)
       fullCamera=null
-      if(changed){
-        file=name
-        collapsed.clear()
-        extra.clear()
-        view.value='full'
-        search.value=''
-      }
+      if(!graph.nodes.has(selected))selected=null
       for(const id of collapsed)if(!graph.nodes.get(id)?.group)collapsed.delete(id)
       for(const id of extra)if(!graph.nodes.has(id))extra.delete(id)
     },
@@ -325,7 +343,7 @@ export function setupExplorer({api,notify,applyGeometry}){
         collapsed.add(group)
       }
       dialog.showModal()
-      render(group)
+      render(group||selected)
     }
   }
 }

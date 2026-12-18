@@ -491,9 +491,21 @@ try{
   await page.locator('dialog[open] form button.primary:text-is("Import")').click()
   await page.waitForFunction(()=>document.querySelector('strong').textContent==='Dense.d2')
   await waitForReady()
+  const comparison=page.waitForResponse(r=>r.url().endsWith('/api/compareLayout'))
   await page.locator('#d2Layout').selectOption('compare')
   await page.getByText('Also compare TALA (slower)').waitFor()
   assert.equal(await page.locator('#layoutCards button:enabled').count(),4)
+  // Hold just the optional request until another file has rendered. Reuse a
+  // valid matching graph as the late response without depending on TALA.
+  const lateGraph=await (await comparison).json()
+  let held
+  await page.route('**/api/compareLayout',route=>{held=route},{times:1})
+  const optional=page.waitForRequest(r=>r.url().endsWith('/api/compareLayout'))
+  await page.getByText('Also compare TALA (slower)').click()
+  assert.match((await optional).postDataJSON().text,/# @layout tala/)
+  await page.keyboard.press('Escape')
+  await page.locator('#exploreBtn').click()
+  await page.locator('#exploreCanvas svg').first().waitFor()
   await page.keyboard.press('Escape')
   assert.equal(await downloadText('d2'),'# @layout elk\ndirection: right\n'+dense)
   const parallel='# @layout elk\na -> b: first\na -> b: second\nb -> c: downstream\n# @azweave '+
@@ -502,6 +514,11 @@ try{
   await page.locator('dialog[open] form button.primary:text-is("Import")').click()
   await page.waitForFunction(()=>document.querySelector('strong').textContent==='Parallel.d2')
   await waitForReady()
+  const delivered=page.waitForResponse(r=>r.url().endsWith('/api/compareLayout'))
+  await held.fulfill({json:lateGraph})
+  await (await delivered).finished()
+  assert.equal(await page.locator('#layoutCards img').count(),0)
+  assert.equal(await downloadText('d2'),parallel)
   const geometry=(root)=>page.evaluate(root=>{
     const svg=root.startsWith('<')?new DOMParser().parseFromString(root,'image/svg+xml'):document.querySelector(root)
     return [...svg.querySelectorAll('path.connection,rect.edge-label-wash,rect.edge-label-wash + text,mask rect[fill="black"]')]
@@ -527,6 +544,75 @@ try{
   await page.locator('#geometryDetails summary').first().click()
   await page.keyboard.press('Escape')
   assert.deepEqual(await geometry('#drawing'),initialRoutes)
+  await page.setViewportSize({width:1440,height:900})
+  async function loadWorkshop(name,text){
+    await page.locator('#file').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(text)})
+    const start=Date.now()
+    await page.locator('dialog[open] form button.primary:text-is("Import")').click()
+    await page.waitForFunction(n=>document.querySelector('strong').textContent===n,name)
+    await waitForReady()
+    console.log(`${name}: import through first preview ${Date.now()-start} ms`)
+  }
+  const snapshot=()=>page.locator('#drawing > svg').evaluate(svg=>({
+    nodes:[...svg.d2.nodes].map(([id,node])=>[id,node.pos]),
+    edges:svg.d2.edges.map(e=>e.id),ports:[...svg.ports]
+  }))
+  const sparse=`# @layout elk
+region0: { "east.zone": Apps {a; b; a -> b: internal} }
+region0."east.zone".a -> client: first
+region0."east.zone".b -> client: second
+region0."east.zone".b <- client: reply
+west: { apps: Apps { c } }`
+  await loadWorkshop('Sparse.azweave',sparse)
+  const beforeSparse=await snapshot()
+  const nested='region0."east.zone"'
+  const fold=id=>page.locator(`#exploreList [data-group='${id}']`)
+  const settled=()=>page.locator('#saveViewSvg:enabled').waitFor({timeout:6000})
+  await page.locator('#exploreBtn').click()
+  await fold(nested).press('Enter')
+  await settled()
+  assert.equal(await fold(nested).evaluate(el=>el===document.activeElement),true)
+  assert.equal(await fold('west.apps').getAttribute('aria-expanded'),'true')
+  assert.match(await page.locator('#exploreCanvas').textContent(),/2 components · 1 internal/)
+  await page.locator('#flowDetails > summary').click()
+  for(const [caption,ids] of [
+    [`${nested} -> client (2)`,[`(${nested}.a -> client)[0]`,`(${nested}.b -> client)[0]`]],
+    [`client -> ${nested} (1)`,[`(${nested}.b <- client)[0]`]],
+    [`${nested} · internal (1)`,[`${nested}.(a -> b)[0]`]]
+  ]){
+    const entry=page.locator('#flowDetails details').filter({hasText:caption})
+    await entry.locator('summary').click()
+    assert.deepEqual(await entry.locator('p').allTextContents(),ids)
+  }
+  const parent=page.locator('#exploreCanvas [role=button][aria-label="region0"]')
+  await parent.press('Space')
+  await settled()
+  assert.equal(await parent.evaluate(el=>el===document.activeElement),true)
+  assert.equal(await parent.getAttribute('aria-expanded'),'false')
+  await page.keyboard.press('Enter')
+  await settled()
+  assert.equal(await fold(nested).getAttribute('aria-expanded'),'false')
+  await page.locator('#foldAll').click()
+  await settled()
+  await page.locator('#findComponent').fill(`${nested}.a`)
+  await page.keyboard.press('Enter')
+  await settled()
+  assert.equal(await page.locator('#exploreCanvas .located:focus').getAttribute('aria-label'),`a (${nested}.a)`)
+  await page.locator('#findComponent').fill('')
+  assert.equal(await fold(nested).getAttribute('aria-expanded'),'true')
+  assert.equal(await fold('west').getAttribute('aria-expanded'),'false')
+  await page.locator('#foldAll').click()
+  await settled()
+  assert.equal(await parent.evaluate(el=>el===document.activeElement),true)
+  await page.keyboard.press('Escape')
+  await page.locator('#exploreBtn').click()
+  await settled()
+  assert.equal(await fold('region0').getAttribute('aria-expanded'),'false')
+  await page.keyboard.press('Escape')
+  assert.deepEqual(await snapshot(),beforeSparse)
+  await page.locator('#undo').click()
+  assert.equal(await downloadText('azweave'),sparse)
+  assert.equal(fs.readFileSync(join(dir,'Sparse.azweave'),'utf8'),sparse)
   // Dense nested workshop: three levels, repeated labels, parallel and reverse flows.
   const id=i=>`region${i%3}.tier.apps.node${i}`
   const fixture=['# @layout elk','direction: right',
@@ -535,18 +621,18 @@ try{
     ...Array.from({length:6},(_,i)=>`${id(i+1)} -> ${id(i)}: Response`),
     `${id(0)} -> ${id(1)}: Audit`,
     `# @ports ${JSON.stringify({[`(${id(0)} -> ${id(1)})[0]`]:['right','left']})}`,
+    `# @canvas ${JSON.stringify({locks:[id(0)]})}`,
     `# @azweave ${JSON.stringify({version:1,positions:{[id(0)]:[80,140]}})}`
   ].join('\n')
-  await page.setViewportSize({width:1440,height:900})
-  await page.locator('#file').setInputFiles({name:'Nested.d2',mimeType:'text/plain',buffer:Buffer.from(fixture)})
-  await page.locator('dialog[open] form button.primary:text-is("Import")').click()
-  await page.waitForFunction(()=>document.querySelector('strong').textContent==='Nested.d2')
-  await waitForReady()
+  await loadWorkshop('Nested.d2',fixture)
+  const beforeDense=await snapshot()
+  assert.equal(beforeDense.ports.length,1)
   const requests=[]
   page.on('request',r=>{if(r.url().endsWith('/api/d2'))requests.push(r.postDataJSON().text)})
   const originalDrawing=await page.locator('#drawing').innerHTML()
   await page.locator('#exploreBtn').click()
   await page.locator('#exploreCanvas svg').first().waitFor()
+  assert.equal(await fold('region0').getAttribute('aria-expanded'),'true')
   await page.locator('#perspective').selectOption('executive')
   await page.locator('#saveViewSvg:enabled').waitFor()
   const executiveDownload=page.waitForEvent('download')
@@ -557,26 +643,35 @@ try{
   await page.locator('#perspective').selectOption('full')
   await page.locator('#saveViewSvg:enabled').waitFor()
   const timings=await page.evaluate(async()=>{
-    const elapsed=[]
+    const elapsed=[],feedback=[]
+    const full=document.querySelector('#drawing > svg')
+    const state=()=>JSON.stringify([[...full.d2.nodes.keys()],full.d2.edges.map(e=>e.id),[...full.ports]])
+    const initial=state()
     for(let i=0;i<22;i++){
       const start=performance.now()
       document.querySelector(i%2?'#unfoldAll':'#foldAll').click()
+      await new Promise(requestAnimationFrame)
+      if(i>=2)feedback.push(performance.now()-start)
       while(document.querySelector('#saveViewSvg').disabled){
         if(performance.now()-start>6000)throw Error(document.querySelector('#exploreInfo').innerText)
         await new Promise(requestAnimationFrame)
       }
       await new Promise(requestAnimationFrame)
       if(i>=2)elapsed.push(performance.now()-start)
+      if(!full.isConnected||state()!==initial)throw Error('Folding changed the full graph')
     }
-    return elapsed.sort((a,b)=>a-b)
+    return [feedback,elapsed].map(samples=>Math.round(samples.sort((a,b)=>a-b)[18]))
   })
-  console.log(`Nested preview: 20 warm toggles, p95 ${Math.round(timings[18])} ms`)
+  console.log(`Nested preview: 20 warm toggles, p95 feedback ${timings[0]} ms, settled ${timings[1]} ms`)
+  assert.deepEqual(await snapshot(),beforeDense)
   assert.ok(requests.length>0&&requests.every(text=>text.startsWith('# @layout elk')))
   await page.locator('#perspective').selectOption('security')
   await page.getByText('Show full diagram',{exact:true}).click()
   await page.locator('#saveViewPng:enabled').waitFor()
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('#drawing').innerHTML(),originalDrawing)
+  await page.locator('#undo').click()
+  assert.equal(await downloadText('d2'),fixture)
   assert.equal(fs.readFileSync(join(dir,'Nested.d2'),'utf8'),fixture)
   assert.deepEqual(errors,[])
   console.log('PASS: Mermaid migration; D2 templates, references, canvas, stories and exports; AzWeave editing, model, exports, reimport and rename.')

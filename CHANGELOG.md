@@ -7,6 +7,7 @@
 - A bare resource type that other products share, such as `Microsoft.Cdn/profiles` or `Microsoft.Network/virtualNetworkGateways`, now reports `shared-resource-type` instead of choosing Front Door or VPN Gateway. `service_catalog` returns VPN Gateway's `properties.gatewayType` rather than a `kind`.
 - MCP clients can complete diagram names and prompt arguments, read diagrams as `azweave://diagrams/{name}` resources, read a `.azweave` model with its JSON schema, and, over stdio, subscribe to file changes.
 - **Improve connectors** can detour straight spans between rounded corners without flattening the curves.
+- **Improve connectors** also reroutes straight lines that a layout draws as curves, keeps a caption on or beside the span it moves, and runs faster on large diagrams. Layout checks now measure arcs and relative path commands.
 
 - Explore nested groups, inspect bundled connections, check layout conflicts and export selected architecture views. Optional layout comparisons use a separate compiler queue.
 

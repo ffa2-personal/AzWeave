@@ -14,7 +14,7 @@ test('curve subdivision retains crossings at internal vertices and ignores tange
   for(const d of ['M50 0 L50 100','M50 0 L50 75 L50 100'])
     assert.deepEqual(collisions([curve,path('line',d)],[],[]),[{kind:'Crossing',ids:['curve','line']}])
   assert.deepEqual(collisions([curve,path('line','M0 75 L100 75')],[],[]),[])
-  assert.equal(pathPoints('M0 0 Q10 10 20 0'),null)
+  assert.equal(pathPoints('M0 0 L20 0 Z'),null)
   assert.deepEqual(pathPoints('M0 0 L1000 0 S1004 0 1004 4').at(-1),{x:1004,y:4})
 })
 

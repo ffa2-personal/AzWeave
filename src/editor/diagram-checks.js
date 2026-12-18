@@ -57,18 +57,24 @@ export function checkDrawing(svg,improve=false){
   if(improve){
     const bounds=svg.viewBox.baseVal
     const placed=placeCaptions(paths,labels.map(l=>l.caption&&!captions.has(l.id)?{...l,caption:false}:l),nodes,bounds)
-    const detours=new Map()
-    improveRoutes(paths,placed.labels,nodes,bounds,detours)
+    const detours=new Map(),carried=new Map()
+    improveRoutes(paths,placed.labels,nodes,bounds,detours,carried)
+    // Measurements carry zoom-dependent float noise; written geometry must not.
+    const round=n=>Math.round(n*100)/100
     for(const {id,path,transform} of paths){
-      const move=placed.moved.get(id)
-      if(move){
+      const moves=[placed.moved.get(id),carried.get(id)].filter(Boolean)
+      if(moves.length){
+        const move={x:moves.reduce((sum,m)=>sum+m.x,0),y:moves.reduce((sum,m)=>sum+m.y,0)}
         const local=transform.inverse(),dx=local.a*move.x+local.c*move.y,dy=local.b*move.x+local.d*move.y
-        for(const el of captions.get(id))el.setAttribute('transform',`translate(${dx},${dy})`)
+        for(const el of captions.get(id))el.setAttribute('transform',`translate(${round(dx)},${round(dy)})`)
       }
       if(!detours.has(id))continue
       const local=transform.inverse()
       path.setAttribute('d',insertDetour(path.getAttribute('d'),detours.get(id),
-        ({x,y})=>new DOMPoint(x,y).matrixTransform(local)))
+        point=>{
+          const {x,y}=new DOMPoint(point.x,point.y).matrixTransform(local)
+          return {x:round(x),y:round(y)}
+        }))
     }
     return checkDrawing(svg)
   }

@@ -106,7 +106,7 @@ Flowcharts support nodes, nested groups, labeled connections, common shapes, loc
 
 Hover over a component in the list for its ID and inclusion reason. Use search to include additional components. Plain D2 has less evidence than `.azweave`, so check the filtered results before sharing. **Reset view** restores the selected preset. **Full** restores the original drawing. Changing the view never edits the file.
 
-**Check layout** flags crossings, shared routes and crowded captions. **Improve connectors** tries moving captions and adding short detours on straight lines. It measures curves approximately and keeps their shape. Inspect the result and use **Restore routes** to discard the changes.
+**Check layout** flags crossings, shared routes and crowded captions. **Improve connectors** tries moving captions and adding detours on straight lines, taking a caption along with the span it moves. It measures curves approximately and keeps their shape, and leaves a conflict listed when there is no room to avoid it. Inspect the result and use **Restore routes** to discard the changes.
 
 Use **Export view SVG** or **PNG** inside Explore to share the current view. In **Full** with every group expanded, **Apply to preview** also updates the main drawing and its SVG, PNG and offline HTML exports. To undo this, reopen **Full → Check layout → Restore original preview**. Editing the source or reloading also resets these adjustments.
 

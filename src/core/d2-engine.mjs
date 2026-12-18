@@ -41,12 +41,12 @@ async function compile({text,format=false,check=false,move,sourceFormat='d2',inc
     if(semantic&&(!check||move||compare))remapRanges(graph.ast,compiled.mapOffset)
     if(move){
       if(move.target&&!groupKey.test(move.target))throw Error('Invalid target group.')
-      const {code,names}=moveD2(text,graph.ast,diagram.shapes,move.ids,move.target)
+      const {code,to}=moveD2(text,graph.ast,diagram.shapes,move.ids,move.target,move.rename)
       const {diagram:updated}=await engine.compile(semantic?compileAzWeave(code).text:code,{layout,pad:32})
-      const expected=new Set(diagram.shapes.map(s=>names.get(s.id)||s.id))
+      const expected=new Set(diagram.shapes.map(s=>to(s.id)))
       if(updated.shapes.length!==expected.size||updated.shapes.some(s=>!expected.has(s.id))||
-        updated.connections.length!==diagram.connections.length)throw Error('This move would change other nodes. Edit the group in Code.')
-      return {text:remapPorts(code,diagram.connections,updated.connections,names)}
+        updated.connections.length!==diagram.connections.length)throw Error(`This ${move.rename===undefined?'move':'rename'} would change other nodes. Edit the source in Code.`)
+      return {text:remapPorts(code,diagram.connections,updated.connections,to)}
     }
     const positions=pins(text)
     const nodes=new Map(diagram.shapes.map(s=>[s.id,s]))

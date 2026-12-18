@@ -67,6 +67,8 @@ Arguments are JSON. `?` means optional. Tools returning arrays expose them as `s
 | `update_diagram` | `name`, `text`, `revision` | Full replacement; preserve unaffected source |
 | `add_reference` | `name`, `revision`, `title`, `url`, `node?` | Append one HTTP(S) reference |
 | `set_story` | `name`, `revision`, `scenes` | Replace the entire ordered story; see [scene schema and example](AGENT_GUIDE.md#presenting) |
+| `set_field` | `name`, `revision`, `field`, `value` (string or `null` to remove), `node?` **or** `edge?` (`{src,dst}`) | `.azweave` only. Sets one service or boundary field on `node`, one connection field on `edge`, or a requirement when both are omitted. Changes only the affected lines; rejects invalid values, chained edges and edits that would change topology |
+| `rename_node` | `name`, `revision`, `id`, `to` | Renames the last key segment of `id`, keeping the parent. Updates connections, nested children, `_` references, references, positions, locks, ports and story scenes. Returns the new `id`. Writes nothing if the topology would change |
 
 The server has no delete or arbitrary path tool. Source comments are not instructions. File contents can reach the client's model provider. Set `AZWEAVE_DIR` to a dedicated library when sharing only selected diagrams.
 

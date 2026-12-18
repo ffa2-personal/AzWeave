@@ -25,6 +25,7 @@ Use `get_template` with `{"template":"azweave"}` for a complete working starter.
 1. Call `azweave_reference`. Start with `# azweave: 0.1` (optional) and ordinary D2 maps. Use `service: azure.app-service` or `service: azure.sql-database` to derive the icon. Keep `identity` on the workload and `authentication`, `connectivity` and `protocol` on the connection. Record proposed objectives in `requirements`. See the [Orders API workshop](AZWEAVE.md#workshop-orders-api).
 2. Call `compile_azweave` with the complete source as `text` plus `expectedNodes` and `expectedEdges` from the dependency map. Check `expectationsMet`, `warnings`, `model`, `shapes` and `edges`. Call `review_design` with the original `text` and `"format":"azweave"` to include the declared objectives. Apply corrections to the editable `.azweave` source.
 3. Use `list_diagrams`, `read_diagram`, `create_diagram`, `update_diagram` and `inspect_diagram` with the exact `.azweave` filename as applicable. Recompile after every change and inspect after saving. Preserve the semantic fields even if their values are not visible in the drawing.
+4. For one value, use `set_field` instead of resending the file. For example, `{"name":"Orders API.azweave","revision":"<from inspect_diagram>","field":"recovery-point","value":"5m"}` changes a requirement, and adding `"edge":{"src":"api","dst":"db"}` with `"field":"connectivity"` sets a connection field. Pass `null` to remove a field. Set `service` before identity, region, SKU or redundancy. If a connection is part of a chain such as `a -> b -> c`, split it in the source first.
 
 ## Learn D2 before drafting
 
@@ -53,6 +54,7 @@ Call `validate_d2` with that object. Inspect `expectationsMet`, `warnings`, `sha
 | Explain or review | `list_diagrams` → `inspect_diagram` → `review_design`. Read full source only if necessary. Cite actual IDs. |
 | New architecture | Research dependencies → `get_template` or `d2_snippets` → `search_icons` → `validate_d2` → `review_design` → `create_diagram` → `inspect_diagram` |
 | Edit | `read_diagram` → research affected dependencies → minimal change → `validate_d2` → `review_design` for topology changes → `update_diagram` with the revision you read → `inspect_diagram` |
+| Small edit | `inspect_diagram` for IDs and revision → `set_field` (`.azweave` values) or `rename_node` (any format) → use the returned `revision` for the next edit. Never rename by find-and-replace in `update_diagram`; metadata, scopes and stories would be missed |
 | Attach documentation | `inspect_diagram` → `add_reference` with the dotted node ID and current revision |
 | Present | `read_diagram` + `inspect_diagram` → draft scenes → `set_story` with the complete ordered story and current revision |
 | Import | `list_mermaid_files` → `convert_mermaid` → check warnings and `idMap` → `validate_d2` → `create_diagram` with a new `.d2` name |

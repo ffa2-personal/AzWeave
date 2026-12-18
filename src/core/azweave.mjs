@@ -1,9 +1,9 @@
 import {resolveService,catalogRevision} from '../intelligence/services.mjs'
 
-const serviceFields=['service','identity','region','sku','redundancy']
-const boundaryFields=['boundary','address-space','region']
-const edgeFields=['authentication','connectivity','protocol']
-const goals=['availability','recovery-time','recovery-point','data-residency']
+export const serviceFields=['service','identity','region','sku','redundancy']
+export const boundaryFields=['boundary','address-space','region']
+export const edgeFields=['authentication','connectivity','protocol']
+export const goals=['availability','recovery-time','recovery-point','data-residency']
 const reservedMaps=['vars','classes','layers','steps','scenarios','style','label','source-arrowhead','target-arrowhead']
 
 // Bound both parsing and expansion (one long scope or annotation can be
@@ -102,6 +102,7 @@ function parse(text){
       if(!entry.key)fail(i,'Give this map a D2 key.')
       if(stack.length>maxDepth)fail(i,'Map nesting is too deep.')
       entry.children=[]
+      entry.open=i
       stack.push(entry.children)
     }else if(c==='}'){
       finish(i)
@@ -190,6 +191,8 @@ export function compileAzWeave(text){
   const {root,comments,version,line}=parse(text)
   const model={version,catalog:catalogRevision,services:[],connections:[],boundaries:[],requirements:{}}
   const warnings=[],edits=[]
+  // Source locations of semantic maps, for structured edits (azweave-edit.mjs).
+  const declarations={maps:[],edges:[],requirements:[]}
   const serviceById=new Map(),boundaryById=new Map(),pendingIcons=new Map(),names=new Map()
   let remaining=maxExpansion,hasRequirements=false,nameCount=0
   function charge(size){
@@ -277,6 +280,7 @@ export function compileAzWeave(text){
       if(!scope.length&&key==='requirements'&&entry.children){
         if(hasRequirements)warn('duplicate-requirements',key,entry,'Use one requirements map; later fields override earlier values.')
         hasRequirements=true
+        declarations.requirements.push(entry)
         Object.assign(model.requirements,readFields(children,goals,key,true))
         replace(entry)
         continue
@@ -290,6 +294,7 @@ export function compileAzWeave(text){
           return resolve(scope,name).join('.')
         })
         endpoints.push(resolve(scope,text.slice(from,entry.keyEnd).trim()).join('.'))
+        declarations.edges.push({endpoints,arrows:arrows.map(([,,arrow])=>arrow),entry})
         const fields=readFields(children,edgeFields,key)
         charge(arrows.length*Object.values(fields).reduce((size,value)=>size+value.length,0))
         for(const [i,[,,arrow]] of arrows.entries()){
@@ -301,15 +306,16 @@ export function compileAzWeave(text){
       const path=resolve(scope,key)
       if(!children.length)continue
       const id=path.join('.')
-      const declarations=children.filter(child=>child.key==='service')
-      const service=declarations.some(child=>!child.children&&child.value!==null)
+      declarations.maps.push({id,entry})
+      const serviceKeys=children.filter(child=>child.key==='service')
+      const service=serviceKeys.some(child=>!child.children&&child.value!==null)
       const boundary=children.some(child=>child.key==='boundary'&&!child.children&&child.value!==null)
       const keys=[...(service?serviceFields:[]),...(boundary?boundaryFields:[])]
       const fields=readFields(children,keys,id)
       const select=keys=>Object.fromEntries(Object.entries(fields).filter(([key])=>keys.includes(key)))
       if(service){
         const {entry:known,resourceType=null,candidates,suggestion}=resolveService(fields.service)
-        const icon=known?.icon??null,at=declarations.at(-1)
+        const icon=known?.icon??null,at=serviceKeys.at(-1)
         if(candidates?.length>1)warn('shared-resource-type',id,at,`${resourceType} is used by ${candidates.join(', ')}. Use one of these catalog IDs for an icon and review rules.`)
         else if(known&&resourceType&&fields.service.includes('/'))warn('catalog-service',id,at,`${resourceType} is the resource type of ${known.service}; prefer service: ${known.service}.`)
         else if(known&&known.service!==fields.service)warn('alias-service',id,at,`"${fields.service}" is an alias; prefer ${known.service}.`)
@@ -318,9 +324,9 @@ export function compileAzWeave(text){
         merge(serviceById,{id,...select(serviceFields),icon,catalogId:known?.service??null,resourceType},entry)
         if(pendingIcons.has(id))replace(pendingIcons.get(id))
         pendingIcons.delete(id)
-        for(const declaration of declarations.slice(0,-1))replace(declaration)
-        if(icon&&!children.some(child=>child.key==='icon'))pendingIcons.set(id,declarations.at(-1))
-        else replace(declarations.at(-1))
+        for(const declaration of serviceKeys.slice(0,-1))replace(declaration)
+        if(icon&&!children.some(child=>child.key==='icon'))pendingIcons.set(id,serviceKeys.at(-1))
+        else replace(serviceKeys.at(-1))
       }
       if(boundary)merge(boundaryById,{id,...select(boundaryFields)},entry)
       walk(children.filter(child=>!keys.includes(child.key)),path)
@@ -353,5 +359,5 @@ export function compileAzWeave(text){
     const delta=offset-edit.offset-edit.replacement.length
     return delta<0?edit.start:edit.end+delta
   }
-  return {text:output,model,warnings,mapOffset}
+  return {text:output,model,warnings,mapOffset,declarations}
 }

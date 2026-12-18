@@ -22,14 +22,17 @@ const finite=b=>[b.x,b.y,b.width,b.height].every(Number.isFinite)
 // D2 names it with the base64 of the shape or connection ID.
 function elements(svg){
   const groups=new Map()
-  const clean=svg.replace(/<!--[\s\S]*?-->/g,'').replace(/<(style|foreignObject|script)\b[\s\S]*?<\/\1>/g,'')
+  // Read around comments, styles, scripts and embedded HTML; nothing is rewritten.
+  const comments=[...svg.matchAll(/<!--[\s\S]*?-->/g)].map(m=>[m.index,m.index+m[0].length])
+  const ignored=['marker','mask','defs','svg','style','foreignObject','script']
   let depth=0,current,skip=0
-  for(const match of clean.matchAll(tag)){
+  for(const match of svg.matchAll(tag)){
     const [,close,name,source,empty]=match
+    if(comments.some(([from,to])=>match.index>=from&&match.index<to))continue
     // Marker and mask children are definitions, not drawn geometry. Markdown
     // sits in its own <svg> with local coordinates, inside the shape's box.
     if(name==='svg'&&!current)continue
-    if(name==='marker'||name==='mask'||name==='defs'||name==='svg'){
+    if(ignored.includes(name)){
       if(!empty)skip+=close?-1:1
       continue
     }
@@ -46,9 +49,9 @@ function elements(svg){
     if(close||!current)continue
     const item={name,depth,...attributes(source)}
     if(name==='text'&&!empty){
-      const end=clean.indexOf('</text>',match.index)
-      const inner=clean.slice(match.index+match[0].length,end<0?undefined:end)
-      item.lines=(inner.includes('<tspan')?inner.split(/<tspan\b[^>]*>/).slice(1):[inner]).map(s=>decode(s.replace(/<[^>]*>/g,'')))
+      const end=svg.indexOf('</text>',match.index)
+      const inner=svg.slice(match.index+match[0].length,end<0?undefined:end)
+      item.lines=(inner.includes('<tspan')?inner.split(/<tspan\b[^>]*>/).slice(1):[inner]).map(s=>decode(s.split(/<[^>]*>/).join('')))
     }
     current.push(item)
   }

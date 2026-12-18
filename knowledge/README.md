@@ -11,7 +11,7 @@ AzWeave combines a generated resource index with curated service names and desig
 
 ## Try it
 
-Search the 72 curated profiles in **Intelligence → Services** for `Microsoft.Web/sites`. App Service and Functions share this resource type. Selecting a type alone cannot tell you which product or configuration was intended. Search `Microsoft.Network/privateDnsZones` to browse versions even without a curated service profile. Narrow the query if there are more than 20 results. Assistants can page through the full index with [`azure_resource_types`](../docs/MCP.md).
+Search the 81 curated profiles in **Intelligence → Services** for `Microsoft.Web/sites`. App Service and Functions share this resource type. Selecting a type alone cannot tell you which product or configuration was intended. Search `Microsoft.Network/privateDnsZones` to browse versions even without a curated service profile. Narrow the query if there are more than 20 results. Assistants can page through the full index with [`azure_resource_types`](../docs/MCP.md).
 
 The index groups resource paths case-insensitively, retaining one spelling. The latest date-only API version is shown as stable. When only suffixed versions exist, the stable value is empty. This is an inventory of published definitions, not a recommendation to use a specific version. It does not validate deployments, infer prerequisites, inspect subscriptions or check regional availability. Any indexed type can be written as a `.azweave` service, such as `service: Microsoft.Cache/redis`, but only a catalog profile adds an icon, role and review questions.
 
@@ -25,10 +25,16 @@ Wave B covers 19 of 20 requested services. Fabric and Power Platform items have 
 
 Warehouse, Eventhouse, Mirrored database, Azure Data Explorer and Dataverse use `Storage` because they hold queryable data. Eventstream uses `Messaging`, and Notebook, Azure Databricks and Stream Analytics use `Analytics`. Content Safety uses `Security` because it filters content and does not act for a caller. Power Apps uses `Compute` as the application that users open. A direct arrow from a `Compute` service to Azure OpenAI, Foundry Models or Foundry prompts a question about filtering prompts and responses.
 
+Wave C covers 9 of 11 requested services. Management groups are a scope, not a service: draw one as a container with `boundary: management-group` and, for artwork, `icon: "azure:management-groups"`. Microsoft Sentinel maps to `Microsoft.SecurityInsights/onboardingStates`, the resource that enables Sentinel on a Log Analytics workspace. Defender for Cloud and Azure Policy have no `resource` because plans, assignments and definitions are separate resources at each scope. Neither does Entra External ID: B2B collaboration is a feature of the workforce tenant, and the external tenant type `Microsoft.AzureActiveDirectory/ciamDirectories` is published only as a preview version. None of the six mapped types has a `kind`. Two titles come from the bundled icon: Azure Sentinel (Microsoft Sentinel) and external id (Microsoft Entra External ID).
+
+Sentinel, Defender for Cloud and the DDoS Protection plan use `Security`, Azure Policy uses `Governance` and Entra External ID uses `Identity`. Both vaults, Managed Grafana and the Automation account use `Operations`. A vault holds copies of data that other services own, so it is not a `Storage` service that needs its own recovery plan. When an `.azweave` file declares `recovery-time` or `recovery-point` and shows neither vault, review asks which service protects each `Storage` service.
+
 ### Gaps
 
 - **Private DNS zone:** the bundled Azure icons include DNS Zones (used for public Azure DNS) and DNS Private Resolver. There is no distinct private zone icon. Use `service: Microsoft.Network/privateDnsZones` until one is available.
 - **Fabric Activator:** the bundled Fabric icons have no Activator or Reflex item icon. Activator is not an ARM resource, so no resource type can stand in for it. Use a plain node until the icon pack adds one.
+- **Azure Site Recovery:** the bundled Azure icons have no Site Recovery icon, and replication is configured in a Recovery Services vault, which has no `kind` to tell the two apart. Use `azure.recovery-services-vault` and name the node after its purpose.
+- **Azure Monitor managed service for Prometheus:** the bundled Azure icons have no Prometheus or Azure Monitor workspace icon. Use `service: Microsoft.Monitor/accounts`, the Azure Monitor workspace that stores the metrics.
 
 ## Add a service to the catalog
 

@@ -109,7 +109,9 @@ export const patterns=[
 ]
 // Compare .azweave requirements with declared fields; conditions are in
 // intelligence.mjs. `match` limits a check to service roles. Braces in a
-// question are filled from the finding.
+// question are filled from the finding. `recoveryServices` are the icons
+// that count as a backup or recovery service.
+export const recoveryServices=['azure:recovery-services-vaults','azure:backup-vault']
 export const modelChecks=[
   check(undefined,'Governance','Does {id} in {region} store or replicate data covered by the {residency} residency requirement?',
     'residency-region','Compare regions with data residency','residency regions','A data residency requirement is declared and a service is placed in a region outside that geography.',
@@ -128,7 +130,10 @@ export const modelChecks=[
     'An identity grants nothing until a destination authorizes it. Declaring authentication on each call shows where it needs permissions.'),
   check(undefined,'Security','Which managed identity does {src} use to reach {dst}?',
     'auth-without-identity','Name the calling identity','managedIdentity access','A connection declares managed-identity authentication and its source service declares no identity.',
-    'A call can use a system-assigned or a user-assigned identity. Each has a different lifecycle and its own role assignments.')
+    'A call can use a system-assigned or a user-assigned identity. Each has a different lifecycle and its own role assignments.'),
+  check('Storage','Reliability','Which service protects {id}, and how often are restores tested?',
+    'backup-target','Show what protects each data store','recovery backup','A recovery time or recovery point is declared and no backup or recovery service is shown.',
+    'A recovery target needs an owner for backups and restores. Many data services include built-in backups, so a vault is not always required. Test restores against the target.')
 ]
 const normalize=text=>text.toLowerCase().replace(/[-_:./]+/g,' ')
 // A lookup has no finding to fill the braces from, so it reads generically.

@@ -11,11 +11,13 @@ export const statuses=['proposed','agreed','retired']
 export const targetKinds=['node','decision','question','edge']
 const sections=['schemaVersion','requirements','links','checks','blockingQuestions']
 const readable=sections.slice(1,-1).join(', ')+' and '+sections.at(-1)
-// Sections and verification methods that arrive with later SDA specs. Reject
-// them by name so a companion is never accepted with part of it unread.
+// Sections that arrive with later SDA specs. Reject them by name so a companion
+// is never accepted with part of it unread.
 const laterSections=['policyBindings','exclusions']
-export const verifications=['review','model']
-const laterVerifications=['observation']
+export const verifications=['review','model','observation']
+// The goals a measurement can be compared with (evidence.mjs). A requirement
+// verified by observation names one of them in goalRef.
+export const observedGoals=['recovery-time']
 const enums={kind:kinds,priority:priorities,status:statuses,verification:verifications}
 const fields=['id','statement','kind','priority','status','verification','owner','source','acceptance','goalRef']
 const required=fields.slice(0,5)
@@ -61,7 +63,9 @@ function unexpected(field,value){
 // it, and one diagnostic per problem. Any diagnostic means the companion must
 // not be evaluated further. Links and checks are read for shape only:
 // traceability.mjs resolves their targets and fitness.mjs compares the model.
-// A blocking question must be a question of the model.
+// A blocking question must be a question of the model. A requirement verified
+// by observation must reference a recovery-time goal; evidence.mjs compares the
+// supplied measurements with it.
 export function parseSpec(json,model){
   const diagnostics=[],requirements=[],links=[],checks=[],blockingQuestions=[],declared=isMap(model?.requirements)?model.requirements:{}
   const report=(code,path,message)=>{diagnostics.push({code,pointer:pointerOf(path),message})}
@@ -120,14 +124,18 @@ export function parseSpec(json,model){
           bad(field,'use lowercase letters and digits separated by single hyphens, e.g. sql-private.')
         else if(seen.has(value))bad(field,`"${value}" is already used at ${pointerOf(['requirements',seen.get(value)])}. Give each requirement its own ID.`,'duplicate-id')
         else seen.set(value,index)
-      }else if(field==='verification'&&laterVerifications.includes(value))
-        bad(field,`"${value}" is not supported yet. Use review or model, or leave it out.`,'unsupported-verification')
-      else if(Object.hasOwn(enums,field)){
+      }else if(Object.hasOwn(enums,field)){
         if(!enums[field].includes(value))bad(field,`use ${enums[field].length>1?'one of ':''}${enums[field].join(', ')}.`)
       }else if(typeof value!=='string'||!value.trim())bad(field,'provide text that is not blank.')
     }
     if(record.status==='agreed'&&record.priority==='mandatory'&&!Object.hasOwn(record,'acceptance'))
       bad('acceptance','required once a mandatory requirement is agreed. Say what a reviewer would accept.','missing-acceptance')
+    // An observation is a measurement compared with a goal of the source, so the requirement names that goal.
+    if(record.verification==='observation'){
+      if(!Object.hasOwn(record,'goalRef'))bad('goalRef',`required when verification is observation. Name the goal the measurement is compared with: ${observedGoals.join(', ')}.`,'missing-goal-ref')
+      else if(isText(record.goalRef)&&!observedGoals.includes(record.goalRef))
+        bad('goalRef',`a "${record.goalRef}" goal cannot be verified by observation. Use ${observedGoals.join(', ')}, or another verification method.`,'unsupported-observation')
+    }
     if(diagnostics.length>before)return
     requirements.push(record)
     // Read the goal from the model each time; the companion never holds its value.

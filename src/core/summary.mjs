@@ -4,6 +4,7 @@ import {stem} from './formats.mjs'
 import {byStatus,targetLabel} from './records.mjs'
 import {parseSpec} from './architecture-spec.mjs'
 import {trace,coverageText,describe} from './traceability.mjs'
+import {architectureReport} from '../intelligence/evidence.mjs'
 
 // Meanings as documented in docs/AZWEAVE.md. A key without one still gets a row.
 const meanings={
@@ -41,20 +42,30 @@ function introduction(text){
 
 // The active requirements of a companion and where each is linked, as
 // Intelligence → Requirements reads them. A link says where a requirement is
-// addressed, so no line here says that one is met.
-function traceability(spec,{links,requirements,coverage,diagnostics}){
+// addressed, so no line here says that one is met. `observations` is the
+// evaluation of the supplied evidence (evidence.mjs), when a requirement is
+// verified by observation or evidence was supplied: the table then names each
+// verification method, and each observation is listed as user-supplied.
+function traceability(spec,{links,requirements,coverage,diagnostics},observations){
   const goals=new Map(spec.goals.map(goal=>[goal.key,goal.value])),own=new Map(requirements.map(row=>[row.id,row.links]))
   // A question or a decision that is not agreed is context and supplies no coverage.
   const state=link=>link.resolved?link.covers?link.status:[link.status,'context only'].filter(Boolean).join(', '):'broken link'
   const linked=link=>`${describe(link.target)}${state(link)?` (${state(link)})`:''}`
   const rows=byStatus(spec.requirements.filter(r=>r.status!=='retired'),['agreed','proposed']).flatMap(([,items])=>items).map(r=>({...r,
     goal:r.goalRef&&`${r.goalRef}: ${goals.get(r.goalRef)}`,links:own.get(r.id).map(index=>linked(links[index])).join('\n')}))
+  const measured=(observations?.results??[]).filter(result=>result.outcome!=='not-applicable').map(({id,outcome,target,expected,observed,reason,evidenceRefs})=>{
+    const selected=evidenceRefs.filter(ref=>ref.state==='selected').map(ref=>code(ref.id)).join(', ')
+    return `- ${code(id)}: **${outcome}**. `+[expected!==null&&`Expected at most ${expected} ms (${target.goal}: ${inline(goals.get(target.goal))})${observed===null?'':`, observed ${observed} ms`}.`,
+      reason&&inline(reason),selected&&`User-supplied evidence ${selected}.`].filter(Boolean).join(' ')
+  })
   return [rows.length&&table([['ID','id'],['Requirement','statement'],['Status','status'],['Priority','priority'],['Acceptance','acceptance'],
-    ['Goal','goal',true],['Linked to','links']],rows),
+    ...(observations?[['Verification','verification']]:[]),['Goal','goal',true],['Linked to','links']],rows),
     `Traced: ${coverageText(coverage)}. ${coverage.eligible?'Agreed mandatory requirements linked to a node, a connection or an agreed decision. A link shows where a requirement is addressed, not that the design meets it.':
       'No agreed mandatory requirement to trace yet.'}`,
     coverage.untraced.length&&`Not traced: ${coverage.untraced.map(code).join(', ')}`,
-    diagnostics.length&&`Broken links:\n\n${diagnostics.map(d=>`- ${code(d.pointer)}: ${inline(d.message)}`).join('\n')}`]
+    diagnostics.length&&`Broken links:\n\n${diagnostics.map(d=>`- ${code(d.pointer)}: ${inline(d.message)}`).join('\n')}`,
+    measured.length&&`Observations (user-supplied)${observations.asOf?` as of ${observations.asOf}`:''}:\n\n${measured.join('\n')}\n\n`+
+      'An observation is a measurement that someone supplied for one design digest. AzWeave did not take, fetch or attest it, and unknown is not a pass.']
 }
 
 function decision({id,title,on,owner,date,rationale}){
@@ -73,15 +84,24 @@ const collapsed=(title,items)=>`<details>\n<summary>${title} (${items.length})</
 
 // `spec` is the content of the requirements companion, as text or a parsed
 // value. One with a problem is reported as a warning and nothing is listed from it.
-export async function designSummary(text,{format,name,date,spec}={}){
+// `evidence` is the content of an evidence bundle, read against the companion
+// as of `asOf`, a UTC time the caller supplies. The summary is the same as
+// without them unless evidence is supplied or a requirement is verified by
+// observation.
+export async function designSummary(text,{format,name,date,spec,evidence,asOf}={}){
   const {nodes,flows,findings,warnings,model}=await review(text,{format})
   let traced
   if(spec!==undefined){
     if(!model)throw Error('A companion is read against an .azweave source. A .d2 diagram has no model to trace requirements against.')
-    const parsed=parseSpec(spec,model),{length}=parsed.diagnostics
+    const parsed=parseSpec(spec,model),{length}=parsed.diagnostics,inventory={shapes:nodes,edges:flows}
     if(length)warnings.push({code:'invalid-companion',message:`The companion has ${length} ${length>1?'problems':'problem'}, so the summary lists no requirement from it. Correct each one and try again.`,diagnostics:parsed.diagnostics})
-    else traced=traceability(parsed,trace(parsed,{shapes:nodes,edges:flows},model))
-  }
+    else{
+      const observing=evidence!==undefined||parsed.requirements.some(r=>r.verification==='observation')
+      const observations=observing?architectureReport(parsed,model,inventory,{evidence,asOf}).observations:undefined,unread=observations?.diagnostics??[]
+      if(unread.length)warnings.push({code:'invalid-evidence',message:`The evidence has ${unread.length} ${unread.length>1?'problems':'problem'}, so the summary takes no measurement from it. Correct each one and try again.`,diagnostics:unread})
+      traced=traceability(parsed,trace(parsed,inventory,model),observations)
+    }
+  }else if(evidence!==undefined)throw Error('Evidence is read against a requirements companion. Supply the companion as well.')
   const sections=[]
   const add=(title,body)=>body&&sections.push(`## ${title}\n\n${body}`)
   const intro=introduction(text)

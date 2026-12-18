@@ -21,7 +21,7 @@
           "kind": {"type": "string", "enum": ["objective", "functional", "quality", "constraint", "principle", "assumption"]},
           "priority": {"type": "string", "enum": ["mandatory", "recommended", "optional"]},
           "status": {"type": "string", "enum": ["proposed", "agreed", "retired"]},
-          "verification": {"type": "string", "enum": ["review", "model"], "description": "How the requirement is verified. Defaults to review. model needs at least one check that names the requirement."},
+          "verification": {"type": "string", "enum": ["review", "model", "observation"], "description": "How the requirement is verified. Defaults to review. model needs at least one check that names the requirement. observation needs goalRef and a user-supplied evidence record whose measurement meets that goal; a check does not replace it."},
           "owner": {"type": "string", "pattern": "\\S"},
           "source": {"type": "string", "pattern": "\\S", "description": "Citation kept as text. Never fetched."},
           "acceptance": {"type": "string", "pattern": "\\S", "description": "Required when status is agreed and priority is mandatory."},
@@ -31,7 +31,10 @@
           "required": ["status", "priority"],
           "properties": {"status": {"const": "agreed"}, "priority": {"const": "mandatory"}}
         },
-        "then": {"required": ["acceptance"]}
+        "then": {"required": ["acceptance"]},
+        "allOf": [
+          {"if": {"required": ["verification"], "properties": {"verification": {"const": "observation"}}}, "then": {"required": ["goalRef"], "properties": {"goalRef": {"enum": ["recovery-time"]}}}}
+        ]
       }
     },
     "links": {

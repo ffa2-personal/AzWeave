@@ -9,7 +9,7 @@
   "properties": {
     "schemaVersion": {"const": 1},
     "state": {"type": "string", "enum": ["draft", "in-review", "approved"], "description": "in-review means submitted with no blockers. Superseded is never written: it is read from a successor's supersedes."},
-    "scope": {"type": "string", "enum": ["traceability only", "traceability and checks"], "description": "What the evaluation covered. Traceability only when the companion declares no checks."},
+    "scope": {"type": "string", "enum": ["traceability only", "traceability and checks", "traceability and observations", "traceability, checks and observations"], "description": "What the evaluation covered: checks when the companion declares any, observations when a requirement is verified by observation."},
     "candidateDigest": {"$ref": "#/$defs/optionalDigest", "description": "SHA-256 of the canonical JSON of {designDigest, evidenceDigests, report, evaluatedAt}. Null without an evaluation time or a design."},
     "designDigest": {"$ref": "#/$defs/optionalDigest", "description": "SHA-256 of the canonical JSON of design. Null when the companion was rejected."},
     "sourceDigests": {
@@ -36,14 +36,21 @@
       }
     },
     "evaluatedAt": {"$ref": "#/$defs/optionalTime", "description": "Supplied by the caller. The clock is never read."},
-    "evidenceDigests": {"type": "array", "items": {"$ref": "#/$defs/digest"}},
+    "evidenceDigests": {"type": "array", "items": {"$ref": "#/$defs/digest"}, "description": "SHA-256 of the canonical JSON of each evidence record that was read, sorted. The records themselves are not kept."},
     "report": {
       "type": ["object", "null"],
-      "description": "The check report as supplied, or null when no evaluation ran. Null is never a clean report.",
-      "required": ["results", "diagnostics"],
+      "description": "The report envelope of the check and observation results, as azweave://schemas/architecture-report-v1 describes it, or null when no evaluation ran. Null is never a clean report. Observations are user-supplied measurements that AzWeave did not take or attest.",
+      "required": ["reportVersion", "designDigest", "toolVersion", "catalogRevision", "policyDigests", "asOf", "results", "diagnostics", "counts"],
       "properties": {
+        "reportVersion": {"const": 1},
+        "designDigest": {"$ref": "#/$defs/optionalDigest"},
+        "toolVersion": {"type": "string"},
+        "catalogRevision": {"type": ["string", "null"]},
+        "policyDigests": {"type": "array", "items": {"$ref": "#/$defs/digest"}},
+        "asOf": {"$ref": "#/$defs/optionalTime", "description": "The evaluation time the observations were read at. Null without observations."},
         "results": {"type": "array", "items": {"type": "object"}},
-        "diagnostics": {"type": "array", "items": {"type": "object"}}
+        "diagnostics": {"type": "array", "items": {"type": "object"}},
+        "counts": {"type": "object", "required": ["model", "observation"]}
       }
     },
     "requirements": {
@@ -83,8 +90,8 @@
         "type": "object",
         "required": ["code", "id", "message"],
         "properties": {
-          "code": {"type": "string", "enum": ["invalid-companion", "broken-link", "uncovered", "invalid-check-report", "check-diagnostic", "unexpected-check", "check-violated", "check-unknown", "check-not-evaluated", "check-required", "evidence-required", "unsupported-verification", "blocking-question", "no-mandatory-requirement", "evaluation-time-required", "invalid-predecessor"]},
-          "id": {"type": "string", "description": "The requirement, check or question, or a JSON pointer into the input."},
+          "code": {"type": "string", "enum": ["invalid-companion", "broken-link", "uncovered", "invalid-check-report", "check-diagnostic", "unexpected-check", "check-violated", "check-unknown", "check-not-evaluated", "check-required", "invalid-evidence", "evidence-required", "evidence-unknown", "evidence-violated", "unsupported-verification", "blocking-question", "no-mandatory-requirement", "evaluation-time-required", "invalid-predecessor"]},
+          "id": {"type": "string", "description": "The requirement, check or question, or a JSON pointer into the companion or, for invalid-evidence, the evidence bundle."},
           "message": {"type": "string"},
           "pointer": {"type": "string"},
           "requirement": {"type": "string"},

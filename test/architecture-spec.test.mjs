@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
-import {parseSpec,kinds,priorities,statuses,targetKinds,verifications,checkOps,checkable,vocabulary,maxSpecSource} from '../src/core/architecture-spec.mjs'
+import {parseSpec,kinds,priorities,statuses,targetKinds,verifications,observedGoals,checkOps,checkable,vocabulary,maxSpecSource} from '../src/core/architecture-spec.mjs'
 import {compileAzWeave} from '../src/core/azweave.mjs'
 import {geographyOf,regionNames,regionName} from '../src/intelligence/regions.mjs'
 import schema from '../schemas/architecture-spec-v1.schema.json' with {type:'json'}
@@ -110,11 +110,21 @@ test('a malformed or newer companion is rejected, never read in part',()=>{
     records[0].verification='observation'
     records[1].verification='inspection'
   }))
-  assert.deepEqual(found(methods),[['unsupported-verification','/requirements/0/verification'],['invalid-field','/requirements/1/verification']])
-  assert.match(methods.diagnostics[0].message,/^verification: "observation" is not supported yet\. Use review or model, or leave it out\.$/)
-  assert.match(methods.diagnostics[1].message,/^verification: use one of review, model\.$/)
+  assert.deepEqual(found(methods),[['missing-goal-ref','/requirements/0/goalRef'],['invalid-field','/requirements/1/verification']])
+  assert.match(methods.diagnostics[0].message,/^goalRef: required when verification is observation\. Name the goal the measurement is compared with: recovery-time\.$/)
+  assert.match(methods.diagnostics[1].message,/^verification: use one of review, model, observation\.$/)
+  // An observation is a measurement compared with a recovery-time goal of the source, so the requirement names that goal.
+  const goals={requirements:{'recovery-time':'30m','recovery-point':'15m'}}
+  const observed=(goalRef,model=goals)=>parseSpec(edit(records=>{Object.assign(records[0],{verification:'observation',goalRef})}),model)
+  assert.deepEqual([found(observed('recovery-time')),observed('recovery-time').requirements[0].verification,observed('recovery-time').goals[0]],
+    [[],'observation',{key:'recovery-time',value:'30m',requirements:['sql-private']}])
+  assert.deepEqual([found(observed('recovery-point')),observed('recovery-point').requirements.map(r=>r.id)],[[['unsupported-observation','/requirements/0/goalRef']],['audit-owner']])
+  assert.match(observed('recovery-point').diagnostics[0].message,/^goalRef: a "recovery-point" goal cannot be verified by observation\. Use recovery-time, or another verification method\.$/)
+  assert.deepEqual(found(observed('recovery-time',null)),[['broken-goal-ref','/requirements/0/goalRef']])
+  assert.deepEqual(found(observed(7)),[['invalid-field','/requirements/0/goalRef']])
+  assert.deepEqual(observedGoals,['recovery-time'])
   // A requirement can be verified by review or by the model; a model one may still lack its check here.
-  for(const verification of verifications){
+  for(const verification of verifications.slice(0,2)){
     const read=parseSpec(edit(records=>{records[0].verification=verification}))
     assert.deepEqual([found(read),read.requirements[0].verification,read.checks],[[],verification,[]])
   }
@@ -408,6 +418,12 @@ test('the published schema and the parser agree',()=>{
   }
   assert.deepEqual(record.if.properties,{status:{const:'agreed'},priority:{const:'mandatory'}})
   assert.deepEqual(record.then.required,['acceptance'])
+  // An observation needs the same goal reference in the schema and in the parser.
+  assert.deepEqual(record.allOf,[{if:{required:['verification'],properties:{verification:{const:'observation'}}},then:{required:['goalRef'],properties:{goalRef:{enum:observedGoals}}}}])
+  const measured={...full,verification:'observation',goalRef:'recovery-time'},timed={requirements:{availability:'99%','recovery-time':'30m'}}
+  assert.deepEqual(parseSpec({schemaVersion:1,requirements:[measured]},timed).diagnostics,[])
+  const {goalRef,...unmeasured}=measured
+  for(const item of [unmeasured,{...measured,goalRef:'availability'}])assert.equal(parseSpec({schemaVersion:1,requirements:[item]},timed).diagnostics.length,1)
   // Links: the same keys, the same required keys and exactly one target key.
   const link=schema.properties.links.items,target=link.properties.target,edge=target.properties.edge
   assert.ok(!schema.required.includes('links'))

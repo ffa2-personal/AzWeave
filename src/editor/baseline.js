@@ -2,6 +2,7 @@ import {prepareBaseline,approve,verifyBaseline,baselineText} from '../core/basel
 import {parseSpec} from '../core/architecture-spec.mjs'
 import {coverageText} from '../core/traceability.mjs'
 import {checkReport,checksText} from '../intelligence/fitness.mjs'
+import {observationsText} from '../intelligence/evidence.mjs'
 import {stem} from '../core/formats.mjs'
 
 const maxBaseline=8_000_000,sample='2026-12-18T09:30:00Z'
@@ -14,9 +15,9 @@ function download(name,text){
 }
 
 // Intelligence → Baseline: prepare a review candidate from the open .azweave
-// file and the companion selected under Requirements, compare it with a
-// previous baseline file, record an approval and download the record. All of
-// it is kept in memory for the open diagram. Nothing is saved or stored.
+// file and the companion and evidence selected under Requirements, compare it
+// with a previous baseline file, record an approval and download the record.
+// All of it is kept in memory for the open diagram. Nothing is saved or stored.
 export function setupBaseline({picker,add,card,action,message,refresh,requirements,isOpen}){
   const list=document.querySelector('#ideaList')
   let session
@@ -73,6 +74,8 @@ export function setupBaseline({picker,add,card,action,message,refresh,requiremen
       for(const line of changes)add(box,'p',line).dataset.change=''
       if(found.impact?.requirements.length)add(box,'p',`Review again: ${found.impact.requirements.join(', ')}`).dataset.impact=''
       for(const {requirement,message:text} of found.brokenReferences)add(box,'p',`Broken link${requirement?` of ${requirement}`:''}: ${text}`).dataset.broken=''
+      // Evidence that baseline was approved on, looked at again as of the evaluation time above.
+      for(const {requirement,id,expiresAt} of found.evidence?.expired??[])add(box,'p',`Evidence ${id} of ${requirement} (user-supplied) expired at ${expiresAt}.`).dataset.expired=''
     }
     action(box,'Select another',()=>picker.click())
     action(box,'Remove',()=>{
@@ -114,11 +117,12 @@ export function setupBaseline({picker,add,card,action,message,refresh,requiremen
     })
     blockers(session.refused??[])
   }
-  function show({file,source,data,companion}){
+  function show({file,source,data,companion,evidence}){
     if(session?.file!==file)session={file,evaluatedAt:'',reviewer:'',approvedAt:'',accepted:new Set()}
     // The checks of the companion are evaluated here, as MCP does, never read from a file.
+    // The selected evidence is evaluated as of the evaluation time below, not the time entered under Requirements.
     const inventory={shapes:data.nodes,edges:data.flows},parsed=companion?parseSpec(companion.text,data.model):undefined
-    const inputs={source,model:data.model,inventory,companion:companion?.text,parsed,checks:checkReport(parsed,data.model,inventory),evaluatedAt:session.evaluatedAt}
+    const inputs={source,model:data.model,inventory,companion:companion?.text,parsed,checks:checkReport(parsed,data.model,inventory),evidence:evidence?.text,evaluatedAt:session.evaluatedAt}
     let candidate=prepareBaseline(inputs,session.previous?.text)
     // Submission, acceptances and an approval belong to one candidate digest.
     if(!candidate.candidateDigest||session.submitted!==candidate.candidateDigest){
@@ -132,11 +136,14 @@ export function setupBaseline({picker,add,card,action,message,refresh,requiremen
       const box=card('No companion selected','A baseline is reviewed against the requirements companion. Select the file under Requirements, then return here.')
       action(box,'Open Requirements',requirements)
     }
-    const box=card(approval?'Approved baseline':`Candidate · ${state}`,`Scope: ${candidate.scope}. A baseline covers the declared design, not what is deployed.`)
+    const observing=candidate.scope.includes('observations'),results=basis=>candidate.report.results.filter(result=>result.basis===basis)
+    const box=card(approval?'Approved baseline':`Candidate · ${state}`,`Scope: ${candidate.scope}. A baseline covers the declared design, not what is deployed.${observing?' Observations are measurements someone supplied: AzWeave did not take, fetch or verify them.':''}`)
     box.dataset.baseline=state
     table(box,[['Baseline digest',candidate.baselineDigest],['Supersedes',candidate.supersedes],['Design digest',candidate.designDigest],['Source digest',candidate.sourceDigests.architecture],
       ['Companion digest',candidate.sourceDigests.companion],['Candidate digest',candidate.candidateDigest],['Traced',coverage&&coverageText(coverage)],
-      ['Checks',candidate.report&&checksText(candidate.report.results)],['Mandatory requirements',requirements.mandatory],['Open questions',candidate.questions.open.join(', ')||null],
+      ['Checks',candidate.report&&candidate.scope.includes('checks')?checksText(results('model')):null],
+      ['Observations',candidate.report&&observing?`${observationsText(results('observation'))} · user-supplied${evidence?` · ${evidence.name}`:''}`:null],
+      ['Evidence records',candidate.evidenceDigests.length||null],['Mandatory requirements',requirements.mandatory],['Open questions',candidate.questions.open.join(', ')||null],
       ['Versions',`AzWeave ${candidate.versions.tool} · catalog ${candidate.versions.catalog} · evaluator ${candidate.versions.evaluator}`]])
     if(!approval)evaluated(box)
     const digest=candidate.baselineDigest??candidate.candidateDigest??candidate.designDigest
@@ -147,7 +154,8 @@ export function setupBaseline({picker,add,card,action,message,refresh,requiremen
       blockers(found)
     }
     if(!approval)review(candidate,inputs)
-    previous(inputs)
+    // A time that could not be read is already a blocker of the candidate.
+    previous({...inputs,evaluatedAt:candidate.evaluatedAt})
   }
   picker.onchange=async()=>{
     const [chosen]=picker.files

@@ -6,6 +6,7 @@ import {build} from 'esbuild'
 import {prepareBaseline,approve,verifyBaseline,readBaseline,chain,diffDesigns,baselineText,baselineSchemaVersion,states,outcomes,blockerCodes,approvalCodes} from '../src/core/baseline.mjs'
 import {parseSpec} from '../src/core/architecture-spec.mjs'
 import {checkReport} from '../src/intelligence/fitness.mjs'
+import {reportEnvelope} from '../src/intelligence/evidence.mjs'
 import {canonicalJson,digest,sourceDigest,candidateDigest,baselineDigest,evaluatorVersion} from '../src/core/digest.mjs'
 import {inspect} from '../src/core/inspect.mjs'
 import {disposeD2} from '../src/core/d2-engine.mjs'
@@ -59,6 +60,8 @@ function checked(model,change=()=>{}){
 const outcome=(value,observed='private-endpoint',extra)=>({id:'sql-path',requirement:'sql-private',basis:'model',outcome:value,gating:true,target:sqlPath,field:'connectivity',op:'eq',
   expected:'private-endpoint',observed,pointer:'/connections/0/connectivity',reason:value==='satisfied'?null:`connectivity is ${observed??'not declared'}.`,...extra})
 const report=(...results)=>({results,diagnostics:[]})
+// The record keeps a check report inside the report envelope of its design.
+const enveloped=({designDigest},checks,observations)=>reportEnvelope({designDigest,catalogRevision,checks,observations})
 // Enough of JSON Schema 2020-12 for the published baseline schema.
 function invalid(value,rule,path=''){
   if(rule===false)return [`${path}: not allowed`]
@@ -248,7 +251,8 @@ test('5. a missing required evaluation is never a clean report',async()=>{
   assert.match(missing.blockers[0].message,/no check report was supplied\. A missing evaluation is never a clean report\.$/)
   assert.equal(missing.blockers[0].requirement,'sql-private')
   const empty=prepare(undefined,report())
-  assert.deepEqual([empty.report,found(empty)],[{results:[],diagnostics:[]},[['check-not-evaluated','sql-path'],['check-required','sql-private']]])
+  assert.deepEqual([empty.report,found(empty)],[enveloped(empty,report()),[['check-not-evaluated','sql-path'],['check-required','sql-private']]])
+  assert.deepEqual([empty.report.results,empty.report.diagnostics,empty.report.asOf,empty.report.counts.model],[[],[],null,{satisfied:0,violated:0,unknown:0,'not-applicable':0}])
   assert.match(empty.blockers[0].message,/the report has no result for it\./)
   // No report (null) and an empty report are different candidates of one design.
   assert.equal(empty.designDigest,missing.designDigest)
@@ -256,10 +260,13 @@ test('5. a missing required evaluation is never a clean report',async()=>{
   assert.equal(sign(missing,{...current,parsed:checked(model)}).approved,false)
   // sql-path satisfied: only the review requirement still needs acceptance.
   const clean=report(outcome('satisfied')),satisfied=prepare(undefined,clean)
-  assert.deepEqual([satisfied.state,satisfied.blockers,satisfied.report,satisfied.requirements.acceptance.map(entry=>entry.requirement)],['in-review',[],clean,['audit-owner']])
-  assert.equal(satisfied.candidateDigest,candidateDigest({designDigest:satisfied.designDigest,report:clean,evaluatedAt}))
+  assert.deepEqual([satisfied.state,satisfied.blockers,satisfied.report,satisfied.requirements.acceptance.map(entry=>entry.requirement)],['in-review',[],enveloped(satisfied,clean),['audit-owner']])
+  // The envelope names the design and the tool, and keeps each result with every key of the common shape.
+  assert.deepEqual([satisfied.report.results,satisfied.report.counts.model.satisfied,satisfied.report.designDigest,satisfied.report.toolVersion,satisfied.report.catalogRevision],
+    [[{...outcome('satisfied'),evidenceRefs:[]}],1,satisfied.designDigest,pkg.version,catalogRevision])
+  assert.equal(satisfied.candidateDigest,candidateDigest({designDigest:satisfied.designDigest,report:enveloped(satisfied,clean),evaluatedAt}))
   const checkedInputs={...current,parsed:checked(model),checks:clean},{record}=sign(satisfied,checkedInputs)
-  assert.deepEqual([record.state,record.report,record.scope,record.design.companion.checks.map(check=>check.id)],['approved',clean,'traceability and checks',['sql-path']])
+  assert.deepEqual([record.state,record.report,record.scope,record.design.companion.checks.map(check=>check.id)],['approved',enveloped(satisfied,clean),'traceability and checks',['sql-path']])
   assert.deepEqual(readBaseline(record).problems,[])
   // The same candidate with another report, or none, is stale.
   assert.deepEqual(found(sign(satisfied,{...checkedInputs,checks:report(outcome('violated','public'))})).map(([code])=>code),['check-violated','stale-candidate'])
@@ -281,9 +288,11 @@ test('5. a missing required evaluation is never a clean report',async()=>{
   assert.deepEqual(found(prepare(undefined,noisy)),[['check-diagnostic','/checks/0/target'],['unexpected-check','sql-path'],['unexpected-check','sql-tls'],['unexpected-check','sql-path']])
   for(const checks of [[],'satisfied',{results:[]},{results:{},diagnostics:[]},{results:['sql-path'],diagnostics:[]}])
     assert.deepEqual(found(prepare(undefined,checks)),[['invalid-check-report','checks'],['check-not-evaluated','sql-path'],['check-required','sql-private']])
-  // A model requirement needs a check of its own; an observation waits for evidence.
+  // A model requirement needs a check of its own; an observation needs evidence (test/evidence.test.mjs).
   assert.deepEqual(found(prepare(spec=>{spec.requirements[1].verification='model'},clean)),[['check-required','audit-owner']])
-  assert.deepEqual(found(prepare(spec=>{spec.requirements[1].verification='observation'},clean)),[['evidence-required','audit-owner']])
+  const unobserved=prepare(spec=>{spec.requirements[1].verification='observation'},clean)
+  assert.deepEqual([found(unobserved),unobserved.scope,unobserved.report.results.map(({id,basis,outcome})=>[id,basis,outcome])],
+    [[['evidence-required','audit-owner']],'traceability, checks and observations',[['sql-path','model','satisfied'],['audit-owner','observation','unknown']]])
   assert.deepEqual(found(prepare(spec=>{spec.requirements[1].verification='inspection'},clean)),[['unsupported-verification','audit-owner']])
   // A result is informative for a requirement that does not gate, but its check must still be evaluated.
   const proposed=spec=>{spec.requirements[0].status='proposed'}

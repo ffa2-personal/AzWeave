@@ -175,7 +175,7 @@ Review marks a finding as tracked when a decision or question has the finding's 
 
 ## Requirements companion
 
-The four goals above stay in the source. Customer requirements that need an identity, an owner and an acceptance criterion go in a separate JSON file kept beside it, named `<stem>.spec.json`, together with [links](#links) to the parts of the design that address them and [checks](#checks) on what the design declares. The source compiles the same with or without one. See [Orders API.spec.json](../examples/Orders%20API.spec.json), the checked pair [Orders API private.azweave](../examples/Orders%20API%20private.azweave) and [Orders API private.spec.json](../examples/Orders%20API%20private.spec.json), the [schema](../schemas/architecture-spec-v1.schema.json) and the [delivery track](specs/SDA.md).
+The four goals above stay in the source. Customer requirements that need an identity, an owner and an acceptance criterion go in a separate JSON file kept beside it, named `<stem>.spec.json`, together with [links](#links) to the parts of the design that address them and [checks](#checks) on what the design declares. What only a test can show is supplied as [evidence](#evidence) in a file of its own. The source compiles the same with or without one. See [Orders API.spec.json](../examples/Orders%20API.spec.json), the checked pair [Orders API private.azweave](../examples/Orders%20API%20private.azweave) and [Orders API private.spec.json](../examples/Orders%20API%20private.spec.json), the [schema](../schemas/architecture-spec-v1.schema.json) and the [delivery track](specs/SDA.md).
 
 ```json
 {
@@ -205,11 +205,11 @@ The four goals above stay in the source. Customer requirements that need an iden
 | `acceptance` | What a reviewer would accept. Required once a mandatory requirement is agreed. |
 | `owner`, `source` | Optional text. A cited source is kept as text and never fetched. |
 | `goalRef` | Optional key of a goal in the source's `requirements` map. The value is read from the source each time, so the companion never holds a copy. |
-| `verification` | Optional: `review`, the default, or `model`. A `model` requirement needs at least one [check](#checks). `observation` is not supported yet. |
+| `verification` | Optional: `review`, the default, `model` or `observation`. A `model` requirement needs at least one [check](#checks). An `observation` requirement needs `"goalRef": "recovery-time"` and is verified by [evidence](#evidence) that you supply. |
 
 In **Intelligence → Requirements**, choose **Select companion file**. AzWeave reads the file once, lists the requirements by status with each resolved goal, and lists goals that no requirement references. It never changes or stores the file; after editing it, select it again. The selection lasts while the diagram stays open. Requirements can come first: an empty `.azweave` file still lists them.
 
-A problem is reported with a JSON pointer to the record and field, such as `/requirements/1/priority`, and that record is left out of the list. Unknown keys, a `schemaVersion` other than 1 and sections this version does not read yet (`policyBindings`, `exclusions`) are rejected instead of skipped. A `goalRef` to a goal the source no longer declares is reported as `broken-goal-ref`. Listing a requirement does not show that the design meets it.
+A problem is reported with a JSON pointer to the record and field, such as `/requirements/1/priority`, and that record is left out of the list. Unknown keys, a `schemaVersion` other than 1 and sections this version does not read yet (`policyBindings`, `exclusions`) are rejected instead of skipped. A `goalRef` to a goal the source no longer declares is reported as `broken-goal-ref`. An `observation` requirement without a `goalRef` is reported as `missing-goal-ref`, and one whose `goalRef` is not `recovery-time` as `unsupported-observation`. Listing a requirement does not show that the design meets it.
 
 ### Links
 
@@ -241,7 +241,7 @@ Links are explicit. AzWeave never matches a target by label, never follows a lin
 | `duplicate-link` | The same requirement is linked to the same target twice. Remove one. |
 | `ambiguous-target` | More than one shape or record has that ID. |
 
-Assistants read the same result with the read-only MCP tool [`evaluate_architecture`](MCP.md#trace-requirements), passing the companion as inline content. With a companion selected, **Export → Design summary (.md)** lists the active requirements with their links, the **Traced** figure, the requirements that are not traced and the broken links; `design_summary` does the same when given the companion.
+Assistants read the same result with the read-only MCP tool [`evaluate_architecture`](MCP.md#trace-requirements), passing the companion as inline content. With a companion selected, **Export → Design summary (.md)** lists the active requirements with their links, the **Traced** figure, the requirements that are not traced and the broken links; `design_summary` does the same when given the companion. When a requirement is verified by observation or an [evidence](#evidence) file is selected, the summary also names each requirement's verification method and lists each observation with its outcome, labelled user-supplied.
 
 When two revisions are compared, the links also say which requirements to review again, and why. With a companion selected, **Intelligence → Changes** lists them under **Requirements to review again**. Assistants get the same list as `impact` from `evaluate_architecture` with `previous`, or from [`compare_designs`](MCP.md#say-what-changed) with the companion.
 
@@ -324,6 +324,81 @@ A check reads only what the `.azweave` source declares on the base diagram: the 
 
 These are problems in the companion, except the last: until they are corrected, nothing is evaluated.
 
+### Evidence
+
+Some acceptance criteria cannot be read from a design. A declared backup strategy does not show how long a restore takes; a restore test does. A requirement with `"verification": "observation"` is verified by a measurement that you supply, and its `goalRef` names the goal the measurement is compared with. This version compares recovery times only, so `goalRef` must be `recovery-time`:
+
+```json
+{
+  "id": "restore-time",
+  "statement": "Restore the Orders database within the agreed recovery time.",
+  "kind": "quality",
+  "priority": "mandatory",
+  "status": "agreed",
+  "acceptance": "A restore test finishes within the recovery-time goal.",
+  "verification": "observation",
+  "goalRef": "recovery-time"
+}
+```
+
+The measurements go in a second JSON file, the evidence bundle, which you keep wherever you keep review evidence. See the [schema](../schemas/architecture-evidence-v1.schema.json).
+
+```json
+{
+  "schemaVersion": 1,
+  "records": [
+    {
+      "id": "restore-drill-1",
+      "requirement": "restore-time",
+      "designDigest": "<design digest, 64 hexadecimal characters>",
+      "method": "Restore drill in the test subscription",
+      "sourceRef": "OPS-1482",
+      "capturedAt": "2026-12-01T10:00:00Z",
+      "expiresAt": "2027-06-01T00:00:00Z",
+      "measuredMs": 1500000
+    }
+  ]
+}
+```
+
+| Field | Rule |
+| --- | --- |
+| `id` | Required. Lowercase letters and digits separated by single hyphens, unique in the bundle. |
+| `requirement` | Required. The `id` of a requirement in the companion whose `verification` is `observation`. |
+| `designDigest` | Required. The design digest the measurement was taken for, as **Intelligence → Requirements** and `evaluate_architecture` show it. |
+| `method` | Required text: how the measurement was taken. |
+| `sourceRef` | Required text: where you keep the proof, such as a ticket or a report title. It is shown as plain text and is never opened, fetched or turned into a link, even when it looks like an address. |
+| `capturedAt` | Required. When the measurement was taken, as a UTC time such as `2026-12-01T10:00:00Z`. |
+| `expiresAt` | Optional UTC time after `capturedAt`. From that time on the record is expired. |
+| `measuredMs` | Required. The measured recovery time in whole milliseconds, 0 or more. |
+
+Evidence is always evaluated as of a time that you supply, `asOf`. AzWeave never reads the clock for it, so the same source, companion, bundle and time give the same result. The goal is read from the source with the same duration rules as the goal itself, so `30m`, `1800s` and `PT30M` are all 1,800,000 ms. Each observation requirement has one outcome:
+
+| Outcome | Meaning |
+| --- | --- |
+| `satisfied` | The selected record measured at most the goal. With a `recovery-time` of `30m`, 1,800,000 ms is satisfied. |
+| `violated` | The selected record measured more than the goal. 1,800,001 ms is violated. |
+| `unknown` | No record can be taken, and the reason says why: none was supplied, none names this design, the newest one has expired, two records captured at the same time disagree, no `asOf` was given, or the goal is not a duration. **Unknown is not a pass.** |
+| `not-applicable` | The requirement is retired. |
+
+Only records with the current `designDigest` apply. Among them the newest by `capturedAt` is selected, and older ones are listed as `superseded`. Records captured at the same time count as one observation when they agree on `measuredMs` and give `unknown` when they do not (`tied`). A record is `expired` from its `expiresAt` on, and an older record does not stand in for an expired newest one. A record for another design digest is `mismatched`: after any change to the design, the measurement has to be taken again or recorded again for the new digest. Expired, tied and mismatched records stay listed with the reason and never establish that a goal is met. The order of the records in the file does not matter.
+
+In **Intelligence → Requirements**, once the companion has an observation requirement, the tab shows the design digest to put in a record and **Select evidence file**. Enter the time in **As of (UTC)** and choose **Set time**; **Use current time** fills it from the device clock, and nothing else reads the clock. The tab then shows an **Observations** line, apart from **Checks**, and lists each observation under its requirement with its outcome, the expected and observed milliseconds, the reason and each evidence record with its state, method and reference, labelled *user-supplied*. The file is read once and is never changed or stored; after editing it, select it again.
+
+A bundle with a problem is rejected whole: every problem is reported with a JSON pointer into the bundle, such as `/records/0/measuredMs`, and no record in it is evaluated.
+
+| Diagnostic | Action |
+| --- | --- |
+| `invalid-json`, `invalid-evidence`, `unsupported-version`, `too-large` | Supply a JSON object with `"schemaVersion": 1` and a `records` array. |
+| `missing-field`, `invalid-field`, `invalid-record`, `unknown-key` | Correct the record at the pointer. Times are UTC, `measuredMs` is a whole number, and no other key is read. |
+| `duplicate-id` | Two records share an `id` and differ. Give each its own ID. The same record repeated word for word is read once. |
+| `future-timestamp` | `capturedAt` is after `asOf`. Correct the record or the evaluation time. |
+| `unknown-requirement`, `not-observed` | `requirement` is not in the companion, or that requirement is not verified by observation. |
+
+**What evidence is not.** An observation reports what someone measured and wrote into a file for one design digest. AzWeave does not take the measurement, does not open the reference and cannot tell whether the record is true: it compares one number with one goal. Results from evidence are labelled *user-supplied* and are counted apart from checks, because a satisfied check describes what the source declares and a satisfied observation describes what a person reported. A check never stands in for an observation, and an observation never stands in for a check.
+
+Assistants pass the bundle inline as `evidence`, with `asOf`, to [`evaluate_architecture`](MCP.md#evaluate-evidence). Both kinds of result travel in one report, described by the [report schema](../schemas/architecture-report-v1.schema.json): `results` holds the model results and then the observation results, each with `basis`, `outcome`, `expected`, `observed`, `reason` and `evidenceRefs`, and `counts` keeps `model` and `observation` apart. The report names each evidence record by `id` and digest and holds no `method` or `sourceRef` text.
+
 ### Baselines
 
 A baseline is a record of the design a named reviewer approved: the compiled design with its requirements and links, the digests that identify it, who approved it and when. It lets a team reconstruct what it agreed to and see what changed since. AzWeave returns the record and you keep it, beside the source or wherever you store review evidence. AzWeave stores no baseline and never changes or overwrites one. See the [schema](../schemas/architecture-baseline-v1.schema.json).
@@ -335,10 +410,10 @@ A baseline is a record of the design a named reviewer approved: the compiled des
 | `approved` | A reviewer approved that exact candidate. The record carries the `approval` and a `baselineDigest`. |
 | `superseded` | A later approved record names this one in `supersedes`. The state is read from the chain and is never written into the earlier record. |
 
-In **Intelligence → Baseline**, with the companion selected under Requirements:
+In **Intelligence → Baseline**, with the companion and any [evidence](#evidence) file selected under Requirements:
 
 1. Resolve each item under **Blockers**. Every blocker names the requirement, link, question or input it is about.
-2. Enter the evaluation time in UTC, such as `2026-12-18T09:30:00Z`, and choose **Set time**. **Use current time** fills it from the device clock; nothing else reads the clock.
+2. Enter the evaluation time in UTC, such as `2026-12-18T09:30:00Z`, and choose **Set time**. **Use current time** fills it from the device clock; nothing else reads the clock. Evidence is read as of this time, whatever time was entered under Requirements.
 3. Choose **Submit for review**. Tick each acceptance criterion the reviewer accepts, enter the reviewer's name and the approval time, and choose **Approve baseline**.
 4. Choose **Export approved baseline** and keep the downloaded `<stem>.baseline-<digest>.json`. The record exists only in the open dialog until it is exported.
 
@@ -354,12 +429,16 @@ To review a later revision, choose **Select previous baseline file**. The tab sh
 | `evaluation-time-required` | Supply the evaluation time in UTC. |
 | `invalid-predecessor` | The previous record is not an intact approved baseline. Select the file as it was exported. |
 | `stale-candidate` | The inputs changed after the candidate was reviewed. Review the new candidate. |
-| `reviewer-required`, `approval-time-required`, `approval-action-required` | Approval needs a reviewer name, a UTC time and the explicit approval. |
+| `reviewer-required`, `approval-time-required`, `approval-action-required` | Approval needs a reviewer name, a UTC time at or after evaluation, and the explicit approval. Mandatory evidence must still be current at approval. |
 | `acceptance-required`, `acceptance-mismatch`, `unexpected-acceptance` | Each agreed mandatory requirement verified by review needs the reviewer's acceptance of its exact `acceptance` criterion, and no other acceptance is taken. |
 | `check-violated`, `check-unknown` | A [check](#checks) of an agreed mandatory requirement is violated, or the model cannot answer it. Declare the expected value in the source, or change the requirement or the check. Unknown is not a pass, and a decision or question does not clear either. |
 | `check-required` | A requirement with `"verification": "model"` has no applicable check. Add one. |
 | `check-diagnostic`, `check-not-evaluated`, `unexpected-check`, `invalid-check-report` | The check report does not cover the checks the companion declares. A missing evaluation is never read as a clean one. |
-| `evidence-required`, `unsupported-verification` | A requirement asks for a verification method that is not supported yet. |
+| `evidence-required` | An agreed mandatory requirement with `"verification": "observation"` has no [evidence](#evidence) record, or no evaluation time to read it at. Select the evidence file. A satisfied check does not clear it. |
+| `evidence-unknown` | Its evidence is expired, tied or recorded for another design digest, or the goal is not a duration. Supply a current measurement for this design. |
+| `evidence-violated` | The selected measurement is over the goal. |
+| `invalid-evidence` | The evidence bundle has a problem at the given pointer, so no record in it was read. |
+| `unsupported-verification` | A requirement names a verification method this version does not know. |
 
 An optional `blockingQuestions` array in the companion lists the IDs of [questions](#questions) in the source that must be answered before approval:
 
@@ -375,12 +454,14 @@ A record carries four kinds of digest, each 64 hexadecimal characters:
 | --- | --- |
 | `designDigest` | The design: services, connections, goals, decisions, questions, requirements, links, checks and blocking questions. Comments, formatting, positions and other layout metadata leave it unchanged. |
 | `sourceDigests` | The exact text of the source and of the companion. A formatting-only edit changes these and nothing else. |
-| `candidateDigest` | The design, the evaluation time and any check report. Approval is refused as `stale-candidate` when it differs from the candidate that was reviewed. |
+| `candidateDigest` | The design, the evaluation time, the report of checks and observations and the evidence records. Another evidence bundle is another candidate of the same design. Approval is refused as `stale-candidate` when it differs from the candidate that was reviewed. |
 | `baselineDigest` | The whole approved record. Any edit to an exported record changes it, so the record no longer verifies. |
 
 The same inputs and times give the same record, byte for byte.
 
-**What a baseline is not.** The reviewer is a name as it was typed: AzWeave verifies no identity and signs nothing, and anyone who edits a record can compute a new digest for it. A digest shows that a record is intact, not who wrote it. A baseline covers the declared design in the source and the companion, not what is deployed. Its `scope` is `traceability only` when the companion has no checks: links show where each requirement is addressed, and the reviewer's recorded acceptance of each criterion is a person's judgement, not a check AzWeave made. With checks the scope is `traceability and checks`, the record carries the check report, and a satisfied check still describes only what the source declares. Approval is a single named reviewer; there is no multi-party approval and no automatic acceptance of risk.
+The record keeps the evaluation as `report`, in the [report format](../schemas/architecture-report-v1.schema.json), and the digest of each evidence record in `evidenceDigests`. It keeps each record's ID, times, measurement and state, and no `method` or `sourceRef` text, so keep the evidence file with the record. When a previous baseline is selected and an evaluation time is set, the tab also lists the evidence that baseline was approved on that has expired since. Expiry is reported; the approved record is never changed.
+
+**What a baseline is not.** The reviewer is a name as it was typed: AzWeave verifies no identity and signs nothing, and anyone who edits a record can compute a new digest for it. A digest shows that a record is intact, not who wrote it. A baseline covers the declared design in the source and the companion, not what is deployed. Its `scope` is `traceability only` when the companion has no checks: links show where each requirement is addressed, and the reviewer's recorded acceptance of each criterion is a person's judgement, not a check AzWeave made. With checks the scope is `traceability and checks`, the record carries the check report, and a satisfied check still describes only what the source declares. With an observation requirement the scope ends in `observations`: the record then carries measurements that someone supplied, which AzWeave did not take or attest. Approval is a single named reviewer; there is no multi-party approval and no automatic acceptance of risk.
 
 Assistants use the MCP tools [`prepare_baseline`, `verify_baseline` and `approve_baseline`](MCP.md#review-and-baseline-a-revision), which give the same records from the same inputs.
 

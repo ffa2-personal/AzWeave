@@ -13,7 +13,9 @@ import {catalogRevision} from '../src/intelligence/services.mjs'
 
 const {canonicalJson,byCodePoint,sha256,digest,sourceDigest,utcTime,designInput,designDigest,candidateInput,candidateDigest,baselineDigest,evaluatorVersion}=digests
 const modulePath=fileURLToPath(new URL('../src/core/digest.mjs',import.meta.url))
-const orders=readFileSync(new URL('../examples/Orders API.spec.json',import.meta.url),'utf8')
+// The Orders requirements alone; links and later sections are added where a test needs them.
+const {links:exampleLinks,...unlinked}=JSON.parse(readFileSync(new URL('../examples/Orders API.spec.json',import.meta.url),'utf8'))
+const orders=JSON.stringify(unlinked)
 const node=text=>createHash('sha256').update(text).digest('hex')
 const source=`# azweave: 0.2
 requirements: {recovery-point: 15m}
@@ -193,6 +195,10 @@ test('catalog revision, evaluator version, companion and policies are part of th
   // An optional section left out reads like an empty one; a parse result can be passed whole.
   assert.equal(designDigest(parts({companion:{requirements,links:[],checks:[],blockingQuestions:[]}})),base)
   assert.equal(designDigest(parts({companion:parseSpec(orders,parts().model)})),base)
+  // The links of the published example, as parseSpec normalizes them, are part of the design.
+  const linked=parseSpec({...unlinked,links:exampleLinks},parts().model)
+  assert.deepEqual([linked.diagnostics,linked.links.length],[[],exampleLinks.length])
+  assert.notEqual(designDigest(parts({companion:linked})),base)
   // Later sections are sets too: with IDs by ID, without by content.
   const link=(requirement,target)=>({requirement,target}),index=0
   const links=[link('sql-private',{edge:{src:'api',dst:'db',index}}),link('audit-owner',{decision:'sql-auth'})]

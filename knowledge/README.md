@@ -13,7 +13,7 @@ AzWeave combines a generated resource index with curated service names and desig
 
 Search **Intelligence → Services** for `Microsoft.Web/sites`. App Service and Functions share this resource type. Selecting a type alone cannot tell you which product or configuration was intended. Search `Microsoft.Compute/virtualMachines` to browse versions even without a curated service profile. Narrow the query if there are more than 20 results. Assistants can page through the full index with [`azure_resource_types`](../docs/MCP.md).
 
-The index groups resource paths case-insensitively, retaining one spelling. The latest date-only API version is shown as stable. When only suffixed versions exist, the stable value is empty. This is an inventory of published definitions, not a recommendation to use a specific version. It does not validate deployments, infer prerequisites, inspect subscriptions or check regional availability. An indexed type does not automatically become a `.azweave` service.
+The index groups resource paths case-insensitively, retaining one spelling. The latest date-only API version is shown as stable. When only suffixed versions exist, the stable value is empty. This is an inventory of published definitions, not a recommendation to use a specific version. It does not validate deployments, infer prerequisites, inspect subscriptions or check regional availability. Any indexed type can be written as a `.azweave` service, such as `service: Microsoft.Cache/redis`, but only a catalog profile adds an icon, role and review questions.
 
 ## Add a service to the catalog
 

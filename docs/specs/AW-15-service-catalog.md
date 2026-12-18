@@ -65,7 +65,8 @@ cache: "Session cache" {service: Microsoft.Cache/redis}
   - **Found but not mapped:** valid, with no warning. `model.services[]` gets `{service:'Microsoft.Cache/redis', resourceType, catalogId:null, icon:null}`. No icon is derived; the author can add a D2 `icon`. Review treats the service as having no role, so only topology rules apply.
   - **Not found:** `unknown-service`, with a "Did you mean" suggestion from the index.
 - Resource types change the meaning of nothing that compiles today. They used to be `unknown-service` warnings, so this needs no header gate.
-- Shared types (`Microsoft.Web/sites`) map to the catalog only when exactly one entry matches without a `kind`. Otherwise, emit a hint listing the candidates.
+- A type maps to the catalog only when exactly one entry uses it. Shared types (`Microsoft.Web/sites`) stay unmapped, with `catalogId:null`, no icon and a `shared-resource-type` hint listing the candidates. Picking one would be a guess.
+- Every service record gains `resourceType`: the indexed spelling (e.g. `Microsoft.Cache/Redis`), the profile's mapped type for catalog IDs, or `null`.
 
 ### The catalog is versioned separately from the language
 
@@ -86,7 +87,7 @@ Adding services is not a language change. A catalog update can turn an `unknown-
 2. `service: azure.azure-service-bus` compiles with the same icon as `azure.service-bus`, plus an `alias-service` hint.
 3. The catalog validation test fails if an entry's icon doesn't resolve or its resource type is missing from the index (test with a temporary bad entry).
 4. **15b:** `service: Microsoft.Cache/redis` compiles with no warning, `resourceType` set and `icon:null`.
-5. `service: microsoft.web/SITES` matches case-insensitively and emits the shared-type hint listing App Service and Functions.
+5. `service: microsoft.web/SITES` matches case-insensitively, stays unmapped and emits `shared-resource-type` listing App Service and Functions.
 6. `service: Microsoft.Nope/things` gives `unknown-service` with a suggestion.
 7. `service_catalog` and the Services panel show `catalogId`. `azure_resource_types` results show which catalog entries map to each type.
 

@@ -1,4 +1,4 @@
-import {catalogEntry,catalogRevision} from '../intelligence/services.mjs'
+import {resolveService,catalogRevision} from '../intelligence/services.mjs'
 
 const serviceFields=['service','identity','region','sku','redundancy']
 const boundaryFields=['boundary','address-space','region']
@@ -308,11 +308,14 @@ export function compileAzWeave(text){
       const fields=readFields(children,keys,id)
       const select=keys=>Object.fromEntries(Object.entries(fields).filter(([key])=>keys.includes(key)))
       if(service){
-        const known=catalogEntry(fields.service)
-        const icon=known?.icon??null
-        if(!known)warn('unknown-service',id,declarations.at(-1),`Unknown service "${fields.service}". Use a catalog ID such as azure.app-service or azure.sql-database.`)
-        else if(known.service!==fields.service)warn('alias-service',id,declarations.at(-1),`"${fields.service}" is an alias; prefer ${known.service}.`)
-        merge(serviceById,{id,...select(serviceFields),icon,catalogId:known?.service??null},entry)
+        const {entry:known,resourceType=null,candidates,suggestion}=resolveService(fields.service)
+        const icon=known?.icon??null,at=declarations.at(-1)
+        if(candidates?.length>1)warn('shared-resource-type',id,at,`${resourceType} is used by ${candidates.join(', ')}. Use one of these catalog IDs for an icon and review rules.`)
+        else if(known&&resourceType&&fields.service.includes('/'))warn('catalog-service',id,at,`${resourceType} is the resource type of ${known.service}; prefer service: ${known.service}.`)
+        else if(known&&known.service!==fields.service)warn('alias-service',id,at,`"${fields.service}" is an alias; prefer ${known.service}.`)
+        else if(!known&&!resourceType)warn('unknown-service',id,at,`Unknown service "${fields.service}". `+(suggestion?`Did you mean ${suggestion}?`:
+          `Use a catalog ID such as azure.app-service, or an Azure resource type such as Microsoft.Cache/redis.`))
+        merge(serviceById,{id,...select(serviceFields),icon,catalogId:known?.service??null,resourceType},entry)
         if(pendingIcons.has(id))replace(pendingIcons.get(id))
         pendingIcons.delete(id)
         for(const declaration of declarations.slice(0,-1))replace(declaration)

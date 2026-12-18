@@ -6,6 +6,7 @@
 - Inspect the architecture model in Intelligence, review declared authentication and recovery decisions, and export JSON or compiled D2.
 - Use `azweave_reference`, `get_template` and `compile_azweave` with MCP. Restart the server and assistant after rebuilding.
 - Service IDs now come from a reviewed [catalog](knowledge/catalog.json) named after products, such as `azure.service-bus` and `azure.functions`. Earlier IDs still compile, with an `alias-service` hint. The model records each service's `catalogId` and the catalog revision. `service_catalog` and `azure_resource_types` return the new IDs.
+- Declare any Azure resource type from the local index as a service, such as `service: Microsoft.Cache/redis`. The model records `resourceType`; types with a single profile resolve to it, and misspelled types get a suggestion.
 
 ## 1.0.0 — Initial public source
 

@@ -2,7 +2,7 @@
 
 **Architecture as code. Woven together.**
 
-A local-first D2 architecture studio for Microsoft solution engineers with Microsoft icons, interactive presentations and a Model Context Protocol (MCP) server. Editable diagrams are plain `.d2` files. Import and export Mermaid for interoperability.
+A local-first architecture studio for Microsoft solution engineers with Microsoft icons, interactive presentations and a Model Context Protocol (MCP) server. Edit plain D2 or use the [AzWeave language preview](docs/AZWEAVE.md) to capture architecture decisions. Import and export Mermaid for interoperability.
 
 [Install](docs/INSTALL.md) · [Workshop walkthrough](docs/WORKSHOP.md) · [MCP setup](docs/MCP.md) · [Agent workflows](docs/AGENT_GUIDE.md) · [D2 field guide](docs/D2.md) · [Contribute](CONTRIBUTING.md)
 
@@ -28,7 +28,19 @@ To choose another library, set `AZWEAVE_DIR` to an absolute path before starting
 
 ## D2 for customer workshops
 
-**New diagram** creates D2. Choose a simple, Azure, Fabric or workshop template. AzWeave reopens your last D2 diagram and shows [Fabric sales intelligence](examples/Fabric%20sales%20intelligence.d2) on first launch with the default library.
+**New diagram** defaults to D2. Choose a simple, Azure, Fabric or workshop template. AzWeave reopens your last diagram and shows [Fabric sales intelligence](examples/Fabric%20sales%20intelligence.d2) on first launch with the default library.
+
+### Try the `.azweave` preview
+
+Choose **New diagram → AzWeave · API + SQL**. Open **Intelligence → Model** to see the service identities, authentication method and recovery targets in the [Orders API example](examples/Orders%20API.azweave). Change `recovery-point` in Code and reopen **Review** to see the updated recovery question.
+
+```d2
+api: "Orders API" {service: azure.app-service; identity: system-assigned}
+db: "Orders database" {service: azure.sql-database}
+api -> db: "Insert order" {authentication: managed-identity; protocol: TDS}
+```
+
+Keep `.azweave` as the editable source. Export JSON for analysis, compiled D2 for the diagram, or portable D2 with embedded icons. Existing `.d2` files keep their original meaning. See the [language specification and workshop](docs/AZWEAVE.md).
 
 **Insert snippet** appends an editable example with a unique key. Choose Markdown, comparison tables, SQL schemas, SQL, Python, KQL, Bicep, a sequence diagram, or architecture components. **Format** runs D2’s formatter. D2 runs locally through the [D2.js](https://d2lang.com/tour/d2js/) WebAssembly package (`@d2lang/d2` 0.4.0, MPL-2.0).
 

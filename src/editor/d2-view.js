@@ -2,6 +2,7 @@ import DOMPurify from 'dompurify'
 import {d2Icon} from '../core/azure.js'
 import {append,layoutOf,pin,pins,snippets,unique,unpin} from '../core/d2-source.mjs'
 import {route} from '../core/routing.mjs'
+import {serviceProperty} from '../intelligence/services.mjs'
 
 const $=s=>document.querySelector(s)
 const safeId=/^[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*$/
@@ -53,6 +54,8 @@ export function buildD2(result){
   }
   svg.d2={nodes,edges:result.edges.map(e=>({...e,group:groups.get(encode(e.id))})),world:svg.querySelector('.d2-svg')||svg}
   svg.d2.fragments=result.fragments
+  svg.d2.model=result.model
+  svg.d2.compiledD2=result.compiledD2
   svg.d2.sequence=result.sequence
   svg.d2.boards=new Map((result.boards||[]).map(({key,title,kind,svg})=>[
     key,{title,kind,root:buildD2({svg,shapes:[],edges:[],warnings:result.warnings})}
@@ -95,12 +98,37 @@ export function setupD2(editor,api,notify){
     editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:text},selection:{anchor:text.length},scrollIntoView:true})
   }
   const select=$('#d2Insert')
+  const semanticSnippets={
+    'Service boundary':`$id: "Application subscription" {
+  boundary: subscription
+  api: "API" {service: azure.app-service; identity: system-assigned}
+  db: "Database" {service: azure.sql-database}
+  api -> db: "Query" {authentication: managed-identity; protocol: TDS}
+}`,
+    'Network boundary':`$id: "Virtual network" {
+  boundary: vnet
+  address-space: "10.0.0.0/16"
+}`,
+    'Workload requirements':`requirements: {
+  availability: "99.9%"
+  recovery-time: "1h"
+  recovery-point: "15m"
+}`
+  }
+  const group=document.createElement('optgroup')
+  group.label='AzWeave preview'
+  group.id='semanticSnippets'
+  group.hidden=true
+  for(const key of Object.keys(semanticSnippets))group.append(new Option(key,key))
+  select.append(group)
   for(const key of Object.keys(snippets))select.add(new Option(key,key))
   select.onchange=()=>{
     if(!select.value)return
-    const code=source(),id=unique(code,select.value.split(' ')[0].toLowerCase())
-    replace(append(code,'\n'+snippets[select.value].replaceAll('$id',id)))
+    const code=source(),key=select.value
     select.value=''
+    if(key==='Workload requirements'&&/^requirements\s*:/m.test(code))return notify('Edit the existing requirements in Code.')
+    const id=unique(code,key in semanticSnippets?'scope':key.split(' ')[0].toLowerCase())
+    replace(append(code,'\n'+(snippets[key]??semanticSnippets[key]).replaceAll('$id',id)))
     editor.focus()
   }
   $('#d2Format').onclick=async()=>{
@@ -117,14 +145,16 @@ export function setupD2(editor,api,notify){
   return {
     async render(text){
       const result=await api('d2',{text})
-      result.warnings=[]
+      result.warnings=(result.warnings||[]).map(w=>w.message)
       const element=buildD2(result)
-      return {element,layout:'D2 · '+(Object.keys(pins(text)).length?'Manual':layoutOf(text).toUpperCase()),engine:'d2',warnings:result.warnings}
+      return {element,layout:(result.model?'AzWeave':'D2')+' · '+(Object.keys(pins(text)).length?'Manual':layoutOf(text).toUpperCase()),engine:'d2',warnings:result.warnings}
     },
     icon({id,selected,title,icon}){
       const code=source()
-      const line=selected?`${id}.icon: "${icon}"`:`${id}: ${JSON.stringify(title)} {icon: "${icon}"}`
       const svg=$('#drawing svg')
+      const model=svg?.d2?.model
+      if(selected&&model?.services.some(s=>s.id===id))return notify('Change the service in Code to update its icon.')
+      const line=selected?`${id}.icon: "${icon}"`:`${id}: ${JSON.stringify(title)} {${serviceProperty(icon,model)}}`
       const next=append(code,line)
       replace(selected&&svg?.d2&&$('#preview').classList.contains('editing')?pin(next,d2Positions(svg)):next)
     }

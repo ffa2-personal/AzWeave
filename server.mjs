@@ -31,8 +31,11 @@ const server = http.createServer(async(req,res)=>{
       else if(action==='convertMermaid')result=await (await import('./src/core/interchange.mjs')).convertMermaid(JSON.parse(body).text)
       else if(action==='exportMermaid')result=await (await import('./src/core/interchange.mjs')).exportMermaid(JSON.parse(body).text)
       else if(action==='setup')result=setupInfo(dir)
-      else if(action==='review')result=await (await import('./src/intelligence/intelligence.mjs')).review(JSON.parse(body).text)
-      else if(action==='checkDraft')result=await (await import('./src/core/inspect.mjs')).inspect(JSON.parse(body).text)
+      else if(action==='review'||action==='checkDraft'){
+        const {text,sourceFormat:format}=JSON.parse(body)
+        result=action==='review'?await (await import('./src/intelligence/intelligence.mjs')).review(text,{format}):
+          await (await import('./src/core/inspect.mjs')).inspect(text,{format})
+      }
       else if(action==='installAssistant'||action==='testAssistant'){
         if(req.headers.origin!==url)fail('Use Connect assistant in the local editor.',403)
         const options=JSON.parse(body)

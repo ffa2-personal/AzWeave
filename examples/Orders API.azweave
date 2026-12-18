@@ -1,0 +1,23 @@
+# azweave: 0.1
+# Synthetic workshop: acknowledge an order only after the insert succeeds.
+direction: right
+
+# Proposed targets for the order write path. Confirm with the business owner.
+requirements: {
+  recovery-time: "1h"
+  recovery-point: "15m"
+}
+
+api: "Orders API" {
+  service: azure.app-service
+  identity: system-assigned
+}
+db: "Orders database" {
+  service: azure.sql-database
+}
+
+# Proposed authentication. Confirm SQL grants and network access separately.
+api -> db: "Insert order" {
+  authentication: managed-identity
+  protocol: TDS
+}

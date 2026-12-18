@@ -1,5 +1,5 @@
 import {inspect} from '../core/inspect.mjs'
-import {profile} from './services.mjs'
+import {profile,serviceProperty} from './services.mjs'
 
 import {checks,patterns} from './guidance.mjs'
 
@@ -37,16 +37,32 @@ function evaluate(nodes,flows,sequence){
   // Lead with evidence from actual paths before general service questions.
   return [...paths,...findings]
 }
-export async function review(text){
-  const {shapes,edges,sequence,references,warnings,boards}=await inspect(text)
+export async function review(text,options={}){
+  const {shapes,edges,sequence,references,warnings,boards,model}=await inspect(text,options)
+  const declarations=new Map(model?.services.map(s=>[s.id,s]))
   const nodes=shapes.map(({id,label,group,icon})=>{
-    const service=icon?profile(icon):undefined
-    return {id,label,group,icon,service,linked:references.some(r=>r.node===id&&r.url===service?.learn)}
+    const declared=declarations.get(id)
+    const service=profile(declared?.icon||icon)
+    return {id,label,group,icon,service,declared,linked:references.some(r=>r.node===id&&r.url===service?.learn)}
   })
   const suggestions=[]
   const ids=new Set(nodes.map(n=>n.id))
   const flows=edges.filter(e=>ids.has(e.src)&&ids.has(e.dst))
   const findings=evaluate(nodes,flows,sequence)
+  if(model){
+    const targets=Object.entries(model.requirements).filter(([key])=>['recovery-time','recovery-point','availability'].includes(key))
+    for(const f of findings){
+      if(f.id==='managed-sql'&&model.connections.some(c=>c.authentication==='managed-identity'&&c.arrow!=='--'&&
+        ((c.src===f.ids[0]&&c.dst===f.ids[1])||(c.arrow==='<->'&&c.src===f.ids[1]&&c.dst===f.ids[0])))){
+        f.evidence+=' Managed identity is specified.'
+        f.question='Which database permissions does the managed identity need, and how will you verify them?'
+      }
+      if(f.id==='restore'&&targets.length){
+        f.evidence+=' Declared targets: '+targets.map(([k,v])=>`${k}: ${v}`).join(', ')+'.'
+        f.question='When was recovery tested against these targets?'
+      }
+    }
+  }
   for(const {id,service,group} of nodes){
     if(!service||group)continue
     if(sequence||!/^[\w.-]+$/.test(id))continue
@@ -60,9 +76,9 @@ export async function review(text){
       const dst=targets[0]?.id??prefix+icon.split(':')[1].replaceAll('-','_')
       if(!/^[\w.-]+$/.test(dst)||(!targets.length&&nodes.some(n=>n.id.toLowerCase()===dst.toLowerCase())))continue
       if(flows.some(e=>e.src===id&&e.dst===dst||e.src===dst&&e.dst===id))continue
-      const declaration=targets.length?'':`${dst}: ${JSON.stringify(target.title)} {icon: "${icon}"}\n`
+      const declaration=targets.length?'':`${dst}: ${JSON.stringify(target.title)} {${serviceProperty(icon,model)}}\n`
       suggestions.push({...rule,src:id,dst,target,evidence:`${id} uses ${service.title}.`,create:!targets.length,d2:`${declaration}${id} -> ${dst}: "${label}"`})
     }
   }
-  return {nodes,flows,suggestions,findings,warnings,boards,scope:'Base diagram only. Questions describe design decisions to verify, not deployment failures.'}
+  return {nodes,flows,suggestions,findings,warnings,boards,model,scope:'Base diagram only. Questions describe design decisions to verify, not deployment failures.'}
 }

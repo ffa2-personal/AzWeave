@@ -2,7 +2,7 @@
   "name": "azweave",
   "description": "Local-first D2 architecture studio with Microsoft icons, Mermaid interchange, interactive presentations and MCP tools.",
   "type": "module",
-  "version": "1.0.0",
+  "version": "1.1.0-preview.1",
   "license": "MIT",
   "repository": "github:ffa2-personal/AzWeave",
   "private": true,

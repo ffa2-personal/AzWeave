@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os'
 import {Client} from '@modelcontextprotocol/sdk/client/index.js'
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js'
 
-test('local assistant can edit a diagram without overwriting concurrent changes',async t=>{
+function library(t){
   const dir=fs.mkdtempSync(join(tmpdir(),'azweave-'))
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
   async function connect(...flags){
@@ -18,6 +18,11 @@ test('local assistant can edit a diagram without overwriting concurrent changes'
     t.after(()=>client.close())
     return client
   }
+  return {dir,connect}
+}
+
+test('local assistant can edit a diagram without overwriting concurrent changes',async t=>{
+  const {dir,connect}=library(t)
   const client=await connect()
   const call=(name,args)=>client.callTool({name,arguments:args})
   const data=async result=>JSON.parse((await result).content[0].text)
@@ -99,4 +104,74 @@ test('local assistant can edit a diagram without overwriting concurrent changes'
   assert.equal(fs.readFileSync(join(dir,legacy),'utf8'),original)
   assert.equal((await call('convert_mermaid',{name:legacy,text:original})).isError,true)
   assert.equal((await call('validate_d2',{text:'A: {'})).isError,true)
+})
+
+test('AzWeave drafts and saved files retain semantics across MCP operations',async t=>{
+  const {dir,connect}=library(t)
+  const viewer=await connect('--read-only')
+  const call=client=>async(name,args={})=>{
+    const result=await client.callTool({name,arguments:args})
+    assert.ok(!result.isError,result.content[0].text)
+    return result.structuredContent
+  }
+  const read=call(viewer)
+  const name='Orders.azweave'
+  const text='# azweave: 0.1\ncloud: { boundary: subscription; web: Web {service: azure.app-service}; db: Orders {service: azure.sql-database}; web -> db: Query {authentication: managed-identity} }'
+  const edge={src:'cloud.web',dst:'cloud.db'}
+  const expected={expectedNodes:[edge.src,edge.dst],expectedEdges:[edge]}
+  const manual=await read('azweave_reference')
+  const starter=await read('get_template',{template:'azweave'})
+  const result=await read('compile_azweave',{text:starter.text,expectedEdges:[{src:'api',dst:'db'}]})
+  assert.equal(result.expectationsMet,true)
+  assert.equal(result.model.requirements['recovery-point'],'15m')
+  assert.match(manual.markdown,/service:/)
+  assert.equal((await viewer.readResource({uri:'azweave://docs/azweave'})).contents[0].text,manual.markdown)
+  const design=await viewer.getPrompt({name:'design_architecture',arguments:{brief:'Orders',format:'azweave'}})
+  assert.match(design.messages[0].content.text,/azweave_reference[\s\S]+compile_azweave/)
+  const compiled=await read('compile_azweave',{text,...expected})
+  assert.equal(compiled.expectationsMet,true)
+  assert.equal(compiled.model.services.length,2)
+  assert.equal(compiled.model.connections[0].authentication,'managed-identity')
+  assert.doesNotMatch(compiled.d2,/authentication:|service:|boundary:/)
+  const portable=await read('validate_d2',{text:compiled.d2,...expected})
+  assert.equal(portable.expectationsMet,true)
+  assert.equal(portable.shapes.length,3)
+  const wrong=await read('compile_azweave',{text,expectedNodes:['missing'],expectedEdges:[{src:edge.dst,dst:edge.src}]})
+  assert.equal(wrong.expectationsMet,false)
+  for(const code of ['missing_expected_node','missing_expected_edge'])assert.ok(wrong.warnings.some(w=>w.code===code))
+  const formatted=await read('format_d2',{text,format:'azweave'})
+  assert.match(formatted.text,/authentication: managed-identity/)
+  const preview=await read('export_mermaid',{text})
+  assert.match(preview.text,/Query/)
+  assert.deepEqual(fs.readdirSync(dir),[])
+
+  const client=await connect()
+  const write=call(client)
+  const {revision}=await write('create_diagram',{name,text})
+  assert.deepEqual((await read('list_diagrams')).items,[name])
+  assert.equal((await read('read_diagram',{name})).text,text)
+  const invalid=await client.callTool({name:'update_diagram',arguments:{name,revision,text:'# azweave: 9.9\nA'}})
+  assert.equal(invalid.isError,true)
+  const ref={node:edge.src,title:'Docs',url:'https://learn.microsoft.com/en-us/azure/'}
+  const linked=await write('add_reference',{name,revision,...ref})
+  assert.equal((await client.callTool({name:'update_diagram',arguments:{name,revision,text}})).isError,true)
+  const scenes=[{title:'Orders',mode:'only',ids:[edge.dst],notes:'Private'}]
+  await write('set_story',{name,revision:linked.revision,scenes})
+  const doc=await read('read_diagram',{name})
+  assert.deepEqual(doc.references,[ref])
+  assert.ok(doc.text.startsWith(text))
+  const updated=await write('update_diagram',{name,revision:doc.revision,text:doc.text.replace('Query','Fetch')})
+  const exported=await read('export_mermaid',{name})
+  assert.match(exported.text,/Fetch/)
+  assert.doesNotMatch(exported.text,/Private/)
+  const inspected=await read('inspect_diagram',{name})
+  assert.equal(inspected.scenes[0].title,'Orders')
+  assert.equal(inspected.revision,updated.revision)
+  assert.equal(inspected.model.connections[0].authentication,'managed-identity')
+  assert.ok(!JSON.stringify(inspected).includes('Private'))
+  const reviewed=await read('review_design',{name})
+  assert.equal(reviewed.revision,updated.revision)
+  assert.deepEqual(reviewed.model,inspected.model)
+  assert.ok(!JSON.stringify(reviewed).includes('Private'))
+  assert.deepEqual((await read('review_design',{text,format:'azweave'})).model,compiled.model)
 })

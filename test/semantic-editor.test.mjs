@@ -1,0 +1,44 @@
+import test,{after} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {runD2,disposeD2} from '../src/core/d2-engine.mjs'
+import {copyNodes,pasteNodes} from '../src/core/canvas-source.mjs'
+import {review} from '../src/intelligence/intelligence.mjs'
+import {services,serviceProperty} from '../src/intelligence/services.mjs'
+
+after(disposeD2)
+const render=(text,options={})=>runD2({text,sourceFormat:'azweave',...options})
+const orders=readFileSync(new URL('../examples/Orders API.azweave',import.meta.url),'utf8')
+
+test('copying quoted nodes preserves author fields and their connection through real AST ranges',async()=>{
+  const text=('# 🌍\n'+orders).replace('api: "',' "api": "').replace('api ->','"API" ->').replaceAll('\n','\r\n')
+  const {fragments}=await render(text)
+  const positions={api:[1,2],db:[200,2]}
+  const clip=copyNodes(text,positions,new Set(['api','db']),fragments,true)
+  const {code}=pasteNodes(text,positions,clip,50)
+  const result=await render(code)
+  assert.equal(result.model.services.find(s=>s.id==='api_copy').identity,'system-assigned')
+  const link=result.model.connections.find(c=>c.src==='api_copy')
+  assert.equal(link.dst,'db_copy')
+  assert.equal(link.authentication,'managed-identity')
+  assert.equal(result.edges.length,2)
+})
+
+test('moving a chained endpoint rewrites its shared range once and keeps metadata',async()=>{
+  const text='g: {boundary: subscription; other}\nb: API {service: azure.app-service}\na -> b -> c: Request {protocol: HTTPS}'
+  const moved=await render(text,{move:{ids:['b'],target:'g'}})
+  const result=await render(moved.text)
+  assert.equal(result.model.services[0].id,'g.b')
+  assert.deepEqual(result.model.connections.map(c=>[c.src,c.dst,c.protocol]),[['a','g.b','HTTPS'],['g.b','c','HTTPS']])
+})
+
+test('review uses declared decisions and objectives; all catalog insertions compile',async()=>{
+  const {findings}=await review(orders,{format:'azweave'})
+  assert.match(findings.find(f=>f.id==='managed-sql').question,/permissions/)
+  assert.match(findings.find(f=>f.id==='restore').evidence,/recovery-point: 15m/)
+  const text=services.map((s,i)=>`n${i}: {${serviceProperty(s.icon,true)}}`).join('\n')
+  const {model,warnings,shapes}=await render(text,{check:true})
+  assert.deepEqual(warnings,[])
+  assert.equal(shapes.length,services.length)
+  assert.deepEqual(model.services.map(s=>s.icon),services.map(s=>s.icon))
+})

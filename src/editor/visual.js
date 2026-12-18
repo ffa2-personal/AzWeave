@@ -2,6 +2,7 @@ import {d2Connectors,d2Positions} from './d2-view.js'
 import {append,pin,pins,unpin,unique} from '../core/d2-source.mjs'
 import {isolateHistory} from '@codemirror/commands'
 import {setupPalette} from '../core/azure.js'
+import {serviceProperty} from '../intelligence/services.mjs'
 import {setPorts} from '../core/routing.mjs'
 import {setupGroups,groupAt} from './groups.js'
 import {arrange,snapDrag} from './canvas-tools.js'
@@ -38,7 +39,9 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
       }
       let clip=clipboard
       if(action!=='paste'){
+        if(!svg.d2.fragments)throw Error('Copy semantic declarations in Code.')
         clip=copyNodes(code,positions,selection,svg.d2.fragments,d2)
+        clip.semantic=!!svg.d2.model
         if(action==='copy'){
           clipboard=clip
           pasteCount=0
@@ -47,7 +50,7 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
           return
         }
       }
-      if(!clip||clip.d2!==d2)return notify('Copy nodes from a diagram in this format first.')
+      if(!clip||clip.d2!==d2||clip.semantic!==!!svg.d2.model)return notify('Copy nodes from a diagram in this format first.')
       let offset=action==='paste'?48*(++pasteCount):48
       const occupied=Object.values(positions)
       while(clip.nodes.some(({pos:[x,y]})=>occupied.some(([a,b])=>Math.abs(x+offset-a)<8&&Math.abs(y+offset-b)<8)))offset+=48
@@ -235,7 +238,7 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     const positions=d2Positions(svg)
     const x=Math.round(p.x-offset[0]),y=Math.round(p.y-offset[1])
     const label=JSON.stringify(item.title)
-    const line=`${id}: ${label} {shape: image; icon: "${item.code}"; width: 64; height: 64}`
+    const line=`${id}: ${label} {shape: image; ${serviceProperty(item.code,svg.d2.model)}; width: 64; height: 64}`
     positions[id]=[x-32,y-32]
     const next=append(code,line)
     selection=new Set([id])

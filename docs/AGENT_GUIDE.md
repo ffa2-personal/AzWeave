@@ -1,10 +1,12 @@
 # AzWeave agent guide
 
-AzWeave edits **D2 only**. The editor watches a local library. Work through MCP so the same file, revision checks and offline renderer are used by the human and the assistant. Mermaid is an interchange format.
+AzWeave supports **D2 (`.d2`)** and the **[AzWeave language preview v0.1](AZWEAVE.md) (`.azweave`)**. The editor watches a local library. Work through MCP so the same file, revision checks and offline renderer are used by the human and the assistant. Mermaid is an interchange format.
+
+Preserve the existing format when editing. Choose D2 for a diagram alone or `.azweave` to record service identities, connection details and workload objectives alongside the diagram. Renaming a D2 file does not add those details.
 
 ## Research dependencies before design
 
-For new designs and changes to services or connections, **research before choosing a template or writing D2**. For an existing diagram, inspect it first and research only the affected paths. Skip this step for purely cosmetic or syntax edits.
+For new designs and changes to services or connections, **research before choosing a template or writing source**. For an existing diagram, inspect it first and research only the affected paths. Skip this step for purely cosmetic or syntax edits.
 
 1. Trace the customer outcome from caller to result. Identify the data, trust boundaries and constraints that could change the design. Separate runtime calls from provisioning, identity, DNS and operational requirements.
 2. Look up candidate services with `service_catalog` and compare patterns with `architecture_guidance`. Follow prerequisites transitively until the critical path is explained. Stop at managed platform internals or an explicitly external dependency.
@@ -13,6 +15,14 @@ For new designs and changes to services or connections, **research before choosi
 5. Ask only if an unresolved choice materially changes feasibility or topology. Otherwise state assumptions and proceed. Show critical runtime paths, annotate supporting prerequisites where useful, and omit speculative components. Use the map to build `expectedNodes` and `expectedEdges` independently of the generated source. Run `review_design` on the draft, resolve discrepancies and revalidate any edits before saving.
 
 **Example:** For an App Service API querying Azure SQL, the database call is required by the brief. Managed identity is an authentication choice; if selected, verify the database principal and grants. If private access is required, verify the outbound network path and DNS resolution. A queue is optional and changes completion semantics. Don't draw SQL traffic passing through an identity provider, DNS server or queue just because those services appeared in research.
+
+## Draft and check an AzWeave preview file
+
+Use `get_template` with `{"template":"azweave"}` for a complete working starter. `service_catalog` returns the `service` identifiers for supported profiles.
+
+1. Call `azweave_reference`. Start with `# azweave: 0.1` (optional) and ordinary D2 maps. Use `service: azure.app-service` or `service: azure.sql-database` to derive the icon. Keep `identity` on the workload and `authentication`, `connectivity` and `protocol` on the connection. Record proposed objectives in `requirements`. See the [Orders API workshop](AZWEAVE.md#workshop-orders-api).
+2. Call `compile_azweave` with the complete source as `text` plus `expectedNodes` and `expectedEdges` from the dependency map. Check `expectationsMet`, `warnings`, `model`, `shapes` and `edges`. Call `review_design` with the original `text` and `"format":"azweave"` to include the declared objectives. Apply corrections to the editable `.azweave` source.
+3. Use `list_diagrams`, `read_diagram`, `create_diagram`, `update_diagram` and `inspect_diagram` with the exact `.azweave` filename as applicable. Recompile after every change and inspect after saving. Preserve the semantic fields even if their values are not visible in the drawing.
 
 ## Learn D2 before drafting
 
@@ -32,7 +42,7 @@ Predict the IDs and flows first. For example:
 
 Call `validate_d2` with that object. Inspect `expectationsMet`, `warnings`, `shapes` and `edges`. On compiler errors, read `line`, `column`, `hint` and `topic` when present, retrieve that `d2_reference` section, and fix the **first** issue. `format_d2` returns a fresh draft; revalidate after formatting. These tools do not write to the library.
 
-## Choose the shortest workflow
+## Choose the shortest D2 workflow
 
 | Request | Tool sequence |
 | --- | --- |
@@ -91,7 +101,7 @@ Expect four components, one container and three edges. Check `sales.lake` and `s
 
 ## Editing contract
 
-- Use exact filenames, including `.d2`, never paths. `create_diagram` refuses existing files. `update_diagram` replaces the **entire** document; there is no patch, shell or delete tool. Every write compiles D2 and returns a new `revision`. Use that revision for the next write.
+- Use exact filenames, including `.d2` or `.azweave`, never paths. `create_diagram` refuses existing files. `update_diagram` replaces the **entire** document. Use the new `revision` returned by a successful write for the next edit.
 - On conflict, read again, compare against the original, reapply only the intended edits to the latest text, validate, then retry. Stop and ask if the edits conflict semantically. Never retry an old body with a new hash.
 - Preserve unrelated styles, comments and metadata: `# @layout`, `# @azweave` (positions), `# @ports`, `# @canvas` (locks and sizes), `# @ref`, `# @story`. Prefer changing display labels over renaming keys. Recheck references, ports, board keys and scene targets after structural changes.
 - `validate_d2` and `inspect_diagram` report `warnings` with a code, ID and message. Resolve `unknown_icon` via `search_icons`, missing targets with the real dotted ID, and stale layout metadata by repairing only affected entries. An overlap is a bounding-box hint. Do not reset unrelated manual positions.
@@ -113,4 +123,4 @@ The human can use **Story → Present** or **Export → Presentation (.html)**. 
 
 ## Mermaid boundaries
 
-Both conversion tools are read-only and take **exactly one** of `name` or `text`. Input filenames for `convert_mermaid` end in `.mmd` or `.mermaid`; `export_mermaid` accepts `.d2`. Preserve originals. Check nested membership, labels, arrow direction, link targets and the `idMap`. Flowcharts are the strongest match. Architecture ports are simplified, sequence branches flatten and Gantt becomes a text block. Unsupported syntax requires manual reconstruction. Export favors standard flowchart labels or simple sequence messages. Rich blocks, custom layout, boards and presentations cannot round-trip faithfully. Use HTML or SVG for visual fidelity.
+Both conversion tools are read-only and take **exactly one** of `name` or `text`. Input filenames for `convert_mermaid` end in `.mmd` or `.mermaid`; `export_mermaid` accepts `.d2` or `.azweave` and omits semantic metadata. Preserve originals. Check nested membership, labels, arrow direction, link targets and the `idMap`. Flowcharts are the strongest match. Architecture ports are simplified, sequence branches flatten and Gantt becomes a text block. Unsupported syntax requires manual reconstruction. Export favors standard flowchart labels or simple sequence messages. Rich blocks, custom layout, boards and presentations cannot round-trip faithfully. Use HTML or SVG for visual fidelity.

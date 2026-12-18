@@ -4,6 +4,9 @@ import {readPorts,setPorts} from './routing.mjs'
 import {readStory,writeStory} from './story-source.mjs'
 
 export const groupKey=/^[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*$/
+export function simplePath(path){
+  return path.split('.').map(part=>part.trim().replace(/^(["'])([A-Za-z_][\w-]*)\1$/,'$2')).join('.')
+}
 export function groupTitle(code,id,label,fill,create=false){
   if(!groupKey.test(id))throw Error('Edit this quoted group key in Code.')
   if(!label.trim())throw Error('Enter a group name.')
@@ -26,11 +29,15 @@ export function moveD2(code,ast,shapes,ids,target){
     existing.add(dest)
     names.set(id,dest)
   }
+  const visited=new Set()
   function visit(path,scope){
     if(!path?.range)return
+    // Chained edges share the middle endpoint's range.
+    if(visited.has(path.range))return
+    visited.add(path.range)
     const [,a,b]=path.range.match(/:(\d+)-\d+:\d+:(\d+)$/)||[]
     if(!a||!b)return
-    const raw=code.slice(+a,+b)
+    const raw=simplePath(code.slice(+a,+b))
     if(!groupKey.test(raw))return
     const parts=raw.split('.'),absolute=scope.slice()
     while(parts[0]==='_'){absolute.pop();parts.shift()}

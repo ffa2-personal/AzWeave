@@ -1,6 +1,7 @@
 import {isolateHistory} from '@codemirror/commands'
 import {appendRef} from '../core/references.mjs'
-import {findServices} from '../intelligence/services.mjs'
+import {findServices,serviceProperty} from '../intelligence/services.mjs'
+import {isAzWeave} from '../core/formats.mjs'
 import {guidance} from '../intelligence/guidance.mjs'
 
 const $=s=>document.querySelector(s)
@@ -52,13 +53,14 @@ export function setupIntelligence({editor,api,source,current}){
     message(`${items.length} curated service profiles`)
     for(const s of items){
       const box=card(`${s.title} · ${s.role}`,s.description)
+      if(isAzWeave(file))add(box,'code',`service: ${s.service}`)
       learn(box,s)
       if(!file)continue
       const key=s.icon.split(':')[1].replaceAll('-','_')
       let id=key,i=1
       while(original.toLowerCase().includes(id))id=key+'_'+(++i)
       action(box,'Add to diagram',async token=>{
-        const next=original+`\n${id}: ${JSON.stringify(s.title)} {icon: "${s.icon}"}\n`
+        const next=original+`\n${id}: ${JSON.stringify(s.title)} {${serviceProperty(s.icon,isAzWeave(file))}}\n`
         const result=await api('checkDraft',{text:next})
         if(!result.shapes.some(n=>n.id===id&&n.icon===s.icon))throw Error('Could not add this service at the root.')
         apply(next,token)
@@ -91,7 +93,33 @@ export function setupIntelligence({editor,api,source,current}){
     }
   }
   lookup.oninput=showGuidance
+  function showModel({model,warnings}){
+    const {services,boundaries,connections,requirements}=model
+    message(`AzWeave ${model.version} · Services: ${services.length} · Boundaries: ${boundaries.length} · Connections: ${connections.length}`)
+    for(const w of warnings)card(w.id||w.code,w.message)
+    function properties(title,fields){
+      const pairs=Object.entries(fields).filter(([,v])=>v!=null)
+      const box=card(title)
+      if(!pairs.length)add(box,'p','No additional properties.').className='fine'
+      else{
+        const table=add(box,'dl','')
+        for(const [key,value] of pairs){
+          add(table,'dt',key)
+          add(table,'dd',String(value))
+        }
+      }
+    }
+    if(Object.keys(requirements).length)properties('Workload requirements',requirements)
+    for(const {id,...fields} of boundaries)properties(`Boundary · ${id}`,fields)
+    for(const {id,...fields} of services)properties(`Service · ${id}`,fields)
+    for(const {src,dst,arrow,...fields} of connections){
+      const symbol=arrow==='--'?'—':arrow==='<->'?'↔':'→'
+      properties(`Connection · ${src} ${symbol} ${dst}`,fields)
+    }
+    if(!list.children.length)card('Start with a service','Use Services to add a component, or declare one in Code: api: API {service: azure.app-service}')
+  }
   function showReview(data,view){
+    if(view==='model')return showModel(data)
     const {nodes,flows,findings,warnings,suggestions}=data
     const known=nodes.filter(n=>n.service)
     message(`${nodes.length} shapes · ${flows.length} connections · ${known.length} recognized services`)
@@ -138,6 +166,7 @@ export function setupIntelligence({editor,api,source,current}){
     search.hidden=view!=='catalog'
     lookup.hidden=view!=='guidance'
     $('#ideaContext').textContent=({review:'Base diagram · Discovery questions, not deployment failures.',
+      model:'Declared architecture intent from this .azweave file. Edit in Code or export the model as JSON.',
       suggest:'Optional additions based on service icons. Check the proposed data flow before applying.',
       catalog:'Microsoft Learn articles open online in your browser.',
       guidance:'AzWeave design guidance based on Microsoft documentation. Open a source to read the full article online.'})[view]
@@ -158,6 +187,7 @@ export function setupIntelligence({editor,api,source,current}){
   $('#intelligence').onclick=()=>{
     original=source()
     file=current()
+    $('[data-view=model]').hidden=!isAzWeave(file)
     report=null
     lookup.value=search.value=''
     dialog.showModal()

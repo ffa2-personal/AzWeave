@@ -1,5 +1,6 @@
 import {append} from './d2-source.mjs'
 import {references,refLine} from './references.mjs'
+import {simplePath} from './group-source.mjs'
 
 const meta=/^(?:#|%%) @canvas (\{[^\n]*\})[ \t]*\r?$/m
 export function canvasState(code){
@@ -22,15 +23,17 @@ export function setCanvasState(code,d2,{sizes,locks}){
 // Capture declaration suffixes, never substitute identifiers inside labels or code blocks.
 export function d2Fragments(text,ast,shapes){
   const declarations=new Map(shapes.map(s=>[s.id,[]])),links=[]
+  const spelling=new Map(shapes.map(s=>[s.id.toLowerCase(),s.id]))
   function range(item){
     const match=item?.range?.match(/:(\d+)-\d+:\d+:(\d+)$/)
     return match?[+match[1],+match[2]]:[]
   }
   function resolve(key,scope){
     if(!key)return
-    const parts=text.slice(...range(key)).split('.'),parent=scope.slice()
+    const parts=simplePath(text.slice(...range(key))).split('.'),parent=scope.slice()
     while(parts[0]==='_'){parts.shift();parent.pop()}
-    return [...parent,...parts].join('.')
+    const id=[...parent,...parts].join('.')
+    return spelling.get(id.toLowerCase())??id
   }
   function walk(map,scope){
     for(const {map_key:k} of map.nodes||[]){

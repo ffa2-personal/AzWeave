@@ -3,6 +3,7 @@ import {canvasState,d2Fragments} from './canvas-source.mjs'
 import {layoutOf,pins} from './d2-source.mjs'
 import {route,readPorts} from './routing.mjs'
 import {moveD2,remapPorts,groupKey} from './group-source.mjs'
+import {compileAzWeave} from './azweave.mjs'
 
 let engine,queue=Promise.resolve()
 export async function disposeD2(){
@@ -15,17 +16,32 @@ export function runD2(request){
   queue=job.catch(()=>{})
   return job
 }
-async function compile({text,format=false,check=false,move}){
+async function compile({text,format=false,check=false,move,sourceFormat='d2',includeD2=false}){
   if(typeof text!=='string')throw Error('D2 source is required.')
+  const semantic=sourceFormat==='azweave'
+  const compiled=semantic?compileAzWeave(text):null
+  const d2=compiled?.text??text
+  const extra=semantic?{model:compiled.model,warnings:compiled.warnings}:{}
+  if(semantic&&(!check||includeD2))extra.compiledD2=d2
   engine??=new D2()
   try{
-    if(format)return {text:await engine.format(text)}
+    if(format){
+      const result=await engine.format(text)
+      if(semantic){
+        const formatted=compileAzWeave(result)
+        if(JSON.stringify(formatted.model)!==JSON.stringify(compiled.model))
+          throw Error('Formatting would change semantic properties. Format manually in Code.')
+        await engine.compile(formatted.text,{layout:layoutOf(text)})
+      }
+      return {text:result}
+    }
     const layout=layoutOf(text)
-    const {diagram,renderOptions,graph}=await engine.compile(text,{layout,pad:32})
+    const {diagram,renderOptions,graph}=await engine.compile(d2,{layout,pad:32})
+    if(semantic&&(!check||move))remapRanges(graph.ast,compiled.mapOffset)
     if(move){
       if(move.target&&!groupKey.test(move.target))throw Error('Invalid target group.')
       const {code,names}=moveD2(text,graph.ast,diagram.shapes,move.ids,move.target)
-      const {diagram:updated}=await engine.compile(code,{layout,pad:32})
+      const {diagram:updated}=await engine.compile(semantic?compileAzWeave(code).text:code,{layout,pad:32})
       const expected=new Set(diagram.shapes.map(s=>names.get(s.id)||s.id))
       if(updated.shapes.length!==expected.size||updated.shapes.some(s=>!expected.has(s.id))||
         updated.connections.length!==diagram.connections.length)throw Error('This move would change other nodes. Edit the group in Code.')
@@ -76,7 +92,7 @@ async function compile({text,format=false,check=false,move}){
     }))
     const edges=diagram.connections.map(({id,src,dst,label,srcArrow,dstArrow})=>({id,src,dst,label,srcArrow,dstArrow}))
     const sequence=graph.root.attributes?.shape?.value?.startsWith('sequence')
-    if(check)return {layout,shapes,edges,direction:graph.root.attributes?.direction?.value||'down',sequence,
+    if(check)return {...extra,layout,shapes,edges,direction:graph.root.attributes?.direction?.value||'down',sequence,
       boards:['layers','scenarios','steps'].flatMap(kind=>(diagram[kind]||[]).map(b=>({kind,name:b.name})))}
     const boards=[]
     async function collect(parent,path=[]){
@@ -90,10 +106,19 @@ async function compile({text,format=false,check=false,move}){
       }
     }
     await collect(diagram)
-    return {layout,shapes,edges,boards,sequence,fragments:d2Fragments(text,graph.ast,shapes),svg:await engine.render(diagram,renderOptions)}
+    const fragments=d2Fragments(text,graph.ast,shapes)
+    return {...extra,layout,shapes,edges,boards,sequence,fragments,svg:await engine.render(diagram,renderOptions)}
   }catch(error){
     let message=error.message
     try{message=JSON.parse(message).map(e=>e.errmsg).join('\n')}catch{}
     throw Error(message)
   }
+}
+
+// Structural edits slice the author's source, not the transient D2 projection.
+function remapRanges(node,mapOffset){
+  if(!node||typeof node!=='object')return
+  if(typeof node.range==='string')node.range=node.range.replace(/:(\d+)(-\d+:\d+:)(\d+)$/,
+    (_,start,mid,end)=>`:${mapOffset(+start)}${mid}${mapOffset(+end)}`)
+  for(const child of Object.values(node))remapRanges(child,mapOffset)
 }

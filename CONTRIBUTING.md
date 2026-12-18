@@ -26,7 +26,8 @@ npm run test:browser
 
 Rebuild after editing browser modules. Restart the local server and any MCP clients after server changes. Browser tests use Chrome or Edge, or a Chromium executable set in `AZWEAVE_BROWSER`. They start a temporary server, create an isolated library and remove it afterwards. Use a disposable `AZWEAVE_DIR` for manual testing too.
 
-- Keep D2 as the source of truth. Preserve unrelated metadata, D2 keys and Mermaid originals. Share the conversion functions between both entry points.
+- Keep the author's `.d2` or `.azweave` file as the source of truth. Preserve unrelated metadata, D2 keys and Mermaid originals. Share the conversion functions between both entry points.
+- For language changes, update the [versioned specification](docs/AZWEAVE.md), compiler diagnostics, example and MCP tests together. Check actual D2 IDs and source round trips after visual edits. Keep the language version separate from product releases. Breaking syntax needs a new language version and an explicit migration path.
 - Keep filename and concurrency checks in `src/server/store.mjs`. Never register mutation tools in a read-only MCP session.
 - For changes to a tool, update [the MCP catalog](docs/MCP.md), [agent guide](docs/AGENT_GUIDE.md) and the stdio integration tests. Compile new D2 examples with the bundled renderer.
 - For guidance, cite a relevant Microsoft article in `src/intelligence/guidance-sources.mjs`. Add applicability, rationale and an observable condition in `guidance.mjs`. Test a positive and a negative example. Run `npm run check:guidance -- --verbose` to check public article availability, then review the advice manually.

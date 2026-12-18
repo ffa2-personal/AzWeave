@@ -107,6 +107,8 @@ export async function testLocal(dir,write){
     if(!has('d2_reference')||has('create_diagram')!==(write===true))throw Error('Unexpected MCP tools or access mode.')
     const result=await client.callTool({name:'validate_d2',arguments:{text:'client -> api: HTTPS',expectedEdges:[{src:'client',dst:'api'}]}})
     if(!result.structuredContent?.expectationsMet)throw Error('D2 validation failed.')
-    return {message:`Local MCP ready · ${tools.length} tools · D2 compile passed. Test the assistant with the prompt below.`}
+    const preview=await client.callTool({name:'compile_azweave',arguments:{text:'api: API {service: azure.app-service}'}})
+    if(preview.structuredContent?.model?.services[0]?.id!=='api')throw Error('AzWeave validation failed.')
+    return {message:`Local MCP ready · ${tools.length} tools · AzWeave and D2 compile passed. Test the assistant with the prompt below.`}
   }finally{await client.close()}
 }

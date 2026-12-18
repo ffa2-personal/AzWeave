@@ -15,7 +15,9 @@ import {viewer} from './viewer.js'
 import {setupStory} from './story.js'
 import {readStory} from '../core/story-source.mjs'
 import {Presentation} from 'lucide'
-import {starters,isD2Name,layoutOf} from '../core/d2-source.mjs'
+import {starters,layoutOf} from '../core/d2-source.mjs'
+import {isAzWeave,nativeName,stem,sourceFormat} from '../core/formats.mjs'
+import previewStarter from '../../examples/Orders API.azweave'
 import {readPorts} from '../core/routing.mjs'
 import {defaultKeymap,history,historyKeymap,undo,redo,indentWithTab} from '@codemirror/commands'
 
@@ -31,6 +33,7 @@ function notify(message){
   toastTimer=setTimeout(()=>$('output').hidden=true,4500)
 }
 async function api(action,data={}){
+  if(['d2','review','checkDraft'].includes(action))data={...data,sourceFormat:sourceFormat(name)}
   const r=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
   if(!r.ok) throw Error(await r.text())
   return r.json()
@@ -379,6 +382,10 @@ async function load(n){
   position(editor.state)
   localStorage.setItem('last',name)
   $('strong').textContent=name
+  $('#language').textContent=isAzWeave(name)?'AzWeave · Preview':'D2'
+  $('#semanticSnippets').hidden=!isAzWeave(name)
+  $('[data-format=azweave]').hidden=$('[data-format=json]').hidden=!isAzWeave(name)
+  $('[data-format=d2]').textContent=isAzWeave(name)?'Compiled D2 (.d2)':'D2 source (.d2)'
   $('#rename').hidden=$('#status').hidden=$('article').hidden=!name
   $('#export').disabled=!name
   $('#azure').disabled=!name
@@ -404,7 +411,7 @@ function promptFor(action,n='',text,message=''){
   starter.value='d2'
   $('h2').textContent=action+' diagram'+(deleting?'?':'')
   input.hidden=input.disabled=deleting
-  input.value=n.replace(/\.d2$/i,'')
+  input.value=stem(n)
   $('form p').textContent=deleting?`Permanently delete “${n}” from disk?`:message
   const submit=$('form .primary')
   submit.textContent=action
@@ -413,10 +420,16 @@ function promptFor(action,n='',text,message=''){
     submit.disabled=true
     try{
       await flush()
-      const next=input.value.trim().replace(/\.(d2|mmd|mermaid)$/i,'')+'.d2'
-      if(!deleting&&next==='.d2')throw Error('Enter a name.')
+      const typed=input.value.trim()
+      const format=creating?(starter.value==='azweave'?'azweave':'d2'):sourceFormat(n)
+      if(!deleting&&nativeName(typed)&&sourceFormat(typed)!==format)
+        throw Error(`Use .${format} for this ${creating?'template':'diagram'}.`)
+      const base=stem(typed)
+      if(!deleting&&!base)throw Error('Enter a name.')
+      const next=base+'.'+format
       if(text!==undefined){
-        await api('create',{name:next,text:creating?starters[starter.value]:text})
+        const template=format==='azweave'?previewStarter:starters[starter.value]
+        await api('create',{name:next,text:creating?template:text})
       }
       else{
         const rev=n===name?revision:(await api('read',{name:n})).revision
@@ -435,18 +448,19 @@ $('form .outline').onclick=()=>dialog.close()
 $('#new').onclick=$('#empty button').onclick=()=>promptFor('Create','Untitled','')
 $('#rename').onclick=()=>promptFor('Rename',name)
 $('#edit').onclick=()=>promptFor('Rename',target)
-$('#duplicate').onclick=async()=>promptFor('Duplicate',target.replace(/\.d2$/i,'')+' copy.d2',target===name?source():(await api('read',{name:target})).text)
+$('#duplicate').onclick=async()=>promptFor('Duplicate',`${stem(target)} copy.${sourceFormat(target)}`,target===name?source():(await api('read',{name:target})).text)
 $('#delete').onclick=()=>promptFor('Delete',target)
 $('#import').onclick=()=>$('#file').click()
 async function importDiagram(filename,text){
-  const fence=text.trim().match(/^```(mermaid|d2)\s+([\s\S]*?)\s*```$/i)
+  const fence=text.trim().match(/^```(mermaid|d2|azweave)\s+([\s\S]*?)\s*```$/i)
   const convert=fence?fence[1].toLowerCase()==='mermaid':/\.(mmd|mermaid)$/i.test(filename)||
-    !isD2Name(filename)&&/^\s*(flowchart|graph|architecture-beta|sequenceDiagram|gantt)\b/m.test(text)
+    !nativeName(filename)&&/^\s*(flowchart|graph|architecture-beta|sequenceDiagram|gantt)\b/m.test(text)
   const content=fence?.[2]??text
   const result=convert?await api('convertMermaid',{text:content}):{text:content}
   const base=filename.replace(/\.[^.]+$/,'')
-  let next=base+'.d2'
-  for(let i=2;names.some(n=>n.toLowerCase()===next.toLowerCase());i++)next=base+' '+i+'.d2'
+  const suffix=!convert&&(fence?fence[1].toLowerCase()==='azweave':isAzWeave(filename))?'.azweave':'.d2'
+  let next=base+suffix
+  for(let i=2;names.some(n=>n.toLowerCase()===next.toLowerCase());i++)next=base+' '+i+suffix
   $('#legacyDialog').close()
   promptFor('Import',next,result.text,convert?['Converted to D2. Original preserved.',...result.warnings].join(' '):'')
 }
@@ -488,25 +502,30 @@ $('#export').onclick=()=>$('#formats').hidden=!$('#formats').hidden
 $('#formats').onclick=async e=>{
   const format=e.target.dataset.format
   if(!format)return
-  if(!['d2','portable'].includes(format)&&!rendered)return notify('Wait for a valid preview before exporting.')
+  const semantic=isAzWeave(name)
+  if(!rendered&&format!==sourceFormat(name)&&!(format==='portable'&&!semantic))return notify('Wait for a valid preview before exporting.')
   const link=document.createElement('a')
-  link.download=name.replace(/\.d2$/i,'')+'.'+format
-  let blob=format==='d2'?new Blob([source()],{type:'text/plain'}):new Blob([rendered],{type:'image/svg+xml'})
+  const title=stem(name),projection=drawing.firstElementChild?.d2
+  const code=semantic?projection?.compiledD2:source()
+  link.download=title+'.'+format
+  let blob=new Blob([rendered],{type:'image/svg+xml'})
+  if(format==='d2'||format==='azweave')blob=new Blob([format==='azweave'?source():code],{type:'text/plain'})
+  if(format==='json')blob=new Blob([JSON.stringify(projection.model,null,2)+'\n'],{type:'application/json'})
   if(format==='mmd'){
-    const result=await api('exportMermaid',{text:source()})
+    const result=await api('exportMermaid',{text:code})
+    if(semantic)result.warnings.unshift('Mermaid omits the AzWeave semantic model.')
     blob=new Blob([result.text],{type:'text/plain'})
     notify(result.warnings.join(' '))
   }
-  if(format==='html')blob=new Blob([viewer(name.replace(/\.d2$/i,''),source(),rendered)],{type:'text/html'})
+  if(format==='html')blob=new Blob([viewer(title,source(),rendered)],{type:'text/html'})
   if(format==='story'){
-    const title=name.replace(/\.d2$/i,'')
     link.download=title+' - Presentation.html'
     try{blob=new Blob([viewer(title,source(),rendered,storySlides())],{type:'text/html'})}
     catch(error){return notify(error.message)}
   }
   if(format==='portable'){
-    link.download=name.replace(/\.d2$/i,'')+' portable.d2'
-    blob=new Blob([portableD2(source())],{type:'text/plain'})
+    link.download=title+' portable.d2'
+    blob=new Blob([portableD2(code)],{type:'text/plain'})
   }
   if(format==='png'){
     const image=new Image()

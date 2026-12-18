@@ -1,0 +1,186 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {compileAzWeave} from '../src/core/azweave.mjs'
+import {runD2,disposeD2} from '../src/core/d2-engine.mjs'
+
+test('semantic maps compile to real D2 shapes and scoped edges',async t=>{
+  t.after(disposeD2)
+  const result=compileAzWeave(`# azweave: 0.1
+requirements: { availability: 99.95%; recovery-time: 4h; recovery-point: 15m; data-residency: EU }
+cloud: Azure {
+  boundary: vnet; address-space: 10.1.0.0/16
+  api: "Orders" {service: azure.app-service; identity: system-assigned; region: westeurope; sku: P1v3; style.opacity: 1}
+  api -> _.db: Read { authentication: managed-identity; connectivity: private; protocol: TDS }
+}
+db: { service: azure.sql-database; redundancy: zone }
+`)
+  assert.deepEqual(result.warnings,[])
+  assert.deepEqual(result.model,{
+    version:'0.1',
+    services:[
+      {id:'cloud.api',service:'azure.app-service',icon:'azure:app-services',identity:'system-assigned',region:'westeurope',sku:'P1v3'},
+      {id:'db',service:'azure.sql-database',icon:'azure:sql-database',redundancy:'zone'}
+    ],
+    connections:[{src:'cloud.api',dst:'db',arrow:'->',authentication:'managed-identity',connectivity:'private',protocol:'TDS'}],
+    boundaries:[{id:'cloud',boundary:'vnet','address-space':'10.1.0.0/16'}],
+    requirements:{availability:'99.95%','recovery-time':'4h','recovery-point':'15m','data-residency':'EU'}
+  })
+  const {shapes,edges}=await runD2({text:result.text,check:true})
+  assert.deepEqual(shapes.map(s=>s.id).sort(),['cloud','cloud.api','db'])
+  assert.deepEqual(edges.map(e=>[e.src,e.dst,e.label]),[['cloud.api','db','Read']])
+  for(const {id,icon} of result.model.services)assert.equal(shapes.find(s=>s.id===id).icon,icon)
+})
+
+test('ordinary D2 and rich strings pass through byte for byte',()=>{
+  const source=`# service: azure.app-service
+vars: {service: demo; region: test}
+""" # comment with "quotes" and }
+service: azure.app-service
+"""
+group: {region: Region; identity: Person; service: {a -> b}}
+note: ||md
+  # azweave: 9
+  | a | b |
+  { service: azure.sql-database; # }
+||
+client: "a -> b; # { }" {tooltip: 'literal; # }'}
+client -> group.region: Read
+(client -> group.region)[0].style.stroke: red`
+  const {text,model}=compileAzWeave(source)
+  assert.equal(text,source)
+  assert.deepEqual(model.services,[])
+  assert.deepEqual(model.connections.at(-1),{src:'client',dst:'group.region',arrow:'->'})
+})
+
+test('source offsets survive adjacent deletions, CRLF, generated icons and Unicode',()=>{
+  const source=`requirements: { # keep me
+  availability: 99%
+}
+app: "🌍" {service: azure.app-services;sku: B1;region: eastus;style.fill: red} # still here
+app -> b -> c: "query" {protocol: https;style.stroke: blue}`.replaceAll('\n','\r\n')
+  const {text,mapOffset,model}=compileAzWeave(source)
+  assert.equal(model.services[0].icon,'azure:app-services')
+  assert.deepEqual(model.connections,[{src:'app',dst:'b',arrow:'->',protocol:'https'},{src:'b',dst:'c',arrow:'->',protocol:'https'}])
+  for(const token of ['# keep me','app:','"🌍"','style.fill: red','# still here','app ->','style.stroke: blue']){
+    const start=text.indexOf(token)
+    assert.equal(mapOffset(start),source.indexOf(token))
+    assert.equal(mapOffset(start+token.length),source.indexOf(token)+token.length)
+  }
+  assert.ok(text.includes('# keep me'))
+  assert.equal(mapOffset(text.indexOf('icon:')),source.indexOf('service:'))
+  assert.equal(mapOffset(text.length),source.length)
+  assert.throws(()=>mapOffset(-1),RangeError)
+})
+
+test('mixed chains carry annotations per segment and preserve D2 arrow semantics',async t=>{
+  t.after(disposeD2)
+  const source=`"a" <-- b ---> c -- d <-> e: "Read -> write" {
+    protocol: HTTPS; authentication: 'managed-identity'; connectivity: private; style.stroke: red
+  }
+  (a <- b)[0].style.stroke: blue`
+  const {model,edges,warnings}=await runD2({text:source,sourceFormat:'azweave',check:true})
+  assert.deepEqual(warnings,[])
+  assert.deepEqual(model.connections,[
+    {src:'b',dst:'a',arrow:'<-'},
+    {src:'b',dst:'c',arrow:'->'},
+    {src:'c',dst:'d',arrow:'--'},
+    {src:'d',dst:'e',arrow:'<->'}
+  ].map(edge=>({...edge,protocol:'HTTPS',authentication:'managed-identity',connectivity:'private'})))
+  assert.deepEqual(edges.map(e=>[e.src,e.dst,e.srcArrow,e.dstArrow]),[
+    ['a','b','triangle','none'],['b','c','none','triangle'],
+    ['c','d','none','none'],['d','e','triangle','triangle']
+  ])
+  assert.ok(edges.every(e=>e.label==='Read -> write'))
+})
+
+test('dotted paths, parent maps and quoted IDs resolve like D2',async t=>{
+  t.after(disposeD2)
+  const source=`a.b: {
+    c: {service: azure.app-service}
+    c -> _.d: {protocol: TDS}
+    _.team."east.zone": {
+      "api": {service: azure.sql-database}
+      api -> _._.d
+    }
+  }
+  A.team."east.zone"."API" -> a.b.c
+  "it's" -> 'a"b'
+  a\\.b -> "a.b"`
+  const {model,edges,shapes}=await runD2({text:source,sourceFormat:'azweave',check:true})
+  assert.deepEqual(model.services.map(s=>s.id),['a.b.c','a.team."east.zone".api'])
+  assert.deepEqual(model.connections[0],{src:'a.b.c',dst:'a.d',arrow:'->',protocol:'TDS'})
+  for(const {id,icon} of model.services)assert.equal(shapes.find(s=>s.id===id)?.icon,icon)
+  assert.deepEqual(model.connections.map(e=>[e.src,e.dst]),edges.map(e=>[e.src,e.dst]))
+})
+
+test('literal punctuation in labels and custom block fences cannot hide declarations',async t=>{
+  t.after(disposeD2)
+  const labels=`foo: 12 " screen
+bar: Name [preview
+note: |~!md
+  | text | # fake
+  { service: azure.typo; a -> b }
+~!|
+`
+  const {text,model}=compileAzWeave(labels+`"api": {service: azure.app-service}
+api -> foo: {protocol: HTTPS}`)
+  assert.ok(text.startsWith(labels))
+  assert.deepEqual(model.services.map(s=>s.id),['api'])
+  assert.deepEqual(model.connections,[{src:'api',dst:'foo',arrow:'->',protocol:'HTTPS'}])
+  const {shapes}=await runD2({text,check:true})
+  assert.deepEqual(shapes.map(s=>s.id).sort(),['api','bar','foo','note'])
+})
+
+test('duplicate declarations merge in source order without stale derived icons',async t=>{
+  t.after(disposeD2)
+  const {model,warnings,text}=compileAzWeave(`requirements: {availability: 99%; recovery-time: 1h}
+requirements: {availability: 99.9%; recovery-point: 0}
+a: {boundary: vnet; region: west; "api": {service: azure.app-service; sku: B1}}
+"a": {boundary: subnet; address-space: 10.0.0.0/16}
+A.api: {service: azure.sql-database; region: east}`)
+  assert.deepEqual(warnings.map(w=>[w.code,w.id]),[
+    ['duplicate-requirements','requirements'],['duplicate-id','a'],['duplicate-id','a.api']
+  ])
+  assert.deepEqual(model.requirements,{availability:'99.9%','recovery-time':'1h','recovery-point':'0'})
+  assert.deepEqual(model.boundaries,[{id:'a',boundary:'subnet',region:'west','address-space':'10.0.0.0/16'}])
+  assert.deepEqual(model.services,[{id:'a.api',service:'azure.sql-database',icon:'azure:sql-database',sku:'B1',region:'east'}])
+  assert.doesNotMatch(text,/app-services/)
+  const {shapes}=await runD2({text,check:true})
+  assert.equal(shapes.find(s=>s.id==='a.api').icon,'azure:sql-database')
+  const unknown=compileAzWeave('a: {service: azure.app-service}; a: {service: unknown}')
+  assert.doesNotMatch(unknown.text,/icon:/)
+  assert.equal(unknown.model.services[0].icon,null)
+})
+
+test('a boundary with a service keeps fields in their respective records',()=>{
+  const {model}=compileAzWeave('g: {service: azure.app-service; sku: B1; boundary: subnet; region: west; address-space: 10.0.0.0/16}')
+  assert.deepEqual(model.services,[{id:'g',service:'azure.app-service',icon:'azure:app-services',sku:'B1',region:'west'}])
+  assert.deepEqual(model.boundaries,[{id:'g',boundary:'subnet',region:'west','address-space':'10.0.0.0/16'}])
+})
+
+test('version syntax is checked on the header and editor metadata passes through',()=>{
+  for(const header of ['# azweave:','# azweave 0.1','# azweave: 0.1 extra','# azweave: 7','# azweave = 0.1'])
+    assert.throws(()=>compileAzWeave(header+'\na'),/Line 1: .*0\.1/)
+  for(const source of ['# @azweave: {"version":1}','# azweave: 0.1\r\na','a # azweave: 9'])
+    assert.equal(compileAzWeave(source).text,source)
+})
+
+test('bounds adversarial nesting, long chains and repeated annotation expansion',()=>{
+  assert.throws(()=>compileAzWeave('x: {'.repeat(5000)+'}'.repeat(5000)),/nesting is too deep/)
+  assert.throws(()=>compileAzWeave('x -> '.repeat(100001)+'y'),/Too many/)
+  assert.throws(()=>compileAzWeave('x -> '.repeat(2000)+'y: {protocol: '+'a'.repeat(10000)+'}'),/model is too large/)
+  const {warnings}=compileAzWeave('a -> b: {protocol: null}\n'.repeat(5000))
+  assert.match(warnings.at(-1).message,/^Line 5000:/)
+})
+
+test('invalid metadata gives field-specific diagnostics without inventing icons',()=>{
+  const {warnings,text}=compileAzWeave(`requirements: {availability: 101%; recovery-point: soon; latency: 1}
+net: {boundary: vnet; address-space: 10.0.0.400/33}
+app: {service: azure.typo; sku: ""; sku: B1}
+app -> net: {protocol: {bad: map}}`)
+  assert.deepEqual(warnings.map(w=>w.code),['invalid-field','invalid-field','unknown-requirement','invalid-field','invalid-field','duplicate-field','unknown-service','invalid-field'])
+  assert.ok(warnings.every(w=>w.id&&/^Line \d+: /.test(w.message)))
+  assert.doesNotMatch(text,/icon:|azure.typo|protocol:/)
+  assert.throws(()=>compileAzWeave('# azweave: 2.0'),/0\.1/)
+  assert.throws(()=>compileAzWeave('x: {service: azure.app-services'),/Close this map/)
+})

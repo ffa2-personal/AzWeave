@@ -2,6 +2,10 @@
 
 These specs strengthen what sets AzWeave apart: **architecture decisions, customer workshops and handoff**. Drawing is left to D2. Each spec is sized so that one agent session can implement, test and document it.
 
+## Spec-driven Architecture
+
+The [SDA track and worked example](SDA.md) connect customer requirements to decisions, checks, reviewed baselines and engineering handoff. SDA-01 through SDA-10 are proposed. Start with SDA-01 alongside AW-04.
+
 ## Status
 
 Update this table when a spec starts or lands. Claim a spec by setting **In progress** with the branch name before starting, so parallel agents don't overlap.

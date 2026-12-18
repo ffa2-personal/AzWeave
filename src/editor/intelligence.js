@@ -383,12 +383,27 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     const none='No architecture changes since this file was opened.'
     if(opened===original)return message(none)
     message('Comparing with the opened file…')
-    const format=sourceFormat(file)
-    const data=changes??await api('compare',{before:{text:opened,format},after:{text:original,format}})
+    const format=sourceFormat(file),loaded=companion?.file===file?companion:null
+    // The selected companion is read against both texts, so the result names the requirements to review again.
+    if(changes?.companion!==loaded)changes=null
+    const data=changes?.data??await api('compare',{before:{text:opened,format,spec:loaded?.text},after:{text:original,format}})
     if(token!==version)return
-    changes=data
+    changes={data,companion:loaded}
     message(data.summary.length?`Architecture changes since this file was opened: ${data.summary.length}`:none)
     for(const line of data.summary)card(line).dataset.change=''
+    if(!loaded)return
+    if(!data.impact)return card(`${loaded.name} was not read`,'Correct the companion, then select it again in Requirements. No requirement was compared.').dataset.impact='unread'
+    const {requirements,targets}=data.impact
+    if(!targets.length){
+      if(data.summary.length)card('No requirement to review again',`Nothing that ${loaded.name} links to changed.`).dataset.impact='none'
+      return
+    }
+    add(list,'h3',`Requirements to review again (${requirements.length})`)
+    for(const hit of targets){
+      const box=card(hit.requirements.join(', '),hit.message)
+      box.dataset.impact=hit.reason
+      add(box,'p',`${describe(hit.target)} · ${hit.reason}`).className='fine'
+    }
   }
   async function show(view){
     const token=++version
@@ -439,5 +454,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     badge.hidden=!open
     badge.textContent=open
     badge.title=`Open questions: ${open}`
-  }}
+  },
+  // The companion selected for the open diagram, for an export that lists its requirements.
+  companion:()=>companion?.file===current()?companion.text:undefined}
 }

@@ -125,12 +125,18 @@ export function trace(spec,inventory,model){
 // Which requirements to review again after a change. `before` and `after` are
 // trace() results. `changes` lists targets a semantic diff found changed, as
 // {target, reason?, message?}; an edge target without an index covers every
-// parallel edge. `renames` is an explicit node ID mapping as {from, to}; it only
-// words the suggested edit, and a dangling link is never rewritten or rematched.
-// Returns sorted unique requirement IDs and the changed targets with a reason:
-// removed, added, reconfirm (parallel edges changed order or membership),
-// status, dependency (the `on` target of a linked decision) or one supplied.
-export function impact(before,after,{changes=[],renames=[]}={}){
+// parallel edge, and {goal: key} reaches the requirements whose goalRef names
+// that goal. A supplied change reaches a linked target only when it is present
+// on both sides: one that was removed or added says so already. `renames` is an
+// explicit node ID mapping as {from, to}; it only words the suggested edit, and
+// a dangling link is never rewritten or rematched. `specs` is the parseSpec
+// result of each side; with it a requirement that was added, removed, reworded,
+// given another priority or status or linked differently is listed under the
+// target {requirement: id}. Returns sorted unique requirement IDs and the
+// changed targets with a reason: removed, added, reconfirm (parallel edges
+// changed order or membership), status, dependency (the `on` target of a linked
+// decision), statement, acceptance, priority, links or one supplied.
+export function impact(before,after,{changes=[],renames=[],specs}={}){
   const sides=[before,after].map(index=>({
     targets:new Map(index.targets.map(entry=>[entry.key,entry])),
     node:new Set(index.graph.nodes),
@@ -184,15 +190,40 @@ export function impact(before,after,{changes=[],renames=[]}={}){
   }
   for(const {target:changed,reason='changed',message} of changes){
     const [kind,value]=kindOf(changed)
+    if(kind==='goal'){
+      add(changed,reason,message??`${describe(changed)} changed.`,{requirements:sorted((specs??[]).flatMap(spec=>spec.goals.find(goal=>goal.key===value)?.requirements??[]))})
+      continue
+    }
     const hit=target=>{
       const [other,found]=kindOf(target)
       return other===kind&&(kind==='edge'?found.src===value.src&&found.dst===value.dst&&(value.index==null||found.index==null||found.index===value.index):found===value)
     }
-    for(const target of keys.values())if(hit(target))add(target,reason,message??`${describe(target)} changed.`)
+    for(const target of keys.values())if(hit(target)&&sides.every(side=>exists(side,target)))add(target,reason,message??`${describe(target)} changed.`)
     // A linked decision depends on the node or connection it is recorded on.
     for(const side of sides)for(const {id,on} of side.decision.values()){
       if(!on||!keys.has(targetKey({decision:id}))||!hit(on.node!==undefined?{node:on.node}:{edge:on}))continue
       add({decision:id},'dependency',`${targetLabel(on)}, which decision ${id} is recorded on, changed.`,{dependency:on})
+    }
+  }
+  // The companion itself: a requirement that came, went, or changed what it asks or where it is addressed.
+  if(specs){
+    const [old,current]=specs.map(spec=>new Map(spec.requirements.map(record=>[record.id,record])))
+    const own=specs.map(spec=>group(spec.links,link=>link.requirement))
+    for(const id of new Set([...old.keys(),...current.keys()])){
+      const was=old.get(id),is=current.get(id),target={requirement:id},name=describe(target)
+      const note=(reason,message)=>add(target,reason,message,{requirements:[id]})
+      if(!was||!is){
+        note(is?'added':'removed',`${name} ${is?'was added to':'is no longer in'} the companion.`)
+        continue
+      }
+      if(was.status!==is.status)note('status',`${name} changed from ${was.status} to ${is.status}.`)
+      if(was.priority!==is.priority)note('priority',`${name} changed priority from ${was.priority} to ${is.priority}.`)
+      for(const field of ['statement','acceptance'])if(was[field]!==is[field])
+        note(field,`The ${field} of ${name} ${was[field]===undefined?'was added':is[field]===undefined?'was removed':'changed'}.`)
+      const ends=own.map(links=>new Map((links.get(id)??[]).map(link=>[targetKey(link.target),link.target])))
+      const [lost,gained]=ends.map((mine,i)=>[...mine].filter(([key])=>!ends[1-i].has(key)).map(([,linked])=>describe(linked)))
+      if(lost.length||gained.length)note('links',`${name} ${[gained.length&&`is now linked to ${gained.join(', ')}`,
+        lost.length&&`is no longer linked to ${lost.join(', ')}`].filter(Boolean).join(' and ')}.`)
     }
   }
   const targets=[...hits.values()].filter(entry=>entry.requirements.length).sort((a,b)=>byKey(a,b)||(a.reason<b.reason?-1:a.reason>b.reason?1:0))

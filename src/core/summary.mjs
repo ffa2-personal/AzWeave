@@ -2,6 +2,8 @@ import {review} from '../intelligence/intelligence.mjs'
 import {references} from './references.mjs'
 import {stem} from './formats.mjs'
 import {byStatus,targetLabel} from './records.mjs'
+import {parseSpec} from './architecture-spec.mjs'
+import {trace,coverageText,describe} from './traceability.mjs'
 
 // Meanings as documented in docs/AZWEAVE.md. A key without one still gets a row.
 const meanings={
@@ -37,12 +39,22 @@ function introduction(text){
   return lines.join(' ')
 }
 
-// AW-04's link: a record names the finding's rule and targets one of its
-// nodes, its src -> dst path, or the whole diagram.
-function tracked(finding,records){
-  if(finding.tracked!==undefined)return !!finding.tracked
-  return records.some(({rule,on})=>rule===finding.id&&(!on||(on.node?finding.ids.includes(on.node):
-    finding.ids.length===2&&finding.ids[0]===on.src&&finding.ids[1]===on.dst)))
+// The active requirements of a companion and where each is linked, as
+// Intelligence → Requirements reads them. A link says where a requirement is
+// addressed, so no line here says that one is met.
+function traceability(spec,{links,requirements,coverage,diagnostics}){
+  const goals=new Map(spec.goals.map(goal=>[goal.key,goal.value])),own=new Map(requirements.map(row=>[row.id,row.links]))
+  // A question or a decision that is not agreed is context and supplies no coverage.
+  const state=link=>link.resolved?link.covers?link.status:[link.status,'context only'].filter(Boolean).join(', '):'broken link'
+  const linked=link=>`${describe(link.target)}${state(link)?` (${state(link)})`:''}`
+  const rows=byStatus(spec.requirements.filter(r=>r.status!=='retired'),['agreed','proposed']).flatMap(([,items])=>items).map(r=>({...r,
+    goal:r.goalRef&&`${r.goalRef}: ${goals.get(r.goalRef)}`,links:own.get(r.id).map(index=>linked(links[index])).join('\n')}))
+  return [rows.length&&table([['ID','id'],['Requirement','statement'],['Status','status'],['Priority','priority'],['Acceptance','acceptance'],
+    ['Goal','goal',true],['Linked to','links']],rows),
+    `Traced: ${coverageText(coverage)}. ${coverage.eligible?'Agreed mandatory requirements linked to a node, a connection or an agreed decision. A link shows where a requirement is addressed, not that the design meets it.':
+      'No agreed mandatory requirement to trace yet.'}`,
+    coverage.untraced.length&&`Not traced: ${coverage.untraced.map(code).join(', ')}`,
+    diagnostics.length&&`Broken links:\n\n${diagnostics.map(d=>`- ${code(d.pointer)}: ${inline(d.message)}`).join('\n')}`]
 }
 
 function decision({id,title,on,owner,date,rationale}){
@@ -59,16 +71,27 @@ function question({id,text,on,owner,due,answer}){
 }
 const collapsed=(title,items)=>`<details>\n<summary>${title} (${items.length})</summary>\n\n${items.map(question).join('\n')}\n\n</details>`
 
-export async function designSummary(text,{format,name,date}={}){
+// `spec` is the content of the requirements companion, as text or a parsed
+// value. One with a problem is reported as a warning and nothing is listed from it.
+export async function designSummary(text,{format,name,date,spec}={}){
   const {nodes,flows,findings,warnings,model}=await review(text,{format})
+  let traced
+  if(spec!==undefined){
+    if(!model)throw Error('A companion is read against an .azweave source. A .d2 diagram has no model to trace requirements against.')
+    const parsed=parseSpec(spec,model),{length}=parsed.diagnostics
+    if(length)warnings.push({code:'invalid-companion',message:`The companion has ${length} ${length>1?'problems':'problem'}, so the summary lists no requirement from it. Correct each one and try again.`,diagnostics:parsed.diagnostics})
+    else traced=traceability(parsed,trace(parsed,{shapes:nodes,edges:flows},model))
+  }
   const sections=[]
   const add=(title,body)=>body&&sections.push(`## ${title}\n\n${body}`)
   const intro=introduction(text)
   sections.push([`# ${(name&&stem(name))||'Architecture summary'}`,date&&`Prepared ${inline(date)}`,intro].filter(Boolean).join('\n\n'))
 
+  // With a companion the section lists its requirements, and the goals of the source follow.
   const requirements=Object.entries(model?.requirements??{})
-  if(requirements.length)add('Requirements',table([['Requirement','key'],['Target','target'],['Meaning','meaning']],
-    requirements.map(([key,target])=>({key,target,meaning:Object.hasOwn(meanings,key)?meanings[key]:''}))))
+  const goals=requirements.length&&table([[traced?'Goal':'Requirement','key'],['Target','target'],['Meaning','meaning']],
+    requirements.map(([key,target])=>({key,target,meaning:Object.hasOwn(meanings,key)?meanings[key]:''})))
+  add('Requirements',traced?[...traced,goals&&`### Goals\n\n${goals}`].filter(Boolean).join('\n\n'):goals)
 
   const decisions=model?.decisions??[],questions=model?.questions??[]
   add('Decisions',byStatus(decisions,Object.keys(decisionGroups)).map(([status,items])=>
@@ -79,7 +102,8 @@ export async function designSummary(text,{format,name,date}={}){
   add('Open questions',[[...open,...other].map(question).join('\n'),answered.length&&collapsed('Answered',answered),
     dropped.length&&collapsed('Dropped',dropped)].filter(Boolean).join('\n\n'))
 
-  add('Questions to discuss',findings.filter(f=>!tracked(f,[...questions,...decisions])).map(f=>
+  // review() marks a finding that a record already covers (trackedBy in records.mjs).
+  add('Questions to discuss',findings.filter(f=>!f.tracked).map(f=>
     `- ${inline(f.question)} (${[f.ids.map(code).join(', '),f.pillar].filter(Boolean).join(' · ')})${f.sources?.[0]?' '+link(f.sources[0]):''}`).join('\n'))
 
   const services=nodes.filter(n=>n.declared||(n.service&&!n.group)).map(({id,label,service,declared={}})=>({...declared,id,label,

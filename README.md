@@ -67,7 +67,7 @@ Open **Intelligence** in the library sidebar. **Review** checks the base diagram
 
 For an `.azweave` file, **Requirements** lists customer requirements from a [companion JSON file](docs/AZWEAVE.md#requirements-companion) you select, with the current value of any goal they reference. Its links show which connection, service or decision addresses each requirement, how many agreed mandatory requirements are traced, and which links are broken. The companion is read, never changed.
 
-**Changes** lists what changed in the architecture since you opened the file, such as `Recovery point: 15m → 5m` or `api → db: connectivity added (private)`. Moving shapes and other layout edits are left out. Assistants get the same summary from `compare_designs`.
+**Changes** lists what changed in the architecture since you opened the file, such as `Recovery point: 15m → 5m` or `api → db: connectivity added (private)`. Moving shapes and other layout edits are left out. With a companion selected in Requirements, it also lists the [requirements to review again](docs/AZWEAVE.md#links) and why, for example after a linked connection changes `connectivity`. Assistants get the same summary from `compare_designs`.
 
 Intelligence runs locally without an AI account or API key. For AI-assisted design, use [Connect assistant](#connect-an-assistant) to give your preferred MCP client access to `architecture_guidance`, `review_design` and `service_catalog`.
 
@@ -85,7 +85,7 @@ Open **Story** in Preview. Try the five-scene [Fabric sales intelligence](exampl
 ### Share a design
 
 - **Offline viewer (.html)**: a standalone drawing and reference links for colleagues without AzWeave. Only following a link needs connectivity. The viewer does not include the source editor.
-- **Design summary (.md)**: a Markdown handoff of what the source records: requirements, decisions, open and answered questions, services, connections and references, plus the Review questions that no record tracks yet. It is dated with today's date and named `{diagram}-summary.md`. Assistants get the same text from `design_summary`.
+- **Design summary (.md)**: a Markdown handoff of what the source records: requirements, decisions, open and answered questions, services, connections and references, plus the Review questions that no record tracks yet. With a companion selected in Intelligence → Requirements, it also lists each active requirement with its links, how many are traced and which links are broken. It is dated with today's date and named `{diagram}-summary.md`. Assistants get the same text from `design_summary`.
 - **SVG**: vector artwork with clickable reference badges when opened directly. **PNG**: a flat image for presentations.
 - **D2 source**: compact editable file for AzWeave. **D2 with embedded icons**: embeds the local icon data in the source for other D2 renderers. AzWeave-specific layout and reference comments are ignored by standard D2 tools, so use SVG or HTML to preserve the exact drawing.
 

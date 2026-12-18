@@ -590,6 +590,49 @@ try{
   assert.equal(await page.locator('#ideaStatus').textContent(),'Requirements: 4 · Agreed: 2 · Proposed: 1 · Retired: 1')
   assert.equal(await page.locator('#ideaList [data-requirement=audit-owner] [data-link]').textContent(),'Linked: decision sql-auth (agreed)')
   assert.deepEqual(await page.locator('#ideaList [data-orphans] dt').allTextContents(),['sql-network'])
+  // With a companion selected, Changes names the requirements to review again and the summary lists them.
+  const reviewAgain=async()=>{
+    await page.locator('#intelligence').click()
+    await page.locator('[data-view=changes]').click()
+    await page.locator('#ideaStatus:text-matches("rchitecture changes since")').waitFor()
+    return page.locator('#ideaList [data-impact]').evaluateAll(cards=>cards.map(card=>[card.dataset.impact,card.querySelector('b').textContent,...Array.from(card.querySelectorAll('p'),p=>p.textContent)]))
+  }
+  const retype=async next=>{
+    await page.keyboard.press('Escape')
+    await page.locator('#editor .cm-content').fill(next)
+    await waitForReady()
+    assert.equal(fs.readFileSync(join(dir,'Dated.azweave'),'utf8'),next)
+  }
+  await page.keyboard.press('Escape')
+  assert.deepEqual(await reviewAgain(),[])
+  await retype(dated.replace('protocol: TDS','protocol: TDS\n  connectivity: public').replace('recovery-point: "15m"','recovery-point: "5m"'))
+  assert.deepEqual(await reviewAgain(),[
+    ['dependency','audit-owner','api → db, which decision sql-auth is recorded on, changed.','decision sql-auth · dependency'],
+    ['changed','sql-private','api → db: connectivity added (public).','connection api → db [0] · changed'],
+    ['changed','order-loss','Recovery point: 15m → 5m.','goal recovery-point · changed']])
+  assert.deepEqual(await page.locator('#ideaList h3').allTextContents(),['Requirements to review again (3)'])
+  assert.deepEqual(await page.locator('#ideaList [data-change] b').allTextContents(),['Recovery point: 15m → 5m','api → db: connectivity added (public)'])
+  await page.keyboard.press('Escape')
+  const traced=fs.readFileSync(await (await downloadFile('md')).path(),'utf8')
+  assert.match(traced,/\n## Requirements\n\n\| ID \| Requirement \| Status \| Priority \| Acceptance \| Goal \| Linked to \|\n.+\n\| sql-private \| .+ \| connection api → db \[0\] \|\n\| audit-owner \| .+ \| decision sql-auth \(agreed\) \|\n\| order-loss \| .+ \| recovery-point: 5m \| question private-access \(open, context only\) \|\n\nTraced: 2\/2 \(100%\)\. .+ not that the design meets it\.\n\n### Goals\n/)
+  assert.doesNotMatch(traced,/one-region/)
+  // A companion that cannot be read compares nothing and is left out of the summary.
+  await page.locator('#intelligence').click()
+  await page.locator('[data-view=requirements]').click()
+  await page.locator('#ideaList [data-requirement]').first().waitFor()
+  await selectSpec('{')
+  await page.locator('#ideaList [data-diagnostic]').waitFor()
+  await page.locator('[data-view=changes]').click()
+  await page.locator('#ideaList [data-impact=unread] b:text-is("Dated.spec.json was not read")').waitFor()
+  assert.equal(await page.locator('#ideaList [data-change]').count(),2)
+  await page.keyboard.press('Escape')
+  assert.doesNotMatch(fs.readFileSync(await (await downloadFile('md')).path(),'utf8'),/\| ID \| Requirement \|/)
+  assert.match(await page.locator('output').textContent(),/^The companion has 1 problem, so the summary lists no requirement from it\./)
+  await retype(dated)
+  assert.deepEqual(await reviewAgain(),[])
+  await page.locator('[data-view=requirements]').click()
+  await selectSpec(spec)
+  await page.locator('#ideaList [data-coverage="2/2"]').waitFor()
   spec.requirements[0].priority='urgent'
   spec.requirements[2].goalRef='availability'
   await selectSpec(spec)

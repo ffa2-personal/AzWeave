@@ -46,8 +46,8 @@ const server = http.createServer(async(req,res)=>{
         result=await (await import('./src/core/semantic-diff.mjs')).compareDesigns(before,after)
       }
       else if(action==='summary'){
-        const {text,sourceFormat:format,name,date}=JSON.parse(body)
-        result=await (await import('./src/core/summary.mjs')).designSummary(text,{format,name,date})
+        const {text,sourceFormat:format,name,date,spec}=JSON.parse(body)
+        result=await (await import('./src/core/summary.mjs')).designSummary(text,{format,name,date,spec})
       }
       else if(action==='installAssistant'||action==='testAssistant'){
         if(req.headers.origin!==url)fail('Use Connect assistant in the local editor.',403)

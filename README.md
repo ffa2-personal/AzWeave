@@ -85,6 +85,7 @@ Open **Story** in Preview. Try the five-scene [Fabric sales intelligence](exampl
 ### Share a design
 
 - **Offline viewer (.html)**: a standalone drawing and reference links for colleagues without AzWeave. Only following a link needs connectivity. The viewer does not include the source editor.
+- **Design summary (.md)**: a Markdown handoff of what the source records: requirements, decisions, open and answered questions, services, connections and references, plus the Review questions that no record tracks yet. It is dated with today's date and named `{diagram}-summary.md`. Assistants get the same text from `design_summary`.
 - **SVG**: vector artwork with clickable reference badges when opened directly. **PNG**: a flat image for presentations.
 - **D2 source**: compact editable file for AzWeave. **D2 with embedded icons**: embeds the local icon data in the source for other D2 renderers. AzWeave-specific layout and reference comments are ignored by standard D2 tools, so use SVG or HTML to preserve the exact drawing.
 

@@ -36,7 +36,7 @@ function notify(message){
   toastTimer=setTimeout(()=>$('output').hidden=true,4500)
 }
 async function api(action,data={}){
-  if(['d2','compareLayout','review','checkDraft'].includes(action))data={sourceFormat:sourceFormat(name),...data}
+  if(['d2','compareLayout','review','checkDraft','summary'].includes(action))data={sourceFormat:sourceFormat(name),...data}
   const r=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
   if(!r.ok) throw Error(await r.text())
   return r.json()
@@ -586,6 +586,12 @@ $('#formats').onclick=async e=>{
   let blob=new Blob([rendered],{type:'image/svg+xml'})
   if(format==='d2'||format==='azweave')blob=new Blob([format==='azweave'?source():code],{type:'text/plain'})
   if(format==='json')blob=new Blob([JSON.stringify(projection.model,null,2)+'\n'],{type:'application/json'})
+  if(format==='md'){
+    link.download=title+'-summary.md'
+    const now=new Date(),date=[now.getFullYear(),now.getMonth()+1,now.getDate()].map(part=>String(part).padStart(2,'0')).join('-')
+    try{blob=new Blob([(await api('summary',{text:source(),name,date})).markdown],{type:'text/markdown'})}
+    catch(error){return notify(error.message)}
+  }
   if(format==='mmd'){
     const result=await api('exportMermaid',{text:code})
     if(semantic)result.warnings.unshift('Mermaid omits the AzWeave semantic model.')

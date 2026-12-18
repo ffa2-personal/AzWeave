@@ -521,6 +521,17 @@ try{
   await page.locator('#undo').click()
   await waitForReady()
   assert.equal(savedRecords(),records)
+  // Same synthetic inputs as the strict CI workflow and evaluate_architecture.
+  await page.locator('#intelligence').click()
+  await page.locator('[data-view=requirements]').click()
+  await page.locator('#specFile').setInputFiles({name:'Records.spec.json',mimeType:'application/json',
+    buffer:fs.readFileSync(new URL('../examples/ci/Orders API decisions.spec.json',import.meta.url))})
+  const readiness=page.locator('#ideaList [data-readiness]')
+  await page.locator('[data-readiness=ready]').waitFor()
+  assert.match(await readiness.textContent(),/Default: 0 · Strict: 0/)
+  await readiness.locator('summary').click()
+  assert.deepEqual(await readiness.locator('details p').allTextContents(),['model api-identity: satisfied','model sql-auth: satisfied'])
+  await page.keyboard.press('Escape')
   // An overdue marker comes from the browser's date alone: the saved source never changes.
   const dated=records.replace('rule: private-dns','rule: private-dns\n    due: 2020-01-31')+'questions: {capacity: "Which SKU covers the peak?" {due: 2999-01-01}; cache: "Do we need a cache?" {status: dropped}}\n'
   await page.locator('#file').setInputFiles({name:'Dated.azweave',mimeType:'text/plain',buffer:Buffer.from(dated)})
@@ -660,6 +671,7 @@ try{
     {id:'sql-key',requirement:'sql-keys',target:sqlEdge,field:'authentication',op:'in',expected:['key','sas']})
   await selectSpec(checked)
   await page.locator('#ideaList [data-checks]').waitFor()
+  assert.match(await readiness.textContent(),/Review readiness: incomplete.*Default: 0 · Strict: 1.*sql-path: check-unknown.*api-region: check-required/)
   assert.equal(await page.locator('#ideaStatus').textContent(),'Requirements: 4 · Agreed: 3 · Proposed: 1 · Retired: 0')
   assert.deepEqual(await page.locator('#ideaList [data-checks]').evaluate(card=>[card.dataset.checks,card.querySelector('b').textContent,...Array.from(card.querySelectorAll('p'),p=>p.textContent).slice(1)]),
     ['3','Checks: 1 satisfied · 1 violated · 1 unknown','Not verified: sql-private, api-region'])
@@ -689,6 +701,7 @@ try{
   checked.checks[0].op='ne'
   await selectSpec(checked)
   await page.locator('#ideaList [data-diagnostic=invalid-operator]').waitFor()
+  assert.match(await readiness.textContent(),/Review readiness: invalid.*Default: 2 · Strict: 2/)
   assert.equal(await page.locator('#ideaList [data-checks],#ideaList [data-check],#ideaList [data-coverage]').count(),0)
   await selectSpec(spec)
   await page.locator('#ideaList [data-diagnostic=broken-goal-ref]').waitFor()
@@ -826,6 +839,7 @@ try{
   }
   await asOfProof(drill.expiresAt)
   await page.locator('[data-evidence-ref=expired]').waitFor()
+  assert.match(await readiness.textContent(),/Default: 0 · Strict: 1.*restore-time: evidence-unknown/)
   assert.match(await page.locator('[data-observation=unknown]').textContent(),/user-supplied/)
   await baselineView('draft')
   const proven=await candidateFields()
@@ -835,6 +849,8 @@ try{
   await page.locator('[data-view=requirements]').click()
   await asOfProof(evaluatedAt)
   await page.locator('[data-evidence-ref=selected]').waitFor()
+  assert.match(await readiness.textContent(),/Review readiness: ready.*Default: 0 · Strict: 0/)
+  assert.deepEqual(await readiness.locator('details p').allTextContents(),['model sql-auth: satisfied','observation restore-time: satisfied'])
   assert.match(await page.locator('[data-observation=satisfied]').textContent(),/expected at most 3600000 ms · observed 3600000 ms/)
   assert.ok((await page.locator('[data-evidence-ref=selected]').textContent()).includes(drill.sourceRef))
   assert.equal(await page.locator('[data-evidence-ref] :is(img,a)').count(),0)

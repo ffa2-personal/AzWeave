@@ -1,0 +1,198 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {spawnSync} from 'node:child_process'
+import fs from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {parseSpec} from '../src/core/architecture-spec.mjs'
+import {approve,prepareBaseline} from '../src/core/baseline.mjs'
+import {disposeD2} from '../src/core/d2-engine.mjs'
+import {inspect} from '../src/core/inspect.mjs'
+import {trace} from '../src/core/traceability.mjs'
+import {architectureReport} from '../src/intelligence/evidence.mjs'
+import {reviewReadiness} from '../src/intelligence/readiness.mjs'
+
+test.after(disposeD2)
+const root=join(import.meta.dirname,'..'),cli=join(root,'bin','azweave.mjs')
+const example=name=>fs.readFileSync(join(root,'examples',name),'utf8')
+const asOf='2026-12-18T09:30:00Z'
+const orders=`# azweave: 0.2
+requirements: {recovery-time: 30m}
+api: "SensitiveMarker API" {service: azure.app-service}
+db: "SensitiveMarker SQL" {service: azure.sql-database}
+api -> db: "SensitiveMarker operation" {connectivity: private-endpoint}
+`
+const open=orders.replace('private-endpoint','public')
+function companion(){
+  const spec=JSON.parse(example('Orders API private.spec.json'))
+  spec.requirements.pop()
+  spec.requirements[0].source='file:///SensitiveMarker/missing'
+  return spec
+}
+const args=['check','Orders.azweave','--spec','selected.json']
+const snapshot=dir=>fs.readdirSync(dir,{recursive:true}).map(name=>{
+  const file=join(dir,name),stat=fs.statSync(file)
+  return [name,stat.mtimeMs,stat.isFile()?fs.readFileSync(file):null]
+})
+function fixture(t,source=orders,spec=companion()){
+  const base=fs.mkdtempSync(join(tmpdir(),'SensitiveMarker-')),cwd=join(base,'inputs'),library=join(base,'library')
+  t.after(()=>fs.rmSync(base,{recursive:true,force:true}))
+  fs.mkdirSync(cwd)
+  fs.mkdirSync(library)
+  function write(file,value){
+    fs.writeFileSync(join(cwd,file),typeof value==='string'?value:JSON.stringify(value))
+  }
+  write('Orders.azweave',source)
+  write('selected.json',spec)
+  // Decoys: no discovery, even with a matching stem and an isolated library.
+  for(const name of ['Orders.spec.json','Orders.evidence.json','Orders.baseline.json'])write(name,'SensitiveMarker')
+  function run(status,argv){
+    const before=snapshot(base)
+    const child=spawnSync(process.execPath,[cli,...argv],{cwd,env:{...process.env,AZWEAVE_DIR:library},encoding:'utf8',timeout:30000})
+    assert.ifError(child.error)
+    const {stdout,stderr}=child
+    assert.doesNotMatch(stdout+stderr,/SensitiveMarker|private-endpoint|Orders\.azweave|selected\.json|sourceRef|measuredMs|drill-1|1800001|file:\/\//i)
+    assert.equal(child.status,status,stdout+stderr)
+    if(status===2)assert.ok(stderr.trim())
+    else assert.equal(stderr,'')
+    assert.deepEqual(snapshot(base),before)
+    return stdout
+  }
+  function json(status,extra=[],command=args){
+    const stdout=run(status,[...command,...extra,'--format','json'])
+    const output=JSON.parse(stdout)
+    assert.equal(stdout,JSON.stringify(output)+'\n')
+    assert.equal(output.exitCode,status)
+    assert.equal(output.strict?output.readiness.strictExitCode:output.readiness.defaultExitCode,status)
+    return output
+  }
+  return {write,run,json}
+}
+
+test('SDA-07.1 and .4: strict workflow matches MCP and Requirements order, with one clean report and no writes',t=>{
+  const source=example('Orders API decisions.azweave'),spec=example('ci/Orders API decisions.spec.json')
+  const {json,run}=fixture(t,source,spec)
+  const output=json(0,['--strict'])
+  assert.deepEqual(output.results.map(({basis,id,outcome})=>`${basis} ${id}: ${outcome}`),['model api-identity: satisfied','model sql-auth: satisfied'])
+  assert.deepEqual(output.readiness,{status:'ready',defaultExitCode:0,strictExitCode:0,blockers:[],diagnostics:[]})
+  assert.equal(output.impact,null)
+  assert.match(run(0,[...args,'--strict']),/Review readiness: ready.*strict exit 0[\s\S]+api-identity \(sql-access\): satisfied[\s\S]+sql-auth \(sql-access\): satisfied/)
+})
+
+test('SDA-07.2: mandatory violation fails both modes; unknown fails only strict and is always incomplete',t=>{
+  const {json,write,run}=fixture(t,open)
+  const failed=json(1)
+  assert.deepEqual([failed.readiness.strictExitCode,failed.results[0].outcome],[1,'violated'])
+  write('Orders.azweave',orders.replace(' {connectivity: private-endpoint}',''))
+  const unknown=json(0)
+  assert.equal(unknown.results[0].outcome,'unknown')
+  assert.deepEqual(unknown.readiness,{status:'incomplete',defaultExitCode:0,strictExitCode:1,
+    blockers:[{code:'check-unknown',id:'sql-path',requirement:'sql-private'}],diagnostics:[]})
+  assert.deepEqual(json(1,['--strict']).readiness,unknown.readiness)
+  write('Orders.azweave',orders.replace('private-endpoint','SensitiveMarker'))
+  assert.match(run(1,[...args,'--format','text','--strict']),/unknown · connectivity-unrecognized/)
+})
+
+test('SDA-07.3: invalid JSON, compilation and unsupported pinned packs take precedence without exposing input',t=>{
+  const {write,json}=fixture(t,open)
+  write('bad.json','SensitiveMarker {')
+  for(const extra of [['--baseline','bad.json'],['--evidence','bad.json','--as-of',asOf]]){
+    const output=json(2,extra)
+    assert.equal(output.readiness.diagnostics[0].code,'invalid-json')
+    assert.equal(output.results[0].outcome,'violated')
+  }
+  write('selected.json','SensitiveMarker {')
+  assert.deepEqual(json(2).readiness.diagnostics,[{input:'companion',code:'invalid-json'}])
+  write('selected.json',{...companion(),SensitiveMarker:'SensitiveMarker'})
+  assert.deepEqual(json(2).readiness.diagnostics,[{input:'companion',code:'unknown-key'}])
+  write('selected.json',{...companion(),policyBindings:[{pack:'orders',digest:'0'.repeat(64)}]})
+  write('changed.json',{schemaVersion:1,id:'orders',version:'1.0.0',source:'SensitiveMarker',rules:[]})
+  for(const extra of [['--policy','changed.json'],['--policy','changed.json','--policy','SensitiveMarker.json']])
+    assert.deepEqual(json(2,extra).readiness.diagnostics,[{input:'policy',code:'unsupported-policy'}])
+  assert.equal(json(2).readiness.diagnostics[0].code,'unsupported-section')
+  write('Orders.azweave','# azweave: 0.2\nSensitiveMarker: {')
+  assert.equal(json(2).readiness.diagnostics[0].code,'compile-failed')
+})
+
+test('SDA-07.4: only explicit local files and supported options are accepted',t=>{
+  const {json}=fixture(t)
+  for(const argv of [[],['check','Orders.azweave'],['check','Orders.d2','--spec','selected.json'],
+    [...args,'--spec','Orders.spec.json'],[...args,'--strict','--strict'],[...args,'--unknown'],[...args,'extra'],
+    [...args,'--evidence','SensitiveMarker.json'],[...args,'--as-of','now'],[...args,'--baseline','https://example.invalid/SensitiveMarker'],
+    ['check','Orders.azweave','--spec','SensitiveMarker.json']])
+    assert.equal(json(2,[],argv).readiness.status,'invalid')
+})
+
+test('engine warnings cannot mix with the CLI report or escape to stderr',t=>{
+  const {json}=fixture(t,'# azweave: 0.2\nshape: sequence_diagram\na -> b: SensitiveMarker\n',{schemaVersion:1,requirements:[]})
+  assert.deepEqual(json(0).results,[])
+})
+
+test('SDA-07.5: layout preserves approval and has no impact; a semantic change names affected IDs and reasons',async t=>{
+  const spec=companion(),{write,json,run}=fixture(t,orders,spec)
+  const {model,shapes,edges}=await inspect(orders,{format:'azweave'}),inventory={shapes,edges},parsed=parseSpec(spec,model)
+  const {checks}=architectureReport(parsed,model,inventory)
+  const inputs={source:orders,model,inventory,parsed,checks,evaluatedAt:asOf,submit:true}
+  const {record}=approve(prepareBaseline(inputs),{action:'approve',reviewer:'SensitiveMarker',approvedAt:asOf,inputs})
+  assert.ok(record)
+  write('review.json',record)
+  const baseline=['--baseline','review.json']
+  write('Orders.azweave',orders+'# @azweave {"version":1,"positions":{"api":[400,40]}}\n')
+  const moved=json(0,baseline)
+  assert.equal(moved.designDigest,record.designDigest)
+  assert.deepEqual(moved.impact,{requirements:[],reasons:[]})
+  write('Orders.azweave',open)
+  assert.deepEqual(json(1,baseline).impact,{requirements:['sql-private'],reasons:[{id:'sql-private',reasons:['target-changed']}]})
+  assert.match(run(1,[...args,...baseline]),/Affected requirements: 1\nsql-private: target-changed/)
+  write('review.json',{...record,baselineDigest:'0'.repeat(64)})
+  assert.equal(json(2,baseline).readiness.diagnostics[0].code,'baseline-mismatch')
+})
+
+test('strict review lists coverage, missing checks and blocking questions; proposed violations stay informational',t=>{
+  const spec=companion()
+  spec.requirements.push({...spec.requirements[0],id:'region'})
+  spec.requirements[0].status='proposed'
+  spec.blockingQuestions=['network','grants']
+  const source=open+'questions: {network: "SensitiveMarker?"; grants: "Who?" {status: answered; answer: "DBA"}}\n'
+  const {write,json}=fixture(t,source,spec)
+  const draft=json(1,['--strict'])
+  assert.deepEqual([draft.results[0].outcome,draft.results[0].gating,draft.readiness.defaultExitCode],['violated',false,0])
+  assert.deepEqual(draft.readiness.blockers,[{code:'uncovered',id:'region'},{code:'check-required',id:'region'},{code:'blocking-question',id:'network'}])
+  write('selected.json',{schemaVersion:1,requirements:[]})
+  assert.equal(json(0,['--strict']).readiness.status,'incomplete')
+  write('selected.json',{...companion(),links:[...companion().links,{requirement:'sql-private',target:{node:'SensitiveMarker'}}]})
+  assert.equal(json(2).readiness.diagnostics[0].code,'missing-target')
+})
+
+test('observations require explicit UTC; missing or expired evidence is incomplete, a violation fails both modes',t=>{
+  const spec=companion()
+  spec.requirements.push({...spec.requirements[0],id:'restore-time',verification:'observation',goalRef:'recovery-time'})
+  spec.links.push({requirement:'restore-time',target:{node:'db'}})
+  const {write,json,run}=fixture(t,orders,spec),extra=['--evidence','proof.json','--as-of',asOf]
+  const missing=json(1,['--strict'])
+  assert.equal(missing.readiness.blockers[0].code,'evidence-required')
+  const record={id:'drill-1',requirement:'restore-time',designDigest:missing.designDigest,method:'SensitiveMarker',
+    sourceRef:'https://example.invalid/SensitiveMarker',capturedAt:'2026-12-01T10:00:00Z',measuredMs:1800001}
+  const supply=changes=>write('proof.json',{schemaVersion:1,records:[{...record,...changes}]})
+  supply({})
+  assert.equal(json(2,extra.slice(0,2)).readiness.diagnostics[0].code,'as-of-required')
+  assert.deepEqual(json(1,extra).results.map(({id,outcome})=>[id,outcome]),[['sql-path','satisfied'],['restore-time','violated']])
+  assert.match(run(1,[...args,...extra]),/User-supplied observation restore-time .*violated · measurement-over-goal/)
+  supply({measuredMs:1800000,expiresAt:asOf})
+  const expired=json(0,extra)
+  assert.deepEqual([expired.results[1].reason,expired.readiness.strictExitCode],['expired',1])
+  supply({measuredMs:1800000})
+  assert.equal(json(0,[...extra,'--strict']).readiness.status,'ready')
+})
+
+test('resolution hook: conflicts fail both modes and input errors take precedence',async()=>{
+  const {model,shapes,edges}=await inspect(orders,{format:'azweave'}),inventory={shapes,edges},spec=parseSpec(companion(),model)
+  const index=trace(spec,inventory,model),policyDigests=['a'.repeat(64)]
+  const {report}=architectureReport(spec,model,inventory,{policyDigests})
+  assert.deepEqual(report.policyDigests,policyDigests)
+  const parts={spec,model,index,report,conflicts:[{id:'sql-policy'}]}
+  assert.deepEqual(reviewReadiness(parts),{status:'incomplete',defaultExitCode:1,strictExitCode:1,
+    blockers:[{code:'policy-conflict',id:'sql-policy'}],diagnostics:[]})
+  const bad=reviewReadiness({...parts,diagnostics:[{input:'policy',code:'digest-mismatch'}]})
+  assert.deepEqual([bad.defaultExitCode,bad.strictExitCode],[2,2])
+})

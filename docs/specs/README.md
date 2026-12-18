@@ -9,7 +9,7 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 | Track | Done | In progress | Next up |
 | --- | --- | --- | --- |
 | Group navigation | VIS-01 and VIS-03: nested folding, search, keyboard focus; five views with sourced inclusion reasons; labelled SVG and PNG exports; source, revision, undo history and graph IDs checked per interaction; no TALA requests | ? | Sprint 3 polish as issues arise |
-| Connector routing | VIS-02: diagnostics; detours on straight spans, including straight lines drawn as curves; captions carried with a moved span; arcs and relative paths measured; Improve about 0.5 s on the shared fixture | ? | Curved-route rerouting is out of scope; a conflict with no room stays listed |
+| Connector routing | VIS-02: diagnostics; detours on straight spans, including straight lines drawn as curves; captions carried with a moved span; arcs and relative paths measured; Improve about 0.5 s on the shared fixture | [VIS-04](VIS-04-clear-connector-router.md) clear connector router on `feature/vis-04-connector-router` | Curved-route rerouting is out of scope; a conflict with no room stays listed |
 | Service catalog | AW-15a, AW-15b, AW-16 waves A and B (72 profiles); shared resource types need an explicit catalog ID | ? | Wave C. Gaps: Private DNS zone and Fabric Activator lack distinct icons; catalog titles come from icon files. Unverified `kind` values: `FormRecognizer`, `ContentSafety`, Machine Learning `Default` |
 | Language | AW-01, AW-02 decision records, AW-03 open questions | ? | AW-04. `rename_node` and `set_field` do not rewrite a record's `on` |
 | Review | AW-07 requirement checks | ? | AW-05, AW-06 |
@@ -46,6 +46,7 @@ Claim Sprint 3 work here before starting.
 | [VIS-01](VIS-01-collapsible-groups.md) | Collapsible groups | P0 | M | – | Explore one subsystem at a time while keeping external flows visible |
 | [VIS-02](VIS-02-connector-routing.md) | Connector routing and label clearance | P1 | L | VIS-01 graph mapping | Detect conflicts before changing routes |
 | [VIS-03](VIS-03-architecture-views.md) | Architecture views | P2 | L | VIS-01, VIS-02 | Present four perspectives from the same source |
+| [VIS-04](VIS-04-clear-connector-router.md) | Clear connector router | P0 | L | VIS-02, AW-19 | No line through a box, title or caption on a large architecture |
 
 ### MCP, skills and plugin
 

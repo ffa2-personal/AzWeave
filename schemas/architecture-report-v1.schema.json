@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "azweave://schemas/architecture-report-v1",
+  "title": "AzWeave architecture report, version 1",
+  "description": "One evaluation of a design against its requirements companion: the results of its checks on declared model fields and of its observations from user-supplied evidence, kept apart. A model result describes the declared design, not the deployed system. An observation result reports a measurement someone supplied for one design digest; AzWeave did not take, fetch or attest it. Unknown is never a pass. The report holds no text of the evidence.",
+  "type": "object",
+  "required": ["reportVersion", "designDigest", "toolVersion", "catalogRevision", "policyDigests", "asOf", "results", "diagnostics", "counts"],
+  "additionalProperties": false,
+  "properties": {
+    "reportVersion": {"const": 1},
+    "designDigest": {"$ref": "#/$defs/optionalDigest", "description": "The design that was evaluated. Null when the companion was rejected or nothing is drawn yet."},
+    "toolVersion": {"type": "string", "pattern": "\\S"},
+    "catalogRevision": {"type": ["string", "null"], "description": "Service catalog revision the source was compiled with."},
+    "policyDigests": {"type": "array", "items": {"$ref": "#/$defs/digest"}, "description": "SHA-256 of each effective policy pack, sorted."},
+    "packs": {"type": "array", "items": {"type": "object", "required": ["id", "version", "digest", "source"], "additionalProperties": false, "properties": {
+      "id": {"type": "string"}, "version": {"type": "string"}, "digest": {"$ref": "#/$defs/digest"}, "source": {"type": "string"}
+    }}},
+    "exclusions": {"type": "array", "items": {"type": "object", "required": ["pack", "version", "digest", "rule", "rationale"], "additionalProperties": false, "properties": {
+      "pack": {"type": "string"}, "version": {"type": "string"}, "digest": {"$ref": "#/$defs/digest"}, "rule": {"type": "string"}, "rationale": {"type": "string"}
+    }}},
+    "conflicts": {"type": "array", "items": {"type": "object", "required": ["id", "target", "field", "checks", "message"], "additionalProperties": false, "properties": {
+      "id": {"type": "string"}, "target": {"type": "object"}, "field": {"type": "string"}, "checks": {"type": "array", "items": {"type": "string"}}, "message": {"type": "string"}
+    }}},
+    "asOf": {"$ref": "#/$defs/optionalTime", "description": "The evaluation time the observations were read at, supplied by the caller. Null when nothing was observed. The clock is never read."},
+    "results": {"type": "array", "description": "Model results sorted by ID, then observation results sorted by ID. basis and id together identify a result.", "items": {"$ref": "#/$defs/result"}},
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["input", "code", "pointer", "message"],
+        "additionalProperties": false,
+        "properties": {
+          "input": {"type": "string", "enum": ["companion", "evidence", "policies"], "description": "The document the pointer is in. Policy pointers start at /policies."},
+          "code": {"type": "string"},
+          "pointer": {"type": "string", "description": "RFC 6901 JSON pointer."},
+          "message": {"type": "string"}
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "description": "Results per outcome for each basis. The two are never added together.",
+      "required": ["model", "observation"],
+      "additionalProperties": false,
+      "properties": {"model": {"$ref": "#/$defs/counts"}, "observation": {"$ref": "#/$defs/counts"}}
+    }
+  },
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "optionalDigest": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+    "time": {"type": "string", "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z$"},
+    "optionalTime": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z$"},
+    "counts": {
+      "type": "object",
+      "required": ["satisfied", "violated", "unknown", "not-applicable"],
+      "additionalProperties": false,
+      "properties": {
+        "satisfied": {"type": "integer", "minimum": 0},
+        "violated": {"type": "integer", "minimum": 0},
+        "unknown": {"type": "integer", "minimum": 0},
+        "not-applicable": {"type": "integer", "minimum": 0}
+      }
+    },
+    "result": {
+      "type": "object",
+      "description": "Every key is present. A missing value is null.",
+      "required": ["id", "requirement", "basis", "outcome", "gating", "target", "field", "op", "expected", "observed", "pointer", "reason", "evidenceRefs"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "description": "The check ID of a model result. The requirement ID of an observation result."},
+        "requirement": {"type": "string"},
+        "basis": {"type": "string", "enum": ["model", "observation"]},
+        "outcome": {"type": "string", "enum": ["satisfied", "violated", "unknown", "not-applicable"]},
+        "gating": {"type": "boolean", "description": "True for an agreed mandatory requirement."},
+        "target": {"type": "object", "description": "The node or connection a check reads, or {\"goal\": key} for an observation."},
+        "field": {"type": "string", "description": "The declared model field, or measuredMs."},
+        "op": {"type": "string", "enum": ["eq", "in", "lte"]},
+        "expected": {"type": ["string", "array", "integer", "null"], "description": "What a check accepts, or the goal of an observation in milliseconds."},
+        "observed": {"type": ["string", "integer", "null"], "description": "The declared value, or the selected measurement in milliseconds."},
+        "pointer": {"type": ["string", "null"], "description": "Where the value or the goal is in the compiled model."},
+        "reason": {"type": ["string", "null"], "description": "A sentence for every outcome except satisfied."},
+        "evidenceRefs": {"type": "array", "description": "Every evidence record that names the requirement, newest first. Empty for a model result.", "items": {"$ref": "#/$defs/evidenceRef"}}
+      },
+      "if": {"required": ["basis"], "properties": {"basis": {"const": "model"}}},
+      "then": {"properties": {"evidenceRefs": {"maxItems": 0}}}
+    },
+    "evidenceRef": {
+      "type": "object",
+      "description": "One user-supplied evidence record, without its method or sourceRef text.",
+      "required": ["id", "digest", "capturedAt", "expiresAt", "measuredMs", "state", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+        "digest": {"$ref": "#/$defs/digest", "description": "SHA-256 of the canonical JSON of the record."},
+        "capturedAt": {"$ref": "#/$defs/time"},
+        "expiresAt": {"$ref": "#/$defs/optionalTime"},
+        "measuredMs": {"type": "integer", "minimum": 0},
+        "state": {"type": "string", "enum": ["selected", "expired", "tied", "superseded", "mismatched"], "description": "Only a selected record supplies the measurement. The others stay listed and never establish satisfaction."},
+        "reason": {"type": ["string", "null"], "description": "Why the record was not selected."}
+      }
+    }
+  }
+}

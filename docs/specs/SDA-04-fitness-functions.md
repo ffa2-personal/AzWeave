@@ -1,6 +1,6 @@
 # SDA-04 Evaluate explicit architecture constraints
 
-**Priority** P0 · **Size** M · **Depends on** SDA-02, AW-07 · **Status** Proposed
+**Priority** P0 · **Size** M · **Depends on** SDA-02, AW-07 · **Status** Done on `feature/sda-04-fitness`
 
 Follow the [track contract](SDA.md) and [repository spec rules](README.md#rules-for-every-spec).
 

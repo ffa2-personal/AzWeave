@@ -7,6 +7,7 @@ import {readFileSync} from 'node:fs'
 import {guidance,modelChecks} from '../src/intelligence/guidance.mjs'
 import {durationSeconds} from '../src/core/azweave.mjs'
 import {sources} from '../src/intelligence/guidance-sources.mjs'
+import {findingTarget} from '../src/core/records.mjs'
 
 test.after(disposeD2)
 test('origin restrictions apply only to direct edge-to-compute paths',async()=>{
@@ -91,6 +92,39 @@ test('managed identity guidance follows directed paths, not proximity or label t
     assert.equal(matched.length,expected,edge)
     if(expected)assert.deepEqual(matched[0].ids,['cloud.web','cloud.db'])
   }
+})
+test('findings covered by a question or decision are marked tracked and stay listed',async()=>{
+  const design='api: {service: azure.app-service}\ndb: {service: azure.sql-database}\ncopy: {service: azure.sql-database}\napi -> db: Insert\napi -> copy\n'
+  const found=async(records='',header='# azweave: 0.2\n')=>(await review(header+records+design,{format:'azweave'})).findings
+  const marks=findings=>findings.filter(f=>f.tracked).map(f=>[f.id,f.ids,f.tracked])
+  const question=(fields,id='sql-auth')=>`questions: {${id}: "How does the API sign in?" {${fields}}}\n`
+  const plain=await found()
+  assert.deepEqual(plain.map(f=>[f.id,f.ids]).slice(0,3),[['managed-sql',['api','db']],['managed-sql',['api','copy']],['flow-labels',['api','copy']]])
+  assert.ok(plain.every(f=>!Object.hasOwn(f,'tracked')))
+  // A connection target tracks that path only; the finding keeps its place and content.
+  const path=await found(question('rule: managed-sql; on: "api -> db"'))
+  assert.deepEqual(marks(path),[['managed-sql',['api','db'],{kind:'question',id:'sql-auth',status:'open'}]])
+  assert.deepEqual(path.map(({tracked,...f})=>f),plain)
+  // A node target tracks findings naming that node; no target tracks the rule everywhere.
+  assert.deepEqual(marks(await found(question('rule: managed-sql; on: copy; status: dropped'))),[['managed-sql',['api','copy'],{kind:'question',id:'sql-auth',status:'dropped'}]])
+  assert.deepEqual(marks(await found(question('rule: restore; on: db'))).map(([id,ids])=>[id,ids]),[['restore',['db','copy']]])
+  assert.deepEqual(marks(await found(question('rule: managed-sql'))).map(([,ids])=>ids),[['api','db'],['api','copy']])
+  for(const fields of ['rule: managed-sql; on: "db -> api"','rule: managed-sql; on: api.db','rule: private-dns; on: "api -> db"','on: "api -> db"'])
+    assert.deepEqual(marks(await found(question(fields))),[],fields)
+  // A live decision outranks a question; a superseded one gives way.
+  const decided=status=>question('rule: managed-sql')+`decisions: {use-mi: "Use managed identity" {status: ${status}; rule: managed-sql; on: "api -> db"}}\n`
+  assert.deepEqual(marks(await found(decided('agreed'))).map(([,,t])=>t),[{kind:'decision',id:'use-mi',status:'agreed'},{kind:'question',id:'sql-auth',status:'open'}])
+  assert.deepEqual(marks(await found(decided('superseded'))).map(([,,t])=>t.kind),['question','question'])
+  // In 0.1 the same words are shapes, so nothing is tracked.
+  assert.ok((await found(question('rule: managed-sql'),'')).every(f=>!f.tracked))
+  // A new record points at the finding's node or drawn connection, else at the whole diagram.
+  const {findings,flows}=await review(design+'copy <- db\n',{format:'azweave'})
+  const target=id=>findingTarget(findings.find(f=>f.id===id),flows)
+  assert.deepEqual(['managed-sql','capacity','restore'].map(target),['api -> db','api',undefined])
+  assert.deepEqual(findings.find(f=>f.id==='restore').ids,['db','copy'])
+  // `copy <- db` is drawn, so only db -> copy can be a target, and only for a rule about connections.
+  assert.deepEqual([['copy','db'],['db','copy']].map(ids=>findingTarget({id:'flow-labels',ids},flows)),[undefined,'db -> copy'])
+  assert.equal(findingTarget({id:'auth-without-identity',ids:['api','db']},flows),'api -> db')
 })
 const modelIds=['residency-region','residency-unplaced','availability-redundancy','rpo-redundancy','identity-unused','auth-without-identity']
 const declared=async(source,format='azweave')=>(await review(source,{format})).findings.filter(f=>modelIds.includes(f.id))

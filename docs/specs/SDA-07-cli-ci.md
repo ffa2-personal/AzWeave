@@ -1,6 +1,6 @@
 # SDA-07 Run architecture checks in CI
 
-**Priority** P1 · **Size** M · **Depends on** SDA-04, SDA-05 · **Status** Proposed
+**Priority** P1 · **Size** M · **Depends on** SDA-04, SDA-05 · **Status** Done on `feature/sda-07-cli-ci`
 
 Follow the [track contract](SDA.md) and [repository spec rules](README.md#rules-for-every-spec).
 
@@ -14,7 +14,7 @@ Provide a local Node command and one sample GitHub Actions workflow using the sh
 
 ## Design
 
-Expose `node bin/azweave.mjs check Orders.azweave --spec Orders.spec.json --format json` with optional repeated `--policy`, `--evidence`, `--as-of`, `--baseline` and `--strict`. Reject policy arguments until SDA-06 is available. Resolve only explicit input paths. Emit one report to stdout, human diagnostics to stderr. Support text and JSON. Never modify inputs.
+Expose `node bin/azweave.mjs check Orders.azweave --spec Orders.spec.json --format json` with optional repeated `--policy`, `--evidence`, `--as-of`, `--baseline` and `--strict`. Resolve only explicit input paths. Emit one report to stdout, human diagnostics to stderr. Support text and JSON. Never modify inputs.
 
 Exit 2 for invalid inputs, compilation or execution errors. Exit 1 for agreed mandatory violations, unresolved policy conflicts and, in strict mode, mandatory unknowns, uncovered mandatory items, blocking questions or missing required evidence. Exit 0 otherwise. Errors take precedence. Show readiness separately from exit status. A default exit 0 with unknowns still reports incomplete review. A baseline requests an AW-06 impact summary and leaves approval unchanged.
 

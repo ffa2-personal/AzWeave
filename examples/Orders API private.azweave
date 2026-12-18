@@ -1,0 +1,16 @@
+# azweave: 0.2
+# Synthetic worked example: one requirement checked against one connection.
+# Read it with Orders API private.spec.json.
+direction: right
+
+api: "Orders API" {
+  service: azure.app-service
+}
+db: "Orders database" {
+  service: azure.sql-database
+}
+
+# The declared network path. The check compares this value, not a deployment.
+api -> db: "Insert order" {
+  connectivity: private-endpoint
+}

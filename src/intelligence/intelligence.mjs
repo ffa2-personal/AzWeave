@@ -4,6 +4,7 @@ import {profile,serviceProperty} from './services.mjs'
 import {checks,patterns,modelChecks,recoveryServices} from './guidance.mjs'
 import {geographyOf,residencyCode} from './regions.mjs'
 import {durationSeconds} from '../core/azweave.mjs'
+import {trackedBy} from '../core/records.mjs'
 
 function evaluate(nodes,flows,sequence){
   const findings=[],paths=[]
@@ -103,6 +104,11 @@ export async function review(text,options={}){
       }
     }
     findings.push(...compare(model,nodes.some(n=>recoveryServices.includes(n.service?.icon))))
+    // Findings a decision or question already covers stay listed, marked for dimming or filtering.
+    for(const f of findings){
+      const tracked=trackedBy(f,model)
+      if(tracked)f.tracked=tracked
+    }
   }
   for(const {id,service,group} of nodes){
     if(!service||group)continue

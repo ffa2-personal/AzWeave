@@ -1,6 +1,6 @@
 # SDA-08 Export a reviewed implementation contract
 
-**Priority** P1 · **Size** M · **Depends on** SDA-03, SDA-05, AW-05 · **Status** Proposed
+**Priority** P1 · **Size** M · **Depends on** SDA-03, SDA-05, AW-05 · **Status** Done on `feature/sda-08-contract`
 
 Follow the [track contract](SDA.md) and [repository spec rules](README.md#rules-for-every-spec).
 
@@ -23,6 +23,8 @@ Exclude raw source, private notes, evidence contents and local absolute paths by
 ## Files
 
 Add `src/core/implementation-contract.mjs`, `schemas/architecture-contract-v1.schema.json`, `test/implementation-contract.test.mjs`, editor export controls and `mcp.mjs` registration.
+
+**Integration.** [Editor export](../AZWEAVE.md#implementation-contract) and [MCP](../MCP.md#export-an-implementation-contract) share `await buildContract({source, companion, evidence?, baseline?, policies?}, {state, asOf})`. The baseline evaluator resolves the [policy pins](SDA-06-policy-packs.md#integration-api) and computes effective checks. The browser-safe `verifyContract` in `src/core/contract-verification.mjs` checks the downloaded JSON, replays model comparisons and validates observation targets. Use a trusted contract digest to detect a substituted package.
 
 ## Acceptance
 

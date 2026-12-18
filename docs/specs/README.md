@@ -4,7 +4,7 @@ These specs strengthen what sets AzWeave apart: **architecture decisions, custom
 
 ## Spec-driven Architecture
 
-The [SDA track and worked example](SDA.md) connect customer requirements to decisions, checks, reviewed baselines and engineering handoff. SDA-01 through SDA-10 are proposed. Start with SDA-01 alongside AW-04.
+The [SDA track and worked example](SDA.md) connect customer requirements to decisions, checks, reviewed baselines and engineering handoff. Every SDA feature ships in the editor and over MCP together.
 
 ## Status
 
@@ -15,9 +15,10 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 | Group navigation | VIS-01 and VIS-03: nested folding, search, keyboard focus; five views with sourced inclusion reasons; labelled SVG and PNG exports; source, revision, undo history and graph IDs checked per interaction; no TALA requests | ? | Sprint 3 polish as issues arise |
 | Connector routing | VIS-02: diagnostics; detours on straight spans, including straight lines drawn as curves; captions carried with a moved span; arcs and relative paths measured; Improve about 0.5 s on the shared fixture. VIS-04: clear connector router, on by default for `.azweave` and opt-in for `.d2` with `# @routing clear`; crossings reported apart from conflicts; routing adds about 0.2 s on the shared fixture | ? | Decide the `.d2` default after a release of use. Routing has a work budget: on very large or dense boards the remaining lines keep the engine route and are listed. Curved routes are out of scope |
 | Service catalog | AW-15a, AW-15b, AW-16 waves A, B and C (81 profiles); shared resource types need an explicit catalog ID | ? | Gaps: Private DNS zone, Fabric Activator, Site Recovery and managed Prometheus lack distinct icons; catalog titles come from icon files. Unverified `kind` values: `FormRecognizer`, `ContentSafety`, Machine Learning `Default` |
-| Language | AW-01, AW-02 decision records, AW-03 open questions | ? | AW-04. `rename_node` and `set_field` do not rewrite a record's `on` |
-| Review | AW-07 requirement checks, AW-05 design summary, AW-06 semantic diff | ? | AW-04, then AW-11. AW-05 applies AW-04's tracked-finding rule locally until AW-04 lands |
+| Language | AW-01, AW-02 decision records, AW-03 open questions, AW-04 review loop on `feature/aw-04-review-loop`: `record_question`, `record_decision`, tracked findings | ? | AW-08. `rename_node` and `set_field` do not rewrite a record's `on`. `set_field` drops the `\r` of a replaced line in a CRLF file and the space before a trailing comment |
+| Review | AW-07 requirement checks; AW-05 design summary and AW-06 semantic diff integrated on `integration/sda-m1` | — | AW-11 |
 | MCP and plugin | AW-17, AW-18, AW-19 `render_diagram` (SVG) and `check_layout`, AW-20 five reference architecture starters | ? | AW-09. PNG rendering still needs the editor |
+| Spec-driven Architecture | [SDA-01](SDA-01-requirements.md) companion, [SDA-02](SDA-02-traceability.md) traceability, [SDA-03](SDA-03-baselines.md) baselines, [SDA-04](SDA-04-fitness-functions.md) checks, [SDA-05](SDA-05-evidence.md) recovery-time evidence, [SDA-06](SDA-06-policy-packs.md) policies, [SDA-07](SDA-07-cli-ci.md) CLI, [SDA-08](SDA-08-implementation-contract.md) contracts, [SDA-09](SDA-09-spec-kit.md) Spec Kit and [SDA-10](SDA-10-architecture-drift.md) offline comparison on `integration/sda-m1`. [Automated handoff tests](../../test/reference-handoff.test.mjs) cover the AW-20 Fabric and Foundry starters. | — | Pilot the handoff with a delivery engineer. ARM import depends on AW-13. Only the base diagram is evaluated. `evaluatorVersion` stays 1 until a release has produced baselines |
 
 Sprint 2 was integrated on `integration/sprint-2` from `main` at `0ea15e7`.
 Sprint 3 (VIS-04, AW-05, AW-06, AW-16 wave C, AW-20) was integrated on `integration/sprint-3` from `main` at `2a2a2c9`.

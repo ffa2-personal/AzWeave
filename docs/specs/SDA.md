@@ -1,6 +1,6 @@
 # Spec-driven Architecture delivery track
 
-**Proposed engineering specifications for AzWeave.** These documents describe future behavior. No companion format, command or tool described here ships with this proposal.
+**Engineering specifications for AzWeave.** See the [status table](README.md#status) for implementation progress and the [requirements companion guide](../AZWEAVE.md#requirements-companion) for the editor workflow.
 
 An architect should be able to answer three questions from a reviewed revision. Which requirement led to this decision? Which parts of the design would a change affect? What evidence would establish that the implementation meets the requirement?
 

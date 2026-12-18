@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "azweave://schemas/architecture-spec-v1",
+  "title": "AzWeave architecture spec companion, version 1",
+  "description": "Requirements, links, checks, blocking questions, policy bindings and exclusions, kept beside one .azweave source as <stem>.spec.json.",
+  "type": "object",
+  "required": ["schemaVersion", "requirements"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "requirements": {
+      "type": "array",
+      "description": "IDs are unique within this array.",
+      "items": {
+        "type": "object",
+        "required": ["id", "statement", "kind", "priority", "status"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Stable identity. Keep it when the statement changes or the record is retired."},
+          "statement": {"type": "string", "pattern": "\\S"},
+          "kind": {"type": "string", "enum": ["objective", "functional", "quality", "constraint", "principle", "assumption"]},
+          "priority": {"type": "string", "enum": ["mandatory", "recommended", "optional"]},
+          "status": {"type": "string", "enum": ["proposed", "agreed", "retired"]},
+          "verification": {"type": "string", "enum": ["review", "model", "observation"], "description": "How the requirement is verified. Defaults to review. model needs at least one check that names the requirement. observation needs goalRef and a user-supplied evidence record whose measurement meets that goal; a check does not replace it."},
+          "owner": {"type": "string", "pattern": "\\S"},
+          "source": {"type": "string", "pattern": "\\S", "description": "Citation kept as text. Never fetched."},
+          "acceptance": {"type": "string", "pattern": "\\S", "description": "Required when status is agreed and priority is mandatory."},
+          "goalRef": {"type": "string", "pattern": "\\S", "description": "Key of a goal in the architecture source's requirements map, such as recovery-point. Its value is read from the source on every evaluation."}
+        },
+        "if": {
+          "required": ["status", "priority"],
+          "properties": {"status": {"const": "agreed"}, "priority": {"const": "mandatory"}}
+        },
+        "then": {"required": ["acceptance"]},
+        "allOf": [
+          {"if": {"required": ["verification"], "properties": {"verification": {"const": "observation"}}}, "then": {"required": ["goalRef"], "properties": {"goalRef": {"enum": ["recovery-time"]}}}}
+        ]
+      }
+    },
+    "links": {
+      "type": "array",
+      "description": "Where each requirement is addressed. Optional. A link records traceability only, never that the requirement is met.",
+      "items": {
+        "type": "object",
+        "required": ["requirement", "target"],
+        "additionalProperties": false,
+        "properties": {
+          "requirement": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "ID of a requirement in this file."},
+          "target": {
+            "type": "object",
+            "description": "Exactly one key.",
+            "minProperties": 1,
+            "maxProperties": 1,
+            "additionalProperties": false,
+            "properties": {
+              "node": {"type": "string", "pattern": "\\S", "description": "Full rendered ID of a shape in the base diagram, such as cloud.db."},
+              "decision": {"type": "string", "pattern": "^[a-z0-9-]+$", "description": "ID of a decision in the architecture source. Only an agreed decision counts toward coverage."},
+              "question": {"type": "string", "pattern": "^[a-z0-9-]+$", "description": "ID of a question in the architecture source. Context only."},
+              "edge": {
+                "type": "object",
+                "description": "One directed connection. The reverse direction never matches.",
+                "required": ["src", "dst", "index"],
+                "additionalProperties": false,
+                "properties": {
+                  "src": {"type": "string", "pattern": "\\S"},
+                  "dst": {"type": "string", "pattern": "\\S"},
+                  "index": {"type": "integer", "minimum": 0, "description": "Zero-based position among the connections declared from src to dst, in source order."}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "description": "Comparisons of one declared model field each. Optional. IDs are unique within this array, and links must hold a link with the same requirement and target. A result describes the declared design, never the deployed system.",
+      "items": {
+        "type": "object",
+        "required": ["id", "requirement", "target", "field", "op", "expected"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Stable identity of the check."},
+          "requirement": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "ID of a requirement in this file."},
+          "target": {
+            "type": "object",
+            "description": "Exactly one key. Only a node or a connection has fields to compare.",
+            "minProperties": 1,
+            "maxProperties": 1,
+            "additionalProperties": false,
+            "properties": {
+              "node": {"$ref": "#/properties/links/items/properties/target/properties/node"},
+              "edge": {"$ref": "#/properties/links/items/properties/target/properties/edge"}
+            }
+          },
+          "field": {"type": "string", "enum": ["region", "identity", "connectivity", "authentication", "protocol"], "description": "region and identity are read from a service node; connectivity, authentication and protocol from a connection."},
+          "op": {"type": "string", "enum": ["eq", "in"], "description": "eq compares with one string. in compares with any string of an array. Both are case-sensitive."},
+          "expected": {
+            "description": "One string for eq, or a non-empty array of unique strings for in.",
+            "anyOf": [
+              {"type": "string", "pattern": "\\S"},
+              {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "pattern": "\\S"}}
+            ]
+          }
+        },
+        "allOf": [
+          {"if": {"required": ["op"], "properties": {"op": {"const": "eq"}}}, "then": {"properties": {"expected": {"type": "string"}}}},
+          {"if": {"required": ["op"], "properties": {"op": {"const": "in"}}}, "then": {"properties": {"expected": {"type": "array"}}}},
+          {"if": {"required": ["target"], "properties": {"target": {"required": ["node"]}}}, "then": {"properties": {"field": {"enum": ["region", "identity"]}}}},
+          {"if": {"required": ["target"], "properties": {"target": {"required": ["edge"]}}}, "then": {"properties": {"field": {"enum": ["connectivity", "authentication", "protocol"]}}}},
+          {"if": {"required": ["field"], "properties": {"field": {"const": "region"}}}, "then": {"properties": {"expected": {"anyOf": [{"$ref": "#/$defs/region"}, {"type": "array", "items": {"$ref": "#/$defs/region"}}]}}}},
+          {"if": {"required": ["field"], "properties": {"field": {"const": "identity"}}}, "then": {"properties": {"expected": {"anyOf": [{"$ref": "#/$defs/identity"}, {"type": "array", "items": {"$ref": "#/$defs/identity"}}]}}}},
+          {"if": {"required": ["field"], "properties": {"field": {"const": "connectivity"}}}, "then": {"properties": {"expected": {"anyOf": [{"$ref": "#/$defs/connectivity"}, {"type": "array", "items": {"$ref": "#/$defs/connectivity"}}]}}}},
+          {"if": {"required": ["field"], "properties": {"field": {"const": "authentication"}}}, "then": {"properties": {"expected": {"anyOf": [{"$ref": "#/$defs/authentication"}, {"type": "array", "items": {"$ref": "#/$defs/authentication"}}]}}}},
+          {"if": {"required": ["field"], "properties": {"field": {"const": "protocol"}}}, "then": {"properties": {"expected": {"anyOf": [{"$ref": "#/$defs/protocol"}, {"type": "array", "items": {"$ref": "#/$defs/protocol"}}]}}}}
+        ]
+      }
+    },
+    "blockingQuestions": {
+      "type": "array",
+      "description": "IDs of questions in the architecture source that must be answered before a baseline is approved. Optional. Other open questions stay visible without blocking.",
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[a-z0-9-]+$"}
+    },
+    "policyBindings": {
+      "type": "array", "maxItems": 10000,
+      "description": "Unique binding IDs. Link the same requirement to the same target. Pin each selected rule to its exact revision.",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "pack", "version", "digest", "rule", "requirement", "target"],
+        "properties": {
+          "id": {"$ref": "#/properties/checks/items/properties/id"},
+          "pack": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+          "version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"},
+          "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "rule": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+          "requirement": {"$ref": "#/properties/checks/items/properties/requirement"},
+          "target": {"$ref": "#/properties/checks/items/properties/target"}
+        }
+      }
+    },
+    "exclusions": {
+      "type": "array", "maxItems": 10000,
+      "description": "One rationale per excluded pack rule. Excluded rules cannot also be bound and supply no verification.",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["pack", "version", "digest", "rule", "rationale"],
+        "properties": {
+          "pack": {"$ref": "#/properties/policyBindings/items/properties/pack"},
+          "version": {"$ref": "#/properties/policyBindings/items/properties/version"},
+          "digest": {"$ref": "#/properties/policyBindings/items/properties/digest"},
+          "rule": {"$ref": "#/properties/policyBindings/items/properties/rule"},
+          "rationale": {"type": "string", "pattern": "\\S"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "region": {
+      "description": "Programmatic name of a recognized Azure region.",
+      "enum": ["westeurope", "northeurope", "swedencentral", "germanywestcentral", "germanynorth", "francecentral", "francesouth", "italynorth", "spaincentral", "polandcentral", "austriaeast", "belgiumcentral", "denmarkeast", "uksouth", "ukwest", "eastus", "eastus2", "centralus", "northcentralus", "southcentralus", "westcentralus", "westus", "westus2", "westus3", "canadacentral", "canadaeast", "brazilsouth", "brazilsoutheast", "switzerlandnorth", "switzerlandwest", "norwayeast", "norwaywest", "australiaeast", "australiasoutheast", "australiacentral", "australiacentral2", "japaneast", "japanwest", "koreacentral", "koreasouth", "southeastasia", "eastasia", "centralindia", "southindia", "westindia"]
+    },
+    "identity": {"enum": ["system-assigned", "user-assigned", "none"]},
+    "connectivity": {"enum": ["private", "private-endpoint", "service-endpoint", "vnet-integration", "public", "peering", "vpn", "expressroute"]},
+    "authentication": {"enum": ["managed-identity", "entra-id", "key", "sas", "certificate", "connection-string", "anonymous"]},
+    "protocol": {"type": "string", "pattern": "^\\S+$", "description": "One exact token, such as TDS."}
+  }
+}

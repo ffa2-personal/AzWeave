@@ -4,7 +4,16 @@ import {findServices,serviceProperty} from '../intelligence/services.mjs'
 import {isAzWeave,sourceFormat} from '../core/formats.mjs'
 import {guidance} from '../intelligence/guidance.mjs'
 import {resourceCount,searchResources} from '../intelligence/azure-resources.mjs'
-import {byStatus,overdue,targetLabel} from '../core/records.mjs'
+import {byStatus,overdue,targetLabel,findingTarget} from '../core/records.mjs'
+import {upsertRecord} from '../core/azweave-records.mjs'
+import {parseSpec,maxSpecSource} from '../core/architecture-spec.mjs'
+import {trace,coverageText,describe} from '../core/traceability.mjs'
+import {verificationSummary,checksText,fitnessScope} from '../intelligence/fitness.mjs'
+import {architectureReport,observationsText,observationScope,maxEvidenceSource} from '../intelligence/evidence.mjs'
+import {reviewReadiness} from '../intelligence/readiness.mjs'
+import {maxPolicySource} from '../intelligence/policy-packs.mjs'
+import {utcTime} from '../core/digest.mjs'
+import {setupBaseline} from './baseline.js'
 
 const $=s=>document.querySelector(s)
 function add(parent,tag,text){
@@ -14,10 +23,14 @@ function add(parent,tag,text){
   return el
 }
 const decisionOrder=['agreed','proposed','rejected','superseded'],questionOrder=['open','answered','dropped']
+const requirementOrder=['agreed','proposed','retired']
 export function setupIntelligence({editor,api,source,current,locate,baseline}){
   const dialog=$('#ideas'),list=$('#ideaList'),status=$('#ideaStatus'),search=$('#findService')
-  const lookup=$('#findGuidance')
-  let original,file,report,version=0,opened,changes
+  const lookup=$('#findGuidance'),picker=$('#specFile'),proofs=$('#evidenceFile'),packs=$('#policyFiles')
+  // The companion as last selected for one diagram, and the evidence file and
+  // evaluation time selected with it. Kept in memory only.
+  let original,file,report,companion,evidence,selection,version=0,opened,changes
+  const policies=()=>selection?.file===current()?selection.texts:undefined
   function message(text,error=false){
     status.classList.toggle('error',error)
     status.textContent=text
@@ -49,6 +62,76 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     if(!file||current()!==file||original!==source())throw Error('Diagram changed. Reopen Intelligence to refresh.')
     editor.dispatch({changes:{from:0,to:original.length,insert:next},annotations:isolateHistory.of('full')})
     dialog.close()
+  }
+  // Record edits keep the dialog open: one undo step in Code, then the view reads the new source.
+  async function edit(next,token,view){
+    if(token!==version||!dialog.open)return
+    if(!file||current()!==file||original!==source())throw Error('Diagram changed. Reopen Intelligence to refresh.')
+    let from=0,to=original.length,end=next.length
+    while(from<to&&from<end&&original[from]===next[from])from++
+    while(to>from&&end>from&&original[to-1]===next[end-1]){to--;end--}
+    editor.dispatch({changes:{from,to,insert:next.slice(from,end)},annotations:isolateHistory.of('full')})
+    original=next
+    report=changes=null
+    const top=$('#ideaBody').scrollTop
+    await show(view)
+    $('#ideaBody').scrollTop=top
+  }
+  // An inline form opened by its own button; build returns what Save runs.
+  function form(box,title,save,build){
+    const open=add(box,'button',title)
+    open.onclick=()=>{
+      open.hidden=true
+      const panel=add(box,'div','')
+      panel.className='recordForm'
+      action(panel,save,build(panel))
+      add(panel,'button','Cancel').onclick=()=>{
+        panel.remove()
+        open.hidden=false
+      }
+      panel.querySelector('input,textarea').focus()
+    }
+  }
+  function field(panel,tag,label,value=''){
+    const el=add(panel,tag,'')
+    el.setAttribute('aria-label',label)
+    el.placeholder=label
+    el.value=value
+    return el
+  }
+  // save receives upsertRecord arguments for the new decision.
+  function decide(box,title,{label,rationale,base,fields},save){
+    form(box,title,'Save decision',panel=>{
+      const name=field(panel,'input','Decision title',label),state=field(panel,'select','Status')
+      for(const status of ['proposed','agreed','rejected','superseded'])add(state,'option',status)
+      const why=field(panel,'textarea','Rationale (optional)',rationale)
+      return token=>save({kind:'decision',base,label:name.value,fields:{...fields,status:state.value,rationale:why.value.trim()||undefined}},token)
+    })
+  }
+  // Turn a Review finding into a question or a decision in Code.
+  function track(box,f,flows){
+    if(f.tracked){
+      box.classList.add('tracked')
+      const {kind,id,status}=f.tracked
+      return add(box,'p',[`Tracked by ${kind} ${id}`,status].filter(Boolean).join(' · ')).className='fine'
+    }
+    const fields={on:findingTarget(f,flows),rule:f.id}
+    action(box,'Track question',token=>edit(upsertRecord(original,{kind:'question',base:f.id,label:f.question,fields:{...fields,status:'open'}}).text,token,'review'))
+    decide(box,'Record decision',{label:f.title,base:f.id,fields},(decision,token)=>edit(upsertRecord(original,decision).text,token,'review'))
+  }
+  function resolve(box,q){
+    const set=(fields,token,text=original)=>edit(upsertRecord(text,{kind:'question',id:q.id,fields}).text,token,'questions')
+    if(q.status==='open'){
+      form(box,'Answer','Save answer',panel=>{
+        const reply=field(panel,'textarea','Answer')
+        return token=>set({answer:reply.value,status:'answered'},token)
+      })
+      action(box,'Drop',token=>set({status:'dropped'},token))
+    }
+    if(q.status!=='dropped'&&!q.decision)decide(box,'Promote to decision',{label:q.text,rationale:q.answer,base:q.id,fields:{on:q.on,rule:q.rule}},(decision,token)=>{
+      const made=upsertRecord(original,decision)
+      return set({decision:made.id},token,made.text)
+    })
   }
   function showCatalog(){
     list.replaceChildren()
@@ -142,9 +225,208 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
           late.title='The due date has passed on this device.'
         }
         if(q.answer)add(box,'p',q.answer)
+        resolve(box,q)
       }
     }
-    if(!questions.length)card('No questions recorded','In a # azweave: 0.2 file, add them in Code: questions: { sql-network: "Will the API reach SQL privately?" {on: db} }')
+    if(!questions.length)card('No questions recorded','Use Track question on a Review finding, or add them in Code to a # azweave: 0.2 file: questions: { sql-network: "Will the API reach SQL privately?" {on: db} }')
+  }
+  const again=async()=>{
+    const top=$('#ideaBody').scrollTop
+    await show('requirements')
+    $('#ideaBody').scrollTop=top
+  }
+  // The evidence file and the time its measurements are read as of. The time is
+  // typed, or filled from the device clock only when asked.
+  function observe(proof,designDigest){
+    const box=card(proof.name??'No evidence selected',proof.name?'Measurements that someone supplied, read once from this file. AzWeave did not take, fetch or verify them. After editing the file, select it again.':
+      'A requirement verified by observation needs a measurement, such as a tested recovery time. Select the evidence JSON file that records it. The file stays on this device and is never changed.')
+    box.dataset.evidence=proof.name?'selected':'none'
+    if(designDigest)add(box,'p',`An evidence record names the design it was measured for. Design digest: ${designDigest}`).className='fine'
+    action(box,proof.name?'Select again':'Select evidence file',()=>proofs.click())
+    if(proof.name)action(box,'Remove',()=>{
+      evidence={file,asOf:proof.asOf}
+      return again()
+    })
+    const panel=add(box,'div','')
+    panel.className='recordForm'
+    const input=field(panel,'input','As of (UTC)',proof.asOf)
+    input.placeholder='As of (UTC), e.g. 2026-12-18T09:30:00Z'
+    const set=async value=>{
+      evidence={...proof,file,asOf:value.trim()&&utcTime(value.trim(),'As of')}
+      await again()
+    }
+    input.onkeydown=e=>{if(e.key==='Enter')set(input.value).catch(error=>message(error.message,true))}
+    action(panel,'Set time',()=>set(input.value))
+    action(panel,'Use current time',()=>set(new Date().toISOString()))
+  }
+  // Read-only. The review is absent while requirements precede the design.
+  function showRequirements(data){
+    const model=data?.model,loaded=companion?.file===file?companion:null
+    const companionCard=card(loaded?.name??'No companion selected',loaded?'After editing the file, select it again to read the new version.':
+      'Requirements live in a JSON file kept beside the diagram, such as Orders API.spec.json. Select it to list them here. The file stays on this device and is never changed.')
+    action(companionCard,loaded?'Select again':'Select companion file',()=>picker.click())
+    if(!loaded)return message('')
+    const policy=card('Policy packs','Select all organization policy JSON files together. Each selection replaces the previous set. Bind or document an exclusion for every rule.')
+    action(policy,'Select policy packs',()=>packs.click())
+    if(selection){
+      add(policy,'p',selection.names.join(', '))
+      action(policy,'Remove packs',()=>{selection=null;show('requirements')})
+    }
+    const inventory={shapes:data?.nodes,edges:data?.flows},proof=evidence?.file===file?evidence:{asOf:''}
+    const evaluation=architectureReport(parseSpec(loaded.text,model),model,inventory,{policies:policies(),evidence:proof.text,asOf:proof.asOf})
+    const {spec,packs:identities,conflicts,exclusions}=evaluation.resolution,{requirements,goals}=spec
+    for(const {id,version,digest,source} of identities)
+      add(policy,'p',`${id} ${version} · SHA-256 ${digest} · User-supplied source: ${source}`).dataset.pack=id
+    for(const {pack,rule,rationale} of exclusions)
+      add(policy,'p',`Excluded ${pack}:${rule} · ${rationale}. An exclusion supplies no verification.`).dataset.excluded=rule
+    for(const {message} of conflicts)card('Approval blocked',message).dataset.conflict=''
+    // Links are resolved against the base diagram once the whole companion reads cleanly.
+    const index=spec.diagnostics.length?null:trace(spec,inventory,model)
+    // Checks compare fields the model declares, through the same links. A check whose target is gone is listed with the broken links.
+    // Observations compare the measurements of the selected evidence file with a goal, as of the time entered.
+    const {checks:fitness,observations}=evaluation
+    const verified=new Map(fitness&&verificationSummary(spec,[...fitness.results,...observations.results]).map(row=>[row.requirement,row]))
+    const diagnostics=index?.diagnostics??spec.diagnostics
+    const count=value=>requirements.filter(r=>r.status===value).length
+    if(conflicts.length)message(`Approval blocked · Policy conflicts: ${conflicts.length}`,true)
+    else if(!diagnostics.length)message(`Requirements: ${requirements.length} · Agreed: ${count('agreed')} · Proposed: ${count('proposed')} · Retired: ${count('retired')}`)
+    else if(index)message(`${diagnostics.length} broken ${diagnostics.length>1?'links':'link'} in ${loaded.name}. Correct the link or the diagram, then select the file again.`,true)
+    else message(`${diagnostics.length} ${diagnostics.length>1?'problems':'problem'} in ${loaded.name}${selection?' or selected policies':''}. Correct the file, then select it again.`,true)
+    const readiness=reviewReadiness({spec,model,index,report:evaluation?.report,
+      diagnostics:proof.name&&!proof.asOf?[{input:'evidence',code:'as-of-required'}]:[]})
+    const ci=card(`Review readiness: ${readiness.status}`,`CI exit codes · Default: ${readiness.defaultExitCode} · Strict: ${readiness.strictExitCode}. Approval requires a separate review.`)
+    ci.dataset.readiness=readiness.status
+    for(const {input,code} of readiness.diagnostics)add(ci,'p',`${input}: ${code}`)
+    for(const {id,code} of readiness.blockers)add(ci,'p',`${id}: ${code}`)
+    if(evaluation?.report.results.length){
+      const details=add(ci,'details','')
+      add(details,'summary','CI results in report order')
+      for(const {basis,id,outcome} of evaluation.report.results)add(details,'p',`${basis} ${id}: ${outcome}`)
+    }
+    for(const d of [...diagnostics,...fitness?.diagnostics??[]])card(d.pointer||loaded.name,d.message).dataset.diagnostic=d.code
+    const observing=requirements.some(r=>r.verification==='observation')
+    if(index&&(observing||proof.name))observe(proof,evaluation.designDigest)
+    for(const d of observations?.diagnostics??[])card(`${proof.name}${d.pointer&&' · '+d.pointer}`,d.message).dataset.evidenceDiagnostic=d.code
+    if(index&&requirements.length){
+      const {coverage}=index
+      const box=card(`Traced: ${coverageText(coverage)}`,coverage.eligible?'Agreed mandatory requirements linked to a node, a connection or an agreed decision. A link shows where a requirement is addressed, not that the design meets it.':
+        'No agreed mandatory requirement to trace yet.')
+      box.dataset.coverage=coverage.eligible?`${coverage.traced}/${coverage.eligible}`:'N/A'
+      if(coverage.untraced.length)add(box,'p',`Not traced: ${coverage.untraced.join(', ')}`)
+    }
+    // No card without a check or a requirement that needs one: an empty list claims nothing.
+    const unverified=observed=>[...verified.values()].filter(row=>row.blocking&&(row.method==='observation')===observed).map(row=>row.requirement)
+    const blocking=unverified(false),unobserved=unverified(true)
+    if(fitness?.results.length||blocking.length){
+      const box=card(`Checks: ${checksText(fitness.results)}`,fitnessScope(fitness.results,data?.boards?.length))
+      box.dataset.checks=fitness.results.length
+      if(blocking.length)add(box,'p',`Not verified: ${blocking.join(', ')}`)
+    }
+    // Observations are counted apart from checks: a measurement someone supplied is not a declared field.
+    if(observations?.results.length){
+      const box=card(`Observations: ${observationsText(observations.results)} · user-supplied`,observationScope(observations.results,observations.asOf).trim())
+      box.dataset.observations=observations.results.length
+      if(unobserved.length)add(box,'p',`Not verified: ${unobserved.join(', ')}`)
+    }
+    const results=new Map(fitness?.results.map(result=>[result.id,result])),sources=new Map(observations?.records.map(record=>[record.id,record]))
+    // A measurement compared with the goal. Its reference is shown as text and never opened.
+    function measure(box,{outcome,expected,observed,gating,reason,evidenceRefs}){
+      const line=add(box,'p',`Observation (user-supplied): ${outcome} · expected at most ${expected===null?'no value':expected+' ms'} · observed ${observed===null?'no value':observed+' ms'}${gating||outcome==='not-applicable'?'':' · for information'}`)
+      line.dataset.observation=outcome
+      if(reason)add(box,'p',reason).className='fine'
+      for(const {id,state,measuredMs,capturedAt,expiresAt,reason} of evidenceRefs){
+        const {method,sourceRef}=sources.get(id)
+        add(box,'p',`Evidence ${id} (user-supplied): ${state} · ${measuredMs} ms · captured ${capturedAt}${expiresAt?` · expires ${expiresAt}`:''} · method: ${method} · reference: ${sourceRef}`).dataset.evidenceRef=state
+        if(reason)add(box,'p',reason).className='fine'
+      }
+    }
+    // A check on a requirement that is not agreed and mandatory is shown for information.
+    function verify(box,{checks,status,reason}){
+      for(const {id,outcome,field,op,expected,observed,gating,reason} of checks.map(id=>results.get(id))){
+        const line=add(box,'p',`Check ${id}: ${outcome} · expected ${field} ${op==='eq'?expected:`one of ${expected.join(', ')}`} · observed ${observed??'no value'}${gating||outcome==='not-applicable'?'':' · for information'}`)
+        line.dataset.check=outcome
+        if(reason)add(box,'p',reason).className='fine'
+      }
+      if(status==='missing-check')add(box,'p',reason).dataset.check=status
+    }
+    const traced=new Map(index?.requirements.map(row=>[row.id,row.links.map(i=>index.links[i])]))
+    const values=new Map(goals.map(goal=>[goal.key,goal.value]))
+    for(const [status,items] of byStatus(requirements,requirementOrder)){
+      add(list,'h3',`${status} (${items.length})`)
+      for(const r of items){
+        const box=card(r.statement)
+        box.dataset.requirement=r.id
+        add(box,'p',[r.id,r.kind,r.priority,r.owner].filter(Boolean).join(' · ')).className='fine'
+        if(r.acceptance)add(box,'p',`Acceptance: ${r.acceptance}`)
+        if(r.goalRef)add(box,'p',values.has(r.goalRef)?`Goal ${r.goalRef}: ${values.get(r.goalRef)}`:`Goal ${r.goalRef} is not declared in this file.`)
+        if(r.source)add(box,'p',`Source: ${r.source}`).className='fine'
+        // A question or a decision that is not agreed is context and supplies no coverage.
+        for(const link of traced.get(r.id)??[]){
+          const state=link.resolved?link.covers?'Linked':'Context':'Broken link'
+          add(box,'p',`${state}: ${describe(link.target)}${link.status?` (${link.status})`:''}`).dataset.link=state
+        }
+        if(verified.has(r.id))verify(box,verified.get(r.id))
+        const seen=observations?.results.find(result=>result.requirement===r.id)
+        if(seen)measure(box,seen)
+      }
+    }
+    if(index?.orphanDecisions.length){
+      const box=card('Decisions without a requirement','No requirement links to these decisions. Name one in a link as {"decision": id}.')
+      box.dataset.orphans=index.orphanDecisions.length
+      const table=add(box,'dl','')
+      for(const id of index.orphanDecisions){
+        const {title,status}=model.decisions.find(d=>d.id===id)
+        add(table,'dt',id)
+        add(table,'dd',[title,status].filter(Boolean).join(' · '))
+      }
+    }
+    const unlinked=goals.filter(goal=>!goal.requirements.length)
+    if(unlinked.length){
+      const box=card('Unlinked goals','No requirement references these goals. Name one in a requirement as goalRef.')
+      box.dataset.unlinked=unlinked.length
+      const table=add(box,'dl','')
+      for(const {key,value} of unlinked){
+        add(table,'dt',key)
+        add(table,'dd',value)
+      }
+    }
+    if(!requirements.length&&!diagnostics.length)card('No requirements yet','Add records to "requirements" in the companion: an id, statement, kind, priority and status each.')
+  }
+  picker.onchange=async()=>{
+    const [chosen]=picker.files,token=version
+    picker.value=''
+    if(!chosen||!dialog.open)return
+    try{
+      if(chosen.size>maxSpecSource)throw Error('The companion is too large.')
+      const text=await chosen.text()
+      if(token!==version)return
+      companion={file,name:chosen.name,text}
+      show('requirements')
+    }catch(e){if(token===version)message(e.message,true)}
+  }
+  packs.onchange=async()=>{
+    const chosen=[...packs.files],token=version
+    packs.value=''
+    if(!chosen.length||!dialog.open)return
+    try{
+      if(chosen.some(item=>item.size>maxPolicySource))throw Error('A policy pack is too large.')
+      const texts=await Promise.all(chosen.map(item=>item.text()))
+      if(token!==version)return
+      selection={file,names:chosen.map(item=>item.name),texts}
+      show('requirements')
+    }catch(e){if(token===version)message(e.message,true)}
+  }
+  proofs.onchange=async()=>{
+    const [chosen]=proofs.files,token=version
+    proofs.value=''
+    if(!chosen||!dialog.open)return
+    try{
+      if(chosen.size>maxEvidenceSource)throw Error('The evidence file is too large.')
+      const text=await chosen.text()
+      if(token!==version)return
+      evidence={asOf:evidence?.file===file?evidence.asOf:'',file,name:chosen.name,text}
+      show('requirements')
+    }catch(e){if(token===version)message(e.message,true)}
   }
   function showModel({model,warnings}){
     const {services,boundaries,connections,requirements}=model
@@ -183,9 +465,18 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     }
     if(!list.children.length)card('Start with a service','Use Services to add a component, or declare one in Code: api: API {service: azure.app-service}')
   }
+  // The Baseline tab reads the companion and the evidence selected under Requirements.
+  const baselines=setupBaseline({picker:$('#baselineFile'),api,add,card,action,message,isOpen:()=>dialog.open,
+    isCurrent:()=>dialog.open&&file===current()&&original===source(),requirements:()=>show('requirements'),async refresh(){
+    const top=$('#ideaBody').scrollTop
+    await show('baseline')
+    $('#ideaBody').scrollTop=top
+  }})
   function showReview(data,view){
+    if(view==='baseline')return baselines.show({file,source:original,data,companion:companion?.file===file?companion:null,policies:policies(),evidence:evidence?.file===file&&evidence.name?evidence:null})
     if(view==='model')return showModel(data)
     if(view==='questions')return showQuestions(data)
+    if(view==='requirements')return showRequirements(data)
     const {nodes,flows,findings,warnings,suggestions}=data
     const known=nodes.filter(n=>n.service)
     message(`${nodes.length} shapes · ${flows.length} connections · ${known.length} recognized services`)
@@ -193,9 +484,11 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
       for(const w of warnings)card(w.id||w.code,w.message)
       for(const f of findings){
         const box=card(`${f.pillar} · ${f.title}`,f.question)
+        box.dataset.finding=f.id
         add(box,'p',`${f.evidence} ${f.ids.join(', ')}`).className='fine'
         add(box,'p',`Applies when: ${f.appliesWhen}`)
         explain(box,f)
+        if(isAzWeave(file))track(box,f,flows)
       }
       if(!findings.length&&!warnings.length)card('No matching review rules','Add service icons for targeted questions. This is not a deployment assessment.')
       for(const n of known){
@@ -229,12 +522,27 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     const none='No architecture changes since this file was opened.'
     if(opened===original)return message(none)
     message('Comparing with the opened file…')
-    const format=sourceFormat(file)
-    const data=changes??await api('compare',{before:{text:opened,format},after:{text:original,format}})
+    const format=sourceFormat(file),loaded=companion?.file===file?companion:null
+    // The selected companion is read against both texts, so the result names the requirements to review again.
+    if(changes?.companion!==loaded||changes?.selection!==selection)changes=null
+    const data=changes?.data??await api('compare',{before:{text:opened,format,spec:loaded?.text,policies:policies()},after:{text:original,format}})
     if(token!==version)return
-    changes=data
+    changes={data,companion:loaded,selection}
     message(data.summary.length?`Architecture changes since this file was opened: ${data.summary.length}`:none)
     for(const line of data.summary)card(line).dataset.change=''
+    if(!loaded)return
+    if(!data.impact)return card(`${loaded.name} was not read`,'Correct the companion, then select it again in Requirements. No requirement was compared.').dataset.impact='unread'
+    const {requirements,targets}=data.impact
+    if(!targets.length){
+      if(data.summary.length)card('No requirement to review again',`Nothing that ${loaded.name} links to changed.`).dataset.impact='none'
+      return
+    }
+    add(list,'h3',`Requirements to review again (${requirements.length})`)
+    for(const hit of targets){
+      const box=card(hit.requirements.join(', '),hit.message)
+      box.dataset.impact=hit.reason
+      add(box,'p',`${describe(hit.target)} · ${hit.reason}`).className='fine'
+    }
   }
   async function show(view){
     const token=++version
@@ -245,15 +553,19 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     lookup.hidden=view!=='guidance'
     $('#ideaContext').textContent=({review:'Base diagram · Discovery questions, not deployment failures.',
       model:'Declared architecture intent from this .azweave file. Edit in Code or export the model as JSON.',
-      questions:'What is still undecided, as recorded in this .azweave file. Answer or drop a question in Code.',
+      questions:'What is still undecided, as recorded in this .azweave file. Answering, dropping or promoting a question edits Code; Undo reverts it.',
+      requirements:'Requirements and their links from a companion JSON file you select, read against this .azweave file. Edit the companion outside AzWeave. Evidence for a requirement verified by observation comes from a second file you select.',
       suggest:'Optional additions based on service icons. Check the proposed data flow before applying.',
       changes:'What changed in the architecture since this file was opened here. Moving shapes and other layout edits are left out.',
       catalog:'Search services or Bicep resource types, e.g. Microsoft.Web/sites. Versions come from a local snapshot, not your subscription.',
+      baseline:'Review this design against its requirements, approve it under a reviewer\'s name and export the record. AzWeave keeps no copy and never changes a baseline file.',
       guidance:'AzWeave design guidance based on Microsoft documentation. Open a source to read the full article online.'})[view]
     message('')
     try{
       if(view==='catalog')return showCatalog()
       if(view==='guidance')return showGuidance()
+      // Requirements can precede the design, so an empty file still lists them.
+      if(view==='requirements'&&!original.trim())return showRequirements()
       if(!original.trim())return message('Open or create a diagram to see reviews and suggestions.')
       if(view==='changes')return await showChanges(token)
       message('Checking the diagram locally…')
@@ -268,7 +580,11 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
   $('#intelligence').onclick=()=>{
     original=source()
     file=current()
-    $('[data-view=model]').hidden=$('[data-view=questions]').hidden=!isAzWeave(file)
+    $('[data-view=model]').hidden=$('[data-view=questions]').hidden=$('[data-view=requirements]').hidden=!isAzWeave(file)
+    $('[data-view=baseline]').hidden=!isAzWeave(file)
+    if(companion?.file!==file)companion=null
+    if(evidence?.file!==file)evidence=null
+    if(selection?.file!==file)selection=null
     report=changes=null
     opened=baseline()
     lookup.value=search.value=''
@@ -281,5 +597,10 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     badge.hidden=!open
     badge.textContent=open
     badge.title=`Open questions: ${open}`
-  }}
+  },
+  // The companion selected for the open diagram, for an export that lists its requirements.
+  companion:()=>companion?.file===current()?companion.text:undefined,
+  policies,
+  // The evidence and the time selected with that companion, for the same export.
+  evidence:()=>companion?.file===current()&&evidence?.file===current()&&evidence.name?{evidence:evidence.text,asOf:evidence.asOf||undefined}:{}}
 }

@@ -3,7 +3,7 @@ import {compileAzWeave,serviceFields,boundaryFields,edgeFields,goals} from './az
 export const semanticFields=[...new Set([...serviceFields,...boundaryFields,...edgeFields,...goals])]
 const bare=/^[A-Za-z0-9][\w.%/:+-]*$/
 const same=(a,b)=>a.toLowerCase()===b.toLowerCase()
-const splice=(text,from,to,value)=>text.slice(0,from)+value+text.slice(to)
+export const splice=(text,from,to,value)=>text.slice(0,from)+value+text.slice(to)
 const literal=(value,previous)=>previous?.startsWith('"')||!bare.test(value)?JSON.stringify(value):value
 const active=(map,key)=>map.children.some(c=>c.key===key&&!c.children&&c.value!==null)
 
@@ -28,12 +28,7 @@ export function setField(text,{node,edge,field,value=null}){
     if(map)next=setInMap(text,map,field,value,eol)
     else if(value===null)next=text
     else{
-      // After the header and leading comments, before the first statement.
-      let at=0
-      for(const {0:line,index} of text.matchAll(/[^\n]*\n|[^\n]+$/g)){
-        if(!/^\s*(?:#(?! @).*)?\s*$/.test(line))break
-        at=index+line.length
-      }
+      const at=preamble(text)
       const block=`requirements: {${eol}  ${field}: ${literal(value)}${eol}}${eol}`
       next=splice(text,at,at,block+(at<text.length&&text[at]!=='\r'&&text[at]!=='\n'?eol:''))
     }
@@ -86,16 +81,26 @@ export function setField(text,{node,edge,field,value=null}){
   return {text:next,warnings:after.warnings}
 }
 
-function setInMap(text,map,field,value,eol){
+// Offset after the header and leading comments, before the first statement.
+export function preamble(text){
+  let at=0
+  for(const {0:line,index} of text.matchAll(/[^\n]*\n|[^\n]+$/g)){
+    if(!/^\s*(?:#(?! @).*)?\s*$/.test(line))break
+    at=index+line.length
+  }
+  return at
+}
+
+export function setInMap(text,map,field,value,eol,quote=literal){
   const fields=map.children.filter(c=>c.key===field&&!c.children)
   if(value===null)return fields.reduceRight((t,f)=>removeEntry(t,f),text)
   if(fields.length){
     const f=fields.at(-1)
-    return splice(text,f.keyEnd+1,f.end,' '+literal(value,f.value))
+    return splice(text,f.keyEnd+1,f.end,' '+quote(value,f.value))
   }
   const close=map.end-1
   if(text[close]!=='}')throw Error('Could not find the end of this map. Edit it in Code.')
-  const line=`${field}: ${literal(value)}`
+  const line=`${field}: ${quote(value)}`
   if(!text.slice(map.open+1,close).includes('\n')){
     if(!text.slice(map.open+1,close).trim())return splice(text,map.open+1,close,line)
     let at=close
@@ -114,7 +119,7 @@ function setInMap(text,map,field,value,eol){
   return splice(text,lineStart,lineStart,indent+line+eol)
 }
 
-function removeEntry(text,f){
+export function removeEntry(text,f){
   let s=f.start
   while(s<f.end&&/\s/.test(text[s]))s++
   let e=f.end

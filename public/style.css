@@ -65,6 +65,10 @@ strong{font-size:17px;letter-spacing:-.4px;font-weight:630}
 #ideaList button{display:inline-flex;margin-top:6px;background:var(--soft);color:var(--accent)}
 #ideaList button:hover{background:var(--selected)}
 #ideaList pre{background:var(--soft);padding:12px;font:12px/1.6 Mono;white-space:pre-wrap}
+#ideaList button+button{margin-left:6px}
+#ideaList .tracked{opacity:.6}
+#ideaList .recordForm :is(input,select,textarea){display:block;width:100%;margin-top:8px;border:1px solid #cbd7e6;border-radius:8px;padding:9px;font:inherit;color:inherit;background:white;outline-color:var(--accent);resize:vertical}
+#ideaList label{display:block;margin:8px 0}
 #findService,#findGuidance{width:100%;border:1px solid #cbd7e6;border-radius:8px;padding:10px;font:inherit;margin-bottom:12px;outline-color:var(--accent)}
 #ideaList summary{cursor:pointer;color:var(--accent);margin-top:8px}
 #ideaList .guidanceNote{margin:8px 0;padding:4px 12px;border-left:3px solid #84c5d8;background:var(--soft)}

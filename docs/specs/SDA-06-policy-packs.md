@@ -1,6 +1,6 @@
 # SDA-06 Reuse versioned architecture policies
 
-**Priority** P1 · **Size** M · **Depends on** SDA-04, SDA-05 · **Status** Proposed
+**Priority** P1 · **Size** M · **Depends on** SDA-04, SDA-05 · **Status** Done on `feature/sda-06-policy-packs`
 
 Follow the [track contract](SDA.md) and [repository spec rules](README.md#rules-for-every-spec).
 
@@ -23,6 +23,13 @@ Ship one synthetic organization pack for declared SQL connectivity and API ident
 ## Files
 
 Add `schemas/architecture-policy-v1.schema.json`, `src/intelligence/policy-packs.mjs`, `test/policy-packs.test.mjs` and `examples/policies/orders.json`.
+
+### Integration API
+
+- [Policy format, pins and example](../AZWEAVE.md#policy-packs). `policies` is an array of JSON texts or objects. `parsePolicy(value)` in `src/intelligence/policy-packs.mjs` returns `{pack, digest, diagnostics}`; only a valid pack has a digest.
+- `resolvePolicies(parseSpec(companion, model), policies)` returns `{spec, policyDigests, diagnostics, conflicts, packs, exclusions}`. Stop on any diagnostic. For low-level consumers use `spec.checks` for the effective constraints, `spec.policyBindings` for their origins and `designInput({model, inventory, companion: spec, policyDigests})` for the normalized design. Keep the other outputs out of `designInput`.
+- `architectureReport(parsed, model, inventory, {policies, evidence, asOf})` resolves the original `parseSpec` result internally. It returns `resolution` alongside `designDigest`, `checks`, `observations` and `report`. With valid packs the report adds `packs`, `exclusions` and `conflicts`. Treat a nonempty `report.conflicts` as a blocker even when the individual results are advisory.
+- For `prepareBaseline`, `approve` (in `inputs`) and `verifyBaseline`, pass the original `companion`, `policies` and `evaluate: true` along with the source, model, inventory and review inputs. `invalid-policy` blocks before evaluation. `policy-conflict` blocks after all checks have run. `designSummary` and each side of `compareDesigns` accept `policies` beside the original `spec` content. Do not pass an already expanded spec to a consumer that resolves packs internally.
 
 ## Acceptance
 

@@ -1,6 +1,6 @@
 # SDA-03 Review and baseline an architecture revision
 
-**Priority** P0 · **Size** M · **Depends on** SDA-02, AW-04, AW-06 · **Status** Proposed
+**Priority** P0 · **Size** M · **Depends on** SDA-02, AW-04, AW-06 · **Status** Done on `feature/sda-03-baselines`
 
 Follow the [track contract](SDA.md) and [repository spec rules](README.md#rules-for-every-spec).
 
@@ -35,3 +35,5 @@ Add `src/core/baseline.mjs`, `schemas/architecture-baseline-v1.schema.json` and 
 ## Out of scope
 
 Identity verification, digital signatures, multi-party approval infrastructure and automatic acceptance of risk.
+
+**Foundation.** `src/core/digest.mjs` provides canonical JSON and digests for `src/core/baseline.mjs` and the browser. Use `sourceDigest(text)` for the exact source, `designDigest(parts)` for the semantic design, `candidateDigest(parts)` for one evaluation with a supplied UTC `evaluatedAt`, and `baselineDigest(record)` for the approved record, which must carry `candidateDigest` and cannot carry its own `baselineDigest`. `designInput(parts)` returns what the design digest covers; its comment lists what is kept and left out. Bump `evaluatorVersion` when evaluation semantics or that input change.

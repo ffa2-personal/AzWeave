@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "sourceKind": "iac",
+  "environment": "pilot",
+  "capturedAt": "2026-12-18T10:00:00Z",
+  "sourceDigest": "15ce56c8a826cd8b05ca50204be127446e549dcb0bdd0b9a1dc353df3640dc39",
+  "scope": {"id": "orders", "complete": true},
+  "resources": [
+    {"id": "site-1", "type": "Microsoft.Web/sites", "fields": {"region": "westeurope", "identity": "system-assigned"}}
+  ],
+  "mappings": [{"modelId": "api", "resourceId": "site-1"}]
+}

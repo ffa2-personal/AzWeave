@@ -3,11 +3,16 @@ import {readStory} from './story-source.mjs'
 import {serviceFields,boundaryFields,edgeFields} from './azweave.mjs'
 import {targetLabel} from './records.mjs'
 import {catalogEntry} from '../intelligence/services.mjs'
+import {parseSpec} from './architecture-spec.mjs'
+import {trace,impact} from './traceability.mjs'
+import {resolvePolicies,policySections} from '../intelligence/policy-packs.mjs'
 
 // What changed in the architecture between two sources, not in their text.
 // Positions, ports, canvas and routing metadata never appear: only the
 // compiled shapes, edges and model are compared. The result is deterministic,
 // sorted by ID and free of timestamps, so callers can store and compare it.
+// A side can carry `spec`, the content of its requirements companion; the
+// result then names the requirements to review again (traceability.mjs).
 
 const order=(a,b)=>a<b?-1:a>b?1:0
 // Key order and source line numbers are not architecture.
@@ -35,7 +40,7 @@ async function design({text,format}={},side){
   if(typeof text!=='string')throw Error(`Supply the ${side} design as text.`)
   if(!text.trim())return {shapes:[],edges:[],warnings:[],scenes:[]}
   format??=/^\s*#\s*azweave:/i.test(text)?'azweave':'d2'
-  try{return {...await inspect(text,{format}),scenes:readStory(text)}}
+  try{return {...await inspect(text,{format}),scenes:readStory(text),format}}
   catch(e){throw Error(`Could not compile the ${side} design. ${e.message}`)}
 }
 
@@ -142,13 +147,29 @@ export async function compareDesigns(before,after){
   changes.questions.changed=first(changes.questions.changed,c=>answered(c)?0:c.field==='status'?1:2)
   const storyChanged=!same(was.scenes,now.scenes)
 
+  // Lines about a field or property of a node, a connection, a record or a goal,
+  // kept by target for impact(). A label is never one of them, and what impact()
+  // reads from the graph itself is left to it: anything added or removed whole,
+  // a record's status and the target of a decision.
+  const touched=new Map()
+  function mark(target,text){
+    const key=stable(target)
+    if(touched.has(key))touched.get(key).lines.push(text)
+    else touched.set(key,{target,lines:[text]})
+    return text
+  }
+  // A drawn `b <- a` runs a → b; the model has already turned it round.
+  const between=({src,dst,arrow},drawn)=>({edge:drawn&&arrow==='<-'?{src:dst,dst:src}:{src,dst}})
+
   const summary=[]
   for(const {key,value} of requirements.added)summary.push(`${title(key)} added: ${show(value)}`)
-  for(const {id,from,to} of requirements.changed)summary.push(long(from)||long(to)?`${title(id)} changed`:`${title(id)}: ${show(from)} → ${show(to)}`)
+  for(const {id,from,to} of requirements.changed)summary.push(mark({goal:id},long(from)||long(to)?`${title(id)} changed`:`${title(id)}: ${show(from)} → ${show(to)}`))
   for(const {key,value} of requirements.removed)summary.push(`${title(key)} removed (was ${show(value)})`)
 
-  for(const {id,field,from,to} of changes.decisions.changed)
-    summary.push(field==='status'&&from!=null&&to!=null?`Decision ${id}: ${from} → ${to}`:line(`Decision ${id}`,field,from,to,quote))
+  for(const {id,field,from,to} of changes.decisions.changed){
+    const text=field==='status'&&from!=null&&to!=null?`Decision ${id}: ${from} → ${to}`:line(`Decision ${id}`,field,from,to,quote)
+    summary.push(field==='status'||field==='on'?text:mark({decision:id},text))
+  }
   for(const d of changes.decisions.added)summary.push(`Added decision ${d.id}${d.title?`: ${quote(d.title)}`:''}${d.status?` (${d.status})`:''}`)
   for(const d of changes.decisions.removed)summary.push(`Removed decision ${d.id}`)
 
@@ -158,38 +179,38 @@ export async function compareDesigns(before,after){
     if(answered(c)){
       const answer=b.questions.get(id).answer
       summary.push(`Question ${id} answered${answer?`: ${quote(answer)}`:''}`)
-    }else if(field==='status'&&from!=null&&to!=null)summary.push(`Question ${id}: ${from} → ${to}`)
-    else if(field!=='answer'||!answers.has(id))summary.push(line(`Question ${id}`,field,from,to,quote))
+    }else if(field==='status')summary.push(from!=null&&to!=null?`Question ${id}: ${from} → ${to}`:line(`Question ${id}`,field,from,to,quote))
+    else if(field!=='answer'||!answers.has(id))summary.push(mark({question:id},line(`Question ${id}`,field,from,to,quote)))
   }
   for(const q of changes.questions.added)summary.push(`Added question ${q.id}${q.text?`: ${quote(q.text)}`:''}${q.status&&q.status!=='open'?` (${q.status})`:''}`)
   for(const q of changes.questions.removed)summary.push(`Removed question ${q.id}`)
 
   // A connection is one line whether or not it carries semantic fields.
-  for(const {id,field,from,to} of changes.connections.changed)summary.push(line(flow(b.connections.get(id)),field,from,to))
+  for(const {id,field,from,to} of changes.connections.changed)summary.push(mark(between(b.connections.get(id)),line(flow(b.connections.get(id)),field,from,to)))
   const linked=new Set()
   for(const e of changes.edges.added){
     const fields=edgeFields.filter(f=>b.connections.get(e.id)?.[f]!=null).map(f=>`${f}: ${b.connections.get(e.id)[f]}`)
     linked.add(e.id)
-    summary.push(`Added connection ${flow(e)}${fields.length?` (${fields.join(', ')})`:''}`)
+    summary.push(mark(between(e,true),`Added connection ${flow(e)}${fields.length?` (${fields.join(', ')})`:''}`))
   }
-  for(const c of changes.connections.added)if(!linked.has(c.id))summary.push(`Added connection ${flow(c)}`)
+  for(const c of changes.connections.added)if(!linked.has(c.id))summary.push(mark(between(c),`Added connection ${flow(c)}`))
   for(const e of changes.edges.removed){
     linked.add(e.id)
-    summary.push(`Removed connection ${flow(e)}`)
+    summary.push(mark(between(e,true),`Removed connection ${flow(e)}`))
   }
-  for(const c of changes.connections.removed)if(!linked.has(c.id))summary.push(`Removed connection ${flow(c)}`)
+  for(const c of changes.connections.removed)if(!linked.has(c.id))summary.push(mark(between(c),`Removed connection ${flow(c)}`))
 
   const declared=new Set(),reidentified=new Set()
   const named=s=>`${s.id}${s.title??s.service?` (${s.title??s.service})`:''}`
-  for(const s of changes.services.added)summary.push(`Added service ${named(s)}`)
-  for(const s of changes.services.removed)summary.push(`Removed service ${named(s)}`)
+  for(const s of changes.services.added)summary.push(mark({node:s.id},`Added service ${named(s)}`))
+  for(const s of changes.services.removed)summary.push(mark({node:s.id},`Removed service ${named(s)}`))
   for(const {id,field,from,to} of changes.services.changed){
     if(field==='service')reidentified.add(id)
-    summary.push(line(id,field,from,to))
+    summary.push(mark({node:id},line(id,field,from,to)))
   }
-  for(const x of changes.boundaries.added)summary.push(`Added boundary ${x.id}${x.boundary?` (${x.boundary})`:''}`)
-  for(const x of changes.boundaries.removed)summary.push(`Removed boundary ${x.id}${x.boundary?` (${x.boundary})`:''}`)
-  for(const {id,field,from,to} of changes.boundaries.changed)summary.push(line(id,field,from,to))
+  for(const x of changes.boundaries.added)summary.push(mark({node:x.id},`Added boundary ${x.id}${x.boundary?` (${x.boundary})`:''}`))
+  for(const x of changes.boundaries.removed)summary.push(mark({node:x.id},`Removed boundary ${x.id}${x.boundary?` (${x.boundary})`:''}`))
+  for(const {id,field,from,to} of changes.boundaries.changed)summary.push(mark({node:id},line(id,field,from,to)))
   for(const kind of ['services','boundaries'])for(const list of [changes[kind].added,changes[kind].removed])for(const {id} of list)declared.add(id)
 
   // The same key under another parent is a move, reported below.
@@ -201,12 +222,44 @@ export async function compareDesigns(before,after){
   for(const {id,field,from,to} of changes.shapes.changed){
     if(field==='parent')summary.push(to?`Moved ${id} into ${to}`:`Moved ${id} out of ${from}`)
     // The icon follows the declared service, which already has its own line.
-    else if(field!=='icon'||!reidentified.has(id)&&!declared.has(id))summary.push(line(id,field,from,to,field==='label'?quote:show))
+    else if(field!=='icon'||!reidentified.has(id)&&!declared.has(id)){
+      const text=line(id,field,from,to,field==='label'?quote:show)
+      summary.push(field==='icon'?mark({node:id},text):text)
+    }
   }
   for(const {id,from,to} of changes.edges.changed)summary.push(line(flow(b.edges.get(id)),'label',from,to,quote))
   if(storyChanged)summary.push('Story changed')
 
   const warnings=[['before',was],['after',now]].flatMap(([side,{warnings}])=>
     warnings.map(w=>typeof w==='string'?{side,message:w}:{side,code:w.code,id:w.id,message:w.message}))
-  return {summary,changes,storyChanged,warnings}
+  const result={summary,changes,storyChanged,warnings},given=[before,after].map(side=>side?.spec)
+  if(given.every(spec=>spec===undefined)){
+    if(before.policies?.length||after.policies?.length)throw Error('Supply a requirements companion with the policy packs.')
+    return result
+  }
+  // A companion given for one side is read against both: only the design changed.
+  const read=[was,now].map((side,i)=>{
+    if(side.format&&side.format!=='azweave')throw Error('A companion is read against an .azweave source. A .d2 diagram has no model to trace requirements against.')
+    const input=i?after:before,other=i?before:after
+    const policies=input.spec===undefined&&input.policies===undefined?other.policies:input.policies
+    const {spec}=resolvePolicies(parseSpec(input.spec??other.spec,side.model),policies)
+    return {spec,index:trace(spec,side,side.model)}
+  })
+  // Nothing is compared from a companion that did not read cleanly.
+  const diagnostics=read.flatMap(({spec},i)=>spec.diagnostics.map(d=>({side:i?'after':'before',...d})))
+  if(!diagnostics.length){
+    const sides=read.map(({spec})=>policySections(spec))
+    for(const [name,label] of [['packs','policy pack'],['policyBindings','policy binding'],['exclusions','exclusion']]){
+      const diff=section(...sides.map(side=>new Map(side[name].map(item=>[item.id,item]))))
+      if(!diff.added.length&&!diff.removed.length&&!diff.changed.length)continue
+      changes[name]=diff
+      for(const {id} of diff.added)summary.push(`Added ${label} ${id}`)
+      for(const {id} of diff.removed)summary.push(`Removed ${label} ${id}`)
+      for(const {id,field,from,to} of diff.changed)summary.push(line(`${title(label)} ${id}`,field,from,to))
+    }
+  }
+  return {...result,impact:diagnostics.length?null:impact(read[0].index,read[1].index,{
+    changes:Array.from(touched.values(),({target,lines})=>({target,message:lines.join('; ')+'.'})),
+    // The longest ID first, so a renamed child is not read as its renamed parent.
+    renames:[...pairs].sort((x,y)=>y.from.length-x.from.length),specs:read.map(side=>side.spec)}),diagnostics}
 }

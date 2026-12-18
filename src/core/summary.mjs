@@ -2,6 +2,10 @@ import {review} from '../intelligence/intelligence.mjs'
 import {references} from './references.mjs'
 import {stem} from './formats.mjs'
 import {byStatus,targetLabel} from './records.mjs'
+import {parseSpec} from './architecture-spec.mjs'
+import {trace,coverageText,describe} from './traceability.mjs'
+import {architectureReport} from '../intelligence/evidence.mjs'
+import {verificationSummary} from '../intelligence/fitness.mjs'
 
 // Meanings as documented in docs/AZWEAVE.md. A key without one still gets a row.
 const meanings={
@@ -37,12 +41,47 @@ function introduction(text){
   return lines.join(' ')
 }
 
-// AW-04's link: a record names the finding's rule and targets one of its
-// nodes, its src -> dst path, or the whole diagram.
-function tracked(finding,records){
-  if(finding.tracked!==undefined)return !!finding.tracked
-  return records.some(({rule,on})=>rule===finding.id&&(!on||(on.node?finding.ids.includes(on.node):
-    finding.ids.length===2&&finding.ids[0]===on.src&&finding.ids[1]===on.dst)))
+// The active requirements of a companion and where each is linked, as
+// Intelligence → Requirements reads them. A link says where a requirement is
+// addressed, so no line here says that one is met. `observations` is the
+// evaluation of the supplied evidence (evidence.mjs), when a requirement is
+// verified by observation or evidence was supplied: the table then names each
+// verification method, and each observation is listed as user-supplied.
+function traceability(spec,{links,requirements,coverage,diagnostics},observations){
+  const goals=new Map(spec.goals.map(goal=>[goal.key,goal.value])),own=new Map(requirements.map(row=>[row.id,row.links]))
+  // A question or a decision that is not agreed is context and supplies no coverage.
+  const state=link=>link.resolved?link.covers?link.status:[link.status,'context only'].filter(Boolean).join(', '):'broken link'
+  const linked=link=>`${describe(link.target)}${state(link)?` (${state(link)})`:''}`
+  const rows=byStatus(spec.requirements.filter(r=>r.status!=='retired'),['agreed','proposed']).flatMap(([,items])=>items).map(r=>({...r,
+    goal:r.goalRef&&`${r.goalRef}: ${goals.get(r.goalRef)}`,links:own.get(r.id).map(index=>linked(links[index])).join('\n')}))
+  const measured=(observations?.results??[]).filter(result=>result.outcome!=='not-applicable').map(({id,outcome,target,expected,observed,reason,evidenceRefs})=>{
+    const selected=evidenceRefs.filter(ref=>ref.state==='selected').map(ref=>code(ref.id)).join(', ')
+    return `- ${code(id)}: **${outcome}**. `+[expected!==null&&`Expected at most ${expected} ms (${target.goal}: ${inline(goals.get(target.goal))})${observed===null?'':`, observed ${observed} ms`}.`,
+      reason&&inline(reason),selected&&`User-supplied evidence ${selected}.`].filter(Boolean).join(' ')
+  })
+  return [rows.length&&table([['ID','id'],['Requirement','statement'],['Status','status'],['Priority','priority'],['Acceptance','acceptance'],
+    ...(observations?[['Verification','verification']]:[]),['Goal','goal',true],['Linked to','links']],rows),
+    `Traced: ${coverageText(coverage)}. ${coverage.eligible?'Agreed mandatory requirements linked to a node, a connection or an agreed decision. A link shows where a requirement is addressed, not that the design meets it.':
+      'No agreed mandatory requirement to trace yet.'}`,
+    coverage.untraced.length&&`Not traced: ${coverage.untraced.map(code).join(', ')}`,
+    diagnostics.length&&`Broken links:\n\n${diagnostics.map(d=>`- ${code(d.pointer)}: ${inline(d.message)}`).join('\n')}`,
+    measured.length&&`Observations (user-supplied)${observations.asOf?` as of ${observations.asOf}`:''}:\n\n${measured.join('\n')}\n\n`+
+      'An observation is a measurement that someone supplied for one design digest. AzWeave did not take, fetch or attest it, and unknown is not a pass.']
+}
+
+function policySummary(spec,{packs,exclusions,conflicts,results,designDigest}){
+  const lines=['User-supplied organization rules. These checks compare declared fields only.',`Design digest: ${code(designDigest)}`]
+  for(const {id,version,digest,source} of packs)lines.push(`- ${code(id)} ${version} · SHA-256 ${code(digest)} · Source: ${code(source)}`)
+  for(const {pack,rule,rationale} of exclusions)lines.push(`- Excluded ${code(pack+':'+rule)}: ${code(rationale)}. An exclusion supplies no verification.`)
+  for(const {message} of conflicts)lines.push(`- **Blocks approval** · ${code(message)}`)
+  for(const row of verificationSummary(spec,results))if(row.blocking&&row.status==='missing-check')
+    lines.push(`- **Blocks approval** · ${row.reason}`)
+  for(const {id,basis,requirement,target,field,expected,observed,outcome,gating} of results){
+    if(basis!=='model'||!id.includes(':'))continue
+    const blocks=gating&&outcome!=='satisfied'?' · **Blocks approval**':''
+    lines.push(`- ${code(id)} (${code(requirement)}): **${outcome}** · ${code(describe(target))} ${field} expected ${code(expected)}, observed ${code(observed??'unknown')}${blocks}`)
+  }
+  return lines.join('\n\n')
 }
 
 function decision({id,title,on,owner,date,rationale}){
@@ -59,16 +98,51 @@ function question({id,text,on,owner,due,answer}){
 }
 const collapsed=(title,items)=>`<details>\n<summary>${title} (${items.length})</summary>\n\n${items.map(question).join('\n')}\n\n</details>`
 
-export async function designSummary(text,{format,name,date}={}){
+// `spec` is the content of the requirements companion, as text or a parsed
+// value. One with a problem is reported as a warning and nothing is listed from it.
+// `evidence` is the content of an evidence bundle, read against the companion
+// as of `asOf`, a UTC time the caller supplies. The summary is the same as
+// without them unless evidence is supplied or a requirement is verified by
+// observation.
+export async function designSummary(text,{format,name,date,spec,evidence,asOf,policies=[]}={}){
   const {nodes,flows,findings,warnings,model}=await review(text,{format})
+  let traced,policy
+  if(spec!==undefined){
+    if(!model)throw Error('A companion is read against an .azweave source. A .d2 diagram has no model to trace requirements against.')
+    const inventory={shapes:nodes,edges:flows}
+    const evaluation=architectureReport(parseSpec(spec,model),model,inventory,{evidence,asOf,policies})
+    const {spec:parsed}=evaluation.resolution,{length}=parsed.diagnostics
+    if(length)warnings.push({code:'invalid-companion',message:`The companion has ${length} ${length>1?'problems':'problem'}, so the summary lists no requirement from it. Correct each one and try again.`,diagnostics:parsed.diagnostics})
+    else{
+      const observing=evidence!==undefined||parsed.requirements.some(r=>r.verification==='observation')
+      const observations=observing?evaluation.observations:undefined,unread=observations?.diagnostics??[]
+      if(evaluation.report.packs)policy=policySummary(parsed,evaluation.report)
+      if(unread.length)warnings.push({code:'invalid-evidence',message:`The evidence has ${unread.length} ${unread.length>1?'problems':'problem'}, so the summary takes no measurement from it. Correct each one and try again.`,diagnostics:unread})
+      traced=traceability(parsed,trace(parsed,inventory,model),observations)
+    }
+  }else if(evidence!==undefined)throw Error('Evidence is read against a requirements companion. Supply the companion as well.')
+  else if(!Array.isArray(policies)||policies.length)throw Error('Supply a requirements companion with the policy packs.')
+  const intro=introduction(text)
+  const sections=[[`# ${(name&&stem(name))||'Architecture summary'}`,date&&`Prepared ${inline(date)}`,intro].filter(Boolean).join('\n\n'),
+    ...summarySections({nodes,flows,findings,model,traced,policy})]
+  const refs=references(text).map(ref=>`- ${link(ref)}${ref.node?` (${code(ref.node)})`:''}`).join('\n')
+  if(refs)sections.push(`## References\n\n${refs}`)
+  sections.push(`Generated by AzWeave from ${name?inline(name):'a draft'}. Discussion prompts, not a deployment assessment.`)
+  return {markdown:sections.join('\n\n')+'\n',warnings}
+}
+
+// The contract reuses the tables with a public model. Source text, intro
+// comments and references stay in the full design summary above.
+export function summarySections({nodes,flows,findings=[],model,traced,policy}){
   const sections=[]
   const add=(title,body)=>body&&sections.push(`## ${title}\n\n${body}`)
-  const intro=introduction(text)
-  sections.push([`# ${(name&&stem(name))||'Architecture summary'}`,date&&`Prepared ${inline(date)}`,intro].filter(Boolean).join('\n\n'))
 
+  // With a companion the section lists its requirements, and the goals of the source follow.
   const requirements=Object.entries(model?.requirements??{})
-  if(requirements.length)add('Requirements',table([['Requirement','key'],['Target','target'],['Meaning','meaning']],
-    requirements.map(([key,target])=>({key,target,meaning:Object.hasOwn(meanings,key)?meanings[key]:''}))))
+  const goals=requirements.length&&table([[traced?'Goal':'Requirement','key'],['Target','target'],['Meaning','meaning']],
+    requirements.map(([key,target])=>({key,target,meaning:Object.hasOwn(meanings,key)?meanings[key]:''})))
+  add('Requirements',traced?[...traced,goals&&`### Goals\n\n${goals}`].filter(Boolean).join('\n\n'):goals)
+  add('Policy packs',policy)
 
   const decisions=model?.decisions??[],questions=model?.questions??[]
   add('Decisions',byStatus(decisions,Object.keys(decisionGroups)).map(([status,items])=>
@@ -79,7 +153,8 @@ export async function designSummary(text,{format,name,date}={}){
   add('Open questions',[[...open,...other].map(question).join('\n'),answered.length&&collapsed('Answered',answered),
     dropped.length&&collapsed('Dropped',dropped)].filter(Boolean).join('\n\n'))
 
-  add('Questions to discuss',findings.filter(f=>!tracked(f,[...questions,...decisions])).map(f=>
+  // review() marks a finding that a record already covers (trackedBy in records.mjs).
+  add('Questions to discuss',findings.filter(f=>!f.tracked).map(f=>
     `- ${inline(f.question)} (${[f.ids.map(code).join(', '),f.pillar].filter(Boolean).join(' · ')})${f.sources?.[0]?' '+link(f.sources[0]):''}`).join('\n'))
 
   const services=nodes.filter(n=>n.declared||(n.service&&!n.group)).map(({id,label,service,declared={}})=>({...declared,id,label,
@@ -100,8 +175,5 @@ export async function designSummary(text,{format,name,date}={}){
   if(connections.length)add('Connections',table([['From','from'],['To','to'],['Operation','label'],['Authentication','authentication',true],
     ['Protocol','protocol',true],['Connectivity','connectivity',true]],connections))
 
-  add('References',references(text).map(ref=>`- ${link(ref)}${ref.node?` (${code(ref.node)})`:''}`).join('\n'))
-
-  sections.push(`Generated by AzWeave from ${name?inline(name):'a draft'}. Discussion prompts, not a deployment assessment.`)
-  return {markdown:sections.join('\n\n')+'\n',warnings}
+  return sections
 }

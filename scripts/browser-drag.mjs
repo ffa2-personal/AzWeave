@@ -8,6 +8,15 @@ import net from 'node:net'
 import {once} from 'node:events'
 import {spawn} from 'node:child_process'
 import {chromium} from 'playwright-core'
+import {prepareBaseline,approve,verifyBaseline,readBaseline,baselineText} from '../src/core/baseline.mjs'
+import {parseSpec} from '../src/core/architecture-spec.mjs'
+import {checkReport} from '../src/intelligence/fitness.mjs'
+import {parsePolicy} from '../src/intelligence/policy-packs.mjs'
+import ordersPolicy from '../examples/policies/orders.json' with {type:'json'}
+import {inspect} from '../src/core/inspect.mjs'
+import {disposeD2} from '../src/core/d2-engine.mjs'
+import {buildContract,verifyContract} from '../src/core/implementation-contract.mjs'
+import {prepareSpecKitContext} from '../src/core/spec-kit-context.mjs'
 
 const root=new URL('../',import.meta.url)
 const candidates=[process.env.AZWEAVE_BROWSER,
@@ -70,6 +79,8 @@ try{
   assert.equal(await page.locator('#starter option[value="mermaid"]').count(),0)
   await page.locator('#intelligence').click()
   await page.locator('#ideaList').getByText(/Reliability/).first().waitFor()
+  assert.equal(await page.locator('[data-view=requirements]').isVisible(),false)
+  assert.equal(await page.locator('[data-view=baseline]').isVisible(),false)
   await page.locator('#ideaList summary').first().click()
   await page.locator('#ideaList .guidanceNote a').first().waitFor()
   await page.locator('[data-view="guidance"]').click()
@@ -459,8 +470,77 @@ try{
     card.querySelector('.fine')?.textContent,card.querySelector('button').textContent,card.querySelectorAll('.overdue').length])),[
     ['private-access','Customer network team · Guidance: private-dns','api → db',0],
     ['sql-grants','Decision: sql-auth','db',0]])
-  await page.locator('#ideaList [data-question=private-access] button').click()
+  await page.locator('#ideaList [data-question=private-access] button').first().click()
   assert.equal(await page.locator('#drawing .located').evaluate(el=>el===document.querySelector('#drawing svg').d2.edges[0].group),true)
+  // Question → decision: each action is one undo step in Code and is saved by the normal flow.
+  const questionsView=async()=>{
+    await page.locator('#intelligence').click()
+    await page.locator('[data-view=questions]').click()
+    await page.locator('#ideaList [data-question]').first().waitFor()
+  }
+  const savedRecords=()=>fs.readFileSync(join(dir,'Records.azweave'),'utf8')
+  await questionsView()
+  const access=page.locator('#ideaList [data-question=private-access]')
+  assert.deepEqual(await access.locator('button').allTextContents(),['api → db','Answer','Drop','Promote to decision'])
+  assert.deepEqual(await page.locator('#ideaList [data-question=sql-grants] button').allTextContents(),['db'])
+  await access.getByRole('button',{name:'Promote to decision'}).click()
+  assert.equal(await access.getByLabel('Decision title').inputValue(),'Will the API reach SQL over a private endpoint?')
+  assert.equal(await access.getByLabel('Status').inputValue(),'proposed')
+  await access.getByLabel('Decision title').fill('')
+  await access.getByRole('button',{name:'Save decision'}).click()
+  await page.locator('#ideaStatus.error').filter({hasText:'title: provide non-empty text.'}).waitFor()
+  await access.getByLabel('Decision title').fill('Reach SQL over a private endpoint')
+  await access.getByLabel('Status').selectOption('agreed')
+  await access.getByLabel('Rationale (optional)').fill('Keeps order data off the public network.')
+  await access.getByRole('button',{name:'Save decision'}).click()
+  await access.locator('.fine').filter({hasText:'Decision: private-access'}).waitFor()
+  assert.equal(await page.locator('#ideas').evaluate(el=>el.open),true)
+  assert.deepEqual(await access.locator('button').allTextContents(),['api → db','Answer','Drop'])
+  await page.locator('[data-view=model]').click()
+  assert.deepEqual(await page.locator('#ideaList [data-decision]').evaluateAll(cards=>cards.map(card=>card.dataset.decision)),['sql-auth','private-access','sql-network'])
+  await page.keyboard.press('Escape')
+  await waitForReady()
+  const promoted=records
+    .replace('    on: db\n  }\n}','    on: db\n  }\n  private-access: "Reach SQL over a private endpoint" {\n    status: agreed\n    on: "api -> db"\n    rationale: "Keeps order data off the public network."\n    rule: private-dns\n  }\n}')
+    .replace('    rule: private-dns\n  }\n  sql-grants','    rule: private-dns\n    decision: private-access\n  }\n  sql-grants')
+  assert.equal(savedRecords(),promoted)
+  await questionsView()
+  await access.getByRole('button',{name:'Answer',exact:true}).click()
+  await access.locator('textarea').fill('Yes, through the hub network.')
+  await access.getByRole('button',{name:'Save answer'}).click()
+  await page.locator('#ideaList h3:text-is("answered (2)")').waitFor()
+  assert.deepEqual(await page.locator('#ideaList h3').allTextContents(),['answered (2)'])
+  assert.deepEqual(await access.locator('button').allTextContents(),['api → db'])
+  await page.keyboard.press('Escape')
+  await waitForReady()
+  await page.waitForFunction(()=>document.querySelector('#questionCount').hidden)
+  assert.equal(savedRecords(),promoted.replace('    decision: private-access\n','    decision: private-access\n    status: answered\n    answer: "Yes, through the hub network."\n'))
+  await page.locator('#undo').click()
+  await waitForReady()
+  await page.waitForFunction(()=>document.querySelector('#questionCount').textContent==='1')
+  assert.equal(savedRecords(),promoted)
+  await questionsView()
+  await access.getByRole('button',{name:'Drop'}).click()
+  await page.locator('#ideaList h3:text-is("dropped (1)")').waitFor()
+  assert.deepEqual(await access.locator('button').allTextContents(),['api → db'])
+  await page.keyboard.press('Escape')
+  await waitForReady()
+  assert.equal(savedRecords(),promoted.replace('    decision: private-access\n','    decision: private-access\n    status: dropped\n'))
+  await page.locator('#undo').click()
+  await page.locator('#undo').click()
+  await waitForReady()
+  assert.equal(savedRecords(),records)
+  // Same synthetic inputs as the strict CI workflow and evaluate_architecture.
+  await page.locator('#intelligence').click()
+  await page.locator('[data-view=requirements]').click()
+  await page.locator('#specFile').setInputFiles({name:'Records.spec.json',mimeType:'application/json',
+    buffer:fs.readFileSync(new URL('../examples/ci/Orders API decisions.spec.json',import.meta.url))})
+  const readiness=page.locator('#ideaList [data-readiness]')
+  await page.locator('[data-readiness=ready]').waitFor()
+  assert.match(await readiness.textContent(),/Default: 0 · Strict: 0/)
+  await readiness.locator('summary').click()
+  assert.deepEqual(await readiness.locator('details p').allTextContents(),['model api-identity: satisfied','model sql-auth: satisfied'])
+  await page.keyboard.press('Escape')
   // An overdue marker comes from the browser's date alone: the saved source never changes.
   const dated=records.replace('rule: private-dns','rule: private-dns\n    due: 2020-01-31')+'questions: {capacity: "Which SKU covers the peak?" {due: 2999-01-01}; cache: "Do we need a cache?" {status: dropped}}\n'
   await page.locator('#file').setInputFiles({name:'Dated.azweave',mimeType:'text/plain',buffer:Buffer.from(dated)})
@@ -477,6 +557,402 @@ try{
   assert.match(await page.locator('#ideaList [data-question=private-access] .fine').textContent(),/Due 2020-01-31/)
   await page.keyboard.press('Escape')
   assert.equal(fs.readFileSync(join(dir,'Dated.azweave'),'utf8'),dated)
+  // A requirements companion is selected explicitly, read against the current model and stored nowhere.
+  const spec=JSON.parse(fs.readFileSync(new URL('../examples/Orders API.spec.json',import.meta.url),'utf8'))
+  spec.requirements.push({id:'order-loss',statement:'Lose at most the agreed window of orders.',kind:'quality',priority:'recommended',status:'proposed',
+    owner:'Business owner',source:'Workshop notes, https://example.com/notes',goalRef:'recovery-point'},
+    {id:'one-region',statement:'Host in one region.',kind:'constraint',priority:'optional',status:'retired'})
+  // The example links sql-private to the connection. A proposed decision and a question are context only.
+  spec.links.push({requirement:'audit-owner',target:{decision:'sql-network'}},{requirement:'order-loss',target:{question:'private-access'}})
+  const selectSpec=value=>page.locator('#specFile').setInputFiles({name:'Dated.spec.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))})
+  await page.locator('#intelligence').click()
+  await page.locator('[data-view=requirements]').click()
+  await page.locator('#ideaList button:text-is("Select companion file")').waitFor()
+  assert.equal(await page.locator('#ideaList [data-requirement]').count(),0)
+  await selectSpec(spec)
+  await page.locator('#ideaList [data-requirement]').first().waitFor()
+  assert.equal(await page.locator('#ideaStatus').textContent(),'Requirements: 4 · Agreed: 2 · Proposed: 1 · Retired: 1')
+  assert.deepEqual(await page.locator('#ideaList h3').allTextContents(),['agreed (2)','proposed (1)','retired (1)'])
+  assert.deepEqual(await page.locator('#ideaList [data-requirement]').evaluateAll(cards=>cards.map(card=>[card.dataset.requirement,
+    card.querySelector('b').textContent,...Array.from(card.querySelectorAll('p'),p=>p.textContent)])),[
+    ['sql-private','The Orders API must use a private endpoint for SQL.','sql-private · constraint · mandatory','Acceptance: The API to SQL connection declares private-endpoint.',
+      'Linked: connection api → db [0]'],
+    ['audit-owner','Assign responsibility for reviewing order audit logs.','audit-owner · functional · mandatory','Acceptance: Record an agreed decision naming the responsible team.',
+      'Context: decision sql-network (proposed)'],
+    ['order-loss','Lose at most the agreed window of orders.','order-loss · quality · recommended · Business owner','Goal recovery-point: 15m','Source: Workshop notes, https://example.com/notes',
+      'Context: question private-access (open)'],
+    ['one-region','Host in one region.','one-region · constraint · optional']])
+  // Coverage counts agreed mandatory requirements with a node, a connection or an agreed decision.
+  const coverage=()=>page.locator('#ideaList [data-coverage]').evaluate(card=>[card.dataset.coverage,card.querySelector('b').textContent,...Array.from(card.querySelectorAll('p'),p=>p.textContent).slice(1)])
+  assert.deepEqual(await coverage(),['1/2','Traced: 1/2 (50%)','Not traced: audit-owner'])
+  assert.match(await page.locator('#ideaList [data-coverage] p').first().textContent(),/not that the design meets it\.$/)
+  assert.deepEqual(await page.locator('#ideaList [data-orphans]').evaluate(card=>[card.dataset.orphans,...Array.from(card.querySelectorAll('dt,dd'),el=>el.textContent)]),
+    ['1','sql-auth','Use managed identity from the API to SQL · agreed'])
+  // A cited source stays text: nothing in a requirement can be followed or fetched.
+  assert.equal(await page.locator('#ideaList [data-requirement] a').count(),0)
+  assert.deepEqual(await page.locator('#ideaList [data-unlinked] dt').allTextContents(),['recovery-time'])
+  // The selection lasts while this diagram stays open.
+  await page.keyboard.press('Escape')
+  await page.locator('#intelligence').click()
+  await page.locator('[data-view=requirements]').click()
+  await page.locator('#ideaList [data-requirement=order-loss]').waitFor()
+  // A link names an ID. A label is reported as a broken link, never matched.
+  spec.links.push({requirement:'order-loss',target:{node:'Orders database'}})
+  await selectSpec(spec)
+  await page.locator('#ideaList [data-diagnostic=missing-target]').waitFor()
+  assert.deepEqual(await page.locator('#ideaList [data-diagnostic]').evaluateAll(cards=>cards.map(card=>[card.dataset.diagnostic,card.querySelector('b').textContent])),
+    [['missing-target','/links/3/target']])
+  assert.match(await page.locator('#ideaStatus.error').textContent(),/^1 broken link in Dated\.spec\.json\./)
+  assert.deepEqual(await page.locator('#ideaList [data-requirement=order-loss] [data-link]').evaluateAll(lines=>lines.map(line=>[line.dataset.link,line.textContent])),
+    [['Context','Context: question private-access (open)'],['Broken link','Broken link: node Orders database']])
+  assert.equal((await coverage())[0],'1/2')
+  // Linking audit-owner to an agreed decision completes coverage.
+  spec.links.pop()
+  spec.links[1].target={decision:'sql-auth'}
+  await selectSpec(spec)
+  await page.locator('#ideaList [data-coverage="2/2"]').waitFor()
+  assert.deepEqual(await coverage(),['2/2','Traced: 2/2 (100%)'])
+  assert.equal(await page.locator('#ideaList [data-diagnostic]').count(),0)
+  assert.equal(await page.locator('#ideaStatus').textContent(),'Requirements: 4 · Agreed: 2 · Proposed: 1 · Retired: 1')
+  assert.equal(await page.locator('#ideaList [data-requirement=audit-owner] [data-link]').textContent(),'Linked: decision sql-auth (agreed)')
+  assert.deepEqual(await page.locator('#ideaList [data-orphans] dt').allTextContents(),['sql-network'])
+  // With a companion selected, Changes names the requirements to review again and the summary lists them.
+  const reviewAgain=async()=>{
+    await page.locator('#intelligence').click()
+    await page.locator('[data-view=changes]').click()
+    await page.locator('#ideaStatus:text-matches("rchitecture changes since")').waitFor()
+    return page.locator('#ideaList [data-impact]').evaluateAll(cards=>cards.map(card=>[card.dataset.impact,card.querySelector('b').textContent,...Array.from(card.querySelectorAll('p'),p=>p.textContent)]))
+  }
+  const retype=async next=>{
+    await page.keyboard.press('Escape')
+    await page.locator('#editor .cm-content').fill(next)
+    await waitForReady()
+    assert.equal(fs.readFileSync(join(dir,'Dated.azweave'),'utf8'),next)
+  }
+  await page.keyboard.press('Escape')
+  assert.deepEqual(await reviewAgain(),[])
+  await retype(dated.replace('protocol: TDS','protocol: TDS\n  connectivity: public').replace('recovery-point: "15m"','recovery-point: "5m"'))
+  assert.deepEqual(await reviewAgain(),[
+    ['dependency','audit-owner','api → db, which decision sql-auth is recorded on, changed.','decision sql-auth · dependency'],
+    ['changed','sql-private','api → db: connectivity added (public).','connection api → db [0] · changed'],
+    ['changed','order-loss','Recovery point: 15m → 5m.','goal recovery-point · changed']])
+  assert.deepEqual(await page.locator('#ideaList h3').allTextContents(),['Requirements to review again (3)'])
+  assert.deepEqual(await page.locator('#ideaList [data-change] b').allTextContents(),['Recovery point: 15m → 5m','api → db: connectivity added (public)'])
+  await page.keyboard.press('Escape')
+  const traced=fs.readFileSync(await (await downloadFile('md')).path(),'utf8')
+  assert.match(traced,/\n## Requirements\n\n\| ID \| Requirement \| Status \| Priority \| Acceptance \| Goal \| Linked to \|\n.+\n\| sql-private \| .+ \| connection api → db \[0\] \|\n\| audit-owner \| .+ \| decision sql-auth \(agreed\) \|\n\| order-loss \| .+ \| recovery-point: 5m \| question private-access \(open, context only\) \|\n\nTraced: 2\/2 \(100%\)\. .+ not that the design meets it\.\n\n### Goals\n/)
+  assert.doesNotMatch(traced,/one-region/)
+  // A companion that cannot be read compares nothing and is left out of the summary.
+  await page.locator('#intelligence').click()
+  await page.locator('[data-view=requirements]').click()
+  await page.locator('#ideaList [data-requirement]').first().waitFor()
+  await selectSpec('{')
+  await page.locator('#ideaList [data-diagnostic]').waitFor()
+  await page.locator('[data-view=changes]').click()
+  await page.locator('#ideaList [data-impact=unread] b:text-is("Dated.spec.json was not read")').waitFor()
+  assert.equal(await page.locator('#ideaList [data-change]').count(),2)
+  await page.keyboard.press('Escape')
+  assert.doesNotMatch(fs.readFileSync(await (await downloadFile('md')).path(),'utf8'),/\| ID \| Requirement \|/)
+  assert.match(await page.locator('output').textContent(),/^The companion has 1 problem, so the summary lists no requirement from it\./)
+  await retype(dated)
+  assert.deepEqual(await reviewAgain(),[])
+  await page.locator('[data-view=requirements]').click()
+  await selectSpec(spec)
+  await page.locator('#ideaList [data-coverage="2/2"]').waitFor()
+  spec.requirements[0].priority='urgent'
+  spec.requirements[2].goalRef='availability'
+  await selectSpec(spec)
+  await page.locator('#ideaList [data-diagnostic]').first().waitFor()
+  assert.deepEqual(await page.locator('#ideaList [data-diagnostic]').evaluateAll(cards=>cards.map(card=>[card.dataset.diagnostic,card.querySelector('b').textContent])),
+    [['invalid-field','/requirements/0/priority'],['broken-goal-ref','/requirements/2/goalRef']])
+  assert.match(await page.locator('#ideaStatus.error').textContent(),/^2 problems in Dated\.spec\.json\./)
+  // Nothing is traced from a companion that did not read cleanly.
+  assert.equal(await page.locator('#ideaList [data-coverage],#ideaList [data-link],#ideaList [data-orphans]').count(),0)
+  assert.deepEqual(await page.locator('#ideaList [data-requirement]').evaluateAll(cards=>cards.map(card=>card.dataset.requirement)),['audit-owner','order-loss','one-region'])
+  assert.match(await page.locator('#ideaList [data-requirement=order-loss]').textContent(),/Goal availability is not declared in this file\./)
+  assert.equal(await page.locator('#ideaList [data-checks],#ideaList [data-check]').count(),0)
+  // Checks compare declared model fields under their requirement. This file declares no connectivity, so sql-path is unknown, never a pass.
+  const checked=JSON.parse(fs.readFileSync(new URL('../examples/Orders API private.spec.json',import.meta.url),'utf8')),sqlEdge=checked.links[0].target
+  checked.requirements.push({id:'sql-keys',statement:'Allow keys for SQL during the pilot.',kind:'assumption',priority:'optional',status:'proposed'},
+    {id:'api-region',statement:'Host the API in the EU.',kind:'constraint',priority:'mandatory',status:'agreed',acceptance:'The API declares an EU region.',verification:'model'})
+  checked.links.push({requirement:'sql-keys',target:sqlEdge})
+  checked.checks.push({id:'sql-auth',requirement:'sql-private',target:sqlEdge,field:'authentication',op:'eq',expected:'managed-identity'},
+    {id:'sql-key',requirement:'sql-keys',target:sqlEdge,field:'authentication',op:'in',expected:['key','sas']})
+  await selectSpec(checked)
+  await page.locator('#ideaList [data-checks]').waitFor()
+  assert.match(await readiness.textContent(),/Review readiness: incomplete.*Default: 0 · Strict: 1.*sql-path: check-unknown.*api-region: check-required/)
+  assert.equal(await page.locator('#ideaStatus').textContent(),'Requirements: 4 · Agreed: 3 · Proposed: 1 · Retired: 0')
+  assert.deepEqual(await page.locator('#ideaList [data-checks]').evaluate(card=>[card.dataset.checks,card.querySelector('b').textContent,...Array.from(card.querySelectorAll('p'),p=>p.textContent).slice(1)]),
+    ['3','Checks: 1 satisfied · 1 violated · 1 unknown','Not verified: sql-private, api-region'])
+  assert.match(await page.locator('#ideaList [data-checks] p').first().textContent(),/^Declared model fields only: 3 checks were compared[\s\S]+not the deployed system, and unknown is not a pass\. Nothing was deployed, measured or certified as compliant\.$/)
+  const checkLines=id=>page.locator(`#ideaList [data-requirement=${id}] [data-check],#ideaList [data-requirement=${id}] [data-check]+.fine`).evaluateAll(lines=>lines.map(line=>[line.dataset.check,line.textContent]))
+  assert.deepEqual(await checkLines('sql-private'),[
+    ['satisfied','Check sql-auth: satisfied · expected authentication managed-identity · observed managed-identity'],
+    ['unknown','Check sql-path: unknown · expected connectivity private-endpoint · observed no value'],
+    [undefined,'connection api → db [0] declares no connectivity.']])
+  assert.deepEqual(await checkLines('sql-keys'),[
+    ['violated','Check sql-key: violated · expected authentication one of key, sas · observed managed-identity · for information'],
+    [undefined,'connection api → db [0] declares authentication managed-identity, not one of key, sas.']])
+  assert.deepEqual(await checkLines('api-region'),[['missing-check','Requirement api-region is verified by model and has no check. Add at least one check that names it.']])
+  assert.deepEqual(await checkLines('audit-owner'),[])
+  assert.deepEqual(await coverage(),['1/3','Traced: 1/3 (33%)','Not traced: audit-owner, api-region'])
+  assert.equal(await page.locator('#ideaList [data-diagnostic]').count(),0)
+  // A check whose connection is not there is a broken reference beside its link, and it does not pass.
+  checked.checks[0].target={edge:{...sqlEdge.edge,index:1}}
+  checked.links.push({requirement:'sql-private',target:checked.checks[0].target})
+  await selectSpec(checked)
+  await page.locator('#ideaList [data-diagnostic]').first().waitFor()
+  assert.deepEqual(await page.locator('#ideaList [data-diagnostic]').evaluateAll(cards=>cards.map(card=>[card.dataset.diagnostic,card.querySelector('b').textContent])),
+    [['missing-target','/links/2/target'],['missing-target','/checks/0/target']])
+  assert.deepEqual((await checkLines('sql-private')).map(([state])=>state),['satisfied','unknown',undefined])
+  assert.match((await checkLines('sql-private'))[2][1],/^Broken reference\. api → db has 1 connection, so there is no index 1\./)
+  // An invalid operator is a problem in the file: nothing is evaluated from it.
+  checked.checks[0].op='ne'
+  await selectSpec(checked)
+  await page.locator('#ideaList [data-diagnostic=invalid-operator]').waitFor()
+  assert.match(await readiness.textContent(),/Review readiness: invalid.*Default: 2 · Strict: 2/)
+  assert.equal(await page.locator('#ideaList [data-checks],#ideaList [data-check],#ideaList [data-coverage]').count(),0)
+  await selectSpec(spec)
+  await page.locator('#ideaList [data-diagnostic=broken-goal-ref]').waitFor()
+  // Baseline: a draft names what blocks it. Once nothing does it is submitted, approved under a name and exported.
+  const blockers=()=>page.locator('#ideaList [data-blocker]').evaluateAll(cards=>cards.map(card=>[card.dataset.blocker,card.querySelector('b').textContent]))
+  const candidateFields=()=>page.locator('#ideaList [data-baseline]').evaluate(card=>Object.fromEntries(Array.from(card.querySelectorAll('dt'),dt=>[dt.textContent,dt.nextElementSibling.textContent])))
+  const baselineView=async state=>{
+    await page.locator('[data-view=baseline]').click()
+    await page.locator(`#ideaList [data-baseline=${state}]`).waitFor()
+  }
+  const evaluatedAt='2026-12-18T09:30:00Z',approvedAt='2026-12-18T10:00:00Z'
+  await baselineView('draft')
+  assert.equal(await page.locator('#ideaStatus').textContent(),'Draft · 3 blockers')
+  // The clock is never read: the evaluation time is typed and set.
+  await page.getByLabel('Evaluated at (UTC)').fill(evaluatedAt)
+  await page.locator('#ideaList button:text-is("Set time")').click()
+  await page.locator('#ideaStatus:text-is("Draft · 2 blockers")').waitFor()
+  assert.deepEqual(await blockers(),[['invalid-companion','/requirements/0/priority'],['invalid-companion','/requirements/2/goalRef']])
+  assert.equal(await page.locator('#ideaList button:text-is("Submit for review"),#ideaList [data-review]').count(),0)
+  // An agreed mandatory requirement without coverage blocks approval and is named.
+  spec.requirements[0].priority='mandatory'
+  spec.requirements[2].goalRef='recovery-point'
+  spec.links[1].target={decision:'sql-network'}
+  await selectSpec(spec)
+  await page.locator('#ideaList [data-coverage="1/2"]').waitFor()
+  await baselineView('draft')
+  assert.deepEqual([await blockers(),await page.locator('#ideaStatus').textContent()],[[['uncovered','audit-owner']],'Draft · 1 blocker'])
+  assert.match(await page.locator('#ideaList [data-blocker=uncovered] p').first().textContent(),/^Requirement audit-owner is agreed and mandatory, but no node, connection or agreed decision is linked to it\./)
+  assert.match(await page.locator('#ideaList [data-baseline] p').first().textContent(),/^Scope: traceability only\. A baseline covers the declared design, not what is deployed\.$/)
+  const blocked=await candidateFields()
+  assert.deepEqual([blocked.Traced,blocked['Mandatory requirements'],blocked['Open questions']],['1/2 (50%)','2','capacity, private-access'])
+  assert.equal(await page.locator('#ideaList button:text-is("Submit for review"),#ideaList [data-review]').count(),0)
+  // Resolving it enables review.
+  spec.links[1].target={decision:'sql-auth'}
+  await selectSpec(spec)
+  await page.locator('#ideaList [data-coverage="2/2"]').waitFor()
+  await baselineView('draft')
+  assert.deepEqual([await blockers(),await page.locator('#ideaStatus').textContent()],[[],'Draft · no blockers. Submit it for review.'])
+  assert.notEqual((await candidateFields())['Design digest'],blocked['Design digest'])
+  assert.equal(await page.locator('#ideaList [data-review]').count(),0)
+  await page.locator('#ideaList button:text-is("Submit for review")').click()
+  await page.locator('#ideaList [data-baseline=in-review] ~ [data-review]').waitFor()
+  // Approval needs the reviewer's acceptance of each criterion, a name and a time.
+  const approveBaseline=()=>page.locator('#ideaList button:text-is("Approve baseline")').click()
+  await approveBaseline()
+  await page.locator('#ideaList [data-blocker]').first().waitFor()
+  assert.deepEqual(await blockers(),[['reviewer-required','reviewer'],['approval-time-required','approvedAt'],['acceptance-required','audit-owner'],['acceptance-required','sql-private']])
+  assert.deepEqual(await page.locator('#ideaList [data-review] label').allTextContents(),[' audit-owner: Record an agreed decision naming the responsible team.',' sql-private: The API to SQL connection declares private-endpoint.'])
+  for(const id of ['audit-owner','sql-private'])await page.locator(`#ideaList [data-accept=${id}]`).check()
+  await page.getByLabel('Reviewer name').fill('A. Reviewer')
+  await approveBaseline()
+  await page.waitForFunction(()=>document.querySelectorAll('#ideaList [data-blocker]').length===1)
+  assert.deepEqual(await blockers(),[['approval-time-required','approvedAt']])
+  await page.getByLabel('Approved at (UTC)').fill(approvedAt)
+  await approveBaseline()
+  await page.locator('#ideaList [data-baseline=approved]').waitFor()
+  assert.equal(await page.locator('#ideaStatus').textContent(),'Approved by A. Reviewer · 2026-12-18T10:00:00.000Z. Export the record to keep it.')
+  const exportBaseline=async()=>{
+    const done=page.waitForEvent('download')
+    await page.locator('#ideaList button:text-is("Export approved baseline")').click()
+    const download=await done
+    return [download.suggestedFilename(),fs.readFileSync(await download.path(),'utf8')]
+  }
+  const [firstName,firstText]=await exportBaseline(),first=JSON.parse(firstText)
+  assert.equal(firstName,`Dated.baseline-${first.baselineDigest.slice(0,12)}.json`)
+  assert.deepEqual([first.state,first.approval.reviewer,first.coverage.traced,first.supersedes,first.baselineDigest],['approved','A. Reviewer',2,null,(await candidateFields())['Baseline digest']])
+  // The exported record verifies against its own digests, and is the one MCP builds from the same inputs, byte for byte.
+  assert.deepEqual(readBaseline(firstText).problems,[])
+  const baselineInputs=async text=>{
+    const {shapes,edges,model}=await inspect(text,{format:'azweave'})
+    return {source:text,model,inventory:{shapes,edges},companion:JSON.stringify(spec),evaluatedAt}
+  }
+  const signed=(inputs,previous)=>baselineText(approve(prepareBaseline(inputs,previous),{reviewer:'A. Reviewer',action:'approve',approvedAt,inputs,previous,
+    acceptances:prepareBaseline(inputs,previous).requirements.acceptance}).record)
+  const reviewed=await baselineInputs(dated)
+  assert.equal(firstText,signed(reviewed))
+  // Contract preview is inert, tied to an explicit export time, and separate
+  // from download. Exercise both sources of an existing approval.
+  const contractTime=page.getByLabel('Export as of (UTC)')
+  const contractDownload=page.locator('#ideaList button:text-is("Download contract")')
+  async function previewContract(state,time){
+    await contractTime.fill(time)
+    assert.equal(await contractDownload.count(),0)
+    await page.locator(`#ideaList button:text-is("Preview ${state} contract")`).click()
+    const preview=page.locator(`#ideaList [data-contract=${state}]`).locator('..')
+    await preview.waitFor()
+    assert.equal(await preview.locator('details').count(),7)
+    assert.equal(await preview.locator('a,img').count(),0)
+    const disclosures=(await preview.locator('p').allTextContents()).join(' ')
+    assert.match(disclosures,/Owner: Business owner/)
+    assert.match(disclosures,/Rationale: Removes stored database passwords/)
+    assert.doesNotMatch(await preview.textContent(),/example\.com\/notes|example\.invalid/)
+    const done=page.waitForEvent('download')
+    await contractDownload.click()
+    const downloaded=await done
+    assert.ok(downloaded.suggestedFilename().includes(`.${state}.contract-`))
+    const contract=JSON.parse(fs.readFileSync(await downloaded.path(),'utf8'))
+    assert.equal(verifyContract(contract).manifest.state,state)
+    assert.equal(await preview.locator('code').textContent(),`Contract SHA-256: ${verifyContract(contract).contractDigest}`)
+    return contract
+  }
+  const approvedContract=await previewContract('approved',approvedAt)
+  assert.deepEqual(approvedContract,await buildContract({...reviewed,baseline:first},{state:'approved',asOf:approvedAt}))
+  await contractTime.fill(evaluatedAt)
+  assert.equal(await contractDownload.count(),0)
+  await page.locator('#ideaList button:text-is("Preview approved contract")').click()
+  await page.locator('#ideaStatus:text-matches("at or after approval")').waitFor()
+  assert.equal(await contractDownload.count(),0)
+  // A previous baseline is compared with the current design; a record edited after approval is refused.
+  const selectBaseline=text=>page.locator('#baselineFile').setInputFiles({name:'Dated.baseline.json',mimeType:'application/json',buffer:Buffer.from(text)})
+  await selectBaseline(firstText)
+  await page.locator('#ideaList [data-previous=approved]').waitFor()
+  assert.deepEqual(await previewContract('approved',approvedAt),approvedContract)
+  await selectBaseline(firstText.replace('A. Reviewer','B. Reviewer'))
+  await page.locator('#ideaList [data-previous=invalid]').waitFor()
+  assert.deepEqual(await blockers(),[['invalid-predecessor','previous']])
+  const earlier=signed(await baselineInputs(dated.replace('  identity: system-assigned\n',''))),since=verifyBaseline(earlier,reviewed)
+  assert.ok(since.valid&&since.diff.summary.length)
+  await selectBaseline(earlier)
+  await page.locator('#ideaList [data-previous=approved]').waitFor()
+  assert.deepEqual(await page.locator('#ideaList [data-previous] [data-change]').allTextContents(),since.diff.summary)
+  assert.deepEqual(await blockers(),[])
+  // Approving the successor names the baseline it supersedes. The earlier file is only read.
+  await approveBaseline()
+  await page.locator('#ideaList [data-previous=superseded]').waitFor()
+  const [,secondText]=await exportBaseline(),second=JSON.parse(secondText)
+  assert.deepEqual([second.supersedes,second.predecessor.baselineDigest,second.diff.summary],[JSON.parse(earlier).baselineDigest,JSON.parse(earlier).baselineDigest,since.diff.summary])
+  assert.equal(secondText,signed(reviewed,earlier))
+  assert.deepEqual(readBaseline(earlier).problems,[])
+  assert.equal((await previewContract('approved',approvedAt)).manifest.baselineDigest,second.baselineDigest)
+  // The checks of the companion are evaluated for the candidate. This file declares no connectivity, so sql-path is unknown and blocks.
+  spec.checks=[{id:'sql-auth',requirement:'sql-private',target:sqlEdge,field:'authentication',op:'eq',expected:'managed-identity'},
+    {id:'sql-path',requirement:'sql-private',target:sqlEdge,field:'connectivity',op:'eq',expected:'private-endpoint'}]
+  await selectSpec(spec)
+  await page.locator('#ideaList [data-checks="2"]').waitFor()
+  await baselineView('draft')
+  assert.deepEqual([await blockers(),await page.locator('#ideaStatus').textContent(),(await candidateFields()).Checks],[[['check-unknown','sql-path']],'Draft · 1 blocker','1 satisfied · 0 violated · 1 unknown'])
+  assert.match(await page.locator('#ideaList [data-baseline] p').first().textContent(),/^Scope: traceability and checks\. /)
+  assert.equal(await page.locator('#ideaList button:text-is("Submit for review"),#ideaList [data-review]').count(),0)
+  // Without the check that cannot be answered, the candidate is the one MCP prepares from the same inputs.
+  spec.checks.pop()
+  await selectSpec(spec)
+  await page.locator('#ideaList [data-checks="1"]').waitFor()
+  await baselineView('draft')
+  const evaluated=await baselineInputs(dated),read=parseSpec(evaluated.companion,evaluated.model)
+  const expected=prepareBaseline({...evaluated,parsed:read,checks:checkReport(read,evaluated.model,evaluated.inventory)},earlier)
+  assert.deepEqual([await blockers(),(await candidateFields())['Candidate digest'],(await candidateFields()).Checks],[[],expected.candidateDigest,'1 satisfied · 0 violated · 0 unknown'])
+  assert.deepEqual(expected.report.results.map(({id,outcome})=>[id,outcome]),[['sql-auth','satisfied']])
+  // A model check cannot establish a recovery time. The evidence must match
+  // this exact design, and the summary and baseline use their own explicit times.
+  spec.requirements.push({id:'restore-time',statement:'Restore orders in one hour.',kind:'quality',priority:'mandatory',status:'agreed',
+    acceptance:'A restore drill meets the recovery goal.',verification:'observation',goalRef:'recovery-time'})
+  spec.links.push({requirement:'restore-time',target:{node:'db'}})
+  await selectSpec(spec)
+  await page.locator('[data-evidence=none]').waitFor()
+  await baselineView('draft')
+  assert.deepEqual(await blockers(),[['evidence-required','restore-time']])
+  const missingProof=await candidateFields()
+  const drill={id:'drill-1',requirement:'restore-time',designDigest:missingProof['Design digest'],method:'Restore drill',
+    sourceRef:'https://example.invalid/<img src="never">',capturedAt:'2026-12-01T10:00:00Z',expiresAt:'2027-01-01T00:00:00Z',measuredMs:3600000}
+  const selectProof=record=>page.locator('#evidenceFile').setInputFiles({name:'Dated.evidence.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({schemaVersion:1,records:[record]}))})
+  await page.locator('[data-view=requirements]').click()
+  await selectProof({...drill,measuredMs:-1})
+  await page.locator('[data-evidence-diagnostic=invalid-field]').waitFor()
+  await selectProof(drill)
+  await page.locator('[data-requirement=restore-time] p:text-matches("No evaluation time")').waitFor()
+  const asOfProof=async value=>{
+    await page.getByLabel('As of (UTC)').fill(value)
+    await page.locator('[data-evidence=selected] button:text-is("Set time")').click()
+  }
+  await asOfProof(drill.expiresAt)
+  await page.locator('[data-evidence-ref=expired]').waitFor()
+  assert.match(await readiness.textContent(),/Default: 0 · Strict: 1.*restore-time: evidence-unknown/)
+  assert.match(await page.locator('[data-observation=unknown]').textContent(),/user-supplied/)
+  await baselineView('draft')
+  const proven=await candidateFields()
+  assert.deepEqual([await blockers(),proven['Evidence records'],proven['Design digest']],[[],'1',drill.designDigest])
+  assert.notEqual(proven['Candidate digest'],missingProof['Candidate digest'])
+  assert.match(proven.Observations,/1 satisfied · 0 violated · 0 unknown · user-supplied/)
+  const draftContract=await previewContract('draft',drill.expiresAt)
+  assert.match(verifyContract(draftContract).brief,/DRAFT[\s\S]+restore-time: unknown.*expired/)
+  await page.locator('[data-view=requirements]').click()
+  await asOfProof(evaluatedAt)
+  await page.locator('[data-evidence-ref=selected]').waitFor()
+  assert.match(await readiness.textContent(),/Review readiness: ready.*Default: 0 · Strict: 0/)
+  assert.deepEqual(await readiness.locator('details p').allTextContents(),['model sql-auth: satisfied','observation restore-time: satisfied'])
+  assert.match(await page.locator('[data-observation=satisfied]').textContent(),/expected at most 3600000 ms · observed 3600000 ms/)
+  assert.ok((await page.locator('[data-evidence-ref=selected]').textContent()).includes(drill.sourceRef))
+  assert.equal(await page.locator('[data-evidence-ref] :is(img,a)').count(),0)
+  await page.keyboard.press('Escape')
+  const provenSummary=fs.readFileSync(await (await downloadFile('md')).path(),'utf8')
+  assert.match(provenSummary,/Observations \(user-supplied\) as of 2026-12-18T09:30:00\.000Z:[\s\S]+`restore-time`: \*\*satisfied\*\*/)
+  assert.doesNotMatch(provenSummary,/example\.invalid|Restore drill/)
+  await page.locator('#intelligence').click()
+  await page.locator('[data-view=requirements]').click()
+  await page.locator('[data-evidence=selected] button:text-is("Remove")').click()
+  await page.locator('[data-evidence=none]').waitFor()
+  await baselineView('draft')
+  assert.deepEqual(await blockers(),[['evidence-required','restore-time']])
+  // Multiple explicitly selected packs use the same candidate as the shared evaluator.
+  const otherPolicy={...ordersPolicy,id:'pilot',source:'<img src="never">',rules:[{...ordersPolicy.rules[1],expected:'public'}]}
+  const policyPin=pack=>({pack:pack.id,version:pack.version,digest:parsePolicy(pack).digest})
+  const policySpec={...spec,requirements:spec.requirements.slice(0,-1),links:spec.links.slice(0,-1),
+    policyBindings:[ordersPolicy,otherPolicy].map(pack=>({...policyPin(pack),id:pack.id,rule:'sql-private',requirement:'sql-private',target:sqlEdge})),
+    exclusions:[{...policyPin(ordersPolicy),rule:'api-identity',rationale:'Reviewed separately.'}]}
+  const choosePacks=(...packs)=>page.locator('#policyFiles').setInputFiles(packs.map(pack=>({
+    name:pack.id+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(pack))})))
+  await page.locator('[data-view=requirements]').click()
+  await selectSpec(policySpec)
+  await page.locator('[data-diagnostic=missing-pack]').first().waitFor()
+  await choosePacks(ordersPolicy,{...otherPolicy,source:'edited'})
+  await page.locator('[data-diagnostic=digest-mismatch]').waitFor()
+  assert.equal(await page.locator('[data-check]').count(),0)
+  await choosePacks(otherPolicy,ordersPolicy)
+  await page.locator('[data-conflict]').waitFor()
+  assert.match(await readiness.textContent(),/Default: 1 · Strict: 1.*policy-conflict/)
+  assert.equal(await page.locator('[data-pack]').count(),2)
+  assert.equal(await page.locator('[data-pack] img').count(),0)
+  assert.match(await page.locator('[data-excluded]').textContent(),/Reviewed separately/)
+  assert.deepEqual(await page.locator('[data-check=unknown]').evaluateAll(lines=>lines.map(item=>item.textContent.split(' ')[1])),
+    ['orders:sql-private:orders:','pilot:sql-private:pilot:'])
+  await baselineView('draft')
+  const policyCandidate=prepareBaseline({...evaluated,companion:JSON.stringify(policySpec),policies:[ordersPolicy,otherPolicy]},earlier)
+  assert.deepEqual(await blockers(),policyCandidate.blockers.map(({code,id})=>[code,id]))
+  assert.equal(policyCandidate.blockers[0].code,'policy-conflict')
+  assert.equal((await candidateFields())['Candidate digest'],policyCandidate.candidateDigest)
+  assert.ok((await page.locator('[data-pack=orders]').textContent()).includes(policyPin(ordersPolicy).digest))
+  const exportedPolicies=verifyContract(await previewContract('draft',approvedAt))
+  assert.equal(exportedPolicies.manifest.designDigest,policyCandidate.designDigest)
+  assert.deepEqual(exportedPolicies.spec.exclusions,policySpec.exclusions)
+  await page.keyboard.press('Escape')
+  const policyMarkdown=fs.readFileSync(await (await downloadFile('md')).path(),'utf8')
+  assert.ok(policyMarkdown.includes(policyCandidate.designDigest))
+  assert.match(policyMarkdown,/Reviewed separately[\s\S]+Policy conflict[\s\S]+orders:sql-private:orders/)
+  await page.locator('#intelligence').click()
+  await page.locator('[data-view=requirements]').click()
+  await page.locator('button:text-is("Remove packs")').click()
+  await page.locator('[data-diagnostic=missing-pack]').first().waitFor()
+  await page.keyboard.press('Escape')
+  assert.equal(fs.readFileSync(join(dir,'Dated.azweave'),'utf8'),dated)
+  assert.deepEqual(fs.readdirSync(dir,{recursive:true}).filter(name=>/(spec|baseline|candidate).*\.json$/i.test(name)),[])
   await page.locator('#new').click()
   await page.locator('#starter').selectOption('azweave')
   await page.getByLabel('Diagram name').fill('Workshop')
@@ -484,6 +960,47 @@ try{
   await page.waitForFunction(()=>document.querySelector('strong').textContent==='Workshop.azweave')
   await waitForReady()
   assert.equal(await page.locator('#questionCount').isVisible(),false)
+  // Review → question: Track question adds the record to Code, upgrades the 0.1 header and Undo removes both.
+  const workshop=fs.readFileSync(join(dir,'Workshop.azweave'),'utf8')
+  assert.match(workshop,/^# azweave: 0\.1\n/)
+  await page.locator('#intelligence').click()
+  const finding=page.locator('#ideaList [data-finding=managed-sql]')
+  await finding.waitFor()
+  assert.deepEqual(await finding.locator('button').allTextContents(),['Track question','Record decision'])
+  await finding.getByRole('button',{name:'Track question'}).click()
+  await page.locator('#ideaList [data-finding=managed-sql].tracked').waitFor()
+  assert.equal(await finding.locator('.fine').last().textContent(),'Tracked by question managed-sql · open')
+  assert.equal(await finding.locator('button').count(),0)
+  assert.equal(await page.locator('#ideaList [data-finding]:not(.tracked) button:text-is("Track question")').count(),await page.locator('#ideaList [data-finding]').count()-1)
+  assert.equal(await page.locator('#ideas').evaluate(el=>el.open),true)
+  const question='questions: {\n  managed-sql: "Which database permissions does the managed identity need, and how will you verify them?" {\n    status: open\n    on: "api -> db"\n    rule: managed-sql\n  }\n}\n'
+  assert.ok((await page.locator('#editor .cm-content').evaluate(el=>[...el.querySelectorAll('.cm-line')].map(line=>line.textContent).join('\n'))).includes(question))
+  await page.keyboard.press('Escape')
+  await waitForReady()
+  await page.waitForFunction(()=>document.querySelector('#questionCount').textContent==='1')
+  assert.equal(await page.locator('#questionCount').isVisible(),true)
+  assert.equal(fs.readFileSync(join(dir,'Workshop.azweave'),'utf8'),workshop.replace('# azweave: 0.1','# azweave: 0.2').replace('}\n\napi:',`}\n\n${question}\napi:`))
+  assert.equal(await page.locator('#drawing g.node[data-id]').count(),2)
+  await page.locator('#undo').click()
+  await waitForReady()
+  await page.waitForFunction(()=>document.querySelector('#questionCount').hidden)
+  assert.equal(fs.readFileSync(join(dir,'Workshop.azweave'),'utf8'),workshop)
+  // Record decision opens a form prefilled from the finding; Cancel leaves Code alone.
+  await page.locator('#intelligence').click()
+  await finding.getByRole('button',{name:'Record decision'}).click()
+  assert.equal(await finding.getByLabel('Decision title').inputValue(),'Review App Service authentication to SQL')
+  await finding.getByRole('button',{name:'Cancel'}).click()
+  await finding.getByRole('button',{name:'Record decision'}).click()
+  await finding.getByLabel('Decision title').fill('Use managed identity from the API to SQL')
+  await finding.getByRole('button',{name:'Save decision'}).click()
+  await page.locator('#ideaList [data-finding=managed-sql].tracked').waitFor()
+  assert.equal(await finding.locator('.fine').last().textContent(),'Tracked by decision managed-sql · proposed')
+  await page.keyboard.press('Escape')
+  await waitForReady()
+  assert.ok(fs.readFileSync(join(dir,'Workshop.azweave'),'utf8').includes('decisions: {\n  managed-sql: "Use managed identity from the API to SQL" {\n    status: proposed\n    on: "api -> db"\n    rule: managed-sql\n  }\n}\n'))
+  await page.locator('#undo').click()
+  await waitForReady()
+  assert.equal(fs.readFileSync(join(dir,'Workshop.azweave'),'utf8'),workshop)
   await page.locator('#exploreBtn').click()
   await page.locator('#perspective').selectOption('security')
   await page.locator('#saveViewSvg:enabled').waitFor()
@@ -500,6 +1017,99 @@ try{
   await page.locator('#intelligence').click()
   await page.locator('[data-view=model]').click()
   await page.locator('#ideaList dd:text-is("managed-identity")').waitFor()
+  // A companion belongs to the diagram it was selected for.
+  await page.locator('[data-view=requirements]').click()
+  await page.locator('#ideaList b:text-is("No companion selected")').waitFor()
+  // Compare two explicitly selected files even with no companion. Links must
+  // resolve in the contract, independent of the open Workshop source.
+  {
+    const before=fs.readFileSync(join(dir,'Workshop.azweave'),'utf8'),files=fs.readdirSync(dir,{recursive:true})
+    const fixture=ext=>fs.readFileSync(new URL(`../examples/drift/orders.${ext}`,import.meta.url),'utf8')
+    const inputs={...await baselineInputs(fixture('azweave')),companion:fixture('spec.json')}
+    const baseline=JSON.parse(signed(inputs))
+    const contract=await buildContract({...inputs,baseline},{state:'approved',asOf:approvedAt})
+    await baselineView('draft')
+    const choose=(label,text)=>page.getByLabel(label).setInputFiles({name:'local.json',mimeType:'application/json',buffer:Buffer.from(text)})
+    const compare=()=>page.getByRole('button',{name:'Compare implementation',exact:true}).click()
+    await choose('Approved contract JSON',JSON.stringify(contract))
+    await choose('Implementation snapshot JSON',fixture('observed.json'))
+    await page.getByLabel('Approved baseline digest').fill(baseline.baselineDigest)
+    await page.getByLabel('Expected contract digest').fill(verifyContract(contract).contractDigest)
+    await page.getByLabel('Expected environment').fill('other')
+    await page.getByLabel('Compare as of (UTC)').fill(approvedAt)
+    await page.getByLabel('Maximum snapshot age (ms)').fill('0')
+    await compare()
+    await page.locator('#ideaList [role=alert]:text-matches("environment mismatch")').waitFor()
+    await page.getByLabel('Expected environment').fill('pilot')
+    await compare()
+    await page.locator('[data-implementation=observed]').waitFor()
+    const region=page.locator('[data-comparison=different]').filter({hasText:'api · region'})
+    assert.match(await region.textContent(),/Intended: westeurope · Observed: eastus/)
+    await region.getByRole('link',{name:'Requirement orders-region'}).click()
+    assert.match(await page.locator('#ideaList :focus').textContent(),/Host the Orders API in West Europe/)
+    await region.getByRole('link',{name:'Decision pilot-site'}).click()
+    assert.match(await page.locator('#ideaList :focus').textContent(),/Use West Europe for the pilot/)
+    await choose('Implementation snapshot JSON',fixture('iac.json'))
+    assert.equal(await page.locator('[data-implementation]').count(),0)
+    await compare()
+    await page.locator('[data-implementation=iac]').waitFor()
+    assert.equal(await page.locator('[data-comparison=matched]').count(),2)
+    await page.getByLabel('Compare as of (UTC)').fill('2026-12-18T10:00:01Z')
+    assert.equal(await page.locator('[data-comparison]').count(),0)
+    await compare()
+    await page.locator('#ideaList p:text-matches("Stale snapshot")').waitFor()
+    assert.equal(await page.locator('[data-comparison=unknown]').count(),2)
+    assert.deepEqual(fs.readdirSync(dir,{recursive:true}),files)
+    assert.equal(fs.readFileSync(join(dir,'Workshop.azweave'),'utf8'),before)
+  }
+  // Import an unrelated local contract without a companion. File contents
+  // stay in the browser and every download is exactly the previewed text.
+  await baselineView('draft')
+  const kit=page.locator('#ideaList b:text-is("GitHub Spec Kit")').locator('..')
+  const pickKit=(label,value)=>kit.getByLabel(label).setInputFiles({name:'input.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))})
+  const importKit=value=>pickKit('Implementation contract JSON',value)
+  const previewKit=()=>kit.getByText('Preview Spec Kit context',{exact:true}).click()
+  const beforeKit=fs.readdirSync(dir,{recursive:true})
+  const expectedKit=prepareSpecKitContext(approvedContract)
+  const previousMapping=JSON.parse(expectedKit.entries.at(-1).text)
+  previousMapping.requirements[0].tasks.push('<img src="never">','[task](https://example.invalid)')
+  await importKit(approvedContract)
+  await pickKit('Previous mapping.json',previousMapping)
+  const pinKit=kit.getByLabel('Expected contract SHA-256')
+  await pinKit.fill(expectedKit.contractDigest)
+  await kit.getByLabel('Expected baseline SHA-256').fill(first.baselineDigest)
+  await previewKit()
+  await kit.locator('[data-spec-kit=approved]').waitFor()
+  assert.deepEqual(await kit.locator('code').allTextContents(),[`Contract SHA-256: ${expectedKit.contractDigest}`,`Baseline SHA-256: ${first.baselineDigest}`])
+  assert.equal(await kit.locator('a,img').count(),0)
+  const mapped=prepareSpecKitContext(approvedContract,{previousMapping})
+  assert.deepEqual(await kit.locator('pre').allTextContents(),mapped.entries.map(e=>e.text))
+  for(const {path,text} of mapped.entries){
+    const done=page.waitForEvent('download')
+    await kit.getByText('Download '+path,{exact:true}).click()
+    const downloaded=await done
+    assert.equal(downloaded.suggestedFilename(),path)
+    assert.equal(fs.readFileSync(await downloaded.path(),'utf8'),text)
+  }
+  await pinKit.fill('0'.repeat(64))
+  assert.equal(await kit.locator('pre').count(),0)
+  await previewKit()
+  await kit.getByRole('alert').filter({hasText:'contract digest mismatch'}).waitFor()
+  await pinKit.fill('')
+  await kit.getByLabel('Expected baseline SHA-256').fill('')
+  await kit.getByText('Clear previous mapping',{exact:true}).click()
+  await importKit(draftContract)
+  await previewKit()
+  await kit.locator('[data-spec-kit=draft]').waitFor()
+  assert.deepEqual(await kit.locator('pre').allTextContents(),prepareSpecKitContext(draftContract).entries.map(e=>e.text))
+  const badKit=structuredClone(approvedContract)
+  badKit.entries[0].text+=' '
+  await importKit(badKit)
+  assert.equal(await kit.locator('pre').count(),0)
+  await previewKit()
+  await kit.getByRole('alert').filter({hasText:'hash mismatch'}).waitFor()
+  assert.equal(await kit.getByText(/^Download /).count(),0)
+  assert.deepEqual(fs.readdirSync(dir,{recursive:true}),beforeKit)
   await page.keyboard.press('Escape')
   // Changes compares the buffer with the text the file had when it was opened.
   const changeLines=async()=>{
@@ -1466,6 +2076,7 @@ west: { apps: Apps { c } }`
   console.log('PASS: Mermaid migration; D2 templates, references, canvas, stories and exports; AzWeave editing, model, exports, reimport and rename.')
 }finally{
   await browser?.close()
+  await disposeD2()
   if(server.exitCode===null&&server.signalCode===null){
     const stopped=once(server,'exit')
     server.kill()

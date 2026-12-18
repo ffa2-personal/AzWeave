@@ -1,0 +1,13 @@
+# azweave: 0.2
+# Synthetic pilot for comparing two offline inventories.
+api: "Orders API" {
+  service: azure.app-service
+  region: westeurope
+  identity: system-assigned
+}
+decisions: {
+  pilot-site: "Use West Europe for the pilot" {
+    status: agreed
+    on: api
+  }
+}

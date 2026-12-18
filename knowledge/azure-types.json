@@ -20,6 +20,59 @@
         "zones"
       ]
     },
+    "Microsoft.App/containerApps": {
+      "version": "2026-07-01",
+      "ref": "app_0/microsoft.app/2026-07-01/types.json#/184",
+      "fields": [
+        "apiVersion",
+        "extendedLocation",
+        "id",
+        "identity",
+        "kind",
+        "location",
+        "managedBy",
+        "name",
+        "properties",
+        "systemData",
+        "tags",
+        "type"
+      ]
+    },
+    "Microsoft.Cache/redisEnterprise": {
+      "version": "2026-09-01",
+      "ref": "redisenterprise/microsoft.cache/2026-09-01/types.json#/162",
+      "fields": [
+        "apiVersion",
+        "id",
+        "identity",
+        "kind",
+        "location",
+        "name",
+        "properties",
+        "sku",
+        "systemData",
+        "tags",
+        "type",
+        "zones"
+      ]
+    },
+    "Microsoft.Cdn/profiles": {
+      "version": "2026-10-01",
+      "ref": "cdn_0/microsoft.cdn/2026-10-01/types.json#/75",
+      "fields": [
+        "apiVersion",
+        "id",
+        "identity",
+        "kind",
+        "location",
+        "name",
+        "properties",
+        "sku",
+        "systemData",
+        "tags",
+        "type"
+      ]
+    },
     "Microsoft.CognitiveServices/accounts": {
       "version": "2026-11-01",
       "ref": "cognitiveservices/microsoft.cognitiveservices/2026-11-01/types.json#/126",
@@ -29,6 +82,65 @@
         "id",
         "identity",
         "kind",
+        "location",
+        "name",
+        "properties",
+        "sku",
+        "systemData",
+        "tags",
+        "type"
+      ]
+    },
+    "Microsoft.Compute/virtualMachineScaleSets": {
+      "version": "2026-04-01",
+      "ref": "compute_1/microsoft.compute/2026-04-01/types.json#/496",
+      "fields": [
+        "apiVersion",
+        "etag",
+        "extendedLocation",
+        "id",
+        "identity",
+        "location",
+        "name",
+        "placement",
+        "plan",
+        "properties",
+        "sku",
+        "systemData",
+        "tags",
+        "type",
+        "zones"
+      ]
+    },
+    "Microsoft.Compute/virtualMachines": {
+      "version": "2026-04-01",
+      "ref": "compute_1/microsoft.compute/2026-04-01/types.json#/870",
+      "fields": [
+        "apiVersion",
+        "etag",
+        "extendedLocation",
+        "id",
+        "identity",
+        "location",
+        "managedBy",
+        "name",
+        "placement",
+        "plan",
+        "properties",
+        "resources",
+        "systemData",
+        "tags",
+        "type",
+        "zones"
+      ]
+    },
+    "Microsoft.ContainerRegistry/registries": {
+      "version": "2026-11-01",
+      "ref": "containerregistry_0/microsoft.containerregistry/2026-11-01/types.json#/127",
+      "fields": [
+        "apiVersion",
+        "id",
+        "identity",
         "location",
         "name",
         "properties",
@@ -48,6 +160,38 @@
         "id",
         "identity",
         "kind",
+        "location",
+        "name",
+        "properties",
+        "sku",
+        "systemData",
+        "tags",
+        "type"
+      ]
+    },
+    "Microsoft.DBForMySql/flexibleServers": {
+      "version": "2024-12-30",
+      "ref": "mysql_0/microsoft.dbformysql/2024-12-30/types.json#/114",
+      "fields": [
+        "apiVersion",
+        "id",
+        "identity",
+        "location",
+        "name",
+        "properties",
+        "sku",
+        "systemData",
+        "tags",
+        "type"
+      ]
+    },
+    "Microsoft.DBForPostgreSql/flexibleServers": {
+      "version": "2026-10-01",
+      "ref": "postgresql/microsoft.dbforpostgresql/2026-10-01/types.json#/164",
+      "fields": [
+        "apiVersion",
+        "id",
+        "identity",
         "location",
         "name",
         "properties",
@@ -81,6 +225,21 @@
         "id",
         "identity",
         "kind",
+        "location",
+        "name",
+        "properties",
+        "systemData",
+        "tags",
+        "type"
+      ]
+    },
+    "Microsoft.EventGrid/topics": {
+      "version": "2025-02-15",
+      "ref": "eventgrid/microsoft.eventgrid/2025-02-15/types.json#/512",
+      "fields": [
+        "apiVersion",
+        "id",
+        "identity",
         "location",
         "name",
         "properties",
@@ -134,6 +293,172 @@
         "type"
       ]
     },
+    "Microsoft.Logic/workflows": {
+      "version": "2019-05-01",
+      "ref": "logic/microsoft.logic/2019-05-01/types.json#/82",
+      "fields": [
+        "apiVersion",
+        "id",
+        "identity",
+        "location",
+        "name",
+        "properties",
+        "tags",
+        "type"
+      ]
+    },
+    "Microsoft.ManagedIdentity/userAssignedIdentities": {
+      "version": "2024-11-30",
+      "ref": "msi/microsoft.managedidentity/2024-11-30/types.json#/21",
+      "fields": [
+        "apiVersion",
+        "id",
+        "location",
+        "name",
+        "properties",
+        "systemData",
+        "tags",
+        "type"
+      ]
+    },
+    "Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies": {
+      "version": "2026-05-01",
+      "ref": "network/microsoft.network/2026-05-01/types.json#/1240",
+      "fields": [
+        "apiVersion",
+        "etag",
+        "id",
+        "location",
+        "name",
+        "properties",
+        "tags",
+        "type"
+      ]
+    },
+    "Microsoft.Network/applicationGateways": {
+      "version": "2026-05-01",
+      "ref": "network/microsoft.network/2026-05-01/types.json#/1246",
+      "fields": [
+        "apiVersion",
+        "etag",
+        "id",
+        "identity",
+        "location",
+        "name",
+        "properties",
+        "tags",
+        "type",
+        "zones"
+      ]
+    },
+    "Microsoft.Network/azureFirewalls": {
+      "version": "2026-05-01",
+      "ref": "network/microsoft.network/2026-05-01/types.json#/1768",
+      "fields": [
+        "apiVersion",
+        "etag",
+        "extendedLocation",
+        "id",
+        "location",
+        "name",
+        "properties",
+        "tags",
+        "type",
+        "zones"
+      ]
+    },
+    "Microsoft.Network/bastionHosts": {
+      "version": "2026-05-01",
+      "ref": "network/microsoft.network/2026-05-01/types.json#/3198",
+      "fields": [
+        "apiVersion",
+        "etag",
+        "id",
+        "identity",
+        "location",
+        "name",
+        "properties",
+        "sku",
+        "tags",
+        "type",
+        "zones"
+      ]
+    },
+    "Microsoft.Network/dnsZones": {
+      "version": "2018-05-01",
+      "ref": "_legacy/dns/microsoft.network/2018-05-01/types.json#/75",
+      "fields": [
+        "apiVersion",
+        "etag",
+        "id",
+        "location",
+        "name",
+        "properties",
+        "tags",
+        "type"
+      ]
+    },
+    "Microsoft.Network/expressRouteCircuits": {
+      "version": "2026-05-01",
+      "ref": "network/microsoft.network/2026-05-01/types.json#/1461",
+      "fields": [
+        "apiVersion",
+        "etag",
+        "id",
+        "location",
+        "name",
+        "properties",
+        "sku",
+        "tags",
+        "type"
+      ]
+    },
+    "Microsoft.Network/loadBalancers": {
+      "version": "2026-05-01",
+      "ref": "network/microsoft.network/2026-05-01/types.json#/2108",
+      "fields": [
+        "apiVersion",
+        "etag",
+        "extendedLocation",
+        "id",
+        "location",
+        "name",
+        "properties",
+        "sku",
+        "tags",
+        "type"
+      ]
+    },
+    "Microsoft.Network/natGateways": {
+      "version": "2026-05-01",
+      "ref": "network/microsoft.network/2026-05-01/types.json#/3400",
+      "fields": [
+        "apiVersion",
+        "etag",
+        "id",
+        "location",
+        "name",
+        "properties",
+        "sku",
+        "tags",
+        "type",
+        "zones"
+      ]
+    },
+    "Microsoft.Network/networkSecurityGroups": {
+      "version": "2026-05-01",
+      "ref": "network/microsoft.network/2026-05-01/types.json#/3456",
+      "fields": [
+        "apiVersion",
+        "etag",
+        "id",
+        "location",
+        "name",
+        "properties",
+        "tags",
+        "type"
+      ]
+    },
     "Microsoft.Network/privateEndpoints": {
       "version": "2026-05-01",
       "ref": "network/microsoft.network/2026-05-01/types.json#/3533",
@@ -142,6 +467,22 @@
         "etag",
         "extendedLocation",
         "id",
+        "location",
+        "name",
+        "properties",
+        "tags",
+        "type"
+      ]
+    },
+    "Microsoft.Network/virtualNetworkGateways": {
+      "version": "2026-05-01",
+      "ref": "network/microsoft.network/2026-05-01/types.json#/2443",
+      "fields": [
+        "apiVersion",
+        "etag",
+        "extendedLocation",
+        "id",
+        "identity",
         "location",
         "name",
         "properties",
@@ -160,6 +501,22 @@
         "location",
         "name",
         "properties",
+        "tags",
+        "type"
+      ]
+    },
+    "Microsoft.OperationalInsights/workspaces": {
+      "version": "2026-03-01",
+      "ref": "operationalinsights/microsoft.operationalinsights/2026-03-01/types.json#/134",
+      "fields": [
+        "apiVersion",
+        "etag",
+        "id",
+        "identity",
+        "location",
+        "name",
+        "properties",
+        "systemData",
         "tags",
         "type"
       ]
@@ -183,6 +540,22 @@
     "Microsoft.ServiceBus/namespaces": {
       "version": "2026-01-01",
       "ref": "servicebus/microsoft.servicebus/2026-01-01/types.json#/82",
+      "fields": [
+        "apiVersion",
+        "id",
+        "identity",
+        "location",
+        "name",
+        "properties",
+        "sku",
+        "systemData",
+        "tags",
+        "type"
+      ]
+    },
+    "Microsoft.Sql/managedInstances": {
+      "version": "2025-01-01",
+      "ref": "sql_1/microsoft.sql/2025-01-01/types.json#/768",
       "fields": [
         "apiVersion",
         "id",
@@ -246,6 +619,22 @@
         "location",
         "name",
         "properties",
+        "tags",
+        "type"
+      ]
+    },
+    "Microsoft.Web/staticSites": {
+      "version": "2025-03-01",
+      "ref": "web/microsoft.web/2025-03-01/types.json#/265",
+      "fields": [
+        "apiVersion",
+        "id",
+        "identity",
+        "kind",
+        "location",
+        "name",
+        "properties",
+        "sku",
         "tags",
         "type"
       ]

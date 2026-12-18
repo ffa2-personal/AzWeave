@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import snapshot from '../knowledge/azure-types.json' with {type:'json'}
 import catalog from '../knowledge/catalog.json' with {type:'json'}
-import {services,catalogEntry} from '../src/intelligence/services.mjs'
+import {services,catalogEntry,findServices} from '../src/intelligence/services.mjs'
 import {searchResources} from '../src/intelligence/azure-resources.mjs'
 import {d2Icon} from '../src/core/azure.js'
 import {checks,patterns} from '../src/intelligence/guidance.mjs'
@@ -11,7 +11,7 @@ test('catalog entries have unique IDs, real icons, known roles and Learn paths',
   const ids=catalog.services.flatMap(s=>[s.id,...(s.aliases||[])])
   assert.equal(new Set(ids).size,ids.length,'IDs and aliases must be unique')
   const roles=new Set(['Compute','Gateway','Storage','Messaging','Integration','Network','Security','Identity','Operations','Analytics','Reporting','Governance','AI','Search'])
-  for(const rule of [...checks,...patterns])for(const key of [rule.from,rule.to,...[rule.match].flat().flatMap(m=>m?.src?[m.src,m.dst]:[m])])
+  for(const rule of [...checks,...patterns])for(const key of [rule.from,rule.to,...[rule.match].flat().flatMap(m=>m?.src?[m.src,m.dst]:[m])].flat())
     if(key&&!key.includes(':')&&!['unlabeled','isolated','azure-boundary'].includes(key))assert.ok(roles.has(key),`Guidance role ${key}`)
   for(const s of catalog.services){
     assert.match(s.id,/^(azure|fabric|power|entra)\.[a-z0-9]+(?:-[a-z0-9]+)*$/,s.id)
@@ -22,6 +22,12 @@ test('catalog entries have unique IDs, real icons, known roles and Learn paths',
     if(s.learn)assert.match(s.learn,/^[a-z0-9-]+(?:\/[\w.-]+)+$/,s.id)
     for(const alias of s.aliases||[])assert.equal(catalogEntry(alias).service,s.id)
   }
+})
+
+test('unfiltered service search returns every profile with a distinct review icon',()=>{
+  const all=findServices()
+  assert.equal(all.length,53)
+  assert.equal(new Set(all.map(s=>s.icon)).size,all.length)
 })
 
 test('all mapped services point to an indexed stable schema and pinned source',()=>{

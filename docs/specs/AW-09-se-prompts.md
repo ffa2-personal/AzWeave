@@ -1,6 +1,6 @@
 # AW-09 SE workflow MCP prompts
 
-**Priority** P2 · **Size** S · **Depends on** AW-03, AW-05 (degrade gracefully without AW-04 write tools)
+**Priority** P2 · **Size** S · **Depends on** AW-03, AW-05 (degrade gracefully without AW-04 write tools) · **Status** Done on `feature/authoring-adoption`
 
 ## Why
 

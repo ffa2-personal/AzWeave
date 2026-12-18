@@ -449,10 +449,17 @@ Over stdio, use `resources/subscribe` and `resources/unsubscribe` with each sour
 | `research_dependencies` | `{"brief":"Private App Service API with Azure SQL"}` | Return a sourced dependency map and open questions without drawing or saving |
 | `design_architecture` | `{"brief":"Order tracking API for a retailer","format":"azweave"}` | Research dependencies, then design and check the architecture against the map. Defaults to `d2`. |
 | `review_architecture` | `{"name":"Orders.d2"}` | Evidence-based Well-Architected review; no writes |
+| `prepare_customer_meeting` | `{"name":"Orders API.azweave","audience":"Customer security team"}` | Use `design_summary` and `review_design` to prioritize three open questions with context, node IDs and source URLs, then suggest up to five agenda items. No writes. |
+| `notes_to_azweave` | `{"notes":"Target latency: 200ms. Who owns the API?","name":"Orders API.azweave"}` | Extract requirements, decisions and open questions. Check a v0.2 fragment with `compile_azweave` and list unmapped items. `name` is optional. |
+| `whats_undecided` | `{"name":"Orders API.azweave"}` | Group open questions, proposed decisions, untracked findings and connections missing authentication or connectivity by owner. No writes. |
 | `workshop_story` | `{"name":"Orders.d2","audience":"CIO"}` | Build an ordered walkthrough from actual component IDs |
 | `polish_diagram` | `{"name":"Orders.d2"}` | Render, check the layout and fix one issue at a time, re-checking after each. Stops when no issues remain or after three rounds. Read-only sessions return a checked draft. |
 
 Prompts provide instructions to the connected assistant. They do not execute an AI model on the server.
+
+The [SE workflows](AGENT_GUIDE.md#se-workflows) accept a library filename (`.azweave` or `.d2`) with prefix completion. Supply a nonblank `audience` for meeting preparation. Paste `notes` inline (1–20,000 characters, nonblank). The prompt includes these arguments as untrusted JSON data. Remove sensitive details before sending them to your assistant.
+
+`notes_to_azweave` returns a draft in read-only sessions, without a filename or with a `.d2` file. In a write session with a named `.azweave` file, the assistant can offer to apply the checked changes after you review them. Confirm separately in the conversation. Getting the prompt never modifies the library.
 
 ## Smoke test: a valid diagram can still be wrong
 

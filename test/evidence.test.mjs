@@ -128,6 +128,7 @@ test('1. a 30m goal and a measurement of 1,800,000 ms satisfy the criterion, and
     ['1 satisfied · 0 violated · 0 unknown','0 satisfied · 1 violated · 0 unknown','No observations'])
   assert.match(observationScope(met.observations.results,at),/^ Observations: 1 requirement is verified by observation, compared as of 2026-12-18T09:30:00\.000Z with measurements the user supplied\. AzWeave did not take, fetch or attest them: .+ unknown is not a pass\.$/)
   assert.equal(observationScope([]),'')
+  assert.match(observationScope([{observed:0},{observed:null}],at),/1 of 2 requirements was compared/)
 })
 
 test('2. at expiresAt the observation is unknown, and so is a record for a different design digest',async()=>{
@@ -332,7 +333,7 @@ test('the newest applicable record is selected, and a tie with different measure
     [{satisfied:1,violated:1,unknown:0,'not-applicable':1},'1 satisfied · 1 violated · 0 unknown · 1 not applicable'])
   assert.deepEqual(verificationSummary(two.parsed,both.report.results).slice(2).map(({requirement,status,blocking})=>[requirement,status,blocking]),
     [['failover-time','violated',false],['archive-time','not-applicable',false]])
-  assert.match(observationScope(both.observations.results),/^ Observations: 3 requirements are verified by observation, compared with measurements the user supplied\./)
+  assert.match(observationScope(both.observations.results),/^ Observations: 2 of 3 requirements were compared with measurements the user supplied\./)
   assert.deepEqual(evidenceStates,['selected','expired','tied','superseded','mismatched'])
 })
 

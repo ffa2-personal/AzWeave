@@ -146,6 +146,12 @@ export function evaluateObservations(spec,model,evidence,{designDigest:design=nu
     return {asOf:null,results:[],diagnostics:[{code:'invalid-spec',pointer:'',message:'Correct the companion before evaluating evidence. No observation was evaluated.'}],records:[],evidenceDigests:[]}
   const read=evidence==null?null:parseEvidence(evidence,{asOf:now,spec}),usable=!!read&&!read.diagnostics.length
   const records=usable?read.records:[],goals=isMap(model?.requirements)?model.requirements:{}
+  const byRequirement=new Map(),hashes=new Map()
+  for(const entry of records){
+    if(!byRequirement.has(entry.requirement))byRequirement.set(entry.requirement,[])
+    byRequirement.get(entry.requirement).push(entry)
+    hashes.set(entry.id,digest(entry))
+  }
   const results=(spec.requirements??[]).filter(record=>record.verification==='observation').map(record=>{
     const {id,goalRef}=record,value=observedGoals.includes(goalRef)&&Object.hasOwn(goals,goalRef)?goals[goalRef]:undefined
     // The goal as the source declares it, in milliseconds. One that is not a whole number of them is not compared.
@@ -158,7 +164,7 @@ export function evaluateObservations(spec,model,evidence,{designDigest:design=nu
     if(value===undefined)return end('unknown',`Requirement ${id} references no ${observedGoals.join(' or ')} goal of the architecture source, so there is nothing to compare a measurement with.`)
     if(!read)return end('unknown',`No evidence was supplied for requirement ${id}.`)
     if(!usable)return end('unknown','The evidence bundle has problems, so no record in it was evaluated.')
-    const own=records.filter(entry=>entry.requirement===id).sort((a,b)=>byCodePoint(b.capturedAt,a.capturedAt)||byCodePoint(a.id,b.id))
+    const own=(byRequirement.get(id)??[]).sort((a,b)=>byCodePoint(b.capturedAt,a.capturedAt)||byCodePoint(a.id,b.id))
     if(!own.length)return end('unknown',`No evidence record names requirement ${id}.`)
     if(now===null)return end('unknown','No evaluation time (asOf) was supplied, so the evidence was not evaluated. The clock is never read.')
     if(!design)return end('unknown','No design was evaluated, so there is no design digest for the evidence to match.')
@@ -172,7 +178,7 @@ export function evaluateObservations(spec,model,evidence,{designDigest:design=nu
         entry.capturedAt!==newest[0].capturedAt?['superseded',`Superseded by ${latest}, captured later for this design.`]:
         tied?['tied','Measurements taken at this time disagree.']:
         !entry.expiresAt||now<entry.expiresAt?['selected',null]:['expired',`Expired at ${entry.expiresAt}, which is not after the evaluation time ${now}.`]
-      return {id:entry.id,digest:digest(entry),capturedAt:entry.capturedAt,expiresAt:entry.expiresAt??null,measuredMs:entry.measuredMs,state,reason}
+      return {id:entry.id,digest:hashes.get(entry.id),capturedAt:entry.capturedAt,expiresAt:entry.expiresAt??null,measuredMs:entry.measuredMs,state,reason}
     })
     if(!newest.length)return end('unknown',`No evidence for requirement ${id} was recorded for this design digest. ${own.length>1?`${own.length} records name`:`Record ${own[0].id} names`} another design, and a measurement counts only for the design it was taken for.`)
     if(tied)return end('unknown',`Evidence ${names(newest)} was captured at the same time, ${newest[0].capturedAt}, with different measurements, so none is taken.`)
@@ -182,7 +188,7 @@ export function evaluateObservations(spec,model,evidence,{designDigest:design=nu
     return result.observed<=expected?end('satisfied'):end('violated',`Evidence ${names(live)} reports ${result.observed} ms, more than the ${goalRef} goal of ${value} (${expected} ms).`)
   })
   const diagnostics=read?.diagnostics??[]
-  return {asOf:results.length||diagnostics.length?now:null,results:results.sort(byId),diagnostics,records,evidenceDigests:[...new Set(records.map(digest))].sort()}
+  return {asOf:results.length||diagnostics.length?now:null,results:results.sort(byId),diagnostics,records,evidenceDigests:[...new Set(hashes.values())].sort()}
 }
 
 // The report envelope the editor, MCP and baselines share:
@@ -231,9 +237,12 @@ export function architectureReport(spec,model,inventory,{evidence,asOf,policyDig
 export const observationsText=results=>results.length?checksText(results):'No observations'
 // What the observations of an evaluation do and do not establish, to follow fitnessScope.
 export function observationScope(results,asOf){
-  const count=results?.length
-  if(count&&!results.some(result=>result.observed!=null))
+  const count=results?.length,compared=results?.filter(result=>result.observed!=null).length
+  if(!count)return ''
+  if(!compared)
     return ' Observations: no user-supplied measurement could be compared. See each outcome and reason. Unknown is not a pass.'
-  return count?` Observations: ${count} ${count>1?'requirements are':'requirement is'} verified by observation, compared ${asOf?`as of ${asOf} `:''}with measurements the user supplied. `+
-    'AzWeave did not take, fetch or attest them: a reference is text that was never opened, a measurement counts only for the design digest it names and until it expires, and unknown is not a pass.':''
+  const description=compared<count?`${compared} of ${count} requirements ${compared===1?'was':'were'} compared`:
+    `${count} ${count>1?'requirements are':'requirement is'} verified by observation, compared`
+  return ` Observations: ${description} ${asOf?`as of ${asOf} `:''}with measurements the user supplied. `+
+    'AzWeave did not take, fetch or attest them: a reference is text that was never opened, a measurement counts only for the design digest it names and until it expires, and unknown is not a pass.'
 }

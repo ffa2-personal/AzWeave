@@ -26,8 +26,9 @@ function library(t){
 
 function checkModel(value,rule=schema){
   const type=value===null?'null':Array.isArray(value)?'array':typeof value
-  assert.ok([rule.type].flat().includes(type),`Expected ${rule.type}, got ${type}`)
+  assert.ok([rule.type].flat().includes(Number.isInteger(value)&&rule.type==='integer'?'integer':type),`Expected ${rule.type}, got ${type}`)
   if(rule.enum)assert.ok(rule.enum.includes(value))
+  if(rule.pattern)assert.match(value,new RegExp(rule.pattern))
   for(const key of rule.required??[])assert.ok(Object.hasOwn(value,key),`Missing ${key}`)
   for(const [key,child] of Object.entries(rule.properties??{}))
     if(Object.hasOwn(value,key))checkModel(value[key],child)
@@ -43,6 +44,10 @@ test('published schema describes every compiled example and requires service IDs
   for(const version of ['0.1','0.2'])checkModel({...model,version})
   delete model.services[0].id
   assert.throws(()=>checkModel(model),/Missing id/)
+  const {model:recorded}=compileAzWeave(fs.readFileSync(join(examples,'Orders API decisions.azweave'),'utf8'))
+  assert.equal(recorded.decisions.length,2)
+  for(const [field,value] of [['status','maybe'],['date','10/12/2026'],['line','3'],['on','db'],['id','Bad ID']])
+    assert.throws(()=>checkModel({...recorded,decisions:[{...recorded.decisions[0],[field]:value}]}),assert.AssertionError,field)
 })
 
 test('read-only MCP v0.2 model matches published schema',async t=>{
@@ -57,6 +62,34 @@ test('read-only MCP v0.2 model matches published schema',async t=>{
   assert.equal(model.services.length,2)
   assert.equal(model.connections.length,1)
   assert.equal(fs.readFileSync(join(dir,'Demo.azweave'),'utf8'),text)
+})
+
+test('compile_azweave returns decision records and reports stale targets',async t=>{
+  const {dir,connect}=library(t)
+  const client=await connect('--read-only')
+  const call=async(name,args)=>{
+    const result=await client.callTool({name,arguments:args})
+    assert.ok(!result.isError,result.content[0].text)
+    return result.structuredContent
+  }
+  const text=fs.readFileSync(join(examples,'Orders API decisions.azweave'),'utf8')
+  const compiled=await call('compile_azweave',{text,expectedNodes:['api','db'],expectedEdges:[{src:'api',dst:'db'}]})
+  assert.equal(compiled.expectationsMet,true)
+  assert.deepEqual(compiled.warnings,[])
+  checkModel(compiled.model)
+  assert.deepEqual(compiled.model.decisions.map(d=>[d.id,d.status,d.on]),[
+    ['sql-auth','agreed',{src:'api',dst:'db'}],['sql-network','proposed',{node:'db'}]
+  ])
+  assert.match(compiled.model.decisions[0].rationale,/^Removes stored database passwords\.\nThe app still/)
+  assert.deepEqual(compiled.shapes.map(s=>s.id).sort(),['api','db'])
+  assert.doesNotMatch(compiled.d2,/decisions:|sql-auth|rationale|passwords/)
+  const stale=await call('compile_azweave',{text:text.replace('on: db','on: database')})
+  assert.deepEqual(stale.warnings.map(w=>[w.code,w.id]),[['missing_decision_target','sql-network']])
+  assert.equal(stale.expectationsMet,true)
+  const formatted=await call('format_d2',{text:text.replace('status: agreed','\n\n    status:   agreed'),format:'azweave'})
+  assert.match(formatted.text,/^ {4}status: agreed$/m)
+  assert.deepEqual((await call('review_design',{text,format:'azweave'})).model,compiled.model)
+  assert.deepEqual(fs.readdirSync(dir),[])
 })
 
 test('read-only clients complete prompts and templates and read exact source and model',async t=>{

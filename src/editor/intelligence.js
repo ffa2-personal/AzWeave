@@ -4,6 +4,7 @@ import {findServices,serviceProperty} from '../intelligence/services.mjs'
 import {isAzWeave} from '../core/formats.mjs'
 import {guidance} from '../intelligence/guidance.mjs'
 import {resourceCount,searchResources} from '../intelligence/azure-resources.mjs'
+import {byStatus,targetLabel} from '../core/records.mjs'
 
 const $=s=>document.querySelector(s)
 function add(parent,tag,text){
@@ -12,7 +13,8 @@ function add(parent,tag,text){
   parent.append(el)
   return el
 }
-export function setupIntelligence({editor,api,source,current}){
+const decisionOrder=['agreed','proposed','rejected','superseded']
+export function setupIntelligence({editor,api,source,current,locate}){
   const dialog=$('#ideas'),list=$('#ideaList'),status=$('#ideaStatus'),search=$('#findService')
   const lookup=$('#findGuidance')
   let original,file,report,version=0
@@ -138,6 +140,24 @@ export function setupIntelligence({editor,api,source,current}){
     for(const {src,dst,arrow,...fields} of connections){
       const symbol=arrow==='--'?'—':arrow==='<->'?'↔':'→'
       properties(`Connection · ${src} ${symbol} ${dst}`,fields)
+    }
+    for(const [status,items] of byStatus(model.decisions||[],decisionOrder)){
+      add(list,'h3',`Decisions · ${status||'no status'} (${items.length})`)
+      for(const {id,title,on,owner,date,rationale,rule,supersedes} of items){
+        const box=card(title||id)
+        box.dataset.decision=id
+        const facts=[!on&&targetLabel(),owner,date,rule&&`Guidance: ${rule}`,supersedes&&`Supersedes ${supersedes}`].filter(Boolean)
+        if(facts.length)add(box,'p',facts.join(' · ')).className='fine'
+        if(on)add(box,'button',targetLabel(on)).onclick=()=>{
+          dialog.close()
+          locate(on)
+        }
+        if(rationale){
+          const details=add(box,'details','')
+          add(details,'summary','Rationale')
+          add(details,'p',rationale)
+        }
+      }
     }
     if(!list.children.length)card('Start with a service','Use Services to add a component, or declare one in Code: api: API {service: azure.app-service}')
   }

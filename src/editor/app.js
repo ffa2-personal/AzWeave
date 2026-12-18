@@ -21,6 +21,7 @@ import {starters,layoutOf} from '../core/d2-source.mjs'
 import {isAzWeave,nativeName,stem,sourceFormat} from '../core/formats.mjs'
 import previewStarter from '../../examples/Orders API.azweave'
 import {readPorts} from '../core/routing.mjs'
+import {joins} from '../core/records.mjs'
 import {defaultKeymap,history,historyKeymap,undo,redo,undoDepth,redoDepth,indentWithTab} from '@codemirror/commands'
 
 const $=s=>document.querySelector(s)
@@ -97,7 +98,7 @@ const explorer=setupExplorer({api,notify,applyGeometry(xml){
 $('#exploreBtn').onclick=()=>explorer.open()
 const iconLibrary=setupAzure(editor,d2.icon,(...args)=>visual.insertGroup(...args))
 setupPanels(editor,api)
-setupIntelligence({editor,api,source,current:()=>name})
+setupIntelligence({editor,api,source,current:()=>name,locate})
 function status(text){
   $('#status span').textContent=text||'Saved locally'
   $('#status').classList.toggle('busy',!!text)
@@ -172,7 +173,7 @@ function fit(){
   scale=Math.max(.01,Math.min(1.35,(canvas.clientWidth-48)/w,(canvas.clientHeight-110)/h))||1
   transform()
 }
-let focused=null
+let focused=null,outlined=[]
 new ResizeObserver(()=>{
   if(focused)focusItem(focused)
   else if(auto && w)fit()
@@ -191,7 +192,17 @@ function focusItem(item){
   focused=item
   $('#groups').value=item.group?item.id:item.parent?.id??''
   $('#tree .chosen')?.classList.remove('chosen')
-  item.button.classList.add('chosen')
+  item.button?.classList.add('chosen')
+}
+// Show a decision or question target in Preview: a node, or the first matching connection.
+function locate({node,src,dst}){
+  const svg=drawing.firstElementChild
+  const element=node?[...drawing.querySelectorAll('g[data-id]')].find(g=>g.dataset.id===node):
+    svg?.d2?.edges.find(e=>joins(e,src,dst))?.group
+  if(!element)return notify('This target is not in the current preview.')
+  drawing.querySelector('.located')?.classList.remove('located')
+  element.classList.add('located')
+  focusItem(outlined.find(item=>item.element===element)||{element})
 }
 function outline(svg){
   const select=$('#groups')
@@ -282,7 +293,8 @@ function outline(svg){
     focusItem(item)
     item.button.scrollIntoView({block:'nearest'})
   }
-  const match=items.find(i=>i.element.dataset.id===previous)
+  outlined=items
+  const match=previous&&items.find(i=>i.element.dataset.id===previous)
   if(match)focusItem(match)
 }
 function schedule(reset=false){

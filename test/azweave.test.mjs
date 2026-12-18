@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
-import {compileAzWeave,since} from '../src/core/azweave.mjs'
+import {compileAzWeave,since,modelSignature} from '../src/core/azweave.mjs'
+import {inspect} from '../src/core/inspect.mjs'
 import {catalogRevision} from '../src/intelligence/services.mjs'
 import {runD2,disposeD2} from '../src/core/d2-engine.mjs'
 
@@ -258,6 +259,163 @@ test('0.2 opts into the version gate without changing Orders API compilation',as
   assert.equal(since('0.1','0.2'),false)
   assert.equal(since('0.2','0.2'),true)
   assert.equal(since('0.2','0.1'),true)
+})
+
+const decisions=`decisions: {
+  sql-auth: "Use managed identity from the API to SQL" {
+    status: agreed
+    on: "api -> db"
+    owner: "Data platform team"
+    date: 2026-12-10
+    rationale: "Removes stored database passwords."
+    rule: managed-sql
+  }
+  sql-network: "Keep SQL public during the pilot" {
+    status: proposed
+    on: db
+  }
+}
+`
+const topology=`api: "Orders API" {service: azure.app-service}
+db: {service: azure.sql-database}
+api -> db: Insert
+`
+
+test('0.2 decisions compile into the model and leave only the diagram in D2',async t=>{
+  t.after(disposeD2)
+  const source='# azweave: 0.2\n'+decisions+topology
+  const {text,model,warnings}=compileAzWeave(source)
+  assert.deepEqual(warnings,[])
+  assert.deepEqual(model.decisions,[
+    {id:'sql-auth',title:'Use managed identity from the API to SQL',status:'agreed',on:{src:'api',dst:'db'},owner:'Data platform team',
+      date:'2026-12-10',rationale:'Removes stored database passwords.',rule:'managed-sql',line:3},
+    {id:'sql-network',title:'Keep SQL public during the pilot',status:'proposed',on:{node:'db'},line:11}
+  ])
+  assert.doesNotMatch(text,/decisions|sql-auth|sql-network|status|managed-sql|pilot/)
+  const {shapes,edges}=await runD2({text,check:true})
+  assert.deepEqual(shapes.map(s=>s.id).sort(),['api','db'])
+  assert.deepEqual(edges.map(e=>[e.src,e.dst]),[['api','db']])
+  assert.deepEqual((await inspect(source,{format:'azweave'})).warnings,[])
+})
+
+test('decisions stay an ordinary D2 container in 0.1 and headerless files',async t=>{
+  t.after(disposeD2)
+  for(const header of ['# azweave: 0.1\n','']){
+    const source=header+decisions+'api -> db'
+    const {text,model,warnings}=compileAzWeave(source)
+    assert.equal(text,source)
+    assert.deepEqual(warnings,[])
+    assert.equal(Object.hasOwn(model,'decisions'),false)
+    const {shapes}=await runD2({text,check:true})
+    for(const id of ['decisions','decisions.sql-auth','decisions.sql-auth.status','decisions.sql-network.on'])
+      assert.ok(shapes.some(s=>s.id===id),id)
+  }
+  const nested=compileAzWeave('# azweave: 0.2\ncloud: {decisions: {a: A {status: agreed}}}\ndecisions: Text')
+  assert.equal(Object.hasOwn(nested.model,'decisions'),false)
+  assert.match(nested.text,/status: agreed/)
+})
+
+test('decision fields report invalid values, unknown rules and broken references',()=>{
+  const codes=body=>compileAzWeave(`# azweave: 0.2\ndecisions: {\n${body}\n}`).warnings.map(w=>[w.code,w.id])
+  assert.deepEqual(codes('a: A {status: maybe}'),[['invalid-field','a']])
+  assert.deepEqual(codes('a: A {status: agreed; date: 10/12/2026}'),[['invalid-field','a']])
+  assert.deepEqual(codes('a: A {status: agreed; date: 2026-02-30}'),[['invalid-field','a']])
+  assert.deepEqual(codes('a: A {status: agreed; rule: no-such-rule}'),[['unknown-rule','a']])
+  assert.deepEqual(codes('a: A {status: agreed; rule: managed-sql}\nb: B {status: agreed; rule: lake-model}'),[])
+  assert.deepEqual(codes('a: A {status: agreed; supersedes: b}'),[['unknown-supersedes','a']])
+  assert.deepEqual(codes('b: B {status: agreed; supersedes: a}\na: A {status: superseded}'),[])
+  assert.deepEqual(codes('a: {status: agreed}\nb {status: agreed}\nc: |md x| {status: agreed}'),[['missing-title','a'],['missing-title','b'],['missing-title','c']])
+  assert.deepEqual(codes('a: A'),[['invalid-field','a']])
+  assert.deepEqual(codes('Bad_ID: A {status: agreed}\nx -> y: A {status: agreed}'),[['invalid-field','Bad_ID'],['invalid-field','x -> y']])
+  assert.deepEqual(codes('a: A {status: agreed; owner: |md x|; stauts: agreed; owner: {x}; date: 2026-01-01; date: 2026-01-02}'),
+    [['invalid-field','a'],['unknown-field','a'],['invalid-field','a'],['duplicate-field','a']])
+  for(const on of ['"a -> b -> c"','"a <- b"','"a -- b"','"a <-> b"','"a ->"','"-> b"','"a; b"','"a: b"','"(a -> b)[0]"','"a # b"','"\\"a"'])
+    assert.deepEqual(codes(`a: A {status: agreed; on: ${on}}`),[['invalid-field','a']],on)
+  const {model,warnings}=compileAzWeave(`# azweave: 0.2
+decisions: {
+  a: First {status: proposed; owner: Team}
+  a: Second {status: agreed}
+  b: "No status" {status: maybe; date: soon; on: "a -> b -> c"}
+}`)
+  assert.deepEqual(warnings.map(w=>w.code),['duplicate-decision','invalid-field','invalid-field','invalid-field'])
+  assert.match(warnings[0].message,/^Line 4: .*last one wins/)
+  assert.deepEqual(model.decisions,[{id:'a',title:'Second',status:'agreed',line:4},{id:'b',title:'No status',line:5}])
+})
+
+test('decision targets follow D2 scoping and spelling; rationale accepts block strings',()=>{
+  const {model,warnings,text}=compileAzWeave(`# azweave: 0.2
+decisions: {
+  first: "Above the diagram" {
+    status: agreed
+    on: "CLOUD.API -> cloud.\\"east.zone\\".db"
+    rationale: |md
+      Removes **stored** passwords.
+
+        - grants stay explicit
+    |
+  }
+  second: 'It''s whole-diagram' {status: rejected; rationale: |\`md inline | text \`|}
+  third: Unquoted {status: proposed; on: Cloud.Api}
+}
+decisions: {
+  fourth: Later map {status: proposed; supersedes: first}
+}
+cloud: {
+  api: {service: azure.app-service}
+  "east.zone": {db: {service: azure.sql-database}}
+  api -> "east.zone".db
+}`)
+  assert.deepEqual(warnings,[])
+  assert.deepEqual(model.services.map(s=>s.id),['cloud.api','cloud."east.zone".db'])
+  assert.deepEqual(model.decisions,[
+    {id:'first',title:'Above the diagram',status:'agreed',on:{src:'cloud.api',dst:'cloud."east.zone".db'},
+      rationale:'Removes **stored** passwords.\n\n  - grants stay explicit',line:3},
+    {id:'second',title:"It's whole-diagram",status:'rejected',rationale:'inline | text',line:12},
+    {id:'third',title:'Unquoted',status:'proposed',on:{node:'cloud.api'},line:13},
+    {id:'fourth',title:'Later map',status:'proposed',supersedes:'first',line:16}
+  ])
+  assert.doesNotMatch(text,/stored|grants|fourth/)
+})
+
+test('a missing decision target passes the compiler and is reported from rendered topology',async t=>{
+  t.after(disposeD2)
+  const record=on=>`# azweave: 0.2\ndecisions: {a: A {status: agreed; on: ${on}}}\napi -> db\nweb <-> api\ndb -- cache\nlogs <- api`
+  const missing=async on=>{
+    assert.deepEqual(compileAzWeave(record(on)).warnings,[])
+    return (await inspect(record(on),{format:'azweave'})).warnings.filter(w=>w.code==='missing_decision_target').map(w=>w.id)
+  }
+  for(const on of ['"api -> nowhere"','nowhere','"db -> api"','"logs -> api"'])assert.deepEqual(await missing(on),['a'],on)
+  for(const on of ['"api -> db"','db','"web -> api"','"api -> web"','"db -> cache"','"cache -> db"','"api -> logs"'])assert.deepEqual(await missing(on),[],on)
+  const {warnings}=await inspect(record('"api -> nowhere"'),{format:'azweave'})
+  assert.match(warnings[0].message,/api → nowhere/)
+})
+
+test('comments inside a removed decisions map keep their lines in the compiled D2',async t=>{
+  t.after(disposeD2)
+  const source=`# azweave: 0.2
+decisions: { # why we chose this
+  # agreed in workshop 1
+  sql-auth: "Managed identity" {
+    status: agreed # by everyone
+    rationale: |md
+      # not a comment
+    |
+  }
+  """
+  block comment
+  """
+}
+api -> db # later shape`.replaceAll('\n','\r\n')
+  const {text,mapOffset,model}=compileAzWeave(source)
+  const before=source.split('\r\n'),after=text.split('\r\n')
+  assert.equal(after.length,before.length)
+  for(const [i,line] of ['# azweave: 0.2','# why we chose this','# agreed in workshop 1','','# by everyone','','','','','"""','  block comment','  """','','api -> db # later shape'].entries())
+    assert.equal(after[i].trim(),line.trim(),`line ${i+1}`)
+  assert.equal(model.decisions[0].rationale,'# not a comment')
+  assert.equal(mapOffset(text.indexOf('api -> db')),source.indexOf('api -> db'))
+  const formatted=await runD2({text:source.replaceAll('\r\n','\n'),sourceFormat:'azweave',format:true})
+  assert.notEqual(compileAzWeave(formatted.text).model.decisions[0].line,undefined)
+  assert.equal(modelSignature(compileAzWeave(formatted.text).model),modelSignature(model))
 })
 
 test('version syntax is checked on the header and editor metadata passes through',()=>{

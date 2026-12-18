@@ -22,7 +22,7 @@ Expect one shape, `api`, with an App Service icon and no edges. If you see `api.
 
 Use the `.azweave` extension. Start the file with `# azweave: 0.2` to opt into version 0.2. The header `# azweave: 0.1` and files without a header select version 0.1. The compiler reports the selected version in `model.version` and rejects malformed headers and unsupported versions. The `# @azweave` editor position metadata is separate.
 
-Both versions currently recognize the same fields and produce the same D2 apart from the preserved header. Future keywords can use the version to keep existing D2 children in 0.1 files intact.
+Both versions recognize the same service, boundary, connection and requirement fields. Version 0.2 adds the top-level [`decisions`](#decisions) map. In a 0.1 or headerless file, `decisions` remains an ordinary D2 container, so existing diagrams render as before.
 
 ## Source rules
 
@@ -84,9 +84,46 @@ Use one top-level `requirements: { ... }` map. Record only the objectives under 
 
 Compilation does not deploy resources, verify permissions or prove that a design meets these objectives. A chosen region alone does not establish where replicas or backups reside.
 
+### Decisions
+
+Version 0.2 only. Record why the design looks the way it does in top-level `decisions: { ... }` maps. Each child is one decision: its key is a stable ID of lowercase letters, digits and hyphens, and its label is the required title. Decisions are removed from the compiled D2 and never render as shapes. See [Orders API decisions.azweave](../examples/Orders%20API%20decisions.azweave).
+
+```d2
+# azweave: 0.2
+decisions: {
+  sql-auth: "Use managed identity from the API to SQL" {
+    status: agreed
+    on: "api -> db"
+    owner: "Data platform team"
+    date: 2026-12-10
+    rationale: "Removes stored database passwords."
+    rule: managed-sql
+  }
+  sql-network: "Keep SQL public during the pilot" {
+    status: proposed
+    on: db
+  }
+}
+api -> db
+```
+
+| Field | Rule |
+| --- | --- |
+| `status` | Required. `proposed`, `agreed`, `rejected` or `superseded`. |
+| `on` | One node ID (`db`, `cloud.api`) or one quoted connection `"src -> dst"`, using full dotted paths from the root. Omit it for a decision about the whole diagram. |
+| `owner` | Who made or must confirm the decision. |
+| `date` | `YYYY-MM-DD`. |
+| `rationale` | Why. The only field that also accepts a block string (`\|md ... \|`); the model stores its text without the fence or indentation. |
+| `rule` | The guidance ID that prompted the decision, such as `managed-sql`. Find IDs with `architecture_guidance` or **Intelligence → Guidance**. |
+| `supersedes` | The ID of the decision in this file that this one replaces. |
+
+The model lists each decision as `{id, title, status, on, owner, date, rationale, rule, supersedes, line}`, omitting absent fields. `on` becomes `{node}` or `{src, dst}` and `line` is the source line of the record. `model.decisions` is present only when the file declares a `decisions` map. A repeated ID replaces the earlier decision.
+
+Write `on` in the `->` direction. It matches the rendered connection, including a `<-`, `<->` or `--` edge between the same endpoints. Renaming a node does not update `on`; correct it when `missing_decision_target` appears. **Intelligence → Model** lists decisions by status and shows each target in the preview.
+
 ## Check the result
 
-`compile_azweave` returns the D2 drawing in `d2` and a `model` containing `version`, `services`, `boundaries`, `connections` and `requirements`. Match service and boundary `id` values to shape paths and connection `src` and `dst` to the intended endpoints. Check `shapes`, `edges` and `warnings` too: a misspelled key can survive as ordinary D2.
+`compile_azweave` returns the D2 drawing in `d2` and a `model` containing `version`, `services`, `boundaries`, `connections` and `requirements`, plus `decisions` when declared. Match service and boundary `id` values to shape paths and connection `src` and `dst` to the intended endpoints. Check `shapes`, `edges` and `warnings` too: a misspelled key can survive as ordinary D2.
 
 | Diagnostic | Action |
 | --- | --- |
@@ -100,6 +137,13 @@ Compilation does not deploy resources, verify permissions or prove that a design
 | `duplicate-field` | Keep one value; the last occurrence in the map wins. |
 | `duplicate-id`, `duplicate-requirements` | Consolidate declarations. Fields merge and the last value for each key wins. |
 | `unknown-requirement` | Check the suggested spelling when available. Use one of the four keys above. Other keys are omitted from the model. |
+| `missing-title` | Give the decision a label: `sql-auth: "Title" { ... }`. |
+| `duplicate-decision` | Two decisions share an ID. Keep one; the last replaces the earlier one. |
+| `unknown-rule` | `rule` is not a guidance ID. Look it up with `architecture_guidance` or remove it. |
+| `unknown-supersedes` | `supersedes` names a decision that is not in this file. |
+| `missing_decision_target` | `on` names a node or connection that is not in the rendered diagram. Use full dotted IDs and the `"src -> dst"` form. |
+
+In a decision, `invalid-field` also covers a missing or unknown `status`, a `date` that is not `YYYY-MM-DD`, an `on` that is not one node or one `->` connection, and an ID with other characters. `unknown-field` reports keys that are not decision fields; they are ignored. Invalid values are omitted from the model.
 
 ## Compatibility and scope
 

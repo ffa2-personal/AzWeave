@@ -641,11 +641,11 @@ try{
     return [edge.id,[a.x,a.y,b.x,b.y].map(n=>Math.round(n*100)/100),path.getAttribute('marker-start'),path.getAttribute('marker-end'),
       [...edge.group.querySelectorAll('text')].map(t=>t.textContent)]
   }))
-  const png=async()=>fs.readFileSync(await (await downloadFile('png')).path())
+  const previewPng=async()=>fs.readFileSync(await (await downloadFile('png')).path())
   const firstCall='(client -> azure.api)[0] / Azure subscription'
   await openFlow('Flow.d2',flow('dagre'))
-  const plainPng=await png()
-  assert.deepEqual(await png(),plainPng)
+  const plainPng=await previewPng()
+  assert.deepEqual(await previewPng(),plainPng)
   await openChecks()
   assert.match(await conflicts(),/^1 potential conflicts/)
   assert.deepEqual(await intrusions(),[firstCall])
@@ -669,7 +669,7 @@ try{
   assert.equal(fs.readFileSync(await (await viewPng).path()).subarray(1,4).toString(),'PNG')
   await page.getByRole('button',{name:'Apply to preview'}).click()
   assert.deepEqual(await geometry('#drawing'),flowRoutes)
-  const improvedPng=await png()
+  const improvedPng=await previewPng()
   assert.equal(improvedPng.subarray(1,4).toString(),'PNG')
   assert.notDeepEqual(improvedPng,plainPng)
   assert.equal(await downloadText('d2'),flow('dagre'))

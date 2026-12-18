@@ -1,6 +1,6 @@
 # AW-08 More language fields
 
-**Priority** P2 · **Size** M · **Depends on** AW-01
+**Priority** P2 · **Size** M · **Depends on** AW-01 · **Status** Done on `feature/authoring-adoption`
 
 ## Why
 

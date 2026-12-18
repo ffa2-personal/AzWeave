@@ -202,6 +202,19 @@ b -- d: {protocol: AMQP; connectivity: private-endpoint}`,'azweave')
   assert.equal(selectView(missing,'security').reasons.has('c'),false)
 })
 
+test('Security shows declared data classifications and encryption on their exact connections',async()=>{
+  const graph=await graphOf(`# azweave: 0.2
+a -> b: confidential
+a -> b: Read {data: confidential}
+c <- b: Write {encryption: "TLS 1.2"}
+c -> d: "TLS 1.2"`,'azweave')
+  const data='(a -> b)[1] data: confidential',encryption='(c <- b)[0] encryption: TLS 1.2'
+  assert.deepEqual(Object.fromEntries(selectView(graph,'security').reasons),{
+    a:[data],b:[data,encryption],c:[encryption]
+  })
+  assert.equal(selectView(graph,'network').included.size,0)
+})
+
 test('removing a service leaves no stale IDs in any view, and Full shows what remains',async()=>{
   const graph=await graphOf(design,'azweave')
   const edited=await graphOf(design.split('\n').filter(line=>!/worker|zone\.db|db:/.test(line)).join('\n'),'azweave')

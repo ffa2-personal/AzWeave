@@ -6,7 +6,7 @@ export const views=['full','executive','logical','network','security']
 // `boundary` is free text. These values, or a declared address space, mark a network boundary.
 export const networkBoundaries=['vnet','virtual-network','subnet','network']
 const roles={network:['Network','Gateway'],security:['Security','Identity']}
-const edgeFields={network:['connectivity','protocol'],security:['authentication']}
+const edgeFields={network:['connectivity','protocol'],security:['authentication','data','encryption']}
 const normal=value=>value.trim().toLowerCase().replace(/[\s_]+/g,'-')
 
 // An icon is evidence only when every catalog entry using it has the same role.

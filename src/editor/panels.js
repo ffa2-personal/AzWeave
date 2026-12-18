@@ -130,6 +130,8 @@ export function setupPanels(editor,api){
     const config=await api('setup')
     const client=$('#client'),write=$('#writeAccess')
     const copy=$('#copyConfig'),install=$('#installAssistant'),test=$('#testAssistant'),status=$('#setupResult')
+    const plugin=$('#installPlugin')
+    write.checked=false
     const names={vscode:'VS Code',codex:'Codex',claude:'Claude Code',desktop:'Claude Desktop'}
     const preferred=localStorage.getItem('assistant')
     client.value=[...client.options].some(o=>o.value===preferred)?preferred:config.clients[0]||'vscode'
@@ -143,10 +145,12 @@ export function setupPanels(editor,api){
       $('#cloudSetup').hidden=!cloud
       const entry=write.checked?config.write:config.read
       const available=config.clients.includes(id)
+      plugin.hidden=$('#pluginHelp').hidden=id!=='claude'||!available
       install.hidden=!available
-      install.textContent='Add to '+names[id]
+      install.className=plugin.hidden?'primary':'outline'
+      install.textContent=plugin.hidden?'Add to '+names[id]:'Add MCP only'
       $('#manualSetup').open=!available
-      $('#accessSummary').textContent=write.checked?'Read, create and update D2 diagrams, references and stories.':'Read-only. Your assistant can inspect diagrams and validate drafts.'
+      $('#accessSummary').textContent=write.checked?'Read, create and update AzWeave and D2 diagrams, references and stories.':'Read-only. Your assistant can inspect diagrams and validate drafts.'
       $('#setupLibrary').textContent=entry.env.AZWEAVE_DIR
       $('#setupHelp').textContent=available?(id==='desktop'?'Adds the azweave entry to Claude Desktop settings and backs up the original.':
         `Uses the installed ${names[id]} command to register AzWeave for your user account. No URL or API key needed.`):
@@ -172,14 +176,18 @@ export function setupPanels(editor,api){
         catch{button.textContent='Select and copy the text above'}
       }
     }
-    async function action(method){
-      client.disabled=write.disabled=install.disabled=test.disabled=true
-      report(method==='testAssistant'?'Starting MCP and validating a D2 sample…':'Registering AzWeave…')
-      try{report((await api(method,{client:client.value,write:write.checked})).message)}
+    async function action(method,withPlugin=false){
+      client.disabled=write.disabled=install.disabled=test.disabled=plugin.disabled=true
+      report(withPlugin?'Installing the local plugin…':method==='testAssistant'?'Starting MCP and validating a D2 sample…':'Registering AzWeave…')
+      try{report((await api(method,{client:client.value,write:write.checked,plugin:withPlugin})).message)}
       catch(e){report(e.message,true);$('#manualSetup').open=true}
-      finally{client.disabled=write.disabled=install.disabled=test.disabled=false}
+      finally{client.disabled=write.disabled=install.disabled=test.disabled=plugin.disabled=false}
     }
     install.onclick=()=>action('installAssistant')
+    plugin.onclick=()=>{
+      if(confirm(`Install the local AzWeave plugin for your Claude Code user account?\n\n${config.read.env.AZWEAVE_DIR}\n${write.checked?'Allow diagram editing':'Read-only access'}`))
+        action('installAssistant',true)
+    }
     test.onclick=()=>action('testAssistant')
     display()
     $('#setup').showModal()

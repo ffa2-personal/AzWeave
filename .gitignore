@@ -3,6 +3,7 @@
 /node_modules/
 /public/app.js*
 /generated/
+/plugin/
 /Start Knotfin.cmd
 /Start Merm.cmd
 /public/*.LEGAL.txt

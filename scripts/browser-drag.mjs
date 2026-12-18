@@ -66,6 +66,32 @@ try{
   await page.locator('#client').selectOption('cloud')
   assert.equal(await page.locator('#installAssistant').isVisible(),false)
   await page.locator('#setup [data-close]').click()
+  // Simulate a detected client, without touching any installed configuration.
+  await page.route('**/api/setup',async route=>{
+    const response=await route.fetch()
+    await route.fulfill({response,json:{...await response.json(),clients:['claude']}})
+  })
+  const registrations=[]
+  await page.route('**/api/installAssistant',async route=>{
+    registrations.push(route.request().postDataJSON())
+    await route.fulfill({json:{message:'Test registration complete'}})
+  })
+  await page.locator('#connect').click()
+  await page.locator('#client').selectOption('claude')
+  assert.equal(await page.locator('#writeAccess').isChecked(),false)
+  assert.equal(await page.locator('#installAssistant').textContent(),'Add MCP only')
+  page.once('dialog',dialog=>dialog.dismiss())
+  await page.locator('#installPlugin').click()
+  assert.deepEqual(registrations,[])
+  page.once('dialog',dialog=>dialog.accept())
+  await page.locator('#installPlugin').click()
+  await page.locator('#setupResult').filter({hasText:'Test registration complete'}).waitFor()
+  assert.deepEqual(registrations,[{client:'claude',write:false,plugin:true}])
+  await page.locator('#client').selectOption('codex')
+  assert.equal(await page.locator('#installPlugin').isVisible(),false)
+  await page.locator('#setup [data-close]').click()
+  await page.unroute('**/api/setup')
+  await page.unroute('**/api/installAssistant')
   const waitForReady=async()=>page.waitForFunction(()=>
     document.querySelector('#drawing svg')&&document.querySelector('#syntaxError').hidden&&
     document.querySelector('#status span')?.textContent==='Saved locally')
@@ -1392,6 +1418,50 @@ try{
     await page.waitForFunction(n=>document.querySelector('strong').textContent===n,name)
     await waitForReady()
     console.log(`${name}: import through first preview ${Date.now()-start} ms`)
+  }
+  // The Model and Review panels use the same 0.2 declarations. Tracking a
+  // service or connection question copies the service or caller's owner.
+  {
+    const name='Performance and access.azweave'
+    const text=`# azweave: 0.2
+# @layout elk
+requirements: {latency: 200ms; throughput: 500/s}
+zone: {
+  boundary: subscription
+  owner: Platform
+  api: API {service: azure.app-service; owner: "App team"; environment: prod; tier: "Premium v3"}
+  db: DB {service: azure.sql-database; owner: Storage}
+  api -> db: Read {data: confidential; encryption: "TLS 1.2"; connectivity: public}
+}`
+    await loadWorkshop(name,text)
+    await page.locator('#intelligence').click()
+    const rule=id=>page.locator(`#ideaList [data-finding="${id}"]`)
+    await rule('capacity').waitFor()
+    assert.equal(await rule('capacity').locator('p').first().textContent(),'How was 500/s at 200ms validated?')
+    assert.match(await rule('landing-zone').textContent(),/zone: Platform/)
+    assert.match(await rule('sensitive-public').textContent(),/confidential data between zone\.api and zone\.db/)
+    await page.locator('[data-view=model]').click()
+    const properties=await page.locator('#ideaList dl').evaluateAll(tables=>Object.fromEntries(tables.map(dl=>[
+      dl.previousElementSibling.textContent,Object.fromEntries(Array.from(dl.querySelectorAll('dt'),dt=>[dt.textContent,dt.nextElementSibling.textContent]))
+    ])))
+    assert.deepEqual(properties['Workload requirements'],{latency:'200ms',throughput:'500/s'})
+    assert.equal(properties['Boundary · zone'].owner,'Platform')
+    const api=properties['Service · zone.api'],edge=properties['Connection · zone.api → zone.db']
+    assert.deepEqual([api.owner,api.environment,api.tier,edge.data,edge.encryption],['App team','prod','Premium v3','confidential','TLS 1.2'])
+    await page.locator('[data-view=review]').click()
+    for(const id of ['capacity','sensitive-public']){
+      await rule(id).getByRole('button',{name:'Track question'}).click()
+      await page.locator(`#ideaList [data-finding="${id}"].tracked`).waitFor()
+    }
+    await page.locator('[data-view=questions]').click()
+    for(const [id,target] of [['capacity','zone.api'],['sensitive-public','zone.api → zone.db']]){
+      const card=page.locator(`#ideaList [data-question="${id}"]`)
+      assert.match(await card.locator('.fine').textContent(),/^App team · /)
+      assert.equal(await card.locator('button').first().textContent(),target)
+    }
+    await page.keyboard.press('Escape')
+    await waitForReady()
+    assert.equal(fs.readFileSync(join(dir,name),'utf8').match(/owner: "App team"/g).length,3)
   }
   // Moving a component in the editor carries both kinds of inline target.
   {

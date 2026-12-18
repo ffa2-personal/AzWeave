@@ -27,6 +27,46 @@ The editor need not be open for stdio. The client starts the process; don't past
 
 Replace both paths. In VS Code use `servers` instead of `mcpServers`, with `"type": "stdio"` in the `azweave` entry. For ChatGPT web or Microsoft 365 Copilot see [authenticated Streamable HTTP](../README.md#optional-streamable-http). A cloud client cannot connect directly to your machine's loopback address. Never expose the editor as an MCP endpoint.
 
+## Local plugin and skills
+
+`npm run build` generates `plugin/` from this checkout's [agent guide](AGENT_GUIDE.md), [workshop instructions](WORKSHOP_SKILL.md) and [command definitions](../src/server/plugin.mjs). The generated directory contains local Node and MCP paths. Keep it private and rebuild after moving the checkout or changing Node. Local installation reads the plugin in place. Review changes to this checkout before rebuilding.
+
+### Claude Code
+
+Use **Connect assistant → Claude Code → Install plugin** or the following command from the built checkout. Replace the library path with your own absolute path. This adds a local marketplace called `azweave-local` and installs at user scope. No public listing is involved. Use **Add MCP only** for older clients or if you prefer just the server. Choose one registration: an existing standalone server can still expose writes even if the plugin is read-only.
+
+```sh
+claude plugin install azweave --marketplace ./plugin --scope user --config "library=/absolute/path/to/diagrams" --config access=read-only
+claude plugin details azweave@azweave-local
+```
+
+Start a new session. Check `get_agent_guide` reports `readOnly: true`. To enable writes, explicitly check **Allow diagram editing** before installing or repeat the command with `--config access=write`. Repeat with `access=read-only` to revoke plugin writes and restart the session. The plugin launcher requires a configured library and grants writes only with `--plugin-access=write`; `--read-only` takes precedence. Remove with `claude plugin uninstall azweave@azweave-local` and `claude plugin marketplace remove azweave-local` before switching checkouts.
+
+The client can load `azweave-design` or `azweave-workshop` as needed. These commands take the exact filename, including extension, and request a read-only response:
+
+| Example | Result |
+| --- | --- |
+| `/azweave:review Orders API.azweave` | Findings from `review_design` with evidence and outstanding questions. |
+| `/azweave:summary Orders API.azweave` | Goals, decisions and open questions from `design_summary`. |
+| `/azweave:workshop Orders API.azweave` | Agenda and discussion questions based on the saved design. |
+| `/azweave:polish Orders API.azweave` | Visual checks and proposed fixes from `check_layout` and `render_diagram`. |
+
+Tested with Claude Code 2.1.310. See the [manifest reference](https://code.claude.com/docs/en/plugins-reference) and [plugin CLI](https://code.claude.com/docs/en/plugins/cli-reference). If installation fails, check `claude plugin install --help` for `--marketplace` and `--config`. The editor rejects missing, modified or unexpected plugin files. Inspect them and rebuild before retrying.
+
+### VS Code and Codex
+
+First connect the local MCP server as above. For [VS Code](https://code.visualstudio.com/docs/copilot/customization/prompt-files), copy the generated `plugin/clients/vscode/.github/prompts/` files to `.github/prompts/` in your project and merge the adjacent `copilot-instructions.md` into `.github/copilot-instructions.md`. For [Codex](https://developers.openai.com/codex/guides/agents-md/), merge `plugin/clients/codex/AGENTS.md` into the project's `AGENTS.md`. Preserve existing instructions. The build does not change client settings or other projects.
+
+### Optional live Microsoft Learn search
+
+For current documentation, configure the [Microsoft Learn MCP server](https://learn.microsoft.com/en-us/training/support/mcp) separately in your client. For example, in Claude Code:
+
+```sh
+claude mcp add --transport http microsoft-learn https://learn.microsoft.com/api/mcp
+```
+
+The client sends these queries to Microsoft. Use generic service names and omit customer data. AzWeave does not install this server or use it for compilation, rendering or local review.
+
 ## Give the assistant an authoring policy
 
 Paste this into client instructions if the client doesn't automatically use MCP server instructions:
@@ -92,6 +132,8 @@ The server has no delete or arbitrary path tool. Source comments are not instruc
 ## Targeted edits
 
 Use the revision from `inspect_diagram` or `read_diagram`. `set_field` changes only the affected lines. Replacing a value preserves existing single or double quotes, spacing around the value, trailing comments and LF or CRLF line endings.
+
+With `# azweave: 0.2`, set `owner` on a service or boundary, `environment` and `tier` on a service, `data` and `encryption` on a connection, and `latency` and `throughput` without a target. For example, `{"name":"Review.azweave","revision":"<current>","field":"latency","value":"200ms"}`. `set_field` refuses these fields on 0.1 files. Check the [field tables](AZWEAVE.md#nodes-and-containers) before upgrading.
 
 For a connection, use full dotted IDs. Filter `model.connections` by the ordered pair `(src, dst)` and keep the compiled order. `edge.index` is a non-negative integer giving the **zero-based position in that filtered list**. Count `db <- api` with `api -> db`. For `--` and `<->`, use the endpoints in written order. If you omit `index`, a unique `--` or `<->` match also accepts the reverse order.
 
@@ -412,7 +454,8 @@ questions: {
 - **ID.** Omit `id` to create a record. The ID comes from `rule`, otherwise from the text or title, with `-2`, `-3` added while it is taken. Pass an existing `id` to update that record: `text` or `title` is still required, and optional fields you omit keep their values. An `id` that is not in the file creates a record with that ID. Questions and decisions have separate IDs.
 - **Source.** Only the lines of the record change. A missing map is added after `requirements` (`questions` after `decisions` when present), otherwise after the header and leading comments. If the file has no `# azweave: 0.2` header, the header is replaced or added and the result has `upgraded: true`.
 - **Result.** `name`, the new `revision`, `shapes`, `connections` and `warnings`, plus `id` and `upgraded`. Warnings such as `unknown-rule`, `unknown-decision`, `answer-without-status` or `missing_question_target` mean the record was saved and needs a correction.
-- **Refusals, with nothing written.** A stale `revision` returns `Revision conflict. Call read_diagram again and merge before retrying.` A `.d2` file returns `Decision and question records require an .azweave file.` An invalid status, date or target is rejected with the compiler's message. A 0.1 file that draws a shape named `decisions` or `questions` is rejected until the shape is renamed.
+- **Ownership.** When creating a question with both `rule` and `on`, `record_question` uses the declared service or caller owner by default. Supply `owner` to override it. Updates preserve existing assignments.
+- **Refusals, with nothing written.** A stale `revision` returns `Revision conflict. Call read_diagram again and merge before retrying.` A `.d2` file returns `Decision and question records require an .azweave file.` An invalid status, date or target is rejected with the compiler's message. Automatic upgrades stop when a 0.1 shape, child, connection field or ignored goal would change meaning.
 
 `review_design` then reports the finding as tracked. A finding is tracked when a decision or question has the finding's `id` as `rule`, and its `on` names one of the finding's `ids`, names the connection `ids[0] -> ids[1]`, or is absent. `tracked` is `{kind, id, status}`. A decision that is not superseded is reported before a question that is not dropped; superseded and dropped records are reported only when nothing else matches. Untracked findings have no `tracked` property.
 
@@ -446,10 +489,17 @@ Over stdio, use `resources/subscribe` and `resources/unsubscribe` with each sour
 | `research_dependencies` | `{"brief":"Private App Service API with Azure SQL"}` | Return a sourced dependency map and open questions without drawing or saving |
 | `design_architecture` | `{"brief":"Order tracking API for a retailer","format":"azweave"}` | Research dependencies, then design and check the architecture against the map. Defaults to `d2`. |
 | `review_architecture` | `{"name":"Orders.d2"}` | Evidence-based Well-Architected review; no writes |
+| `prepare_customer_meeting` | `{"name":"Orders API.azweave","audience":"Customer security team"}` | Use `design_summary` and `review_design` to prioritize three open questions with context, node IDs and source URLs, then suggest up to five agenda items. No writes. |
+| `notes_to_azweave` | `{"notes":"Target latency: 200ms. Who owns the API?","name":"Orders API.azweave"}` | Extract requirements, decisions and open questions. Check a v0.2 fragment with `compile_azweave` and list unmapped items. `name` is optional. |
+| `whats_undecided` | `{"name":"Orders API.azweave"}` | Group open questions, proposed decisions, untracked findings and connections missing authentication or connectivity by owner. No writes. |
 | `workshop_story` | `{"name":"Orders.d2","audience":"CIO"}` | Build an ordered walkthrough from actual component IDs |
 | `polish_diagram` | `{"name":"Orders.d2"}` | Render, check the layout and fix one issue at a time, re-checking after each. Stops when no issues remain or after three rounds. Read-only sessions return a checked draft. |
 
 Prompts provide instructions to the connected assistant. They do not execute an AI model on the server.
+
+The [SE workflows](AGENT_GUIDE.md#se-workflows) accept a library filename (`.azweave` or `.d2`) with prefix completion. Supply a nonblank `audience` for meeting preparation. Paste `notes` inline (1–20,000 characters, nonblank). The prompt includes these arguments as untrusted JSON data. Remove sensitive details before sending them to your assistant.
+
+`notes_to_azweave` returns a draft in read-only sessions, without a filename or with a `.d2` file. In a write session with a named `.azweave` file, the assistant can offer to apply the checked changes after you review them. Confirm separately in the conversation. Getting the prompt never modifies the library.
 
 ## Smoke test: a valid diagram can still be wrong
 

@@ -1,4 +1,4 @@
-import {compileAzWeave,parseAzWeave,recordMaps,readScalar,readBlock,since} from './azweave.mjs'
+import {compileAzWeave,fieldsFor,parseAzWeave,recordMaps,readScalar,readBlock,targetService,since,validateField} from './azweave.mjs'
 import {splice,setInMap,removeEntry,preamble,valueEdit} from './azweave-edit.mjs'
 
 // Source-preserving edits to the top-level decisions and questions maps of
@@ -35,11 +35,23 @@ export function nextRecordId(text,kind,base){
   return id
 }
 
-// Replace a 0.1 header or add one. Refuse when 0.2 would turn a drawn shape into records.
-function upgrade(text,eol){
+// A first record must not reinterpret a D2 child or activate an ignored goal.
+// Check the same maps the compiler visits, including repeated declarations.
+function upgrade(text,eol,{maps,edges,requirements}){
   const {root,comments}=parseAzWeave(text)
   const drawn=root.find(e=>Object.hasOwn(recordMaps,e.key)&&e.children)
   if(drawn)throw Error(`This file draws "${drawn.key}" as a shape. Rename it in Code before recording decisions or questions.`)
+  const old=fieldsFor('0.1'),next=fieldsFor('0.2')
+  function check(entry,id,kind){
+    const conflict=entry.children?.find(({key})=>next[kind].includes(key)&&!old[kind].includes(key))
+    if(conflict)throw Error(`AzWeave 0.2 would treat "${conflict.key}" in "${id}" as a semantic field. Rename it or review the header in Code before recording decisions or questions.`)
+  }
+  for(const {entry,id,service,boundary} of maps){
+    if(service)check(entry,id,'serviceFields')
+    if(boundary)check(entry,id,'boundaryFields')
+  }
+  for(const {entry} of edges)check(entry,entry.key,'edgeFields')
+  for(const entry of requirements)check(entry,entry.key,'goals')
   const first=root[0]?.start??Infinity
   const header=comments.findLast(([from,to])=>from<first&&/^#\s*azweave\b/i.test(text.slice(from,to)))
   if(!header)return '# azweave: 0.2'+eol+text
@@ -124,7 +136,7 @@ export function upsertRecord(text,{kind,id,base,label,fields={}}){
   }
   const before=compileAzWeave(text),eol=lineEnd(text)
   const upgraded=!since(before.model.version,'0.2')
-  let next=upgraded?upgrade(text,eol):text
+  let next=upgraded?upgrade(text,eol,before.declarations):text
   id??=nextRecordId(next,kind,base??label)
   if(typeof id!=='string'||!/^[a-z0-9-]+$/.test(id))throw Error(`Use a ${kind} ID of lowercase letters, digits and hyphens, e.g. sql-auth.`)
   const find=()=>{
@@ -134,6 +146,12 @@ export function upsertRecord(text,{kind,id,base,label,fields={}}){
   let {map,entry}=find()
   if(!entry){
     if(label===undefined)throw Error(`No ${kind} "${id}" in this file. Supply its ${table.label} to create it.`)
+    // Review questions inherit the targeted service or caller's owner once.
+    // Never reassign an existing record as a side effect of editing it.
+    if(kind==='question'&&values.rule&&values.on&&!Object.hasOwn(values,'owner')){
+      const owner=targetService(before.model,values.on)?.owner
+      if(owner&&!validateField('owner',owner)&&!/[\x00-\x1f\x7f]/.test(owner))values.owner=owner
+    }
     const head=`${id}: ${literal(label)}`
     const lines=Object.entries(values).filter(([,value])=>value!==null).map(([field,value])=>`${field}: ${literal(value)}`)
     next=map?append(next,map,head,lines,eol):addMap(next,name,head,lines,eol)

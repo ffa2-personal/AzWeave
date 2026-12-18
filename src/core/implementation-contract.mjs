@@ -2,6 +2,7 @@
 // the checks here: caller-supplied models, inventories and reports are never
 // evidence for an approval. Only the public projection below leaves this module.
 import {inspect} from './inspect.mjs'
+import {validateField} from './azweave.mjs'
 import {parseSpec} from './architecture-spec.mjs'
 import {prepareBaseline,approve,readBaseline,catalogChangeText} from './baseline.mjs'
 import {canonicalJson,sha256,utcTime} from './digest.mjs'
@@ -52,6 +53,8 @@ function publicData(value,key=''){
     .filter(([name])=>!['source','sourceRef','notes','link','url'].includes(name))
     .map(([name,item])=>[name,publicData(item,name)]))
   if(typeof value==='string'&&privateText.test(value)){
+    // A valid rate can contain a space before the slash, e.g. "500 /s".
+    if(key==='throughput'&&!validateField(key,value))return value
     if(['id','node','src','dst','parent'].includes(key))throw Error('Remove paths or links from diagram IDs before export.')
     return '[withheld]'
   }
@@ -72,13 +75,14 @@ function briefFor({model,records,spec,report}){
   const declared=new Map(model.services.map(service=>[service.id,service]))
   const nodes=model.nodes.map(node=>({...node,declared:declared.get(node.id)}))
   const flows=model.edges.map(e=>({...e,srcArrow:e.direction.includes('<')?'triangle':'none',dstArrow:e.direction.includes('>')?'triangle':'none'}))
-  const summary=summarySections({nodes,flows,model:{...records,requirements:model.goals,connections:model.connections}})
+  const summary=summarySections({nodes,flows,model:{...records,requirements:model.goals,boundaries:model.boundaries,connections:model.connections}})
   const sections=[state==='draft'?draftWarning+'\n\n# Draft implementation contract':'# Approved implementation contract',
     `Base diagram · ${asOf}${baselineDigest?`\n\nBaseline: \`${baselineDigest}\``:''}`,
     '## Requirements and verification']
   const line=value=>value?.replace(/\s+/g,' ').trim()
   for(const r of spec.requirements)sections.push(`- **${r.id}** · ${r.priority} · ${r.status} · ${r.verification} · Owner: ${line(r.owner)||'unassigned'}\n`+
-    `  ${line(r.statement)}\n  Acceptance: ${line(r.acceptance)||'to be agreed'}`)
+    `  ${line(r.statement)}\n  Acceptance: ${line(r.acceptance)||'to be agreed'}`+
+    (['latency','throughput'].includes(r.goalRef)?`\n  Goal: ${r.goalRef} = ${line(model.goals[r.goalRef])}`:''))
   if(spec.policies.length)sections.push('## Organization policies',
     [...spec.policies.map(p=>`- ${p.id} ${p.version} · SHA-256 \`${p.digest}\``),
       ...spec.exclusions.map(e=>`- Excluded ${e.pack}:${e.rule} · ${line(e.rationale)}`)].join('\n'))

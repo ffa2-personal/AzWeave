@@ -1,8 +1,8 @@
-import {compileAzWeave,serviceFields,boundaryFields,edgeFields,goals,validateField} from './azweave.mjs'
+import {compileAzWeave,fieldsFor,validateField} from './azweave.mjs'
 import {connectionPairs,pairKey} from './traceability.mjs'
 import {joins} from './records.mjs'
 
-export const semanticFields=[...new Set([...serviceFields,...boundaryFields,...edgeFields,...goals])]
+export const semanticFields=[...new Set(Object.values(fieldsFor('0.2')).flat())]
 const bare=/^[A-Za-z0-9][\w.%/:+-]*$/
 const same=(a,b)=>a.toLowerCase()===b.toLowerCase()
 export const splice=(text,from,to,value)=>text.slice(0,from)+value+text.slice(to)
@@ -55,6 +55,11 @@ function selectConnection({model,declarations},edge,inventory){
 // the model, so callers never save a silently ignored or invalid value.
 export function setField(text,{node,edge,field,value=null},inventory){
   if(!semanticFields.includes(field))throw Error(`Unknown AzWeave field "${field}". Use one of ${semanticFields.join(', ')}.`)
+  const before=compileAzWeave(text)
+  const {declarations}=before
+  const {serviceFields,boundaryFields,edgeFields,goals}=fieldsFor(before.model.version)
+  if(![serviceFields,boundaryFields,edgeFields,goals].some(keys=>keys.includes(field)))
+    throw Error(`${field} requires # azweave: 0.2. Review the existing D2 children before changing the header in Code.`)
   if(value!==null&&(typeof value!=='string'||!value.trim()||/[\r\n]/.test(value)))throw Error('Use a single-line value, or null to remove the field.')
   const issue=value===null?null:validateField(field,value)
   if(issue)throw Error(`${field}: ${issue}.`)
@@ -63,8 +68,6 @@ export function setField(text,{node,edge,field,value=null},inventory){
     throw Error(requirement?'Requirements apply to the whole diagram; omit node and edge.':'Supply exactly one of node or edge.')
   if(node&&!serviceFields.includes(field)&&!boundaryFields.includes(field))throw Error(`${field} belongs on a connection.`)
   if(edge&&!edgeFields.includes(field))throw Error(`${field} belongs on a node.`)
-  const before=compileAzWeave(text)
-  const {declarations}=before
   const eol=text.includes('\r\n')?'\r\n':'\n'
   let next,selected
   if(requirement){
@@ -78,12 +81,13 @@ export function setField(text,{node,edge,field,value=null},inventory){
     }
   }else if(node){
     const maps=declarations.maps.filter(m=>same(m.id,node)).map(m=>m.entry)
-    const needs=field==='region'?['service','boundary']:serviceFields.includes(field)&&field!=='service'?['service']:
-      boundaryFields.includes(field)&&field!=='boundary'?['boundary']:[]
+    const kinds={service:serviceFields,boundary:boundaryFields}
+    const needs=Object.keys(kinds).filter(k=>k!==field&&kinds[k].includes(field))
     const map=needs.length?maps.findLast(m=>needs.some(k=>active(m,k))):maps.findLast(m=>active(m,field))??maps.at(-1)
     if(!map&&needs.length)throw Error(`${node} has no ${needs.join(' or ')} declaration. Set ${needs[0]} first.`)
     if(value===null&&(field==='service'||field==='boundary')&&map){
-      const dependent=(field==='service'?serviceFields:boundaryFields).filter(k=>k!==field&&!(k==='region'&&active(map,field==='service'?'boundary':'service')))
+      const other=field==='service'?'boundary':'service'
+      const dependent=kinds[field].filter(k=>k!==field&&!(kinds[other].includes(k)&&active(map,other)))
       const left=dependent.filter(k=>map.children.some(c=>c.key===k))
       if(left.length)throw Error(`Remove ${left.join(', ')} from ${node} before removing ${field}.`)
     }

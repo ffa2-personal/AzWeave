@@ -1,16 +1,23 @@
 import {resolveService,catalogRevision} from '../intelligence/services.mjs'
 import {checks,patterns,modelChecks} from '../intelligence/guidance.mjs'
 
-export const serviceFields=['service','identity','region','sku','redundancy']
-export const boundaryFields=['boundary','address-space','region']
-export const edgeFields=['authentication','connectivity','protocol']
-export const goals=['availability','recovery-time','recovery-point','data-residency']
+const original={
+  serviceFields:['service','identity','region','sku','redundancy'],
+  boundaryFields:['boundary','address-space','region'],
+  edgeFields:['authentication','connectivity','protocol'],
+  goals:['availability','recovery-time','recovery-point','data-residency']
+}
+export const serviceFields=[...original.serviceFields,'owner','environment','tier']
+export const boundaryFields=[...original.boundaryFields,'owner']
+export const edgeFields=[...original.edgeFields,'data','encryption']
+export const goals=[...original.goals,'latency','throughput']
+const current={serviceFields,boundaryFields,edgeFields,goals}
 const versions=['0.1','0.2']
 export function since(version,minimum){
   const index=versions.indexOf(minimum)
   return index>=0&&versions.indexOf(version)>=index
 }
-const semanticFields=[...new Set([...serviceFields,...boundaryFields,...edgeFields])]
+export const fieldsFor=version=>since(version,'0.2')?current:original
 const d2Keywords=new Set(['label','icon','shape','style','tooltip','link','near','width','height','direction','class','constraint','grid-rows','grid-columns','top','left'])
 const reservedMaps=['vars','classes','layers','steps','scenarios','style','label','source-arrowhead','target-arrowhead']
 // Top-level record maps, active from 0.2. `label` is the model key of the D2 label.
@@ -194,14 +201,18 @@ function scalar(raw){
   return raw
 }
 
+const classifications=['public','internal','confidential','restricted']
+const durations=['recovery-time','recovery-point','latency']
+const duration=/^(?:0|(?:\d+(?:\.\d+)?\s*(?:ms|s|m|h|d|seconds?|minutes?|hours?|days?)\s*)+|PT(?:\d+[HMS])+)$/i
 function validate(key,value){
   if(!value.trim()||/^(null$|\[)/.test(value)||(value.startsWith('|')&&!blockFields.includes(key)))return 'provide a non-empty scalar value'
   if(key==='availability'&&(!/^\d+(?:\.\d+)?%?$/.test(value)||parseFloat(value)>100))
     return 'use a percentage from 0 to 100, e.g. 99.95%'
-  if(key==='recovery-time'||key==='recovery-point'){
-    if(!/^(?:0|(?:\d+(?:\.\d+)?\s*(?:s|m|h|d|seconds?|minutes?|hours?|days?)\s*)+|PT(?:\d+[HMS])+)$/i.test(value))
-      return 'use a duration such as 15m, 4h or PT1H'
-  }
+  if(durations.includes(key)&&(!duration.test(value)||key!=='latency'&&/ms/i.test(value)))
+    return key==='latency'?'use a duration such as 200ms or 1s':'use a duration such as 15m, 4h or PT1H'
+  if(key==='throughput'&&!/^\d+(?:\.\d+)?\s*\/\s*[smh]$/.test(value))
+    return 'use a rate per second, minute or hour, e.g. 500/s, 30/m or 1.5/h'
+  if(key==='data'&&!classifications.includes(value))return `use one of ${classifications.join(', ')}`
   if(key==='address-space'){
     const match=value.match(/^(\d{1,3}(?:\.\d{1,3}){3})\/(\d{1,2})$/)
     if(!match||match[1].split('.').some(n=>Number(n)>255)||Number(match[2])>32)
@@ -209,12 +220,13 @@ function validate(key,value){
   }
 }
 
-// Seconds for any duration validate() accepts, otherwise null.
-export function durationSeconds(value){
-  if(typeof value!=='string'||validate('recovery-point',value))return null
+// Recovery goals retain their original units; only latency accepts ms.
+export function durationSeconds(value,goal='latency'){
+  if(typeof value!=='string'||!durations.includes(goal)||validate(goal,value))return null
   const units={s:1,m:60,h:3600,d:86400}
   let total=0
-  for(const [,amount,unit] of value.replace(/^PT/i,'').matchAll(/(\d+(?:\.\d+)?)\s*([a-z])/gi))total+=amount*units[unit.toLowerCase()]
+  for(const [,amount,unit] of value.matchAll(/(\d+(?:\.\d+)?)\s*(ms|[a-z])/gi))
+    total+=unit.length===2?amount/1000:amount*units[unit.toLowerCase()]
   return total
 }
 
@@ -242,6 +254,15 @@ function readTarget(value){
   if(chain.length||arrow[2]!=='->')return
   const ends=[value.slice(entry.start,arrow[0]).trim(),value.slice(arrow[1],entry.keyEnd).trim()]
   if(ends.every(Boolean))return ends
+}
+
+// Match a new question to the same service as the compiled record, even
+// when its author changes the case or adds optional D2 quotes to a key.
+export function targetService(model,value){
+  const [key]=readTarget(value)??[]
+  if(!key)return
+  const id=pathOf([],key).join('.').toLowerCase()
+  return model.services.find(s=>s.id.toLowerCase()===id)
 }
 
 // D2 removes optional quotes from IDs, but quotes literal dots and other
@@ -278,6 +299,8 @@ export function compileAzWeave(text){
   if(typeof text!=='string')throw new TypeError('AzWeave source must be a string.')
   if(text.length>maxSource)throw new RangeError('AzWeave source is too large.')
   const {root,comments,version,line}=parse(text)
+  const {serviceFields,boundaryFields,edgeFields,goals}=fieldsFor(version)
+  const semanticFields=[...new Set([...serviceFields,...boundaryFields,...edgeFields])]
   const model={version,catalog:catalogRevision,services:[],connections:[],boundaries:[],requirements:{}}
   const warnings=[],edits=[]
   // Source locations of semantic maps, for structured edits (azweave-edit.mjs).
@@ -347,7 +370,7 @@ export function compileAzWeave(text){
     }else index.set(record.id,record)
   }
   function readFields(entries,keys,id,requirements=false){
-    const fields={}
+    const fields=requirements?model.requirements:{},seen=new Set()
     for(const entry of entries){
       const {key}=entry
       if(!keys.includes(key)){
@@ -361,8 +384,12 @@ export function compileAzWeave(text){
       const value=scalar(entry.value)
       const issue=entry.children?'use a scalar instead of a map':validate(key,value)
       if(issue)warn('invalid-field',id,entry,`${key}: ${issue}.`)
-      if(Object.hasOwn(fields,key))warn('duplicate-field',id,entry,`Keep only one ${key}; the last value wins.`)
-      fields[key]=value
+      if(seen.has(key))warn('duplicate-field',id,entry,`Keep only one ${key}; the last value wins.`)
+      seen.add(key)
+      // Invalid classifications and performance targets must not enter review
+      // or leave an earlier value in effect.
+      if(issue&&['data','latency','throughput'].includes(key))delete fields[key]
+      else fields[key]=value
       if(!requirements&&key!=='service')replace(entry)
     }
     return fields
@@ -422,7 +449,7 @@ export function compileAzWeave(text){
     const field=key.slice(key.lastIndexOf('.')+1).trim()
     if(!children&&value!==null&&(!arrows.length||indexed)&&(semanticFields.includes(field)||goals.includes(field))){
       const where=edgeFields.includes(field)?'an explicit connection':goals.includes(field)?'the top-level requirements map':
-        field==='region'?'a service or boundary map':boundaryFields.includes(field)?'a boundary map':'a service map'
+        boundaryFields.includes(field)?(serviceFields.includes(field)?'a service or boundary map':'a boundary map'):'a service map'
       warn('unsupported-scope',key,entry,`"${field}" ${context??'in this scope'} is outside the base model. Declare it directly in ${where} in the base diagram.`)
     }
     if(context)for(const child of children??[])checkScope(child,context)
@@ -434,7 +461,7 @@ export function compileAzWeave(text){
         if(hasRequirements)warn('duplicate-requirements',key,entry,'Use one requirements map; later fields override earlier values.')
         hasRequirements=true
         declarations.requirements.push(entry)
-        Object.assign(model.requirements,readFields(children,goals,key,true))
+        readFields(children,goals,key,true)
         replace(entry)
         continue
       }
@@ -471,10 +498,10 @@ export function compileAzWeave(text){
       const path=resolve(scope,key)
       if(!children.length)continue
       const id=path.join('.')
-      declarations.maps.push({id,entry})
       const serviceKeys=children.filter(child=>child.key==='service')
       const service=serviceKeys.some(child=>!child.children&&child.value!==null)
       const boundary=children.some(child=>child.key==='boundary'&&!child.children&&child.value!==null)
+      declarations.maps.push({id,entry,service,boundary})
       const keys=[...(service?serviceFields:[]),...(boundary?boundaryFields:[])]
       const fields=readFields(children,keys,id)
       const select=keys=>Object.fromEntries(Object.entries(fields).filter(([key])=>keys.includes(key)))

@@ -4,6 +4,7 @@ import {delimiter,dirname,isAbsolute,join} from 'node:path'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {randomUUID} from 'node:crypto'
+import {pluginArgs,verifyPlugin} from './plugin.mjs'
 
 const run=promisify(execFile)
 const win=process.platform==='win32'
@@ -79,7 +80,19 @@ export function mergeDesktop(file,config){
     }else fs.writeFileSync(file,fs.readFileSync(tmp),{flag:'wx',mode:0o600})
   }finally{fs.rmSync(tmp,{force:true})}
 }
-export async function install(dir,{client,write}){
+export async function install(dir,{client,write,plugin=false}){
+  if(plugin){
+    if(client!=='claude')throw Error('Plugin installation requires Claude Code.')
+    const cli=findClient(client)
+    if(!cli)throw Error('Claude Code was not found. Use manual MCP setup.')
+    verifyPlugin()
+    try{
+      await run(cli.file,pluginArgs(dir,write),{windowsHide:true,timeout:30000})
+    }catch{
+      throw Error('Claude Code could not install the plugin. Check support for plugin install --marketplace and --config, or use MCP setup.')
+    }
+    return {message:`AzWeave plugin installed for Claude Code (${write===true?'editing enabled':'read-only'}). Start a new session and try /azweave:review followed by a filename.`}
+  }
   const config=entry(dir,write)
   if(client==='desktop'&&desktop&&fs.existsSync(dirname(desktop))){
     mergeDesktop(desktop,config)

@@ -15,6 +15,7 @@ const articles={
   rag:['Architecture Center','Retrieval-augmented generation','azure/architecture/ai-ml/guide/rag/rag-solution-design-and-evaluation-guide'],
   recovery:['Well-Architected','Disaster recovery','azure/well-architected/reliability/disaster-recovery'],
   access:['Well-Architected','Identity and access management','azure/well-architected/security/identity-access'],
+  networkSecurity:['Well-Architected','Architecture strategies for networking and connectivity','azure/well-architected/security/networking'],
   capacity:['Well-Architected','Capacity planning','azure/well-architected/performance-efficiency/capacity-planning'],
   monitoring:['Well-Architected','Monitoring and alerting','azure/well-architected/operational-excellence/observability'],
   cost:['Well-Architected','Cost modeling','azure/well-architected/cost-optimization/cost-model'],

@@ -551,6 +551,51 @@ test('evidence is inline content evaluated as of a supplied time, in both sessio
   assert.deepEqual([fs.readFileSync(join(dir,name),'utf8'),fs.readFileSync(join(dir,'Orders.evidence.json'),'utf8')],[text,JSON.stringify(evidence)])
 })
 
+test('compare_implementation verifies inline inputs in both modes, with no library access needed',async t=>{
+  const {dir,connect}=library(t)
+  const viewer=await connect('--read-only'),editor=await connect()
+  const fixture=ext=>fs.readFileSync(join(examples,'drift','orders.'+ext),'utf8')
+  const call=async(client,name,args)=>{
+    const result=await client.callTool({name,arguments:args})
+    assert.ok(!result.isError,result.content[0].text)
+    return result.structuredContent
+  }
+  const inputs={text:fixture('azweave'),spec:fixture('spec.json'),evaluatedAt:'2026-12-18T09:00:00Z'}
+  const candidate=await call(viewer,'prepare_baseline',{...inputs,submit:true})
+  const asOf='2026-12-18T10:00:00Z'
+  const {record}=await call(editor,'approve_baseline',{...inputs,reviewer:'Synthetic reviewer',approvedAt:asOf,
+    candidateDigest:candidate.candidateDigest,acceptances:candidate.requirements.acceptance})
+  const contract=await call(viewer,'build_contract',{text:inputs.text,spec:inputs.spec,state:'approved',asOf,baseline:record})
+  const name='compare_implementation',snapshot=JSON.parse(fixture('observed.json'))
+  const args={contract,snapshot,baselineDigest:record.baselineDigest,expectedDigest:verifyContract(contract).contractDigest,
+    asOf,environment:'pilot',maxAgeMs:0}
+  const schema=JSON.parse(fs.readFileSync(join(import.meta.dirname,'..','schemas','implementation-snapshot-v1.schema.json'),'utf8'))
+  fs.writeFileSync(join(dir,'orders.observed.json'),fixture('observed.json'))
+  const before=fs.readdirSync(dir,{recursive:true})
+  const observed=await call(viewer,name,args)
+  assert.equal(observed.sourceKind,'observed')
+  assert.deepEqual(observed.items.map(({field,status})=>[field,status]),[['identity','different'],['region','different']])
+  assert.deepEqual(observed.items[1].requirements,['orders-region','pilot-location'])
+  for(const session of [viewer,editor]){
+    const tool=(await session.listTools()).tools.find(t=>t.name===name)
+    assert.deepEqual([tool.annotations.readOnlyHint,tool.annotations.destructiveHint,tool.annotations.openWorldHint],[true,false,false])
+    assert.deepEqual(tool.inputSchema.required,['contract','snapshot','baselineDigest','environment','asOf','maxAgeMs'])
+    assert.equal((await session.listResources()).resources.find(r=>r.uri===schema.$id).mimeType,'application/schema+json')
+    assert.deepEqual(JSON.parse((await session.readResource({uri:schema.$id})).contents[0].text),schema)
+    assert.match((await call(session,'get_agent_guide',{})).guide,/compare_implementation/)
+    assert.deepEqual(await call(session,name,{...args,contract:JSON.stringify(contract),snapshot:fixture('observed.json')}),observed)
+    const declared=await call(session,name,{...args,expectedDigest:undefined,snapshot:fixture('iac.json')})
+    assert.ok(declared.items.every(item=>item.sourceKind==='iac'&&item.status==='matched'))
+    for(const change of [{environment:'other'},{baselineDigest:undefined},{maxAgeMs:undefined},{asOf:undefined},{expectedDigest:'0'.repeat(64)},
+      {snapshot:'orders.observed.json'},{contract:'https://example.invalid/contract'},{snapshot:{...snapshot,resources:[]}}]){
+      const result=await session.callTool({name,arguments:{...args,...change}}).catch(error=>({isError:true,content:[{text:error.message}]}))
+      assert.ok(result.isError,result.content[0].text)
+    }
+  }
+  assert.deepEqual(fs.readdirSync(dir,{recursive:true}),before)
+  assert.equal(fs.readFileSync(join(dir,'orders.observed.json'),'utf8'),fixture('observed.json'))
+})
+
 test('read-only clients complete prompts and templates and read exact source and model',async t=>{
   const {dir,connect}=library(t)
   const name='Orders API.azweave',text=fs.readFileSync(join(examples,name),'utf8')

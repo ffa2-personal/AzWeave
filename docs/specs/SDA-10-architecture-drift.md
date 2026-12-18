@@ -1,6 +1,6 @@
 # SDA-10 Compare approved intent with implementation evidence
 
-**Priority** P2 · **Size** L · **Depends on** SDA-08, SDA-05 · **Status** Proposed
+**Priority** P2 · **Size** L · **Depends on** SDA-08, SDA-05 · **Status** Done on `feature/sda-10-drift`
 
 Follow the [track contract](SDA.md) and [repository spec rules](README.md#rules-for-every-spec).
 
@@ -23,6 +23,8 @@ Offer a read-only report with links to affected records. Neither the approved ar
 ## Files
 
 Add `schemas/implementation-snapshot-v1.schema.json`, `src/core/implementation-diff.mjs`, `test/implementation-diff.test.mjs` and synthetic snapshots under `examples/drift/`.
+
+**Integration.** [Compare implementation](../MCP.md#compare-implementation) in Intelligence → Baseline and the read-only MCP tool share `compareImplementation(contract, snapshot, {asOf, maxAgeMs, environment, baselineDigest, expectedDigest?})`. The options bind the UTC evaluation time to explicit freshness and trust inputs. `snapshotDigest` hashes the normalized inventory, provenance and mappings. The [synthetic pilot](../../examples/drift/) includes separate IaC and observation inputs. AW-13 has no importer yet; raw ARM/Bicep and live providers are outside this normalized comparison.
 
 ## Acceptance
 

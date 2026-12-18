@@ -2,6 +2,8 @@
 
 ## 1.1.0-preview.1 — AzWeave language v0.1
 
+- Compare an approved contract with one [offline implementation snapshot](docs/AZWEAVE.md#compare-implementation) at a time in Baseline or via `compare_implementation`. Review changes to region and system-assigned identity alongside linked requirements and decisions. Declared infrastructure and observed inventories produce separate reports.
+
 - Apply local [policy packs](docs/AZWEAVE.md#policy-packs) in Requirements, MCP and the CLI. Pin each pack by version and SHA-256. Every rule needs a binding or a documented exclusion. Conflicting constraints block approval and fail CI. Baseline comparisons and implementation contracts include pinned revisions and exclusions.
 
 - Preview and download an [implementation contract](docs/AZWEAVE.md#implementation-contract) from **Intelligence → Baseline** or request it with the read-only MCP tool `build_contract`. Approved exports replay the review and check evidence freshness at export. Drafts carry a warning. The package includes a Markdown brief and hashes for each file.

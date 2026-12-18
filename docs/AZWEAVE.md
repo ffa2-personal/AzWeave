@@ -506,6 +506,12 @@ Assistants use the MCP tools [`prepare_baseline`, `verify_baseline` and `approve
 
 The brief covers the base diagram. The package excludes raw source, comments, story notes, reference metadata and raw evidence. Text containing recognizable local paths or links is withheld; remove such paths from identifiers before export. Review free text for sensitive information. Hashes detect changes but cannot verify who approved a design or whether it was deployed.
 
+### Compare implementation
+
+In **Intelligence → Baseline → Compare implementation**, select an approved contract and one [normalized snapshot](MCP.md#compare-implementation). Supply the baseline digest from the independent approval record, the expected environment, a UTC comparison time and a maximum snapshot age in milliseconds. Use the contract digest from the reviewer to pin the exact export. The open diagram and its companion are independent of this report.
+
+Run separate comparisons for declared infrastructure (`iac`) and user-supplied observations (`observed`). The report compares region and system-assigned identity for explicitly mapped services. Follow a linked requirement or decision to inspect the approved intent. Stale or ambiguous data yields `unknown`. Only a complete inventory can establish that a mapped resource is missing. See the [synthetic example](../examples/drift/).
+
 ## Check the result
 
 `compile_azweave` returns the D2 drawing in `d2` and a `model` containing `version`, `services`, `boundaries`, `connections` and `requirements`, plus `decisions` and `questions` when declared. Match service and boundary `id` values to shape paths and connection `src` and `dst` to the intended endpoints. Check `shapes`, `edges` and `warnings` too: a misspelled key can survive as ordinary D2.

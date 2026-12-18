@@ -4,6 +4,7 @@ import {checksText} from '../intelligence/fitness.mjs'
 import {observationsText} from '../intelligence/evidence.mjs'
 import {stem} from '../core/formats.mjs'
 import {contractControls} from './implementation-contract.js'
+import {implementationDiffControls} from './implementation-diff.js'
 
 const maxBaseline=8_000_000,sample='2026-12-18T09:30:00Z'
 function download(name,text){
@@ -162,6 +163,7 @@ export function setupBaseline({picker,api,add,card,action,message,refresh,requir
     previous({...inputs,evaluatedAt:candidate.evaluatedAt})
     if(companion)contractControls({api,add,card,action,field,download,isCurrent,file,
       snapshot:{source,companion:inputs.companion,policies,evidence:inputs.evidence,baseline:session.approved??session.previous?.text}})
+    implementationDiffControls({add,card,action,field,isCurrent})
   }
   picker.onchange=async()=>{
     const [chosen]=picker.files

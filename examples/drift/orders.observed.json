@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "sourceKind": "observed",
+  "environment": "pilot",
+  "capturedAt": "2026-12-18T10:00:00Z",
+  "sourceDigest": "fa3166dcf638cc0b29abe77c8edb13cf8403eb8a48db3d5d8354ce3eb4188137",
+  "scope": {"id": "orders", "complete": false},
+  "resources": [
+    {"id": "site-1", "type": "Microsoft.Web/sites", "fields": {"region": "eastus", "identity": "none"}}
+  ],
+  "mappings": [{"modelId": "api", "resourceId": "site-1"}]
+}

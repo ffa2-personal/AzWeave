@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    {
+      "id": "orders-region",
+      "statement": "Host the Orders API in West Europe.",
+      "kind": "constraint",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "The API declares westeurope."
+    },
+    {
+      "id": "pilot-location",
+      "statement": "Record the site selected for the pilot.",
+      "kind": "constraint",
+      "priority": "recommended",
+      "status": "agreed",
+      "acceptance": "An agreed decision names the pilot region."
+    }
+  ],
+  "links": [
+    {"requirement": "orders-region", "target": {"node": "api"}},
+    {"requirement": "pilot-location", "target": {"decision": "pilot-site"}}
+  ]
+}

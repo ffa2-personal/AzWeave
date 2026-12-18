@@ -84,6 +84,21 @@ control. Record the initial compile time separately from interaction latency.
 - For each interaction, assert unchanged source bytes, revision, undo history
   and full graph IDs. Test `.d2` and `.azweave` in a disposable library.
 
+`npm run test:browser` prints the timings; it never fails on them. It runs
+headless Chrome or Edge at 1440 × 900 with a device scale factor of 1.25
+against a local server and the `Nested.d2` fixture. Each import line is the
+time from confirming the import to the first saved preview. The two
+`Nested preview` lines cover 20 warm Explore interactions each, after
+unmeasured warm-up runs: **Collapse all** and **Expand all** alternately, then
+Executive, Logical and Full in turn. *Feedback* is the time from the input to
+the next animation frame. *Settled* is the time until the export buttons are
+enabled again and one more frame has been drawn. Both are the 19th of 20
+sorted samples.
+
+There is no shared reference machine. Record the processor, memory, operating
+system, browser version and Node.js version beside any numbers you report,
+and compare runs only on the same machine.
+
 ## Rules for every spec
 
 Follow [AGENTS.md](../../AGENTS.md). In particular:

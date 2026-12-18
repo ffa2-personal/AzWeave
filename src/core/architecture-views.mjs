@@ -1,36 +1,89 @@
 import {hierarchy} from './visibility.mjs'
-import {profile} from '../intelligence/services.mjs'
+import {d2Icon} from './azure.js'
+import {services,catalogEntry} from '../intelligence/services.mjs'
 
+export const views=['full','executive','logical','network','security']
+// `boundary` is free text. These values, or a declared address space, mark a network boundary.
+export const networkBoundaries=['vnet','virtual-network','subnet','network']
+const roles={network:['Network','Gateway'],security:['Security','Identity']}
+const edgeFields={network:['connectivity','protocol'],security:['authentication']}
+const normal=value=>value.trim().toLowerCase().replace(/[\s_]+/g,'-')
+
+// An icon is evidence only when every catalog entry using it has the same role.
+const byIcon=new Map()
+for(const s of services){
+  const seen=byIcon.get(s.icon)
+  byIcon.set(s.icon,seen===undefined||seen?.role===s.role?seen||s:null)
+}
+const arrowOf=e=>{
+  const left=e.srcArrow!=='none',right=e.dstArrow!=='none'
+  return left&&right?'<->':left?'<-':right?'->':'--'
+}
+
+// Every reason starts with the ID of the node or edge that supplied the evidence.
 export function selectView({nodes,edges,model},view,extra=[]){
-  const ancestors=hierarchy(nodes),reasons=new Map(),collapsed=new Set()
+  const ancestors=hierarchy(nodes),direct=new Map(),context=new Map(),collapsed=new Set()
   function include(id,reason){
     if(!nodes.has(id))return
-    for(const parent of ancestors.get(id))if(!reasons.has(parent))reasons.set(parent,'Containing group')
-    reasons.set(id,reason)
+    for(const parent of ancestors.get(id))if(!context.has(parent))context.set(parent,`${parent} contains ${id}`)
+    if(!direct.has(id))direct.set(id,[])
+    if(!direct.get(id).includes(reason))direct.get(id).push(reason)
   }
   const declared=new Map(model?.services.map(s=>[s.id,s]))
-  const boundaries=new Map(model?.boundaries.map(s=>[s.id,s.boundary]))
+  const boundaries=new Map(model?.boundaries.map(s=>[s.id,s]))
+  const connected=new Set(edges.flatMap(e=>[e.src,e.dst]))
+  // A declared service is matched by its catalog ID alone, anything else by its icon. Labels are never read.
+  function catalog(node){
+    const service=declared.get(node.id)
+    const entry=service?service.catalogId&&catalogEntry(service.catalogId):byIcon.get(d2Icon(node.icon)?.code)
+    if(roles[view].includes(entry?.role))
+      include(node.id,`${node.id} ${service?'service: '+service.service:'icon: '+node.icon} (catalog ${entry.service}, ${entry.role})`)
+  }
   for(const node of nodes.values()){
-    const {id,icon,group}=node
-    const service=declared.get(id)
-    const role=profile(service?.icon||icon)?.role
-    if(view==='full'||view==='logical'||view==='executive'){
-      include(id,group?'Group':'Component')
-      if(view==='executive'&&group&&!ancestors.get(id).length)collapsed.add(id)
+    const {id,group}=node
+    if(view==='full')include(id,`${id} full diagram`)
+    else if(view==='logical'||view==='executive'){
+      // Unconnected text is an annotation, not a component.
+      if(group||(node.type==='text'||node.language)&&!connected.has(id))continue
+      const top=ancestors.get(id)[0]
+      include(id,view==='logical'?`${id} component`:top?`${id} inside top-level group ${top}`:`${id} ungrouped component`)
     }else if(view==='security'){
-      if(service?.identity)include(id,`Identity: ${service.identity}`)
-      else if(['Security','Identity'].includes(role))include(id,`Catalog: ${role}`)
+      const identity=declared.get(id)?.identity
+      if(identity)include(id,`${id} identity: ${identity}`)
+      catalog(node)
     }else if(view==='network'){
-      if(['vnet','subnet','network','virtual-network'].includes(boundaries.get(id)))include(id,`Boundary: ${boundaries.get(id)}`)
-      else if(role==='Network')include(id,'Catalog: Network')
+      const boundary=boundaries.get(id)
+      if(boundary&&networkBoundaries.includes(normal(boundary.boundary)))include(id,`${id} boundary: ${boundary.boundary}`)
+      else if(boundary?.['address-space'])include(id,`${id} address-space: ${boundary['address-space']}`)
+      catalog(node)
     }
   }
-  for(const c of model?.connections||[]){
-    const key=view==='network'?(c.connectivity?'connectivity':'protocol'):view==='security'?'authentication':null
-    if(!key||!c[key])continue
-    if(!edges.some(e=>e.src===c.src&&e.dst===c.dst||e.dst===c.src&&e.src===c.dst))continue
-    for(const id of [c.src,c.dst])include(id,`${key}: ${c[key]}`)
+  if(view==='executive')for(const id of context.keys())if(!ancestors.get(id).length){
+    include(id,`${id} top-level group, collapsed`)
+    collapsed.add(id)
   }
-  for(const id of extra)include(id,'Manually included')
-  return {included:new Set(reasons.keys()),reasons,collapsed}
+  const fields=edgeFields[view]
+  if(fields&&model){
+    // The model lists connections in source order, as D2 numbers its edges.
+    const pending=new Map()
+    for(const e of edges){
+      const key=JSON.stringify([e.src,e.dst,arrowOf(e)])
+      if(!pending.has(key))pending.set(key,[])
+      pending.get(key).push(e)
+    }
+    for(const c of model.connections){
+      const ends=c.arrow==='<-'?[c.dst,c.src]:[c.src,c.dst]
+      const edge=pending.get(JSON.stringify([...ends,c.arrow]))?.shift()
+      if(!edge)continue
+      for(const field of fields)if(c[field])for(const id of ends)include(id,`${edge.id} ${field}: ${c[field]}`)
+    }
+  }
+  for(const id of extra)include(id,`${id} manually included`)
+  const reasons=new Map()
+  for(const id of nodes.keys()){
+    if(direct.has(id))reasons.set(id,direct.get(id))
+    else if(context.has(id))reasons.set(id,[context.get(id)])
+  }
+  const notice=fields&&!model?'D2 has no declared semantic fields; only catalog evidence is available.':''
+  return {included:new Set(reasons.keys()),reasons,collapsed,omitted:nodes.size-reasons.size,notice}
 }

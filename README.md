@@ -99,16 +99,18 @@ Flowcharts support nodes, nested groups, labeled connections, common shapes, loc
 | View | What you see |
 | --- | --- |
 | Full | The original layout when all groups are expanded |
-| Executive | Top-level groups folded into summary cards alongside ungrouped components |
-| Logical | Components and direct flows with simplified styling |
-| Network | Recognized network services, declared network boundaries and endpoints of connections with protocol or connectivity details |
-| Security | Identity and security services, declared identities and endpoints of authenticated calls |
+| Executive | Top-level groups folded into summary cards alongside ungrouped components, without unconnected text notes |
+| Logical | Components, their groups and direct flows with simplified styling, without unconnected text notes |
+| Network | Groups declaring `boundary: vnet`, `virtual-network`, `subnet` or `network`, or an `address-space`; network and gateway services; endpoints of connections with `protocol` or `connectivity` |
+| Security | Identity and security services, services with a declared `identity` and endpoints of connections with `authentication` |
 
-Hover over a component in the list for its ID and inclusion reason. Use search to include additional components. Plain D2 has less evidence than `.azweave`, so check the filtered results before sharing. **Reset view** restores the selected preset. **Full** restores the original drawing. Changing the view never edits the file.
+Hover over a component in the list for its inclusion reasons. Each names the node or connection that supplied the evidence and the field or catalog profile that matched, such as `(api -> db)[0] authentication: managed-identity`. A declared `service` is matched by its catalog ID and other shapes by their exact icon code. Labels and IDs are never read, so a box called "Secure gateway" is not a security service. The status line counts the shapes and flows the view omits. A connection through an omitted component is omitted too, never redrawn as a direct line.
+
+Use search to include additional components. Plain D2 has no declared fields, so Network and Security say that only catalog evidence is available and offer **Show full diagram** when nothing matches. Check the filtered results before sharing. **Reset view** restores the selected preset. **Full** restores the original drawing at the zoom you left it. Changing the view never edits the file, and source, model and preview exports always contain the full diagram.
 
 **Check layout** flags crossings, shared routes and crowded captions. **Improve connectors** tries moving captions and adding short detours on straight lines. It measures curves approximately and keeps their shape. Inspect the result and use **Restore routes** to discard the changes.
 
-Use **Export view SVG** or **PNG** inside Explore to share the current view. In **Full** with every group expanded, **Apply to preview** also updates the main drawing and its SVG, PNG and offline HTML exports. To undo this, reopen **Full → Check layout → Restore original preview**. Editing the source or reloading also resets these adjustments.
+Use **Export view SVG** or **PNG** inside Explore to share the current view. The image contains only what the view shows, with the view name in a strip below the drawing. In **Full** with every group expanded, **Apply to preview** also updates the main drawing and its SVG, PNG and offline HTML exports. To undo this, reopen **Full → Check layout → Restore original preview**. Editing the source or reloading also resets these adjustments.
 
 **Slow previews:** If TALA is busy or takes more than 2.5 seconds, the editor shows an ELK preview with a notice. Your saved layout stays unchanged. Visual exports use the displayed preview.
 

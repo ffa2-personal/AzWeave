@@ -59,6 +59,7 @@ Arguments are JSON. `?` means optional. Tools returning arrays expose them as `s
 | `inspect_diagram` | `name` | Compiled inventory, warnings, revision and (for AzWeave) `model`, without the whole source |
 | `render_diagram` | `name` **or** `text` with `format?`, `scale?` (0.1–4, default 1) | The drawing as an embedded `image/svg+xml` resource with bundled icons inlined, after the JSON text. Structured `width` and `height` in pixels (long side capped at 1600), `shapes`, `edges`, `layout`, `warnings` and, for saved files, `revision`. See [visual feedback](#see-and-check-the-drawing). |
 | `check_layout` | `name` **or** `text` with `format?` | `issues`, each with `kind`, real `shapes` and `edges` IDs, `message`, `action` and a suggested `fix`. Also `total`, `notes`, `layout`, shape and connection counts and, for saved files, `revision`. |
+| `compare_designs` | `before` and `after`, each `name` **or** `text` with `format?` | `summary` lines in plain English and `changes` per section, ignoring layout metadata. Also `storyChanged`, `warnings` and `revisions`. See [what changed](#say-what-changed). |
 | `list_mermaid_files` | `{}` | Read-only legacy filenames |
 | `convert_mermaid` | `name` **or** `text` | D2 draft, ID map and warnings |
 | `export_mermaid` | `name` **or** `text` with `format?` | Simplified `.mmd` text, ID map and warnings. AzWeave compiles to D2 first; Mermaid omits the semantic model. |
@@ -157,6 +158,36 @@ Expect one `label-crossed` issue with `shapes: ["azure"]`, `edges: ["(client -> 
 | `tiny-icon` | A shape's icon covers under a tenth of its box or is smaller than 24 units. | `resize`, `shorten-label` |
 
 When the shapes involved have manual positions, `action` is `unpin` and the fix names the IDs to remove from the `# @azweave` positions line. Apply one fix with `update_diagram`, `set_field` or `rename_node`, then check again. Positions come from the compiled layout and the rendered SVG. Label boxes outside connector captions are estimated from text length, so confirm a borderline report in the image. Only the base board is checked, sequence diagrams are skipped, and at most 100 issues are returned.
+
+## Say what changed
+
+`compare_designs` compiles two designs and reports the architecture differences, not the text differences. It is read-only and works in `--read-only` sessions. Each side is a saved `name` or inline `text`; an inline side takes `format`, or is read as AzWeave when it starts with a `# azweave:` header. Empty `text` is an empty design. To describe an edit, pass the source you read as `before` and the saved file as `after`:
+
+```json
+{"before":{"text":"<source from read_diagram>","format":"azweave"},"after":{"name":"Orders API.azweave"}}
+```
+
+For the Orders API example with `recovery-point` changed to `5m` and `connectivity: private` added to `api -> db`, `summary` is `["Recovery point: 15m → 5m","api → db: connectivity added (private)"]`.
+
+| Result | Contents |
+| --- | --- |
+| `summary` | One line per change, ordered: requirements, decisions (status changes first), questions (newly answered first), connections, services, boundaries, shapes, connection labels, then `Story changed`. Empty when nothing in the architecture changed. |
+| `changes` | `shapes`, `edges`, `services`, `boundaries`, `connections`, `requirements`, `decisions` and `questions`. Each has `added`, `removed` and `changed`, where a change is `{id, field, from, to}`. A field that was absent has no `from`; a field that was removed has no `to`. `shapes.renamed` lists `{from, to}`. |
+| `storyChanged` | `true` when the presentation scenes differ. The scenes themselves are not returned. |
+| `warnings` | The compiler and lint warnings of each design, with `side` set to `before` or `after`. |
+| `revisions` | `before` and `after` revision for a saved side, `null` for inline text. |
+
+| Section | `id` | Compared fields |
+| --- | --- | --- |
+| `shapes` | Dotted shape ID | `label`, `icon`, `parent` (the enclosing group) |
+| `edges` | `src arrow dst`, with ` #2` and up for parallel connections; `index` counts from 0 | `label` |
+| `services` | Shape ID | `service`, `identity`, `region`, `sku`, `redundancy` |
+| `boundaries` | Shape ID | `boundary`, `address-space`, `region` |
+| `connections` | Same as `edges` | `authentication`, `connectivity`, `protocol` |
+| `requirements` | Requirement key | `value`; `added` and `removed` hold `{key, value}` |
+| `decisions`, `questions` | Record `id` | Every field except the source `line` |
+
+A shape that disappears while another with the same icon and label appears is a rename when the match is unambiguous. Its services, connections and record targets follow the new ID, so a rename alone gives the single line `Renamed db → orders_db`. The same key under another group is reported as `Moved db out of cloud`. Positions, ports, canvas sizes and locks, routing, the layout engine, `direction`, comments and reference links never count. Output is sorted and has no timestamps, so two calls with the same input return the same result. The tool keeps no history; use Git for versions.
 
 ## Troubleshooting
 

@@ -302,6 +302,7 @@ function schedule(reset=false){
     const code=source()
     try{
       if(!code.trim()) {visual.exit();$('#editMode').hidden=true;focused=null;drawing.replaceChildren();$('#treeTab').hidden=$('#groups').hidden=true;$('pre').hidden=true;showLayoutInfo(null);return}
+      if(!drawing.firstElementChild)showLayoutInfo(null,null,[`Rendering ${layoutOf(code).toUpperCase()} preview…`])
       const result=await d2.render(code)
       while(id===sequence&&visual.busy)await new Promise(requestAnimationFrame)
       if(id!==sequence)return

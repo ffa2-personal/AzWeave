@@ -17,7 +17,7 @@ export function runD2(request){
   queue=job.catch(()=>{})
   return job
 }
-async function compile({text,format=false,check=false,move,sourceFormat='d2',includeD2=false,compare=false}){
+async function compile({text,format=false,check=false,move,sourceFormat='d2',includeD2=false,compare=false,previewLayout}){
   if(typeof text!=='string')throw Error('D2 source is required.')
   const semantic=sourceFormat==='azweave'
   const compiled=semantic?compileAzWeave(text):null
@@ -36,7 +36,7 @@ async function compile({text,format=false,check=false,move,sourceFormat='d2',inc
       }
       return {text:result}
     }
-    const layout=layoutOf(text)
+    const layout=previewLayout==='elk'?'elk':layoutOf(text)
     const {diagram,renderOptions,graph}=await engine.compile(d2,{layout,pad:32})
     if(semantic&&(!check||move||compare))remapRanges(graph.ast,compiled.mapOffset)
     if(move){

@@ -110,6 +110,8 @@ Hover over a component in the list for its ID and inclusion reason. Use search t
 
 Use **Export view SVG** or **PNG** inside Explore to share the current view. In **Full** with every group expanded, **Apply to preview** also updates the main drawing and its SVG, PNG and offline HTML exports. To undo this, reopen **Full → Check layout → Restore original preview**. Editing the source or reloading also resets these adjustments.
 
+**Slow previews:** If TALA is busy or takes more than 2.5 seconds, the editor shows an ELK preview with a notice. Your saved layout stays unchanged. Visual exports use the displayed preview.
+
 **Large diagrams:** select **Compare layouts…** in the layout menu above Code. It previews ELK and Dagre in two directions, wrapping long plain captions. TALA is included automatically for small diagrams and available separately for larger ones. The first alternative gives the largest fit on a 16:9 screen. Check crossings and labels before applying. Close to keep your original, or use Undo after applying. Applying resets manual positions. Locked diagrams, sequences and boards are excluded.
 
 Use **Outline** to search labels, dotted IDs or icon codes and click a result to zoom to it. **Fit** returns to the whole design.

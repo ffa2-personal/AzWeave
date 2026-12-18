@@ -238,7 +238,7 @@ export function setupD2(editor,api,notify,refit){
       const result=await api('d2',{text})
       result.warnings=(result.warnings||[]).map(w=>w.message)
       const element=buildD2(result)
-      return {element,layout:(result.model?'AzWeave':'D2')+' · '+(Object.keys(pins(text)).length?'Manual':layoutOf(text).toUpperCase()),engine:'d2',warnings:result.warnings}
+      return {element,layout:(result.model?'AzWeave':'D2')+' · '+(Object.keys(pins(text)).length?'Manual':result.layout.toUpperCase()),engine:'d2',warnings:result.warnings}
     },
     icon({id,selected,title,icon}){
       const code=source()

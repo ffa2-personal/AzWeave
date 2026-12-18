@@ -243,7 +243,9 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,inh
       if(v>=low+inset&&v<=low+size-inset&&!have.some(u=>Math.abs(u-v)<o.gap/2))add(v)
     // Tracks from a slightly offset neighbour can be close to every
     // desired point yet leave too little room for the last end.
-    if(apart()<n)for(let k=0;k<n;k++){
+    // The extra midpoint of an odd grid is optional; only add tracks
+    // when there are fewer places than actual ends.
+    if(apart()<Math.min(n,ends.get(b.id)||0))for(let k=0;k<n;k++){
       const v=low+size/2+(k-(n-1)/2)*step
       if(!have.includes(v))add(v)
     }

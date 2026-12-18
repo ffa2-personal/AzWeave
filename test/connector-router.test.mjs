@@ -141,11 +141,12 @@ test('identical input gives identical paths, whatever order the connectors arriv
   const text=r=>JSON.stringify([...r.routes].sort(([a],[b])=>a<b?-1:1))
   const once=routeConnectors(input)
   sound(input,once.routes)
+  assert.deepEqual(conflicts(input,once.routes),[])
   assert.equal(text(routeConnectors(structuredClone(input))),text(once))
   assert.equal(text(routeConnectors({...input,edges:[...input.edges].reverse()})),text(once))
   // Pinned so that a change of platform or engine cannot shift a path unnoticed.
-  const pinned={'1':[[80,48],[290,48],[290,212],[300,212]],'2':[[380,48],[390,48],[390,270],[65,270],[65,260]],'3':[[80,30],[300,30]],
-    '4':[[80,230],[300,230]],'5':[[150,120],[65,120],[65,60]],'6':[[315,200],[315,150],[40,150],[40,60]]}
+  const pinned={'1':[[80,48],[290,48],[290,212],[300,212]],'2':[[380,48],[390,48],[390,270],[68,270],[68,260]],'3':[[80,30],[300,30]],
+    '4':[[80,230],[300,230]],'5':[[150,120],[68,120],[68,60]],'6':[[315,200],[315,150],[54,150],[54,60]]}
   for(const [id,points] of Object.entries(pinned))assert.deepEqual(once.routes.get(id).points.map(p=>[p.x,p.y]),points,id)
   assert.deepEqual([once.routes.get('3').caption.x,once.routes.get('5').caption.y],[170,109.5])
 })

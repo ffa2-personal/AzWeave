@@ -84,6 +84,10 @@ Use one top-level `requirements: { ... }` map. Record only the objectives under 
 
 Compilation does not deploy resources, verify permissions or prove that a design meets these objectives. A chosen region alone does not establish where replicas or backups reside.
 
+### Review compares declarations
+
+For `.azweave` sources, Review also compares requirements with declared fields and asks about the gaps. It asks about a `region` outside the `data-residency` geography, or a data store with no `region`. It asks about compute or storage without `redundancy` when `availability` is 99.9% or higher, and about a data store without `redundancy` when `recovery-point` is one hour or less. It asks which calls use a declared `identity` when no outgoing connection declares `authentication`, and which identity a `managed-identity` connection uses when its source service declares none. Residency checks recognize the codes `EU`, `UK`, `US`, `CA`, `BR`, `CH`, `NO`, `AU`, `JP`, `KR`, `APAC` and `IN` and common Azure region names; any other value produces no question. Each question cites Microsoft guidance and is a prompt for discussion, not a verdict. Plain `.d2` files produce none of them.
+
 ## Check the result
 
 `compile_azweave` returns the D2 drawing in `d2` and a `model` containing `version`, `services`, `boundaries`, `connections` and `requirements`. Match service and boundary `id` values to shape paths and connection `src` and `dst` to the intended endpoints. Check `shapes`, `edges` and `warnings` too: a misspelled key can survive as ordinary D2.

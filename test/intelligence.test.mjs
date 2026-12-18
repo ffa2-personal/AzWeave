@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import {review} from '../src/intelligence/intelligence.mjs'
 import {services,findServices} from '../src/intelligence/services.mjs'
 import {disposeD2} from '../src/core/d2-engine.mjs'
-import {guidance} from '../src/intelligence/guidance.mjs'
+import {readFileSync} from 'node:fs'
+import {guidance,modelChecks} from '../src/intelligence/guidance.mjs'
+import {durationSeconds} from '../src/core/azweave.mjs'
 import {sources} from '../src/intelligence/guidance-sources.mjs'
 
 test.after(disposeD2)
@@ -63,5 +65,81 @@ test('managed identity guidance follows directed paths, not proximity or label t
     const matched=result.findings.filter(f=>f.id==='managed-sql')
     assert.equal(matched.length,expected,edge)
     if(expected)assert.deepEqual(matched[0].ids,['cloud.web','cloud.db'])
+  }
+})
+const modelIds=['residency-region','residency-unplaced','availability-redundancy','rpo-redundancy','identity-unused','auth-without-identity']
+const declared=async(source,format='azweave')=>(await review(source,{format})).findings.filter(f=>modelIds.includes(f.id))
+const orders=readFileSync(new URL('../examples/Orders API.azweave',import.meta.url),'utf8')
+test('residency questions need a known region outside a known geography',async()=>{
+  const placed=(residency,region)=>declared(`requirements: {data-residency: ${residency}}\ndb: {service: azure.sql-database; region: ${region}}`)
+  const [found,...rest]=await placed('EU','eastus')
+  assert.deepEqual([found.id,found.ids,found.pillar,rest.length],['residency-region',['db'],'Governance',0])
+  assert.equal(found.question,'Does db in eastus store or replicate data covered by the EU residency requirement?')
+  assert.match(found.evidence,/region eastus, data-residency EU/)
+  assert.ok(found.appliesWhen&&found.rationale&&found.sources.some(s=>s.id==='regions'))
+  assert.deepEqual((await placed('eu','"East US"')).map(f=>f.id),['residency-region'])
+  for(const [residency,region] of [['EU','westeurope'],['EU','"West Europe"'],['EU','mars-1'],['Atlantis','eastus'],['Atlantis','mars-1']])
+    assert.deepEqual(await placed(residency,region),[],`${residency} ${region}`)
+  const unplaced=await declared('requirements: {data-residency: UK}\ndb: {service: azure.sql-database}\nweb: {service: azure.app-service}')
+  assert.deepEqual(unplaced.map(f=>[f.id,f.ids,f.question]),[['residency-unplaced',['db'],'Where will db store its data and backups?']])
+  assert.deepEqual(await declared('requirements: {data-residency: Atlantis}\ndb: {service: azure.sql-database}'),[])
+})
+test('availability and recovery point targets ask about undeclared redundancy',async()=>{
+  const web=(availability,fields='')=>declared(`requirements: {availability: ${availability}}\nweb: {service: azure.app-service${fields}}\nedge: {service: azure.front-door}`)
+  const [found,...rest]=await web('99.95%')
+  assert.deepEqual([found.id,found.ids,found.pillar,rest.length],['availability-redundancy',['web'],'Reliability',0])
+  assert.equal(found.question,'Which redundancy for web supports the 99.95% target, including its dependencies?')
+  assert.deepEqual((await web('99.9')).map(f=>f.id),['availability-redundancy'])
+  assert.deepEqual(await web('99.95%','; redundancy: zone'),[])
+  for(const availability of ['99.5%','high','999%'])assert.deepEqual(await web(availability),[],availability)
+  const sql=(rpo,fields='')=>declared(`requirements: {recovery-point: ${rpo}}\ndb: {service: azure.sql-database${fields}}\nweb: {service: azure.app-service}`)
+  const [point,...others]=await sql('PT30M')
+  assert.deepEqual([point.id,point.ids,point.pillar,others.length],['rpo-redundancy',['db'],'Reliability',0])
+  assert.equal(point.question,'How will db meet a PT30M recovery point: backups, geo-replication or both?')
+  for(const rpo of ['1h','0','"45 minutes"'])assert.deepEqual((await sql(rpo)).map(f=>f.id),['rpo-redundancy'],rpo)
+  assert.deepEqual(await sql('PT30M','; redundancy: geo'),[])
+  for(const rpo of ['4h','PT1H1S','soon'])assert.deepEqual(await sql(rpo),[],rpo)
+})
+test('durations convert every accepted form and reject the rest',()=>{
+  for(const [value,seconds] of [['0',0],['30s',30],['15m',900],['4h',14400],['2d',172800],['1h 30m',5400],['1h30m',5400],['1.5h',5400],
+    ['45 seconds',45],['1 minute',60],['2 hours',7200],['1 day',86400],['PT30M',1800],['pt1h',3600],['PT1H30M15S',5415]])
+    assert.equal(durationSeconds(value),seconds,value)
+  for(const value of ['','soon','15','1w','P1D','PT',' 5m',null,undefined,900])assert.equal(durationSeconds(value),null,String(value))
+})
+test('identity questions compare a declared identity with authenticated calls',async()=>{
+  const identity=async source=>(await declared(source)).filter(f=>f.pillar==='Security')
+  assert.deepEqual(await identity(orders),[])
+  const [missing,...rest]=await identity(orders.replace(/^\s*identity:.*\n/m,''))
+  assert.deepEqual([missing.id,missing.ids,rest.length],['auth-without-identity',['api','db'],0])
+  assert.equal(missing.question,'Which managed identity does api use to reach db?')
+  const [unused,...more]=await identity(orders.replace(/^\s*authentication:.*\n/m,''))
+  assert.deepEqual([unused.id,unused.ids,more.length],['identity-unused',['api'],0])
+  assert.equal(unused.question,'Which connections from api use its system-assigned identity?')
+  // The caller is the arrow's source; a shape without a service has no identity to declare.
+  const pair='api: {service: azure.app-service}\ndb: {service: azure.sql-database; identity: system-assigned}\n'
+  assert.deepEqual((await identity(pair+'db <- api: {authentication: managed-identity}')).map(f=>[f.id,f.ids]),
+    [['identity-unused',['db']],['auth-without-identity',['api','db']]])
+  assert.deepEqual((await identity(pair+'db -> api: {authentication: managed-identity}')).map(f=>f.id),[])
+  assert.deepEqual(await identity('db: {service: azure.sql-database}\nuser -> db: {authentication: managed-identity}'),[])
+})
+test('model checks need an .azweave model and are searchable by ID',async()=>{
+  const source=`requirements: {availability: 99.99%; recovery-point: 5m; data-residency: EU}
+web: {service: azure.app-service; identity: system-assigned}
+db: {service: azure.sql-database; region: eastus}
+files: {service: azure.storage-account}
+web -> db: {authentication: managed-identity}
+files -> db: {authentication: managed-identity}`
+  assert.deepEqual(new Set((await declared(source)).map(f=>f.id)),new Set(modelIds.filter(id=>id!=='identity-unused')))
+  // In D2 the same words are ordinary child shapes, not declarations.
+  const drawn=await review(source.replace(/: \{authentication.*/g,'').replace(/service: azure\.([\w-]+)/g,'icon: "azure:$1"'))
+  assert.equal(drawn.model,undefined)
+  assert.ok(drawn.nodes.some(n=>n.id==='db.region')&&drawn.nodes.some(n=>n.id==='db'&&n.service.role==='Storage'))
+  assert.deepEqual(drawn.findings.filter(f=>modelIds.includes(f.id)),[])
+  assert.deepEqual(await declared(text,'d2'),[])
+  assert.deepEqual(modelChecks.map(r=>r.id),modelIds)
+  for(const id of modelIds){
+    const [rule]=guidance(id)
+    assert.equal(rule.id,id)
+    assert.ok(rule.question&&rule.pillar&&rule.sources.every(s=>sources[s.id]===s))
   }
 })

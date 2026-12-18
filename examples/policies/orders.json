@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "orders",
+  "version": "1.0.0",
+  "source": "Synthetic example: Orders platform team",
+  "rules": [
+    {
+      "id": "api-identity",
+      "statement": "Declare a managed identity on the Orders API.",
+      "targetKind": "node",
+      "field": "identity",
+      "op": "in",
+      "expected": ["system-assigned", "user-assigned"]
+    },
+    {
+      "id": "sql-private",
+      "statement": "Declare private endpoint connectivity from the API to SQL.",
+      "targetKind": "edge",
+      "field": "connectivity",
+      "op": "eq",
+      "expected": "private-endpoint"
+    }
+  ]
+}

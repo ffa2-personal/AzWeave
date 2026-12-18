@@ -24,7 +24,7 @@ Exclude raw source, private notes, evidence contents and local absolute paths by
 
 Add `src/core/implementation-contract.mjs`, `schemas/architecture-contract-v1.schema.json`, `test/implementation-contract.test.mjs`, editor export controls and `mcp.mjs` registration.
 
-**Integration.** [Editor export](../AZWEAVE.md#implementation-contract) and [MCP](../MCP.md#export-an-implementation-contract) share `await buildContract({source, companion, evidence?, baseline?, packs?}, {state, asOf, resolvePolicies?})`. The browser-safe `verifyContract` in `src/core/contract-verification.mjs` reads the downloaded JSON directly. The trusted SDA-06 adapter `resolvePolicies(parsed, packs)` must validate the supplied packs, reject invalid input and return `{parsed, identities: [{id, version, digest}], policyDigests, bindings, exclusions, effectiveChecks}`. Use the same normalized `parsed` and effective checks as the baseline evaluator. Until that adapter is connected, pack inputs are refused.
+**Integration.** [Editor export](../AZWEAVE.md#implementation-contract) and [MCP](../MCP.md#export-an-implementation-contract) share `await buildContract({source, companion, evidence?, baseline?, policies?}, {state, asOf})`. The baseline evaluator resolves the [policy pins](SDA-06-policy-packs.md#integration-api) and computes effective checks. The browser-safe `verifyContract` in `src/core/contract-verification.mjs` checks the downloaded JSON, replays model comparisons and validates observation targets. Use a trusted contract digest to detect a substituted package.
 
 ## Acceptance
 

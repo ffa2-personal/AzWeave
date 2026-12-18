@@ -1,7 +1,6 @@
 import {prepareBaseline,approve,verifyBaseline,baselineText} from '../core/baseline.mjs'
-import {parseSpec} from '../core/architecture-spec.mjs'
 import {coverageText} from '../core/traceability.mjs'
-import {checkReport,checksText} from '../intelligence/fitness.mjs'
+import {checksText} from '../intelligence/fitness.mjs'
 import {observationsText} from '../intelligence/evidence.mjs'
 import {stem} from '../core/formats.mjs'
 import {contractControls} from './implementation-contract.js'
@@ -118,12 +117,12 @@ export function setupBaseline({picker,api,add,card,action,message,refresh,requir
     })
     blockers(session.refused??[])
   }
-  function show({file,source,data,companion,evidence}){
+  function show({file,source,data,companion,policies,evidence}){
     if(session?.file!==file)session={file,evaluatedAt:'',reviewer:'',approvedAt:'',accepted:new Set()}
     // The checks of the companion are evaluated here, as MCP does, never read from a file.
     // The selected evidence is evaluated as of the evaluation time below, not the time entered under Requirements.
-    const inventory={shapes:data.nodes,edges:data.flows},parsed=companion?parseSpec(companion.text,data.model):undefined
-    const inputs={source,model:data.model,inventory,companion:companion?.text,parsed,checks:checkReport(parsed,data.model,inventory),evidence:evidence?.text,evaluatedAt:session.evaluatedAt}
+    const inventory={shapes:data.nodes,edges:data.flows}
+    const inputs={source,model:data.model,inventory,companion:companion?.text,policies,evaluate:true,evidence:evidence?.text,evaluatedAt:session.evaluatedAt}
     let candidate=prepareBaseline(inputs,session.previous?.text)
     // Submission, acceptances and an approval belong to one candidate digest.
     if(!candidate.candidateDigest||session.submitted!==candidate.candidateDigest){
@@ -146,6 +145,10 @@ export function setupBaseline({picker,api,add,card,action,message,refresh,requir
       ['Observations',candidate.report&&observing?`${observationsText(results('observation'))} · user-supplied${evidence?` · ${evidence.name}`:''}`:null],
       ['Evidence records',candidate.evidenceDigests.length||null],['Mandatory requirements',requirements.mandatory],['Open questions',candidate.questions.open.join(', ')||null],
       ['Versions',`AzWeave ${candidate.versions.tool} · catalog ${candidate.versions.catalog} · evaluator ${candidate.versions.evaluator}`]])
+    for(const {id,version,digest} of candidate.report?.packs??[])add(box,'p',`Policy pack ${id} ${version} · SHA-256 ${digest}`).dataset.pack=id
+    for(const {pack,rule,rationale} of candidate.report?.exclusions??[])add(box,'p',`Excluded ${pack}:${rule} · ${rationale}`).dataset.excluded=rule
+    for(const {basis,id,outcome} of candidate.report?.results??[])if(basis==='model'&&id.includes(':'))
+      add(box,'p',`Check ${id}: ${outcome}`).dataset.check=outcome
     if(!approval)evaluated(box)
     const digest=candidate.baselineDigest??candidate.candidateDigest??candidate.designDigest
     action(box,approval?'Export approved baseline':'Export candidate',()=>
@@ -158,7 +161,7 @@ export function setupBaseline({picker,api,add,card,action,message,refresh,requir
     // A time that could not be read is already a blocker of the candidate.
     previous({...inputs,evaluatedAt:candidate.evaluatedAt})
     if(companion)contractControls({api,add,card,action,field,download,isCurrent,file,
-      snapshot:{source,companion:inputs.companion,evidence:inputs.evidence,baseline:session.approved??session.previous?.text}})
+      snapshot:{source,companion:inputs.companion,policies,evidence:inputs.evidence,baseline:session.approved??session.previous?.text}})
   }
   picker.onchange=async()=>{
     const [chosen]=picker.files

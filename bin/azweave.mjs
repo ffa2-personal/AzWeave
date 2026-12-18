@@ -7,10 +7,11 @@ import {isAzWeave} from '../src/core/formats.mjs'
 import {utcTime} from '../src/core/digest.mjs'
 import {exitDecisions} from '../src/intelligence/readiness.mjs'
 
-const usage='Usage: node bin/azweave.mjs check FILE.azweave --spec FILE [--format text|json] [--strict] [--evidence FILE --as-of UTC] [--baseline FILE]'
+const usage='Usage: node bin/azweave.mjs check FILE.azweave --spec FILE [--policy FILE]... [--format text|json] [--strict] [--evidence FILE --as-of UTC] [--baseline FILE]'
 const advice={
   'invalid-arguments':usage,
-  'unsupported-policy':'Policy packs are not supported yet. No checks ran.',
+  'digest-mismatch':'Review the selected pack against the pinned digest before repinning.',
+  'missing-pack':'Supply each pinned policy pack with --policy FILE.',
   'read-failed':'Supply a readable local UTF-8 file.',
   'as-of-required':'Supply --as-of with --evidence.',
   'invalid-time':'Supply --as-of in UTC, e.g. 2026-12-18T09:30:00Z.',
@@ -50,8 +51,8 @@ function read(input,path){
 }
 
 function check({file,spec,policy=[],evidence,'as-of':asOf,baseline}){
-  if(policy.length)throw new InputError('policy','unsupported-policy')
   const workerData={source:read('source',file),companion:read('companion',spec),asOf,
+    policies:policy.map(file=>read('policies',file)),
     evidence:read('evidence',evidence),baseline:read('baseline',baseline)}
   // D2 can print source-dependent warnings directly to either stream.
   // Accept only the structured response, even on engine startup failure.
@@ -69,10 +70,12 @@ function check({file,spec,policy=[],evidence,'as-of':asOf,baseline}){
   })
 }
 
-function text({strict,exitCode,readiness,results,excludedBoards,impact}){
+function text({strict,exitCode,readiness,results,excludedBoards,impact,packs=[],exclusions=[]}){
   const lines=[`Review readiness: ${readiness.status} · ${strict?'strict':'default'} exit ${exitCode}`,
     `Default: ${readiness.defaultExitCode} · Strict: ${readiness.strictExitCode} · Base diagram only. No approval recorded.`]
   if(excludedBoards)lines.push(`Excluded boards: ${excludedBoards}`)
+  for(const {id,version,digest} of packs)lines.push(`Policy ${id} ${version}: ${digest}`)
+  for(const {pack,rule} of exclusions)lines.push(`Excluded: ${pack}:${rule}`)
   for(const {id,requirement,basis,outcome,gating,reason} of results)
     lines.push(`${basis==='model'?'Model':'User-supplied observation'} ${id} (${requirement}): ${outcome}${reason?' · '+reason:''}${gating?'':' · for information'}`)
   for(const {id,code} of readiness.blockers)lines.push(`Blocker ${id}: ${code}`)

@@ -11,6 +11,7 @@ import {trace,coverageText,describe} from '../core/traceability.mjs'
 import {verificationSummary,checksText,fitnessScope} from '../intelligence/fitness.mjs'
 import {architectureReport,observationsText,observationScope,maxEvidenceSource} from '../intelligence/evidence.mjs'
 import {reviewReadiness} from '../intelligence/readiness.mjs'
+import {maxPolicySource} from '../intelligence/policy-packs.mjs'
 import {utcTime} from '../core/digest.mjs'
 import {setupBaseline} from './baseline.js'
 
@@ -25,10 +26,11 @@ const decisionOrder=['agreed','proposed','rejected','superseded'],questionOrder=
 const requirementOrder=['agreed','proposed','retired']
 export function setupIntelligence({editor,api,source,current,locate,baseline}){
   const dialog=$('#ideas'),list=$('#ideaList'),status=$('#ideaStatus'),search=$('#findService')
-  const lookup=$('#findGuidance'),picker=$('#specFile'),proofs=$('#evidenceFile')
+  const lookup=$('#findGuidance'),picker=$('#specFile'),proofs=$('#evidenceFile'),packs=$('#policyFiles')
   // The companion as last selected for one diagram, and the evidence file and
   // evaluation time selected with it. Kept in memory only.
-  let original,file,report,companion,evidence,version=0,opened,changes
+  let original,file,report,companion,evidence,selection,version=0,opened,changes
+  const policies=()=>selection?.file===current()?selection.texts:undefined
   function message(text,error=false){
     status.classList.toggle('error',error)
     status.textContent=text
@@ -260,24 +262,36 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
   // Read-only. The review is absent while requirements precede the design.
   function showRequirements(data){
     const model=data?.model,loaded=companion?.file===file?companion:null
-    const selection=card(loaded?.name??'No companion selected',loaded?'After editing the file, select it again to read the new version.':
+    const companionCard=card(loaded?.name??'No companion selected',loaded?'After editing the file, select it again to read the new version.':
       'Requirements live in a JSON file kept beside the diagram, such as Orders API.spec.json. Select it to list them here. The file stays on this device and is never changed.')
-    action(selection,loaded?'Select again':'Select companion file',()=>picker.click())
+    action(companionCard,loaded?'Select again':'Select companion file',()=>picker.click())
     if(!loaded)return message('')
-    const spec=parseSpec(loaded.text,model),{requirements,goals}=spec,inventory={shapes:data?.nodes,edges:data?.flows}
+    const policy=card('Policy packs','Select all organization policy JSON files together. Each selection replaces the previous set. Bind or document an exclusion for every rule.')
+    action(policy,'Select policy packs',()=>packs.click())
+    if(selection){
+      add(policy,'p',selection.names.join(', '))
+      action(policy,'Remove packs',()=>{selection=null;show('requirements')})
+    }
+    const inventory={shapes:data?.nodes,edges:data?.flows},proof=evidence?.file===file?evidence:{asOf:''}
+    const evaluation=architectureReport(parseSpec(loaded.text,model),model,inventory,{policies:policies(),evidence:proof.text,asOf:proof.asOf})
+    const {spec,packs:identities,conflicts,exclusions}=evaluation.resolution,{requirements,goals}=spec
+    for(const {id,version,digest,source} of identities)
+      add(policy,'p',`${id} ${version} · SHA-256 ${digest} · User-supplied source: ${source}`).dataset.pack=id
+    for(const {pack,rule,rationale} of exclusions)
+      add(policy,'p',`Excluded ${pack}:${rule} · ${rationale}. An exclusion supplies no verification.`).dataset.excluded=rule
+    for(const {message} of conflicts)card('Approval blocked',message).dataset.conflict=''
     // Links are resolved against the base diagram once the whole companion reads cleanly.
     const index=spec.diagnostics.length?null:trace(spec,inventory,model)
     // Checks compare fields the model declares, through the same links. A check whose target is gone is listed with the broken links.
     // Observations compare the measurements of the selected evidence file with a goal, as of the time entered.
-    const proof=evidence?.file===file?evidence:{asOf:''}
-    const evaluation=index?architectureReport(spec,model,inventory,{evidence:proof.text,asOf:proof.asOf}):null
-    const fitness=evaluation?.checks??null,observations=evaluation?.observations??null
+    const {checks:fitness,observations}=evaluation
     const verified=new Map(fitness&&verificationSummary(spec,[...fitness.results,...observations.results]).map(row=>[row.requirement,row]))
     const diagnostics=index?.diagnostics??spec.diagnostics
     const count=value=>requirements.filter(r=>r.status===value).length
-    if(!diagnostics.length)message(`Requirements: ${requirements.length} · Agreed: ${count('agreed')} · Proposed: ${count('proposed')} · Retired: ${count('retired')}`)
+    if(conflicts.length)message(`Approval blocked · Policy conflicts: ${conflicts.length}`,true)
+    else if(!diagnostics.length)message(`Requirements: ${requirements.length} · Agreed: ${count('agreed')} · Proposed: ${count('proposed')} · Retired: ${count('retired')}`)
     else if(index)message(`${diagnostics.length} broken ${diagnostics.length>1?'links':'link'} in ${loaded.name}. Correct the link or the diagram, then select the file again.`,true)
-    else message(`${diagnostics.length} ${diagnostics.length>1?'problems':'problem'} in ${loaded.name}. Correct the file, then select it again.`,true)
+    else message(`${diagnostics.length} ${diagnostics.length>1?'problems':'problem'} in ${loaded.name}${selection?' or selected policies':''}. Correct the file, then select it again.`,true)
     const readiness=reviewReadiness({spec,model,index,report:evaluation?.report,
       diagnostics:proof.name&&!proof.asOf?[{input:'evidence',code:'as-of-required'}]:[]})
     const ci=card(`Review readiness: ${readiness.status}`,`CI exit codes · Default: ${readiness.defaultExitCode} · Strict: ${readiness.strictExitCode}. Approval requires a separate review.`)
@@ -390,6 +404,18 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
       show('requirements')
     }catch(e){if(token===version)message(e.message,true)}
   }
+  packs.onchange=async()=>{
+    const chosen=[...packs.files],token=version
+    packs.value=''
+    if(!chosen.length||!dialog.open)return
+    try{
+      if(chosen.some(item=>item.size>maxPolicySource))throw Error('A policy pack is too large.')
+      const texts=await Promise.all(chosen.map(item=>item.text()))
+      if(token!==version)return
+      selection={file,names:chosen.map(item=>item.name),texts}
+      show('requirements')
+    }catch(e){if(token===version)message(e.message,true)}
+  }
   proofs.onchange=async()=>{
     const [chosen]=proofs.files,token=version
     proofs.value=''
@@ -447,7 +473,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     $('#ideaBody').scrollTop=top
   }})
   function showReview(data,view){
-    if(view==='baseline')return baselines.show({file,source:original,data,companion:companion?.file===file?companion:null,evidence:evidence?.file===file&&evidence.name?evidence:null})
+    if(view==='baseline')return baselines.show({file,source:original,data,companion:companion?.file===file?companion:null,policies:policies(),evidence:evidence?.file===file&&evidence.name?evidence:null})
     if(view==='model')return showModel(data)
     if(view==='questions')return showQuestions(data)
     if(view==='requirements')return showRequirements(data)
@@ -498,10 +524,10 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     message('Comparing with the opened file…')
     const format=sourceFormat(file),loaded=companion?.file===file?companion:null
     // The selected companion is read against both texts, so the result names the requirements to review again.
-    if(changes?.companion!==loaded)changes=null
-    const data=changes?.data??await api('compare',{before:{text:opened,format,spec:loaded?.text},after:{text:original,format}})
+    if(changes?.companion!==loaded||changes?.selection!==selection)changes=null
+    const data=changes?.data??await api('compare',{before:{text:opened,format,spec:loaded?.text,policies:policies()},after:{text:original,format}})
     if(token!==version)return
-    changes={data,companion:loaded}
+    changes={data,companion:loaded,selection}
     message(data.summary.length?`Architecture changes since this file was opened: ${data.summary.length}`:none)
     for(const line of data.summary)card(line).dataset.change=''
     if(!loaded)return
@@ -558,6 +584,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     $('[data-view=baseline]').hidden=!isAzWeave(file)
     if(companion?.file!==file)companion=null
     if(evidence?.file!==file)evidence=null
+    if(selection?.file!==file)selection=null
     report=changes=null
     opened=baseline()
     lookup.value=search.value=''
@@ -573,6 +600,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
   },
   // The companion selected for the open diagram, for an export that lists its requirements.
   companion:()=>companion?.file===current()?companion.text:undefined,
+  policies,
   // The evidence and the time selected with that companion, for the same export.
   evidence:()=>companion?.file===current()&&evidence?.file===current()&&evidence.name?{evidence:evidence.text,asOf:evidence.asOf||undefined}:{}}
 }

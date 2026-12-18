@@ -46,8 +46,8 @@ const server = http.createServer(async(req,res)=>{
         result=await (await import('./src/core/semantic-diff.mjs')).compareDesigns(before,after)
       }
       else if(action==='summary'){
-        const {text,sourceFormat:format,name,date,spec,evidence,asOf}=JSON.parse(body)
-        result=await (await import('./src/core/summary.mjs')).designSummary(text,{format,name,date,spec,evidence,asOf})
+        const {text,sourceFormat:format,name,date,spec,policies,evidence,asOf}=JSON.parse(body)
+        result=await (await import('./src/core/summary.mjs')).designSummary(text,{format,name,date,spec,policies,evidence,asOf})
       }
       else if(action==='buildContract'){
         const {snapshot,state,asOf}=JSON.parse(body)

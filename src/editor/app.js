@@ -592,7 +592,7 @@ $('#formats').onclick=async e=>{
     try{
       // A companion selected in Intelligence → Requirements adds its requirements and their links,
       // and the evidence selected with it adds its observations.
-      const {markdown,warnings}=await api('summary',{text:source(),name,date,spec:intelligence.companion(),...intelligence.evidence()})
+      const {markdown,warnings}=await api('summary',{text:source(),name,date,spec:intelligence.companion(),policies:intelligence.policies(),...intelligence.evidence()})
       const unread=warnings.find(w=>w.code==='invalid-companion'||w.code==='invalid-evidence')
       if(unread)notify(unread.message)
       blob=new Blob([markdown],{type:'text/markdown'})

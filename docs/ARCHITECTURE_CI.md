@@ -25,11 +25,19 @@ Supply one `.azweave` file and `--spec FILE` containing its [requirements compan
 | `--evidence FILE` | A [bundle of user-supplied measurements](AZWEAVE.md#evidence). Requires `--as-of`. |
 | `--as-of UTC` | An explicit evaluation time such as `2026-12-18T09:30:00Z`. The command never chooses a time. |
 | `--baseline FILE` | Compare an approved [baseline](AZWEAVE.md#baselines) with this design and companion. |
-| `--policy FILE` | Repeatable, reserved for SDA-06. Any supplied pack currently exits 2, including one with a stale digest. No policy is silently skipped. |
+| `--policy FILE` | Repeat once for each [pinned pack](AZWEAVE.md#policy-packs). Missing, duplicate, incomplete or changed packs exit 2 before checks run. |
 
 ```sh
 node bin/azweave.mjs check Orders.azweave --spec Orders.spec.json --evidence drill.json --as-of 2026-12-18T09:30:00Z --baseline approved.json --strict --format json
 ```
+
+To try the policy workflow, use this [synthetic companion](../examples/policies/orders.spec.json) with the Orders SQL connection:
+
+```sh
+node bin/azweave.mjs check "examples/Orders API private.azweave" --spec examples/policies/orders.spec.json --policy examples/policies/orders.json --strict
+```
+
+`orders:sql-private:orders-db` is satisfied. The `api-identity` exclusion is listed separately. CI shows pack IDs, versions, digests and excluded rule IDs. Review the full rationale in Intelligence or `evaluate_architecture`. Conflicting rules fail both modes even for advisory checks.
 
 ## Interpret the result
 

@@ -11,6 +11,8 @@ import {chromium} from 'playwright-core'
 import {prepareBaseline,approve,verifyBaseline,readBaseline,baselineText} from '../src/core/baseline.mjs'
 import {parseSpec} from '../src/core/architecture-spec.mjs'
 import {checkReport} from '../src/intelligence/fitness.mjs'
+import {parsePolicy} from '../src/intelligence/policy-packs.mjs'
+import ordersPolicy from '../examples/policies/orders.json' with {type:'json'}
 import {inspect} from '../src/core/inspect.mjs'
 import {disposeD2} from '../src/core/d2-engine.mjs'
 import {buildContract,verifyContract} from '../src/core/implementation-contract.mjs'
@@ -902,6 +904,45 @@ try{
   await page.locator('[data-evidence=none]').waitFor()
   await baselineView('draft')
   assert.deepEqual(await blockers(),[['evidence-required','restore-time']])
+  // Multiple explicitly selected packs use the same candidate as the shared evaluator.
+  const otherPolicy={...ordersPolicy,id:'pilot',source:'<img src="never">',rules:[{...ordersPolicy.rules[1],expected:'public'}]}
+  const policyPin=pack=>({pack:pack.id,version:pack.version,digest:parsePolicy(pack).digest})
+  const policySpec={...spec,requirements:spec.requirements.slice(0,-1),links:spec.links.slice(0,-1),
+    policyBindings:[ordersPolicy,otherPolicy].map(pack=>({...policyPin(pack),id:pack.id,rule:'sql-private',requirement:'sql-private',target:sqlEdge})),
+    exclusions:[{...policyPin(ordersPolicy),rule:'api-identity',rationale:'Reviewed separately.'}]}
+  const choosePacks=(...packs)=>page.locator('#policyFiles').setInputFiles(packs.map(pack=>({
+    name:pack.id+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(pack))})))
+  await page.locator('[data-view=requirements]').click()
+  await selectSpec(policySpec)
+  await page.locator('[data-diagnostic=missing-pack]').first().waitFor()
+  await choosePacks(ordersPolicy,{...otherPolicy,source:'edited'})
+  await page.locator('[data-diagnostic=digest-mismatch]').waitFor()
+  assert.equal(await page.locator('[data-check]').count(),0)
+  await choosePacks(otherPolicy,ordersPolicy)
+  await page.locator('[data-conflict]').waitFor()
+  assert.match(await readiness.textContent(),/Default: 1 · Strict: 1.*policy-conflict/)
+  assert.equal(await page.locator('[data-pack]').count(),2)
+  assert.equal(await page.locator('[data-pack] img').count(),0)
+  assert.match(await page.locator('[data-excluded]').textContent(),/Reviewed separately/)
+  assert.deepEqual(await page.locator('[data-check=unknown]').evaluateAll(lines=>lines.map(item=>item.textContent.split(' ')[1])),
+    ['orders:sql-private:orders:','pilot:sql-private:pilot:'])
+  await baselineView('draft')
+  const policyCandidate=prepareBaseline({...evaluated,companion:JSON.stringify(policySpec),policies:[ordersPolicy,otherPolicy]},earlier)
+  assert.deepEqual(await blockers(),policyCandidate.blockers.map(({code,id})=>[code,id]))
+  assert.equal(policyCandidate.blockers[0].code,'policy-conflict')
+  assert.equal((await candidateFields())['Candidate digest'],policyCandidate.candidateDigest)
+  assert.ok((await page.locator('[data-pack=orders]').textContent()).includes(policyPin(ordersPolicy).digest))
+  const exportedPolicies=verifyContract(await previewContract('draft',approvedAt))
+  assert.equal(exportedPolicies.manifest.designDigest,policyCandidate.designDigest)
+  assert.deepEqual(exportedPolicies.spec.exclusions,policySpec.exclusions)
+  await page.keyboard.press('Escape')
+  const policyMarkdown=fs.readFileSync(await (await downloadFile('md')).path(),'utf8')
+  assert.ok(policyMarkdown.includes(policyCandidate.designDigest))
+  assert.match(policyMarkdown,/Reviewed separately[\s\S]+Policy conflict[\s\S]+orders:sql-private:orders/)
+  await page.locator('#intelligence').click()
+  await page.locator('[data-view=requirements]').click()
+  await page.locator('button:text-is("Remove packs")').click()
+  await page.locator('[data-diagnostic=missing-pack]').first().waitFor()
   await page.keyboard.press('Escape')
   assert.equal(fs.readFileSync(join(dir,'Dated.azweave'),'utf8'),dated)
   assert.deepEqual(fs.readdirSync(dir,{recursive:true}).filter(name=>/(spec|baseline|candidate).*\.json$/i.test(name)),[])

@@ -12,6 +12,15 @@
     "toolVersion": {"type": "string", "pattern": "\\S"},
     "catalogRevision": {"type": ["string", "null"], "description": "Service catalog revision the source was compiled with."},
     "policyDigests": {"type": "array", "items": {"$ref": "#/$defs/digest"}, "description": "SHA-256 of each effective policy pack, sorted."},
+    "packs": {"type": "array", "items": {"type": "object", "required": ["id", "version", "digest", "source"], "additionalProperties": false, "properties": {
+      "id": {"type": "string"}, "version": {"type": "string"}, "digest": {"$ref": "#/$defs/digest"}, "source": {"type": "string"}
+    }}},
+    "exclusions": {"type": "array", "items": {"type": "object", "required": ["pack", "version", "digest", "rule", "rationale"], "additionalProperties": false, "properties": {
+      "pack": {"type": "string"}, "version": {"type": "string"}, "digest": {"$ref": "#/$defs/digest"}, "rule": {"type": "string"}, "rationale": {"type": "string"}
+    }}},
+    "conflicts": {"type": "array", "items": {"type": "object", "required": ["id", "target", "field", "checks", "message"], "additionalProperties": false, "properties": {
+      "id": {"type": "string"}, "target": {"type": "object"}, "field": {"type": "string"}, "checks": {"type": "array", "items": {"type": "string"}}, "message": {"type": "string"}
+    }}},
     "asOf": {"$ref": "#/$defs/optionalTime", "description": "The evaluation time the observations were read at, supplied by the caller. Null when nothing was observed. The clock is never read."},
     "results": {"type": "array", "description": "Model results sorted by ID, then observation results sorted by ID. basis and id together identify a result.", "items": {"$ref": "#/$defs/result"}},
     "diagnostics": {
@@ -21,7 +30,7 @@
         "required": ["input", "code", "pointer", "message"],
         "additionalProperties": false,
         "properties": {
-          "input": {"type": "string", "enum": ["companion", "evidence"], "description": "The document the pointer is in."},
+          "input": {"type": "string", "enum": ["companion", "evidence", "policies"], "description": "The document the pointer is in. Policy pointers start at /policies."},
           "code": {"type": "string"},
           "pointer": {"type": "string", "description": "RFC 6901 JSON pointer."},
           "message": {"type": "string"}

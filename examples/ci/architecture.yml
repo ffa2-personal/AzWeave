@@ -23,3 +23,5 @@ jobs:
           trap 'rm -rf "$AZWEAVE_DIR"' EXIT
           node bin/azweave.mjs check "examples/Orders API decisions.azweave" \
             --spec "examples/ci/Orders API decisions.spec.json" --strict
+          node bin/azweave.mjs check "examples/Orders API private.azweave" \
+            --spec examples/policies/orders.spec.json --policy examples/policies/orders.json --strict

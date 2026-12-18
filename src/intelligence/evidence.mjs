@@ -11,6 +11,7 @@ import {canonicalJson,byCodePoint,digest,designDigest,utcTime} from '../core/dig
 import {observedGoals} from '../core/architecture-spec.mjs'
 import {durationSeconds} from '../core/azweave.mjs'
 import {evaluateChecks,outcomes,outcomeCounts,checksText} from './fitness.mjs'
+import {resolvePolicies} from './policy-packs.mjs'
 
 export const evidenceSchemaVersion=1,reportVersion=1
 export const maxEvidenceSource=4*1024*1024
@@ -206,10 +207,12 @@ export function evaluateObservations(spec,model,evidence,{designDigest:design=nu
 // that could not be evaluated at all. `asOf` is the time the observations were
 // evaluated at, or null without one. The result is canonical: the same inputs
 // give the same bytes, whatever order the evidence records were in.
-export function reportEnvelope({designDigest:design=null,catalogRevision=null,policyDigests=[],checks,observations,diagnostics=[]}={}){
-  const from=(input,items)=>(items??[]).map(({code,pointer,message})=>({input,code,pointer,message}))
+export function reportEnvelope({designDigest:design=null,catalogRevision=null,policyDigests=[],resolution,checks,observations,diagnostics=[]}={}){
+  const from=(input,items)=>(items??[]).map(({code,pointer,message})=>({input:input==='companion'&&/^\/policies(\/|$)/.test(pointer)?'policies':input,code,pointer,message}))
+  const {packs,conflicts,exclusions}=resolution??{}
   const model=(checks?.results??[]).map(result=>({...result,evidenceRefs:[]})),observed=observations?.results??[]
   return JSON.parse(canonicalJson({reportVersion,designDigest:design,toolVersion:pkg.version,catalogRevision,policyDigests:[...new Set(policyDigests)].sort(),asOf:observations?.asOf??null,
+    ...(packs?.length&&!diagnostics.length&&{packs,conflicts,exclusions}),
     results:[...model,...observed],diagnostics:[...from('companion',diagnostics),...from('companion',checks?.diagnostics),...from('evidence',observations?.diagnostics)],
     counts:{model:counted(model),observation:counted(observed)}}))
 }
@@ -219,18 +222,18 @@ const counted=results=>outcomeCounts(results.map(({outcome})=>({outcome:outcomes
 // One evaluation of a companion for the editor and MCP: its checks against the
 // model, its observations against the supplied evidence, and the envelope of
 // both. `spec`, `model` and `inventory` are as for evaluateChecks. Returns
-// {designDigest, checks, observations, report}. A companion that did not read
+// {resolution, designDigest, checks, observations, report}. A companion that did not read
 // cleanly has no design digest and no results; its diagnostics are the report's.
 // Before anything is drawn there is no design digest either, and no evidence
 // can match.
-export function architectureReport(spec,model,inventory,{evidence,asOf,policyDigests=[]}={}){
+export function architectureReport(parsed,model,inventory,{evidence,asOf,policies=[]}={}){
   const catalogRevision=model?.catalog??null
-  if(!spec||spec.diagnostics?.length)
-    return {designDigest:null,checks:null,observations:null,report:reportEnvelope({catalogRevision,policyDigests,
-      diagnostics:spec?.diagnostics??[{code:'invalid-spec',pointer:'',message:'Supply the companion to evaluate.'}]})}
+  const resolution=resolvePolicies(parsed,policies),{spec,policyDigests,diagnostics}=resolution
+  if(diagnostics.length)
+    return {resolution,designDigest:null,checks:null,observations:null,report:reportEnvelope({catalogRevision,diagnostics})}
   const design=model?designDigest({model,inventory,companion:spec,policyDigests}):null
   const checks=evaluateChecks(spec,model,inventory),observations=evaluateObservations(spec,model,evidence,{designDigest:design,asOf})
-  return {designDigest:design,checks,observations,report:reportEnvelope({designDigest:design,catalogRevision,policyDigests,checks,observations})}
+  return {resolution,designDigest:design,checks,observations,report:reportEnvelope({designDigest:design,catalogRevision,policyDigests,resolution,checks,observations})}
 }
 
 // No observations means no claim, like no checks.

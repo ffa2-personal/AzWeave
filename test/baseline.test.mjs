@@ -440,9 +440,9 @@ test('questions block only when the companion lists them, until they are answere
 test('malformed input is rejected before evaluation; a draft without a mandatory requirement is kept but never approved',async()=>{
   const broken=await inputs(decided,edit(spec=>{
     spec.requirements[0].priority='urgent'
-    spec.exclusions=[]
+    spec.imports=[]
   })),rejected=prepareBaseline({...broken,submit:true})
-  assert.deepEqual(rejected.blockers.map(({code,id,problem})=>[code,id,problem]),[['invalid-companion','/exclusions','unsupported-section'],['invalid-companion','/requirements/0/priority','invalid-field']])
+  assert.deepEqual(rejected.blockers.map(({code,id,problem})=>[code,id,problem]),[['invalid-companion','/imports','unknown-key'],['invalid-companion','/requirements/0/priority','invalid-field']])
   assert.deepEqual([rejected.state,rejected.designDigest,rejected.candidateDigest,rejected.design,rejected.coverage,rejected.requirements],
     ['draft',null,null,null,null,{mandatory:0,linked:[],acceptance:[]}])
   assert.match(rejected.sourceDigests.companion,/^[0-9a-f]{64}$/)

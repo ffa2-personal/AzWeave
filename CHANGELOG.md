@@ -2,6 +2,8 @@
 
 ## 1.1.0-preview.1 — AzWeave language v0.1
 
+- Apply local [policy packs](docs/AZWEAVE.md#policy-packs) in Requirements, MCP and the CLI. Pin each pack by version and SHA-256. Every rule needs a binding or a documented exclusion. Conflicting constraints block approval and fail CI. Baseline comparisons and implementation contracts include pinned revisions and exclusions.
+
 - Preview and download an [implementation contract](docs/AZWEAVE.md#implementation-contract) from **Intelligence → Baseline** or request it with the read-only MCP tool `build_contract`. Approved exports replay the review and check evidence freshness at export. Drafts carry a warning. The package includes a Markdown brief and hashes for each file.
 - Run [architecture checks in CI](docs/ARCHITECTURE_CI.md) with `node bin/azweave.mjs check`. The editor and `evaluate_architecture` show the same readiness, blockers and default and strict exit codes. A default exit of 0 can still mean an incomplete review.
 

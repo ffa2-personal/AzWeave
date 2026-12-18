@@ -1,10 +1,11 @@
 // Browser-safe reader for SDA-09/10. Contract v1 has a closed set of paths.
 // Never extract a file, interpret Markdown, resolve a reference or execute data.
 import {canonicalJson,sha256,utcTime} from './digest.mjs'
-import {parseSpec} from './architecture-spec.mjs'
+import {parseSpec,validateComparison} from './architecture-spec.mjs'
 import {trace,targetKey} from './traceability.mjs'
 import {evaluateChecks,outcomeCounts,outcomes} from '../intelligence/fitness.mjs'
 import {evaluateObservations} from '../intelligence/evidence.mjs'
+import {policyCheckId} from '../intelligence/policy-packs.mjs'
 
 export const contractPaths=Object.freeze(['architecture-model.json','decisions.json','implementation-brief.md','requirements.json','traceability.json','validation-report.json'])
 export const draftWarning='> **DRAFT — for exploration only. This design has no approval in this contract.**'
@@ -68,6 +69,28 @@ function verifyResults(spec,report,model,inventory,approved){
   return applicable
 }
 
+// Pack source text stays with the reviewer. Check the public pins and their
+// correspondence to the exported constraints without reading external files.
+function verifyPolicies(spec){
+  const pins=new Map(spec.policies.map(pack=>[pack.id,pack]))
+  const bound=new Map(spec.checks.filter(c=>c.id.includes(':')).map(c=>[c.id,c]))
+  const used=new Set(),excluded=new Set()
+  for(const item of [...spec.exclusions,...spec.policyBindings]){
+    const pack=pins.get(item.pack),key=`${item.pack}:${item.rule}`
+    requireThat(pack&&pack.digest===item.digest&&pack.version===item.version&&!excluded.has(key),'policy pin mismatch')
+    used.add(item.pack)
+    if(!Object.hasOwn(item,'target')){
+      excluded.add(key)
+      continue
+    }
+    const check=bound.get(policyCheckId(item))
+    requireThat(check&&same(check.target,item.target)&&check.requirement===item.requirement,'policy binding mismatch')
+    validateComparison(check,Object.keys(check.target)[0],[],()=>requireThat(false,'invalid policy constraint'))
+    bound.delete(check.id)
+  }
+  requireThat(!bound.size&&used.size===spec.policies.length,'unbound policy')
+}
+
 function verifyContents({manifest,model,records,spec,traceability,report,brief}){
   const approved=manifest.state==='approved'
   for(const key of ['state','asOf','designDigest','baselineDigest','toolVersion','catalogRevision'])
@@ -85,9 +108,13 @@ function verifyContents({manifest,model,records,spec,traceability,report,brief})
   const mapped=mappings(model)
   requireThat(same(mapped.components,traceability.components)&&same(mapped.connections,traceability.connections),'ID mapping mismatch')
   const edges=model.edges.map(edge=>({...edge,srcArrow:edge.direction.includes('<')?'triangle':'none',dstArrow:edge.direction.includes('>')?'triangle':'none'}))
-  const parsed=parseSpec({schemaVersion:1,requirements:spec.requirements,links:traceability.links,blockingQuestions:spec.blockingQuestions},
+  const parsed=parseSpec({schemaVersion:1,requirements:spec.requirements,links:traceability.links,blockingQuestions:spec.blockingQuestions,
+    checks:spec.checks.filter(c=>!c.id.includes(':')),policyBindings:spec.policyBindings,exclusions:spec.exclusions},
     {requirements:model.goals,questions:records.questions})
+  // A draft lists broken references apart from the resolved links.
+  if(!approved&&traceability.unresolved.length)parsed.diagnostics=parsed.diagnostics.filter(d=>d.code!=='missing-link')
   requireThat(!parsed.diagnostics.length&&same(parsed.requirements,spec.requirements),'invalid requirements')
+  verifyPolicies(spec)
   const inventory={shapes:model.nodes,edges}
   const declared={...records,connections:model.connections,services:model.services,requirements:model.goals}
   const index=trace(parsed,inventory,declared)

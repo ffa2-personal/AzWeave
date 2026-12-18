@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "azweave://schemas/architecture-spec-v1",
   "title": "AzWeave architecture spec companion, version 1",
-  "description": "Requirements, their links, their checks and the questions that block approval, kept beside one .azweave source as <stem>.spec.json. Other sections are rejected until their specs land.",
+  "description": "Requirements, links, checks, blocking questions, policy bindings and exclusions, kept beside one .azweave source as <stem>.spec.json.",
   "type": "object",
   "required": ["schemaVersion", "requirements"],
   "additionalProperties": false,
@@ -121,6 +121,38 @@
       "description": "IDs of questions in the architecture source that must be answered before a baseline is approved. Optional. Other open questions stay visible without blocking.",
       "uniqueItems": true,
       "items": {"type": "string", "pattern": "^[a-z0-9-]+$"}
+    },
+    "policyBindings": {
+      "type": "array", "maxItems": 10000,
+      "description": "Unique binding IDs. Link the same requirement to the same target. Pin each selected rule to its exact revision.",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "pack", "version", "digest", "rule", "requirement", "target"],
+        "properties": {
+          "id": {"$ref": "#/properties/checks/items/properties/id"},
+          "pack": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+          "version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"},
+          "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "rule": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+          "requirement": {"$ref": "#/properties/checks/items/properties/requirement"},
+          "target": {"$ref": "#/properties/checks/items/properties/target"}
+        }
+      }
+    },
+    "exclusions": {
+      "type": "array", "maxItems": 10000,
+      "description": "One rationale per excluded pack rule. Excluded rules cannot also be bound and supply no verification.",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["pack", "version", "digest", "rule", "rationale"],
+        "properties": {
+          "pack": {"$ref": "#/properties/policyBindings/items/properties/pack"},
+          "version": {"$ref": "#/properties/policyBindings/items/properties/version"},
+          "digest": {"$ref": "#/properties/policyBindings/items/properties/digest"},
+          "rule": {"$ref": "#/properties/policyBindings/items/properties/rule"},
+          "rationale": {"type": "string", "pattern": "\\S"}
+        }
+      }
     }
   },
   "$defs": {

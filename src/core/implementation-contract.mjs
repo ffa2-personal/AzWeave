@@ -4,16 +4,15 @@
 import {inspect} from './inspect.mjs'
 import {parseSpec} from './architecture-spec.mjs'
 import {prepareBaseline,approve,readBaseline} from './baseline.mjs'
-import {canonicalJson,sha256,utcTime,byCodePoint} from './digest.mjs'
+import {canonicalJson,sha256,utcTime} from './digest.mjs'
 import {trace} from './traceability.mjs'
-import {checkReport} from '../intelligence/fitness.mjs'
+import {policyCheckId} from '../intelligence/policy-packs.mjs'
 import {reportEnvelope} from '../intelligence/evidence.mjs'
 import {summarySections} from './summary.mjs'
 import {contractPaths,draftWarning,mappings,verifyContract} from './contract-verification.mjs'
 export {verifyContract}
 
 const same=(a,b)=>canonicalJson(a)===canonicalJson(b)
-const sorted=items=>[...items].sort((a,b)=>byCodePoint(a.id??'',b.id??'')||byCodePoint(canonicalJson(a),canonicalJson(b)))
 const blockersText=items=>items.map(({code,id})=>`${code}: ${id}`).join('; ')
 
 // The baseline digest protects the stored history. Replay the actual review
@@ -37,23 +36,6 @@ function replay(baseline,inputs,asOf){
   if(!history||!same(record,{...review,predecessor,diff,supersedes}))
     throw Error('Stale baseline: source digests, coverage or approval details differ from the reviewed inputs.')
   return {baselineDigest,acceptances:repeated.approval.acceptances}
-}
-
-// The trusted SDA-06 adapter resolves supplied pack content, returning the
-// normalized spec to hash, effective constraints and public policy metadata.
-// Do not expose a callback or accept precomputed results through a transport.
-function policies(parsed,packs,resolvePolicies){
-  if(!resolvePolicies){
-    if(packs!=null||parsed.policyBindings?.length||parsed.exclusions?.length)throw Error('Cannot verify policy packs without a policy resolver.')
-    return {parsed,policyDigests:[],identities:[],bindings:[],exclusions:[],effectiveChecks:parsed.checks}
-  }
-  const policy=resolvePolicies(parsed,packs)
-  const {identities,bindings,exclusions,effectiveChecks,policyDigests}=policy
-  if(![identities,bindings,exclusions,effectiveChecks,policyDigests].every(Array.isArray)||!policy.parsed||policy.parsed.diagnostics?.length||
-    !identities.every(item=>[item.id,item.version].every(value=>typeof value==='string'&&value.trim()))||
-    !same(identities.map(item=>item.digest).sort(),[...policyDigests].sort()))
-    throw Error('Incomplete policy evaluation.')
-  return policy
 }
 
 // Model and companion records came through their own closed parsers. Exclude
@@ -93,6 +75,9 @@ function briefFor({model,records,spec,report}){
   const line=value=>value?.replace(/\s+/g,' ').trim()
   for(const r of spec.requirements)sections.push(`- **${r.id}** · ${r.priority} · ${r.status} · ${r.verification} · Owner: ${line(r.owner)||'unassigned'}\n`+
     `  ${line(r.statement)}\n  Acceptance: ${line(r.acceptance)||'to be agreed'}`)
+  if(spec.policies.length)sections.push('## Organization policies',
+    [...spec.policies.map(p=>`- ${p.id} ${p.version} · SHA-256 \`${p.digest}\``),
+      ...spec.exclusions.map(e=>`- Excluded ${e.pack}:${e.rule} · ${line(e.rationale)}`)].join('\n'))
   const open=records.questions.filter(q=>q.status==='open').map(q=>`- Question \`${q.id}\`: ${line(q.text)||'unanswered'}`)
   const gaps=results.filter(r=>r.outcome==='violated'||r.outcome==='unknown')
     .map(r=>`- ${r.requirement} · ${r.basis} ${r.id}: ${r.outcome}. ${line(r.reason)||''}`)
@@ -104,7 +89,7 @@ function briefFor({model,records,spec,report}){
   return sections.join('\n\n').toWellFormed()+'\n'
 }
 
-function project(current,inventory,policy,stamp,acceptances){
+function project(current,inventory,parsed,stamp,acceptances){
   const {graph,goals,questions,decisions,companion,policyDigests}=current.design
   const model={...graph,goals,edges:graph.edges.map((e,i)=>({...e,id:inventory.edges[i].id}))}
   const records={questions,decisions}
@@ -112,15 +97,19 @@ function project(current,inventory,policy,stamp,acceptances){
   const links=index.links.filter(link=>link.resolved).map(({requirement,target})=>({requirement,target}))
   const unresolved=index.links.filter(link=>!link.resolved).map(({requirement,problem})=>({requirement,problem}))
   const traceability={...mappings(model),links,unresolved,coverage:index.coverage}
-  const spec={requirements:companion.requirements,blockingQuestions:companion.blockingQuestions??[],checks:sorted(policy.effectiveChecks),
-    policyDigests,policies:sorted(policy.identities).map(({id,version,digest})=>({id,version,digest})),
-    policyBindings:sorted(policy.bindings),exclusions:sorted(policy.exclusions)}
   const evaluation=current.report??reportEnvelope()
+  const spec={requirements:companion.requirements,blockingQuestions:companion.blockingQuestions??[],checks:companion.checks??[],
+    policyDigests,policies:(evaluation.packs??[]).map(({id,version,digest})=>({id,version,digest})),
+    policyBindings:companion.policyBindings??[],exclusions:evaluation.exclusions??[]}
   const blockers=current.blockers.map(({code,id,requirement})=>{
     // Check diagnostics use a JSON pointer into the original companion. Its
     // ordering is private to that input; identify the check in the export.
-    const at=/^\/checks\/(\d+)/.exec(id)
-    return {code,id:at?policy.effectiveChecks[Number(at[1])]?.id??'checks':id,requirement}
+    const at=/^\/(checks|policyBindings)\/(\d+)/.exec(id)
+    if(at){
+      const item=parsed[at[1]][Number(at[2])]
+      id=at[1]==='checks'?item.id:policyCheckId(item)
+    }
+    return {code,id,requirement}
   })
   const report={...stamp,policyDigests,acceptances,results:evaluation.results.map(resultForExport),counts:evaluation.counts,blockers}
   return publicData({model,records,spec,traceability,report})
@@ -128,22 +117,21 @@ function project(current,inventory,policy,stamp,acceptances){
 
 /** Build from inline .azweave source and JSON text or values. Both state and
  * asOf are explicit. A failed approved export never falls back to a draft. */
-export async function buildContract({source,companion,evidence,baseline,packs}={}, {state,asOf,resolvePolicies}={}){
+export async function buildContract({source,companion,evidence,baseline,policies}={}, {state,asOf}={}){
   if(!['draft','approved'].includes(state))throw Error('Choose state draft or approved.')
   asOf=utcTime(asOf,'asOf')
   if(typeof source!=='string'||!source.trim())throw Error('Supply the .azweave source text.')
   const {model,shapes,edges}=await inspect(source,{format:'azweave'}),inventory={shapes,edges}
   const parsed=parseSpec(companion,model)
   if(parsed.diagnostics.length)throw Error(`Invalid companion. Correct ${parsed.diagnostics.map(d=>d.code).join(', ')} before export.`)
-  const policy=policies(parsed,packs,resolvePolicies)
-  const inputs={source,model,inventory,companion,parsed:policy.parsed,policyDigests:policy.policyDigests,evidence,
-    checks:checkReport({...policy.parsed,checks:policy.effectiveChecks},model,inventory)}
+  const inputs={source,model,inventory,companion,parsed,policies,evidence,evaluate:true}
   const {baselineDigest,acceptances}=state==='approved'?replay(baseline,inputs,asOf):{baselineDigest:null,acceptances:[]}
   const current=prepareBaseline({...inputs,evaluatedAt:asOf})
+  if(!current.design)throw Error(`Invalid policy inputs. ${current.blockers.map(b=>b.problem).join(', ')}`)
   if(current.blockers.some(b=>b.code==='invalid-evidence'))throw Error('Invalid evidence bundle. Correct it before export.')
   if(state==='approved'&&current.blockers.length)throw Error(`Approval no longer current at export. ${blockersText(current.blockers)}`)
   const stamp={state,asOf,designDigest:current.designDigest,baselineDigest,toolVersion:current.versions.tool,catalogRevision:current.versions.catalog}
-  const data=project(current,inventory,policy,stamp,acceptances)
+  const data=project(current,inventory,parsed,stamp,acceptances)
   const files={'architecture-model.json':data.model,'decisions.json':data.records,'implementation-brief.md':briefFor(data),
     'requirements.json':data.spec,'traceability.json':data.traceability,'validation-report.json':data.report}
   const entries=contractPaths.map(path=>({path,text:typeof files[path]==='string'?files[path]:canonicalJson(files[path])}))

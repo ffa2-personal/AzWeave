@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    {
+      "id": "sql-private",
+      "statement": "The Orders API must use a private endpoint for SQL.",
+      "kind": "constraint",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "The API to SQL connection declares private-endpoint.",
+      "verification": "model"
+    }
+  ],
+  "links": [
+    {"requirement": "sql-private", "target": {"edge": {"src": "api", "dst": "db", "index": 0}}}
+  ],
+  "policyBindings": [
+    {
+      "id": "orders-db",
+      "pack": "orders",
+      "version": "1.0.0",
+      "digest": "493d0d25f7ab44892ca9fb4e8a9865cbf73e8ec5403758ac7132ccbe04b7b749",
+      "rule": "sql-private",
+      "requirement": "sql-private",
+      "target": {"edge": {"src": "api", "dst": "db", "index": 0}}
+    }
+  ],
+  "exclusions": [
+    {
+      "pack": "orders",
+      "version": "1.0.0",
+      "digest": "493d0d25f7ab44892ca9fb4e8a9865cbf73e8ec5403758ac7132ccbe04b7b749",
+      "rule": "api-identity",
+      "rationale": "The platform team reviews API identity separately."
+    }
+  ]
+}

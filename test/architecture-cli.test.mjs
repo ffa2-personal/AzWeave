@@ -8,9 +8,9 @@ import {parseSpec} from '../src/core/architecture-spec.mjs'
 import {approve,prepareBaseline} from '../src/core/baseline.mjs'
 import {disposeD2} from '../src/core/d2-engine.mjs'
 import {inspect} from '../src/core/inspect.mjs'
-import {trace} from '../src/core/traceability.mjs'
 import {architectureReport} from '../src/intelligence/evidence.mjs'
-import {reviewReadiness} from '../src/intelligence/readiness.mjs'
+import {parsePolicy} from '../src/intelligence/policy-packs.mjs'
+import ordersPolicy from '../examples/policies/orders.json' with {type:'json'}
 
 test.after(disposeD2)
 const root=join(import.meta.dirname,'..'),cli=join(root,'bin','azweave.mjs')
@@ -79,6 +79,14 @@ test('SDA-07.1 and .4: strict workflow matches MCP and Requirements order, with 
   assert.match(run(0,[...args,'--strict']),/Review readiness: ready.*strict exit 0[\s\S]+api-identity \(sql-access\): satisfied[\s\S]+sql-auth \(sql-access\): satisfied/)
 })
 
+test('the published Orders policy pins pass strict checks and identify their exclusion',t=>{
+  const {write,json}=fixture(t,example('Orders API private.azweave'),example('policies/orders.spec.json'))
+  write('policy.json',example('policies/orders.json'))
+  const result=json(0,['--strict','--policy','policy.json'])
+  assert.deepEqual(result.results.map(r=>[r.id,r.outcome]),[['orders:sql-private:orders-db','satisfied']])
+  assert.deepEqual(result.exclusions,[{pack:'orders',rule:'api-identity'}])
+})
+
 test('SDA-07.2: mandatory violation fails both modes; unknown fails only strict and is always incomplete',t=>{
   const {json,write,run}=fixture(t,open)
   const failed=json(1)
@@ -93,7 +101,7 @@ test('SDA-07.2: mandatory violation fails both modes; unknown fails only strict 
   assert.match(run(1,[...args,'--format','text','--strict']),/unknown · connectivity-unrecognized/)
 })
 
-test('SDA-07.3: invalid JSON, compilation and unsupported pinned packs take precedence without exposing input',t=>{
+test('SDA-07.3: invalid JSON, compilation and stale pins take precedence without exposing input',t=>{
   const {write,json}=fixture(t,open)
   write('bad.json','SensitiveMarker {')
   for(const extra of [['--baseline','bad.json'],['--evidence','bad.json','--as-of',asOf]]){
@@ -105,11 +113,13 @@ test('SDA-07.3: invalid JSON, compilation and unsupported pinned packs take prec
   assert.deepEqual(json(2).readiness.diagnostics,[{input:'companion',code:'invalid-json'}])
   write('selected.json',{...companion(),SensitiveMarker:'SensitiveMarker'})
   assert.deepEqual(json(2).readiness.diagnostics,[{input:'companion',code:'unknown-key'}])
-  write('selected.json',{...companion(),policyBindings:[{pack:'orders',digest:'0'.repeat(64)}]})
-  write('changed.json',{schemaVersion:1,id:'orders',version:'1.0.0',source:'SensitiveMarker',rules:[]})
-  for(const extra of [['--policy','changed.json'],['--policy','changed.json','--policy','SensitiveMarker.json']])
-    assert.deepEqual(json(2,extra).readiness.diagnostics,[{input:'policy',code:'unsupported-policy'}])
-  assert.equal(json(2).readiness.diagnostics[0].code,'unsupported-section')
+  write('selected.json',pinned([ordersPolicy]))
+  write('changed.json',{...ordersPolicy,source:'SensitiveMarker'})
+  const stale=json(2,['--policy','changed.json'])
+  assert.deepEqual(stale.results,[])
+  assert.equal(stale.readiness.diagnostics[0].code,'digest-mismatch')
+  assert.deepEqual(json(2,['--policy','bad.json']).readiness.diagnostics,[{input:'policies',code:'invalid-json',pointer:'/policies/0'}])
+  assert.equal(json(2).readiness.diagnostics[0].code,'missing-pack')
   write('Orders.azweave','# azweave: 0.2\nSensitiveMarker: {')
   assert.equal(json(2).readiness.diagnostics[0].code,'compile-failed')
 })
@@ -185,14 +195,34 @@ test('observations require explicit UTC; missing or expired evidence is incomple
   assert.equal(json(0,[...extra,'--strict']).readiness.status,'ready')
 })
 
-test('resolution hook: conflicts fail both modes and input errors take precedence',async()=>{
-  const {model,shapes,edges}=await inspect(orders,{format:'azweave'}),inventory={shapes,edges},spec=parseSpec(companion(),model)
-  const index=trace(spec,inventory,model),policyDigests=['a'.repeat(64)]
-  const {report}=architectureReport(spec,model,inventory,{policyDigests})
-  assert.deepEqual(report.policyDigests,policyDigests)
-  const parts={spec,model,index,report,conflicts:[{id:'sql-policy'}]}
-  assert.deepEqual(reviewReadiness(parts),{status:'incomplete',defaultExitCode:1,strictExitCode:1,
-    blockers:[{code:'policy-conflict',id:'sql-policy'}],diagnostics:[]})
-  const bad=reviewReadiness({...parts,diagnostics:[{input:'policy',code:'digest-mismatch'}]})
-  assert.deepEqual([bad.defaultExitCode,bad.strictExitCode],[2,2])
+function pinned(packs){
+  const spec=companion(),pin=p=>({pack:p.id,version:p.version,digest:parsePolicy(p).digest})
+  spec.policyBindings=packs.map(p=>({...pin(p),rule:'sql-private',id:p.id,...spec.links[0]}))
+  spec.exclusions=[{...pin(packs[0]),rule:'api-identity',rationale:'SensitiveMarker'}]
+  return spec
+}
+
+test('policy results and design digests agree with the editor; conflicts fail even for advisory checks',async t=>{
+  const pack={...ordersPolicy,source:'SensitiveMarker'},spec=pinned([pack])
+  const {model,shapes,edges}=await inspect(orders,{format:'azweave'}),inventory={shapes,edges}
+  const {report}=architectureReport(parseSpec(spec,model),model,inventory,{policies:[pack]})
+  const {json,write}=fixture(t,orders,spec)
+  write('one.json',pack)
+  const one=['--policy','one.json'],two=['--policy','two.json']
+  const clean=json(0,[...one,'--strict'])
+  assert.equal(clean.designDigest,report.designDigest)
+  assert.deepEqual(clean.policyDigests,report.policyDigests)
+  assert.deepEqual(clean.exclusions,[{pack:'orders',rule:'api-identity'}])
+  const results=items=>items.map(({id,outcome})=>[id,outcome])
+  assert.deepEqual(results(clean.results),results(report.results))
+  const contrary={...pack,id:'public',rules:[{...pack.rules[1],expected:'public'}]}
+  const advisory=pinned([pack,contrary])
+  advisory.requirements[0].priority='recommended'
+  write('two.json',contrary)
+  write('selected.json',advisory)
+  const conflict=json(1,[...one,...two])
+  assert.deepEqual(conflict,json(1,[...two,...one]))
+  assert.equal(conflict.readiness.blockers[0].code,'policy-conflict')
+  assert.equal(conflict.readiness.strictExitCode,1)
+  assert.ok(conflict.results.every(r=>!r.gating))
 })

@@ -247,7 +247,7 @@ Broken links:
 
 test('a companion with a problem is reported and left out, and a .d2 source takes none',async()=>{
   const plain=await designSummary(fixture,options)
-  for(const spec of ['{','Orders API.spec.json',{...companion,exclusions:[]},{schemaVersion:1,requirements:[{...companion.requirements[0],priority:'urgent'}]}]){
+  for(const spec of ['{','Orders API.spec.json',{...companion,imports:[]},{schemaVersion:1,requirements:[{...companion.requirements[0],priority:'urgent'}]}]){
     const {markdown,warnings}=await designSummary(fixture,{...options,spec})
     assert.equal(markdown,plain.markdown)
     assert.deepEqual(warnings.map(w=>w.code),['invalid-companion'])

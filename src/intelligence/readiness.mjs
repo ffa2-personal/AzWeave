@@ -10,12 +10,12 @@ export function exitDecisions(blockers,diagnostics){
     defaultExitCode:invalid?2:failed?1:0,strictExitCode:invalid?2:strict?1:0,blockers,diagnostics}
 }
 
-// Supply the effective parsed spec, trace index and architectureReport.report
-// for that same spec and pack digests. conflicts holds unresolved {id} records.
-export function reviewReadiness({spec,model,index,report,conflicts=[],diagnostics=[]}){
+// Use the same effective spec, trace index and architectureReport.report.
+export function reviewReadiness({spec,model,index,report,diagnostics=[]}){
   const errors=[],blockers=[]
   const problem=({input='companion',code,pointer})=>{
-    const at=/^\/(requirements|links|checks|blockingQuestions|records)\/(\d+)(?:\/|$)/.exec(pointer)
+    if(/^\/policies(\/|$)/.test(pointer))input='policies'
+    const at=/^\/(requirements|links|checks|blockingQuestions|records|policyBindings|exclusions|policies)\/(\d+)(?:\/|$)/.exec(pointer)
     errors.push({input,code,...(at&&{pointer:`/${at[1]}/${at[2]}`})})
   }
   diagnostics.forEach(problem)
@@ -26,7 +26,7 @@ export function reviewReadiness({spec,model,index,report,conflicts=[],diagnostic
   }
   index.diagnostics.forEach(problem)
   report.diagnostics.forEach(problem)
-  for(const {id} of conflicts)blockers.push({code:'policy-conflict',id})
+  for(const {id} of report.conflicts??[])blockers.push({code:'policy-conflict',id})
   const checked=new Set()
   for(const {id,requirement,gating,outcome,basis,evidenceRefs} of report.results){
     if(!gating)continue

@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {buildContract,verifyContract} from '../src/core/implementation-contract.mjs'
 import {prepareBaseline,approve,readBaseline} from '../src/core/baseline.mjs'
-import {baselineDigest,candidateDigest,canonicalJson,digest,sha256} from '../src/core/digest.mjs'
+import {baselineDigest,candidateDigest,canonicalJson,sha256} from '../src/core/digest.mjs'
+import {parsePolicy} from '../src/intelligence/policy-packs.mjs'
+import ordersPolicy from '../examples/policies/orders.json' with {type:'json'}
 import {inspect} from '../src/core/inspect.mjs'
 import {disposeD2} from '../src/core/d2-engine.mjs'
 import {parseSpec} from '../src/core/architecture-spec.mjs'
@@ -182,21 +184,29 @@ test('5. unknown service with no Bicep mapping is still scoped; no checks and no
   assert.deepEqual(report.results,[])
 })
 
-test('policy hook binds pack digests and exports resolved metadata and independently evaluated effective checks',async()=>{
-  const pack={id:'org',version:'1.0.0'},identity={...pack,digest:digest(pack)}
-  const binding={id:'private',requirement:'sql-private',target},exclusion={id:'skip',rationale:'Not applicable here.'}
-  const effectiveChecks=[{...companion.checks[0],id:'org:sql:private'}]
-  const resolvePolicies=(parsed,packs)=>{
-    assert.deepEqual(packs,[pack])
-    return {parsed:{...parsed,checks:effectiveChecks},identities:[identity],bindings:[binding],exclusions:[exclusion],policyDigests:[identity.digest],effectiveChecks}
-  }
-  const input={source,companion,packs:[pack]}
-  await assert.rejects(buildContract(input,draft),/policy resolver/)
-  const {spec,report,manifest}=verifyContract(await buildContract(input,{...draft,resolvePolicies}))
+test('contracts replay pinned policy checks and retain exclusions without exporting pack sources',async()=>{
+  const pack={...ordersPolicy,source:'PRIVATE_POLICY'},identity={id:pack.id,version:pack.version,digest:parsePolicy(pack).digest}
+  const pin={pack:pack.id,version:pack.version,digest:identity.digest}
+  const binding={...pin,rule:'sql-private',id:'private',requirement:'sql-private',target}
+  const exclusion={...pin,rule:'api-identity',rationale:'Not applicable here.'}
+  const effectiveChecks=[{...companion.checks[0],id:'orders:sql-private:private'}]
+  const input={source,companion:{...companion,checks:[],policyBindings:[binding],exclusions:[exclusion]},policies:[pack]}
+  await assert.rejects(buildContract({...input,policies:[]},draft),/missing-pack/)
+  const value=await buildContract(input,draft)
+  const {spec,report,manifest,brief}=verifyContract(value)
+  assert.doesNotMatch(JSON.stringify(value),/PRIVATE_POLICY/)
+  assert.match(brief,/Excluded orders:api-identity/)
   assert.deepEqual([spec.policies,spec.policyBindings,spec.exclusions,spec.checks],[[identity],[binding],[exclusion],effectiveChecks])
   assert.deepEqual(report.policyDigests,[identity.digest])
   assert.equal(report.results[0].id,effectiveChecks[0].id)
   assert.equal(report.results[0].outcome,'satisfied')
   assert.notEqual(manifest.designDigest,snapshot.baseline.designDigest)
-  await assert.rejects(buildContract({...snapshot,packs:[pack]},{...approved,resolvePolicies}),/Stale/)
+  await assert.rejects(buildContract({...snapshot,policies:[pack]},approved),/Stale/)
+  const changed=value.entries.find(entry=>entry.path==='requirements.json')
+  const edited=JSON.parse(changed.text)
+  edited.policyBindings[0].digest='0'.repeat(64)
+  changed.text=canonicalJson(edited)
+  value.manifest.files.find(file=>file.path===changed.path).sha256=sha256(changed.text)
+  value.entries.at(-1).text=canonicalJson(value.manifest)
+  assert.throws(()=>verifyContract(value),/policy pin mismatch/)
 })

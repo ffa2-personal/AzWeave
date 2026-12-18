@@ -209,7 +209,7 @@ The four goals above stay in the source. Customer requirements that need an iden
 
 In **Intelligence → Requirements**, choose **Select companion file**. AzWeave reads the file once, lists the requirements by status with each resolved goal, and lists goals that no requirement references. It never changes or stores the file; after editing it, select it again. The selection lasts while the diagram stays open. Requirements can come first: an empty `.azweave` file still lists them.
 
-A problem is reported with a JSON pointer to the record and field, such as `/requirements/1/priority`, and that record is left out of the list. Unknown keys, a `schemaVersion` other than 1 and sections this version does not read yet (`policyBindings`, `exclusions`) are rejected instead of skipped. A `goalRef` to a goal the source no longer declares is reported as `broken-goal-ref`. An `observation` requirement without a `goalRef` is reported as `missing-goal-ref`, and one whose `goalRef` is not `recovery-time` as `unsupported-observation`. Listing a requirement does not show that the design meets it.
+A problem is reported with a JSON pointer to the record and field, such as `/requirements/1/priority`, and that record is left out of the list. Unknown keys and a `schemaVersion` other than 1 are rejected. A `goalRef` to a goal the source no longer declares is reported as `broken-goal-ref`. An `observation` requirement without a `goalRef` is reported as `missing-goal-ref`, and one whose `goalRef` is not `recovery-time` as `unsupported-observation`. Listing a requirement does not show that the design meets it.
 
 ### Links
 
@@ -326,6 +326,34 @@ A check reads only what the `.azweave` source declares on the base diagram: the 
 
 These are problems in the companion, except the last: until they are corrected, nothing is evaluated.
 
+### Policy packs
+
+An organization can reuse checks across projects. In **Intelligence → Requirements**, select the companion, then **Select policy packs**. Choose all the local JSON files together; selecting again replaces the set. The editor shows the pack IDs, versions, SHA-256 digests and sources. **Remove packs** clears the selection. The files stay in memory for this diagram. Keep a copy of every reviewed revision.
+
+The [Orders example](../examples/policies/orders.json) is a synthetic team's policy, separate from the Microsoft guidance in Review. A [pack](../schemas/architecture-policy-v1.schema.json) has `schemaVersion: 1`, a lowercase kebab-case `id`, an exact `version` (`major.minor.patch`, e.g. `1.0.0`), a `source` citation and a nonempty `rules` array. Each rule has a unique `id`, a `statement`, `targetKind` (`node` or `edge`) and the same `field`, `op` and `expected` as a [check](#checks). Citations are inert text. No imports, scripts, paths or URLs are resolved.
+
+Try the [sample companion](../examples/policies/orders.spec.json) with [Orders API private](../examples/Orders%20API%20private.azweave), or add these two arrays to a companion that already links `sql-private` to `api → db` at index 0:
+
+```json
+{
+  "policyBindings": [{
+    "id": "orders-db", "pack": "orders", "version": "1.0.0",
+    "digest": "493d0d25f7ab44892ca9fb4e8a9865cbf73e8ec5403758ac7132ccbe04b7b749",
+    "rule": "sql-private", "requirement": "sql-private",
+    "target": {"edge": {"src": "api", "dst": "db", "index": 0}}
+  }],
+  "exclusions": [{
+    "pack": "orders", "version": "1.0.0",
+    "digest": "493d0d25f7ab44892ca9fb4e8a9865cbf73e8ec5403758ac7132ccbe04b7b749",
+    "rule": "api-identity", "rationale": "The platform team reviews API identity separately."
+  }]
+}
+```
+
+Select one revision per pack ID. Every rule needs one or more bindings with unique binding IDs and matching links, or one exclusion with a nonblank rationale. Exclusions remain visible in Requirements, the design summary and the baseline. They supply no verification or approval. Missing packs, stale pins, unsupported rules and incomplete bindings stop the entire evaluation. Review changes before updating pins.
+
+The digest is lowercase SHA-256 of compact canonical JSON encoded as UTF-8 without a trailing newline. Sort object keys by Unicode code point and rules by ID. Preserve other arrays, including `expected`. The digest covers statements, source and excluded rules too. The sample yields `orders:sql-private:orders-db` (`pack:rule:binding`). Each check runs independently. When an active bound check and other active checks on the same target and field have no value in common, the report lists a policy conflict. It blocks approval even for advisory checks. Retired requirements do not participate.
+
 ### Evidence
 
 Some acceptance criteria cannot be read from a design. A declared backup strategy does not show how long a restore takes; a restore test does. A requirement with `"verification": "observation"` is verified by a measurement that you supply, and its `goalRef` names the goal the measurement is compared with. This version compares recovery times only, so `goalRef` must be `recovery-time`:
@@ -412,7 +440,7 @@ A baseline is a record of the design a named reviewer approved: the compiled des
 | `approved` | A reviewer approved that exact candidate. The record carries the `approval` and a `baselineDigest`. |
 | `superseded` | A later approved record names this one in `supersedes`. The state is read from the chain and is never written into the earlier record. |
 
-In **Intelligence → Baseline**, with the companion and any [evidence](#evidence) file selected under Requirements:
+In **Intelligence → Baseline**, with the companion, any [policy packs](#policy-packs) and any [evidence](#evidence) file selected under Requirements:
 
 1. Resolve each item under **Blockers**. Every blocker names the requirement, link, question or input it is about.
 2. Enter the evaluation time in UTC, such as `2026-12-18T09:30:00Z`, and choose **Set time**. **Use current time** fills it from the device clock; nothing else reads the clock. Evidence is read as of this time, whatever time was entered under Requirements.
@@ -424,6 +452,8 @@ To review a later revision, choose **Select previous baseline file**. The tab sh
 | Blocker | Action |
 | --- | --- |
 | `invalid-companion` | The companion has a problem at the given pointer. Correct it; nothing is evaluated from a companion that did not read cleanly. |
+| `invalid-policy` | Correct the pack, binding or exclusion at the pointer. Check the selected versions and digests. |
+| `policy-conflict` | The named checks have no allowed value in common. Review the constraints with the policy owners. |
 | `broken-link` | A link does not resolve. Edit the link or restore its target. |
 | `uncovered` | An agreed mandatory requirement has no resolved node, connection or agreed decision. Link it. |
 | `blocking-question` | A question listed in `blockingQuestions` is not answered. Record its answer in the source. |
@@ -454,7 +484,7 @@ A record carries four kinds of digest, each 64 hexadecimal characters:
 
 | Digest | Changes with |
 | --- | --- |
-| `designDigest` | The design: services, connections, goals, decisions, questions, requirements, links, checks and blocking questions. Comments, formatting, positions and other layout metadata leave it unchanged. |
+| `designDigest` | The design: services, connections, goals, decisions, questions, requirements, links, effective checks, blocking questions, policy pins, bindings and exclusions. Comments, formatting, positions and other layout metadata leave it unchanged. |
 | `sourceDigests` | The exact text of the source and of the companion. A formatting-only edit changes these and nothing else. |
 | `candidateDigest` | The design, the evaluation time, the report of checks and observations and the evidence records. Another evidence bundle is another candidate of the same design. Approval is refused as `stale-candidate` when it differs from the candidate that was reviewed. |
 | `baselineDigest` | The whole approved record. Any edit to an exported record changes it, so the record no longer verifies. |

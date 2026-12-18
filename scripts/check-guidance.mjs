@@ -1,8 +1,10 @@
 import {sources} from '../src/intelligence/guidance-sources.mjs'
 import {services} from '../src/intelligence/services.mjs'
+import {referenceArchitectures} from '../src/server/reference-architectures.mjs'
 
 const links=new Map(services.map(s=>[s.learn,s.icon]))
 for(const s of Object.values(sources))links.set(s.url,s.id)
+for(const r of referenceArchitectures)links.set(r.source,'reference:'+r.id)
 const queue=[...links]
 async function worker(){
   while(queue.length){

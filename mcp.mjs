@@ -26,6 +26,7 @@ import {guidance} from './src/intelligence/guidance.mjs'
 import {findServices,profile} from './src/intelligence/services.mjs'
 import {searchResources} from './src/intelligence/azure-resources.mjs'
 import {layoutIssues,portableSvg} from './src/core/layout-check.mjs'
+import {referenceArchitectures} from './src/server/reference-architectures.mjs'
 
 const readOnly=process.argv.includes('--read-only')
 const http=process.argv.includes('--http')
@@ -236,6 +237,10 @@ function createServer(){
     })
   tool('list_mermaid_files','List original .mmd and .mermaid files available for conversion only.',{},true,()=>api('legacy'))
   tool('get_template','Get a complete D2 starter or the azweave semantic Orders API example. No writes.',{template:z.enum(Object.keys(templates))},true,({template})=>({text:templates[template]}))
+  tool('list_reference_architectures','List the .azweave starters written from Microsoft reference architectures: id, title, Microsoft Learn source and the date the source was checked. No writes.',
+    {},true,()=>referenceArchitectures.map(({text,...summary})=>summary))
+  tool('get_reference_architecture','Get one reference architecture starter as complete .azweave source with its Learn source and checked date. Requirements are commented placeholders and its questions are open; compare the source page before relying on it. No writes.',
+    {id:z.enum(referenceArchitectures.map(r=>r.id))},true,({id})=>referenceArchitectures.find(r=>r.id===id))
   tool('d2_snippets','Get reusable Azure, Fabric, Markdown, code, and table D2 snippets. Replace $id with a unique identifier.',{},true,()=>snippets)
   tool('validate_d2','Compile a draft and check expected dotted node IDs and directed connections. Check expectationsMet and warnings even on success. Errors include compiler location and a d2_reference topic. No writes.',
     draft,true,args=>inspect(args.text,args))

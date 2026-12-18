@@ -22,7 +22,7 @@ Lines near a name, overlapping captions, captions over boxes and lines through b
 
 ## Scope
 
-A router that owns every connector path and caption position in a drawing. It keeps the boxes where the layout engine or the author put them. It is opt-in per diagram in this spec.
+A router that owns every connector path and caption position in a drawing. It keeps the boxes where the layout engine or the author put them. It is on by default for `.azweave` files and opt-in for `.d2` files.
 
 ## Design
 
@@ -33,8 +33,8 @@ A router that owns every connector path and caption position in a drawing. It ke
 5. **Groups.** A line may cross a group border, at a right angle. It pays a small cost to pass through a group that holds neither end, and a larger one to run along a border.
 6. **Captions.** Reserve a caption's place while routing, so later lines keep off it. Prefer a horizontal span near the middle of the line. If no span is long enough, lengthen the route to make one before giving up.
 7. **When no clear path exists.** Keep the engine's own route for that connector, leave it visible and report it. Never hide a line or a caption to reach zero.
-8. **Applying the result.** Route in `src/core/d2-engine.mjs` after layout and manual positions, and set each connection's `route` before `engine.render`, as manual mode already does. The same drawing then reaches Preview, Explore, exports and MCP `render_diagram`. The implementer must confirm how D2 places a caption on a supplied route (`labelPosition` and `labelPercentage`) and record the answer here before building item 6.
-9. **Choice.** A source line `# @routing clear` turns the router on; without it nothing changes. The editor offers it beside the layout choice. With it on, manual mode uses this router in place of the per-connector `route()`, and **Improve connectors** is hidden because it has nothing to add. TALA, ELK and Dagre placements are all supported; a stored TALA layout includes its routes.
+8. **Applying the result.** Route in `src/core/d2-engine.mjs` after layout and manual positions, and set each connection's `route` before `engine.render`, as manual mode already does. Route layers, scenarios and steps the same way, one board at a time, so a story does not switch drawing style between steps. `check_layout` still measures the base board only. The same drawing then reaches Preview, Explore, exports and MCP `render_diagram`. The implementer must confirm how D2 places a caption on a supplied route (`labelPosition` and `labelPercentage`) and record the answer here before building item 6.
+9. **Choice.** `.azweave` files use the router unless the source says `# @routing engine`. `.d2` files use it only with `# @routing clear`; without that line nothing changes for them. The editor offers the choice beside the layout choice. With it on, manual mode uses this router in place of the per-connector `route()`, and **Improve connectors** is hidden because it has nothing to add. TALA, ELK and Dagre placements are all supported; a stored TALA layout includes its routes.
 10. **Dragging.** While a box moves, reroute only the connectors attached to it. On release, reroute everything.
 11. **Reporting.** `check_layout` and the Explore count stop treating a crossing as a conflict. Keep the `edge-crossing` kind, report it as information with its own count, and drop its fix advice. A crossing on a bend or under a caption remains a conflict.
 
@@ -51,18 +51,16 @@ A router that owns every connector path and caption position in a drawing. It ke
 - On the three spike fixtures and the shared `Nested.d2` fixture, with ELK and with Dagre: no line through an unconnected box, no line near a title or caption, no overlapping captions, no shared route. Every connector is routed and every caption is on its line.
 - On a new fixture where ELK or Dagre draws a line through a box, the router clears it.
 - On a fixture with no free path, the connector keeps its engine route and `check_layout` names it.
-- Every endpoint, arrowhead, caption text and `# @ports` side is unchanged. Boxes do not move. The source changes only by the `# @routing` line.
+- Every endpoint, arrowhead, caption text and `# @ports` side is unchanged. Boxes do not move. The source changes only by a `# @routing` line the author chooses.
 - Identical input gives identical paths across runs and platforms.
-- Without `# @routing clear`, output is byte-identical to today's.
+- A `.d2` file without `# @routing clear`, and any file with `# @routing engine`, renders byte-identically to today.
+- An existing `.azweave` file renders with the router and its source is unchanged. The changelog says that `.azweave` drawings change and how to turn it off.
+- A diagram with steps or scenarios is routed on every board.
 - Routing adds under 250 ms to a first preview of the shared fixture on the reference machine. Dragging passes the [shared performance tests](README.md#large-diagram-performance-tests).
 - Exported SVG and PNG, and MCP `render_diagram`, match Preview.
 - `check_layout` reports crossings separately from conflicts, and the agent guide says so.
 
 ## Out of scope
 
-Moving or resizing boxes, a placement engine, curved routes, sequence diagrams, and making the router the default. Decide the default after one release of use on real diagrams.
+Moving or resizing boxes, a placement engine, curved routes, sequence diagrams, and making the router the default for `.d2` files. Decide that after one release of use on real diagrams.
 
-## Open questions
-
-- Should `.azweave` files turn the router on by default sooner than `.d2` files?
-- Should layers, scenarios and steps be routed in this spec, or only the base board?

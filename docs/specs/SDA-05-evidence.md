@@ -1,6 +1,6 @@
 # SDA-05 Record evidence and verification limits
 
-**Priority** P1 · **Size** M · **Depends on** SDA-04 · **Status** Proposed
+**Priority** P1 · **Size** M · **Depends on** SDA-04 · **Status** Done on `feature/sda-05-evidence`
 
 Follow the [track contract](SDA.md) and [repository spec rules](README.md#rules-for-every-spec).
 

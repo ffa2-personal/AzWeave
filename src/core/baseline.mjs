@@ -15,13 +15,17 @@ import pkg from '../../package.json' with {type:'json'}
 import {parseSpec} from './architecture-spec.mjs'
 import {trace,impact,describe} from './traceability.mjs'
 import {canonicalJson,byCodePoint,digest,sourceDigest,utcTime,designInput,candidateDigest,baselineDigest,evaluatorVersion} from './digest.mjs'
+import {evaluateObservations,reportEnvelope} from '../intelligence/evidence.mjs'
 
 export const baselineSchemaVersion=1
 export const states=['draft','in-review','approved','superseded']
 export const outcomes=['satisfied','violated','unknown','not-applicable']
+// What an evaluation covered, by whether the companion declares checks and observation requirements.
+export const scopes=['traceability only','traceability and checks','traceability and observations','traceability, checks and observations']
 // What can block a candidate, and what approve() can add to that.
 export const blockerCodes=['invalid-companion','broken-link','uncovered','invalid-check-report','check-diagnostic','unexpected-check','check-violated','check-unknown',
-  'check-not-evaluated','check-required','evidence-required','unsupported-verification','blocking-question','no-mandatory-requirement','evaluation-time-required','invalid-predecessor']
+  'check-not-evaluated','check-required','invalid-evidence','evidence-required','evidence-unknown','evidence-violated','unsupported-verification','blocking-question',
+  'no-mandatory-requirement','evaluation-time-required','invalid-predecessor']
 export const approvalCodes=['stale-candidate','reviewer-required','approval-action-required','approval-time-required','acceptance-required','acceptance-mismatch','unexpected-acceptance']
 
 const isMap=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
@@ -33,19 +37,20 @@ const unkeyed=items=>items.map(({key,...item})=>item)
 // A broken link names its requirement. Trace pointers start with /links/<index>.
 const broken=index=>index.diagnostics.map(({code,pointer,message})=>({code,pointer,requirement:index.links[pointer.split('/')[2]]?.requirement??null,message}))
 
-// Everything about the inputs that does not depend on a time or a predecessor.
-// A companion that did not read cleanly is rejected before evaluation: it has
-// no design digest, and its diagnostics are the only blockers.
-function assess({source,model,inventory,companion,parsed,checks,evidenceDigests=[],policyDigests=[]}={}){
+// Everything about the inputs that does not depend on a predecessor. `asOf` is
+// the evaluation time, or null: only evidence is read against it. A companion
+// that did not read cleanly is rejected before evaluation: it has no design
+// digest, and its diagnostics are the only blockers.
+function assess({source,model,inventory,companion,parsed,checks,evidence,policyDigests=[]}={},asOf=null){
   if(typeof source!=='string')throw new TypeError('source: provide the exact text of the architecture source.')
   if(!isMap(model))throw new TypeError('model: provide the compiled model of the .azweave source.')
   const spec=parsed??(companion==null?null:parseSpec(companion,model))
   const blockers=[],block=(code,id,message,extra)=>{blockers.push({code,id,message,...extra})}
-  const declared=spec?.checks??[]
-  const result={spec,blockers,design:null,index:null,report:null,evidenceDigests,
+  const declared=spec?.checks??[],observing=(spec?.requirements??[]).some(requirement=>requirement.verification==='observation')
+  const result={spec,blockers,design:null,index:null,report:null,evidenceDigests:[],
     sourceDigests:{architecture:sourceDigest(source),companion:typeof companion==='string'?sourceDigest(companion):null},
     versions:{tool:pkg.version,baselineSchema:baselineSchemaVersion,companionSchema:spec?1:null,language:model.version??null,catalog:model.catalog??null,evaluator:evaluatorVersion},
-    scope:declared.length?'traceability and checks':'traceability only',
+    scope:scopes[(declared.length?1:0)+(observing?2:0)],
     requirements:{mandatory:0,linked:[],acceptance:[]},coverage:null,questions:{open:[],blocking:[]}}
   if(spec?.diagnostics?.length){
     for(const {code,pointer,message} of spec.diagnostics)block('invalid-companion',pointer||'companion',message,{problem:code})
@@ -58,14 +63,15 @@ function assess({source,model,inventory,companion,parsed,checks,evidenceDigests=
   for(const {code,pointer,requirement,message} of broken(index))block('broken-link',requirement??pointer,message,{pointer,problem:code})
   for(const id of index.coverage.untraced)
     block('uncovered',id,`Requirement ${id} is agreed and mandatory, but no node, connection or agreed decision is linked to it. Add a link in the companion.`)
-  // The report is evidence only for the checks this companion declares. A check
+  // The check report speaks only for the checks this companion declares. A check
   // without a result was not evaluated, which is never a clean report.
+  let report=null
   if(checks!=null){
     if(isMap(checks)&&Array.isArray(checks.results)&&checks.results.every(isMap)&&Array.isArray(checks.diagnostics)&&checks.diagnostics.every(isMap))
-      result.report=JSON.parse(canonicalJson(checks))
+      report=JSON.parse(canonicalJson(checks))
     else block('invalid-check-report','checks','The check report was not read. Supply {results, diagnostics} as the check evaluation returns it.')
   }
-  const {report}=result,results=new Set(),checked=new Set()
+  const results=new Set(),checked=new Set()
   for(const {code,pointer,message} of report?.diagnostics??[])block('check-diagnostic',pointer||'checks',message??'The check report has a diagnostic.',{problem:code})
   for(const {id,requirement,outcome,reason} of report?.results??[]){
     const check=declared.find(check=>check.id===id)
@@ -82,12 +88,25 @@ function assess({source,model,inventory,companion,parsed,checks,evidenceDigests=
   }
   for(const {id,requirement} of declared)if(!results.has(id))
     block('check-not-evaluated',id,`Check ${id} of requirement ${requirement} was not evaluated${report?': the report has no result for it':': no check report was supplied'}. A missing evaluation is never a clean report.`,{requirement})
+  // Evidence is evaluated here, against this design and at the evaluation time,
+  // never taken as results from the caller. A bundle with a problem is rejected
+  // whole, and each problem blocks.
+  const designDigest=digest(design)
+  const observed=observing||evidence!=null?evaluateObservations(spec??{requirements:[]},model,evidence,{designDigest,asOf}):null
+  for(const {code,pointer,message} of observed?.diagnostics??[])block('invalid-evidence',pointer||'evidence',message,{problem:code})
+  if(report||observed)result.report=reportEnvelope({designDigest,catalogRevision:design.catalogRevision,policyDigests:design.policyDigests,checks:report,observations:observed})
+  result.evidenceDigests=observed?.evidenceDigests??[]
   for(const {id,verification='review',acceptance} of mandatory){
     if(verification==='review')result.requirements.acceptance.push({requirement:id,criterion:acceptance})
     else if(verification==='model'){
       if(!checked.has(id))block('check-required',id,`Requirement ${id} is verified by the model, but no applicable check result names it. Declare a check for it in the companion.`)
-    }else if(verification==='observation')block('evidence-required',id,`Requirement ${id} is verified by observation, and evidence is not supported yet. It cannot be approved.`)
-    else block('unsupported-verification',id,`Requirement ${id} has the unsupported verification method "${verification}".`)
+    }else if(verification==='observation'){
+      // Only current evidence that meets the goal clears it. A satisfied model check never does.
+      const {outcome,reason,evidenceRefs}=observed.results.find(found=>found.requirement===id)??{evidenceRefs:[]}
+      if(outcome==='violated')block('evidence-violated',id,`Requirement ${id} is verified by observation, and its evidence misses the goal. ${reason}`)
+      else if(outcome!=='satisfied')block(evidenceRefs.length?'evidence-unknown':'evidence-required',id,
+        `Requirement ${id} is verified by observation and ${evidenceRefs.length?'no current evidence establishes it':'has no evidence'}. ${reason??'No observation was evaluated for it.'} It cannot be approved without current evidence that meets the goal.`)
+    }else block('unsupported-verification',id,`Requirement ${id} has the unsupported verification method "${verification}".`)
   }
   for(const id of spec?.blockingQuestions??[]){
     const question=questions.find(question=>question.id===id)
@@ -111,18 +130,28 @@ function assess({source,model,inventory,companion,parsed,checks,evidenceDigests=
 //   inputs.companion    companion content as JSON text or a parsed value, or nothing
 //   inputs.parsed       a parseSpec result to use instead of reading the companion
 //   inputs.checks       the check report {results, diagnostics}, or nothing
+//   inputs.evidence     the evidence bundle as JSON text or a parsed value, or nothing
 //   inputs.evaluatedAt  the UTC time of this evaluation, supplied by the caller
 //   inputs.submit       true once the user submits the draft for review
-//   inputs.evidenceDigests, inputs.policyDigests  SHA-256 sets, empty for now
+//   inputs.policyDigests  a SHA-256 set, empty for now
 // `previous` is the approved record this candidate would supersede, as text or
 // a value. Returns the record with every blocker, each {code, id, message}. A
 // draft is always returned; `state` is in-review only when submitted with no
 // blockers. Without a time there is no candidate digest.
+//
+// The evidence is evaluated here as of evaluatedAt (evidence.mjs): an agreed
+// mandatory requirement verified by observation needs a current record for
+// this design whose measurement meets the goal. `report` is the report
+// envelope of the check and observation results, or null when the companion
+// asks for neither and no evidence was supplied. `evidenceDigests` are the
+// digests of the evidence records read, so another bundle is another
+// candidate of the same design. No text of the evidence is kept.
 export function prepareBaseline(inputs={},previous){
-  const {spec,index,blockers,design,...found}=assess(inputs)
-  let evaluatedAt=null,predecessor=null,diff=null
+  let evaluatedAt=null,untimed=null,predecessor=null,diff=null
   try{evaluatedAt=utcTime(inputs.evaluatedAt,'evaluatedAt')}
-  catch(e){blockers.push({code:'evaluation-time-required',id:'evaluatedAt',message:e.message})}
+  catch(e){untimed={code:'evaluation-time-required',id:'evaluatedAt',message:e.message}}
+  const {spec,index,blockers,design,...found}=assess(inputs,evaluatedAt)
+  if(untimed)blockers.push(untimed)
   if(previous!=null){
     const {record,baselineDigest:id,state,problems}=readBaseline(previous)
     if(problems.length||state!=='approved')blockers.push({code:'invalid-predecessor',id:id??'previous',
@@ -135,13 +164,13 @@ export function prepareBaseline(inputs={},previous){
   const designDigest=design&&digest(design),{sourceDigests,versions,scope,report,evidenceDigests,requirements,coverage,questions}=found
   return {schemaVersion:baselineSchemaVersion,state:inputs.submit===true&&!blockers.length?'in-review':'draft',scope,
     candidateDigest:designDigest&&evaluatedAt?candidateDigest({designDigest,evidenceDigests,report,evaluatedAt}):null,designDigest,sourceDigests,versions,
-    evaluatedAt,evidenceDigests:sorted(evidenceDigests),report,requirements,coverage,questions,blockers,predecessor,diff,design}
+    evaluatedAt,evidenceDigests,report,requirements,coverage,questions,blockers,predecessor,diff,design}
 }
 
 // Approve the candidate the reviewer looked at. Only its candidateDigest is
 // read: everything else is prepared again from approval.inputs, the current
-// inputs, so a candidate whose design, report or evaluation time has changed
-// since is stale and refused. A formatting-only source edit keeps the digest
+// inputs, so a candidate whose design, evidence, report or evaluation time has
+// changed since is stale and refused. A formatting-only source edit keeps the digest
 // and the record shows the new source hash.
 //   approval.reviewer     the name of the person approving
 //   approval.action       must be 'approve': approval is never implied
@@ -160,6 +189,14 @@ export function approve(candidate,{reviewer,action,approvedAt,acceptances,inputs
   if(action!=='approve')block('approval-action-required','action','Approval needs an explicit approve action. Nothing is approved by default.')
   let time=null
   try{time=utcTime(approvedAt,'approvedAt')}catch(e){block('approval-time-required','approvedAt',e.message)}
+  if(time&&current.evaluatedAt&&time<current.evaluatedAt)
+    block('approval-time-required','approvedAt','Approval must be at or after the evaluation time.')
+  // A measurement may expire while the candidate is under review.
+  if(time)for(const result of current.report?.results??[]){
+    if(result.basis!=='observation'||!result.gating||result.outcome!=='satisfied')continue
+    if(!result.evidenceRefs.some(ref=>ref.state==='selected'&&(!ref.expiresAt||time<ref.expiresAt)))
+      block('evidence-unknown',result.requirement,`Evidence for ${result.requirement} expired before or at approval. Review a new candidate with current evidence.`)
+  }
   const given=Array.isArray(acceptances)?acceptances.filter(isMap):[],needed=current.requirements.acceptance
   for(const {requirement,criterion} of needed){
     const found=given.filter(acceptance=>acceptance.requirement===requirement)
@@ -232,11 +269,22 @@ export function chain(baselines=[]){
 // design, the linked requirements to review again and the links that no
 // longer resolve. `others` are further records of the chain: a successor
 // among them shows this one as superseded.
+//
+// With inputs.evaluatedAt, a time to look at the evidence as of, `evidence` is
+// {asOf, expired, results, diagnostics}: the evidence the baseline was approved
+// on that has expired by then, as {requirement, id, expiresAt}, and the
+// observations of inputs.evidence for the current design at that time.
+// Otherwise it is null. Expiry is reported; the record is never rewritten.
 export function verifyBaseline(baseline,inputs={},others=[]){
   const {record,baselineDigest:id,state,problems}=readBaseline(baseline)
   if(!problems.length&&state!=='approved')problems.push({code:'not-approved',message:`This record is ${state}. Only an approved baseline can be verified.`})
   if(problems.length)return {valid:false,problems,state,baselineDigest:null}
-  const now=assess(inputs),{design,sourceDigests}=now,designDigest=design&&digest(design)
+  const asOf=inputs.evaluatedAt==null||inputs.evaluatedAt===''?null:utcTime(inputs.evaluatedAt,'asOf')
+  const now=assess(inputs,asOf),{design,sourceDigests}=now,designDigest=design&&digest(design)
+  const expired=(record.report?.results??[]).flatMap(({requirement,evidenceRefs=[]})=>evidenceRefs.filter(ref=>ref.state==='selected'&&ref.expiresAt&&ref.expiresAt<=asOf)
+    .map(({id,expiresAt})=>({requirement,id,expiresAt})))
+  const evidence=asOf===null?null:{asOf,expired,results:(now.report?.results??[]).filter(found=>found.basis==='observation'),
+    diagnostics:(now.report?.diagnostics??[]).filter(found=>found.input==='evidence').map(({input,...found})=>found)}
   const [entry]=chain([baseline,...others]).filter(entry=>entry.baselineDigest===id)
   const matches=(before,after)=>before===null||after===null?null:before===after
   const result={valid:true,problems,state:entry.state,baselineDigest:id,supersedes:entry.supersedes,supersededBy:entry.supersededBy,
@@ -244,7 +292,7 @@ export function verifyBaseline(baseline,inputs={},others=[]){
     designMatches:designDigest===record.designDigest,sourceMatches:sourceDigests.architecture===record.sourceDigests.architecture,
     companionMatches:matches(record.sourceDigests.companion,sourceDigests.companion),
     designDigest:{baseline:record.designDigest,current:designDigest},sourceDigests:{baseline:record.sourceDigests,current:sourceDigests},
-    diff:null,impact:null,brokenReferences:[],diagnostics:now.spec?.diagnostics??[]}
+    diff:null,impact:null,brokenReferences:[],diagnostics:now.spec?.diagnostics??[],evidence}
   if(!design)return result
   const {summary,changes,targets,edited}=compare(record.design,design)
   const affected=impact(indexOf(record.design),indexOf(design,now.spec),{changes:targets})

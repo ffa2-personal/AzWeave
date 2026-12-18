@@ -18,7 +18,7 @@ v0.1 to a stable 1.0.
 
 The [SDA delivery plan](specs/SDA.md) builds on AW-04 through AW-07. The first milestone traces an Orders API requirement to a connection, checks the declared design and records a reviewed baseline. Later milestones cover evidence, reusable policies, CI and implementation handoff.
 
-**Started:** SDA-01 reads a [requirements companion](AZWEAVE.md#requirements-companion) and lists it in Intelligence. SDA-02 resolves its [links](AZWEAVE.md#links), reports coverage and broken links, and offers the same result to assistants through `evaluate_architecture`. SDA-04 evaluates its [checks](AZWEAVE.md#checks) against the fields the source declares. Baselines are not built yet.
+**Available:** Intelligence and `evaluate_architecture` read a [requirements companion](AZWEAVE.md#requirements-companion), resolve [links](AZWEAVE.md#links), report coverage and run [checks](AZWEAVE.md#checks) on declared fields. [Baselines](AZWEAVE.md#baselines) record reviewer acceptance. [Evidence](AZWEAVE.md#evidence) adds recovery-time measurements supplied by the user and checks their freshness against a specific design.
 
 ## Current focus: navigating large architectures
 

@@ -8,7 +8,9 @@ import {byStatus,overdue,targetLabel,findingTarget} from '../core/records.mjs'
 import {upsertRecord} from '../core/azweave-records.mjs'
 import {parseSpec,maxSpecSource} from '../core/architecture-spec.mjs'
 import {trace,coverageText,describe} from '../core/traceability.mjs'
-import {evaluateChecks,verificationSummary,checksText,fitnessScope} from '../intelligence/fitness.mjs'
+import {verificationSummary,checksText,fitnessScope} from '../intelligence/fitness.mjs'
+import {architectureReport,observationsText,observationScope,maxEvidenceSource} from '../intelligence/evidence.mjs'
+import {utcTime} from '../core/digest.mjs'
 import {setupBaseline} from './baseline.js'
 
 const $=s=>document.querySelector(s)
@@ -22,9 +24,10 @@ const decisionOrder=['agreed','proposed','rejected','superseded'],questionOrder=
 const requirementOrder=['agreed','proposed','retired']
 export function setupIntelligence({editor,api,source,current,locate,baseline}){
   const dialog=$('#ideas'),list=$('#ideaList'),status=$('#ideaStatus'),search=$('#findService')
-  const lookup=$('#findGuidance'),picker=$('#specFile')
-  // The companion as last selected for one diagram. Kept in memory only.
-  let original,file,report,companion,version=0,opened,changes
+  const lookup=$('#findGuidance'),picker=$('#specFile'),proofs=$('#evidenceFile')
+  // The companion as last selected for one diagram, and the evidence file and
+  // evaluation time selected with it. Kept in memory only.
+  let original,file,report,companion,evidence,version=0,opened,changes
   function message(text,error=false){
     status.classList.toggle('error',error)
     status.textContent=text
@@ -224,6 +227,35 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     }
     if(!questions.length)card('No questions recorded','Use Track question on a Review finding, or add them in Code to a # azweave: 0.2 file: questions: { sql-network: "Will the API reach SQL privately?" {on: db} }')
   }
+  const again=async()=>{
+    const top=$('#ideaBody').scrollTop
+    await show('requirements')
+    $('#ideaBody').scrollTop=top
+  }
+  // The evidence file and the time its measurements are read as of. The time is
+  // typed, or filled from the device clock only when asked.
+  function observe(proof,designDigest){
+    const box=card(proof.name??'No evidence selected',proof.name?'Measurements that someone supplied, read once from this file. AzWeave did not take, fetch or verify them. After editing the file, select it again.':
+      'A requirement verified by observation needs a measurement, such as a tested recovery time. Select the evidence JSON file that records it. The file stays on this device and is never changed.')
+    box.dataset.evidence=proof.name?'selected':'none'
+    if(designDigest)add(box,'p',`An evidence record names the design it was measured for. Design digest: ${designDigest}`).className='fine'
+    action(box,proof.name?'Select again':'Select evidence file',()=>proofs.click())
+    if(proof.name)action(box,'Remove',()=>{
+      evidence={file,asOf:proof.asOf}
+      return again()
+    })
+    const panel=add(box,'div','')
+    panel.className='recordForm'
+    const input=field(panel,'input','As of (UTC)',proof.asOf)
+    input.placeholder='As of (UTC), e.g. 2026-12-18T09:30:00Z'
+    const set=async value=>{
+      evidence={...proof,file,asOf:value.trim()&&utcTime(value.trim(),'As of')}
+      await again()
+    }
+    input.onkeydown=e=>{if(e.key==='Enter')set(input.value).catch(error=>message(error.message,true))}
+    action(panel,'Set time',()=>set(input.value))
+    action(panel,'Use current time',()=>set(new Date().toISOString()))
+  }
   // Read-only. The review is absent while requirements precede the design.
   function showRequirements(data){
     const model=data?.model,loaded=companion?.file===file?companion:null
@@ -231,18 +263,24 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
       'Requirements live in a JSON file kept beside the diagram, such as Orders API.spec.json. Select it to list them here. The file stays on this device and is never changed.')
     action(selection,loaded?'Select again':'Select companion file',()=>picker.click())
     if(!loaded)return message('')
-    const spec=parseSpec(loaded.text,model),{requirements,goals}=spec
+    const spec=parseSpec(loaded.text,model),{requirements,goals}=spec,inventory={shapes:data?.nodes,edges:data?.flows}
     // Links are resolved against the base diagram once the whole companion reads cleanly.
-    const index=spec.diagnostics.length?null:trace(spec,{shapes:data?.nodes,edges:data?.flows},model)
+    const index=spec.diagnostics.length?null:trace(spec,inventory,model)
     // Checks compare fields the model declares, through the same links. A check whose target is gone is listed with the broken links.
-    const fitness=index?evaluateChecks(spec,model,{shapes:data?.nodes,edges:data?.flows}):null
-    const verified=new Map(fitness&&verificationSummary(spec,fitness.results).map(row=>[row.requirement,row]))
+    // Observations compare the measurements of the selected evidence file with a goal, as of the time entered.
+    const proof=evidence?.file===file?evidence:{asOf:''}
+    const evaluation=index?architectureReport(spec,model,inventory,{evidence:proof.text,asOf:proof.asOf}):null
+    const fitness=evaluation?.checks??null,observations=evaluation?.observations??null
+    const verified=new Map(fitness&&verificationSummary(spec,[...fitness.results,...observations.results]).map(row=>[row.requirement,row]))
     const diagnostics=index?.diagnostics??spec.diagnostics
     const count=value=>requirements.filter(r=>r.status===value).length
     if(!diagnostics.length)message(`Requirements: ${requirements.length} · Agreed: ${count('agreed')} · Proposed: ${count('proposed')} · Retired: ${count('retired')}`)
     else if(index)message(`${diagnostics.length} broken ${diagnostics.length>1?'links':'link'} in ${loaded.name}. Correct the link or the diagram, then select the file again.`,true)
     else message(`${diagnostics.length} ${diagnostics.length>1?'problems':'problem'} in ${loaded.name}. Correct the file, then select it again.`,true)
     for(const d of [...diagnostics,...fitness?.diagnostics??[]])card(d.pointer||loaded.name,d.message).dataset.diagnostic=d.code
+    const observing=requirements.some(r=>r.verification==='observation')
+    if(index&&(observing||proof.name))observe(proof,evaluation.designDigest)
+    for(const d of observations?.diagnostics??[])card(`${proof.name}${d.pointer&&' · '+d.pointer}`,d.message).dataset.evidenceDiagnostic=d.code
     if(index&&requirements.length){
       const {coverage}=index
       const box=card(`Traced: ${coverageText(coverage)}`,coverage.eligible?'Agreed mandatory requirements linked to a node, a connection or an agreed decision. A link shows where a requirement is addressed, not that the design meets it.':
@@ -251,13 +289,31 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
       if(coverage.untraced.length)add(box,'p',`Not traced: ${coverage.untraced.join(', ')}`)
     }
     // No card without a check or a requirement that needs one: an empty list claims nothing.
-    const blocking=[...verified.values()].filter(row=>row.blocking).map(row=>row.requirement)
+    const unverified=observed=>[...verified.values()].filter(row=>row.blocking&&(row.method==='observation')===observed).map(row=>row.requirement)
+    const blocking=unverified(false),unobserved=unverified(true)
     if(fitness?.results.length||blocking.length){
       const box=card(`Checks: ${checksText(fitness.results)}`,fitnessScope(fitness.results,data?.boards?.length))
       box.dataset.checks=fitness.results.length
       if(blocking.length)add(box,'p',`Not verified: ${blocking.join(', ')}`)
     }
-    const results=new Map(fitness?.results.map(result=>[result.id,result]))
+    // Observations are counted apart from checks: a measurement someone supplied is not a declared field.
+    if(observations?.results.length){
+      const box=card(`Observations: ${observationsText(observations.results)} · user-supplied`,observationScope(observations.results,observations.asOf).trim())
+      box.dataset.observations=observations.results.length
+      if(unobserved.length)add(box,'p',`Not verified: ${unobserved.join(', ')}`)
+    }
+    const results=new Map(fitness?.results.map(result=>[result.id,result])),sources=new Map(observations?.records.map(record=>[record.id,record]))
+    // A measurement compared with the goal. Its reference is shown as text and never opened.
+    function measure(box,{outcome,expected,observed,gating,reason,evidenceRefs}){
+      const line=add(box,'p',`Observation (user-supplied): ${outcome} · expected at most ${expected===null?'no value':expected+' ms'} · observed ${observed===null?'no value':observed+' ms'}${gating||outcome==='not-applicable'?'':' · for information'}`)
+      line.dataset.observation=outcome
+      if(reason)add(box,'p',reason).className='fine'
+      for(const {id,state,measuredMs,capturedAt,expiresAt,reason} of evidenceRefs){
+        const {method,sourceRef}=sources.get(id)
+        add(box,'p',`Evidence ${id} (user-supplied): ${state} · ${measuredMs} ms · captured ${capturedAt}${expiresAt?` · expires ${expiresAt}`:''} · method: ${method} · reference: ${sourceRef}`).dataset.evidenceRef=state
+        if(reason)add(box,'p',reason).className='fine'
+      }
+    }
     // A check on a requirement that is not agreed and mandatory is shown for information.
     function verify(box,{checks,status,reason}){
       for(const {id,outcome,field,op,expected,observed,gating,reason} of checks.map(id=>results.get(id))){
@@ -284,6 +340,8 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
           add(box,'p',`${state}: ${describe(link.target)}${link.status?` (${link.status})`:''}`).dataset.link=state
         }
         if(verified.has(r.id))verify(box,verified.get(r.id))
+        const seen=observations?.results.find(result=>result.requirement===r.id)
+        if(seen)measure(box,seen)
       }
     }
     if(index?.orphanDecisions.length){
@@ -317,6 +375,18 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
       const text=await chosen.text()
       if(token!==version)return
       companion={file,name:chosen.name,text}
+      show('requirements')
+    }catch(e){if(token===version)message(e.message,true)}
+  }
+  proofs.onchange=async()=>{
+    const [chosen]=proofs.files,token=version
+    proofs.value=''
+    if(!chosen||!dialog.open)return
+    try{
+      if(chosen.size>maxEvidenceSource)throw Error('The evidence file is too large.')
+      const text=await chosen.text()
+      if(token!==version)return
+      evidence={asOf:evidence?.file===file?evidence.asOf:'',file,name:chosen.name,text}
       show('requirements')
     }catch(e){if(token===version)message(e.message,true)}
   }
@@ -357,14 +427,14 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     }
     if(!list.children.length)card('Start with a service','Use Services to add a component, or declare one in Code: api: API {service: azure.app-service}')
   }
-  // The Baseline tab reads the companion selected under Requirements.
+  // The Baseline tab reads the companion and the evidence selected under Requirements.
   const baselines=setupBaseline({picker:$('#baselineFile'),add,card,action,message,isOpen:()=>dialog.open,requirements:()=>show('requirements'),async refresh(){
     const top=$('#ideaBody').scrollTop
     await show('baseline')
     $('#ideaBody').scrollTop=top
   }})
   function showReview(data,view){
-    if(view==='baseline')return baselines.show({file,source:original,data,companion:companion?.file===file?companion:null})
+    if(view==='baseline')return baselines.show({file,source:original,data,companion:companion?.file===file?companion:null,evidence:evidence?.file===file&&evidence.name?evidence:null})
     if(view==='model')return showModel(data)
     if(view==='questions')return showQuestions(data)
     if(view==='requirements')return showRequirements(data)
@@ -445,7 +515,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     $('#ideaContext').textContent=({review:'Base diagram · Discovery questions, not deployment failures.',
       model:'Declared architecture intent from this .azweave file. Edit in Code or export the model as JSON.',
       questions:'What is still undecided, as recorded in this .azweave file. Answering, dropping or promoting a question edits Code; Undo reverts it.',
-      requirements:'Requirements and their links from a companion JSON file you select, read against this .azweave file. Edit the companion outside AzWeave.',
+      requirements:'Requirements and their links from a companion JSON file you select, read against this .azweave file. Edit the companion outside AzWeave. Evidence for a requirement verified by observation comes from a second file you select.',
       suggest:'Optional additions based on service icons. Check the proposed data flow before applying.',
       changes:'What changed in the architecture since this file was opened here. Moving shapes and other layout edits are left out.',
       catalog:'Search services or Bicep resource types, e.g. Microsoft.Web/sites. Versions come from a local snapshot, not your subscription.',
@@ -474,6 +544,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     $('[data-view=model]').hidden=$('[data-view=questions]').hidden=$('[data-view=requirements]').hidden=!isAzWeave(file)
     $('[data-view=baseline]').hidden=!isAzWeave(file)
     if(companion?.file!==file)companion=null
+    if(evidence?.file!==file)evidence=null
     report=changes=null
     opened=baseline()
     lookup.value=search.value=''
@@ -488,5 +559,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     badge.title=`Open questions: ${open}`
   },
   // The companion selected for the open diagram, for an export that lists its requirements.
-  companion:()=>companion?.file===current()?companion.text:undefined}
+  companion:()=>companion?.file===current()?companion.text:undefined,
+  // The evidence and the time selected with that companion, for the same export.
+  evidence:()=>companion?.file===current()&&evidence?.file===current()&&evidence.name?{evidence:evidence.text,asOf:evidence.asOf||undefined}:{}}
 }

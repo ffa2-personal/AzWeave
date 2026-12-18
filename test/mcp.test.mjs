@@ -280,7 +280,7 @@ test('evaluate_architecture evaluates the checks of an inline companion in both 
     [s=>{s.checks[0].field='identity'},[['unsupported-field','/checks/0/field']]],
     [s=>{s.checks[0].expected='privatelink'},[['unknown-value','/checks/0/expected']]],
     [s=>{s.links=[]},[['missing-link','/checks/0']]],
-    [s=>{s.requirements[1].verification='observation'},[['unsupported-verification','/requirements/1/verification']]]
+    [s=>{s.requirements[1].verification='observation'},[['missing-goal-ref','/requirements/1/goalRef']]]
   ]){
     const refused=await call({name,spec:edit(change)})
     assert.deepEqual(found(refused),expected)
@@ -302,6 +302,158 @@ test('evaluate_architecture evaluates the checks of an inline companion in both 
   assert.equal((await raw({text:'api -> db',spec})).isError,true)
   assert.deepEqual(fs.readdirSync(dir),before)
   assert.equal(fs.readFileSync(join(dir,name),'utf8'),text)
+})
+
+test('evidence is inline content evaluated as of a supplied time, in both session modes and without writing',async t=>{
+  const {dir,connect}=library(t)
+  const name='Orders.azweave',edge={edge:{src:'api',dst:'db',index:0}}
+  const text='# azweave: 0.2\nrequirements: {recovery-time: 30m}\napi: "Orders API" {service: azure.app-service}\ndb: "Orders database" {service: azure.sql-database}\napi -> db: "Insert order" {connectivity: private-endpoint}\n'
+  const spec={schemaVersion:1,requirements:[
+    {id:'sql-private',statement:'The Orders API must use a private endpoint for SQL.',kind:'constraint',priority:'mandatory',status:'agreed',acceptance:'The API to SQL connection declares private-endpoint.',verification:'model'},
+    {id:'restore-time',statement:'Restore the Orders database within the agreed recovery time.',kind:'quality',priority:'mandatory',status:'agreed',acceptance:'A restore test finishes within the recovery-time goal.',
+      verification:'observation',goalRef:'recovery-time'}
+  ],links:[{requirement:'sql-private',target:edge},{requirement:'restore-time',target:{node:'db'}}],
+  checks:[{id:'sql-path',requirement:'sql-private',target:edge,field:'connectivity',op:'eq',expected:'private-endpoint'}]}
+  const asOf='2026-12-18T09:30:00Z',at='2026-12-18T09:30:00.000Z',approvedAt='2026-12-18T10:00:00Z'
+  fs.writeFileSync(join(dir,name),text)
+  const viewer=await connect('--read-only'),editor=await connect()
+  const call=session=>async(tool,args)=>{
+    const result=await session.callTool({name:tool,arguments:args})
+    assert.ok(!result.isError,result.content[0].text)
+    return result.structuredContent
+  }
+  const refused=async(session,tool,args)=>{
+    const result=await session.callTool({name:tool,arguments:args}).catch(e=>({isError:true,content:[{text:e.message}]}))
+    assert.equal(result.isError,true,JSON.stringify(args).slice(0,80))
+    return result.content[0].text
+  }
+  const read=call(viewer),write=call(editor)
+  // Without evidence the observation is unknown and blocks, whatever the check says.
+  const bare=await read('evaluate_architecture',{name,spec})
+  const design=bare.report.designDigest
+  assert.match(design,/^[\da-f]{64}$/)
+  assert.deepEqual([bare.checks.text,bare.observations.text,bare.observations.asOf,bare.observations.diagnostics,bare.observations.evidenceDigests],['1 satisfied · 0 violated · 0 unknown','0 satisfied · 0 violated · 1 unknown',null,[],[]])
+  assert.deepEqual(bare.observations.results,[{id:'restore-time',requirement:'restore-time',basis:'observation',outcome:'unknown',gating:true,target:{goal:'recovery-time'},field:'measuredMs',op:'lte',
+    expected:1800000,observed:null,pointer:'/requirements/recovery-time',reason:'No evidence was supplied for requirement restore-time.',evidenceRefs:[]}])
+  assert.deepEqual(bare.verification.map(({requirement,method,status,blocking})=>[requirement,method,status,blocking]),[['sql-private','model','satisfied',false],['restore-time','observation','missing-evidence',true]])
+  assert.match(bare.scope,/^Declared model fields only: 1 check was compared[\s\S]+Observations: no user-supplied measurement could be compared\./)
+  // A passing bundle lies in the library, and so does one with the name the companion would suggest. Neither is ever opened.
+  const record={id:'drill-1',requirement:'restore-time',designDigest:design,method:'Restore drill',sourceRef:'https://example.com/drills/1482',capturedAt:'2026-12-01T10:00:00Z',expiresAt:'2027-06-01T00:00:00Z',measuredMs:1800000}
+  const evidence={schemaVersion:1,records:[record]}
+  fs.writeFileSync(join(dir,'Orders.evidence.json'),JSON.stringify(evidence))
+  fs.writeFileSync(join(dir,'evidence.json'),JSON.stringify(evidence))
+  const before=fs.readdirSync(dir)
+  assert.deepEqual(await read('evaluate_architecture',{name,spec}),bare)
+  for(const value of ['Orders.evidence.json','evidence.json',join(dir,'Orders.evidence.json'),'https://example.com/evidence.json']){
+    const unread=await read('evaluate_architecture',{name,spec,evidence:value,asOf})
+    assert.deepEqual([unread.observations.diagnostics.map(({code,pointer})=>[code,pointer]),unread.observations.results[0].outcome,unread.observations.results[0].evidenceRefs,unread.verification[1].blocking],
+      [[['invalid-json','']],'unknown',[],true],value)
+    assert.deepEqual(unread.report.diagnostics.map(({input,code})=>[input,code]),[['evidence','invalid-json']])
+    assert.deepEqual((await read('prepare_baseline',{name,spec,evidence:value,evaluatedAt:asOf,submit:true})).blockers.map(({code,id})=>[code,id]),[['invalid-evidence','evidence'],['evidence-required','restore-time']])
+    assert.deepEqual((await read('design_summary',{name,spec,evidence:value,asOf})).warnings.map(warning=>warning.code),['invalid-evidence'])
+  }
+  // Supplied inline with the time the user gave, the measurement is compared with the goal and labelled as theirs.
+  const met=await read('evaluate_architecture',{name,spec,evidence,asOf})
+  assert.doesNotMatch((await read('evaluate_architecture',{name,spec:{...spec,checks:[]},asOf})).scope,/Traceability only/)
+  assert.deepEqual([met.observations.asOf,met.observations.text,met.observations.counts,met.observations.diagnostics],[at,'1 satisfied · 0 violated · 0 unknown',{satisfied:1,violated:0,unknown:0,'not-applicable':0},[]])
+  assert.deepEqual(met.observations.results.map(({outcome,expected,observed,reason,evidenceRefs})=>[outcome,expected,observed,reason,evidenceRefs.map(({id,state,expiresAt})=>[id,state,expiresAt])]),
+    [['satisfied',1800000,1800000,null,[['drill-1','selected','2027-06-01T00:00:00.000Z']]]])
+  assert.deepEqual(met.verification[1],{requirement:'restore-time',method:'observation',gating:true,status:'satisfied',blocking:false,checks:[],
+    reason:'User-supplied evidence drill-1 meets the goal. AzWeave did not take, fetch or attest the measurement.'})
+  assert.match(met.scope,/ Observations: 1 requirement is verified by observation, compared as of 2026-12-18T09:30:00\.000Z with measurements the user supplied\./)
+  // The envelope keeps model and observation results and their counts apart.
+  assert.deepEqual(Object.keys(met.report),['asOf','catalogRevision','counts','designDigest','diagnostics','policyDigests','reportVersion','results','toolVersion'])
+  assert.deepEqual([met.report.reportVersion,met.report.designDigest,met.report.asOf,met.report.results.map(({id,basis,outcome,evidenceRefs})=>[id,basis,outcome,evidenceRefs.length]),met.report.counts],
+    [1,design,at,[['sql-path','model','satisfied',0],['restore-time','observation','satisfied',1]],
+      {model:{satisfied:1,violated:0,unknown:0,'not-applicable':0},observation:{satisfied:1,violated:0,unknown:0,'not-applicable':0}}])
+  // Read-only and write sessions, saved and inline, text and object: the same bytes. The reference is returned nowhere.
+  const bytes=(await viewer.callTool({name:'evaluate_architecture',arguments:{name,spec,evidence,asOf}})).content[0].text
+  assert.equal(bytes,JSON.stringify(met))
+  assert.equal((await editor.callTool({name:'evaluate_architecture',arguments:{name,spec:JSON.stringify(spec),evidence:JSON.stringify(evidence,null,2),asOf}})).content[0].text,bytes)
+  const {revision,...inline}=met
+  assert.deepEqual(await write('evaluate_architecture',{text,format:'azweave',spec,evidence:{schemaVersion:1,records:[record,record]},asOf}),inline)
+  assert.doesNotMatch(bytes,/example\.com|Restore drill|sourceRef/)
+  // One millisecond more violates it, at expiresAt it is unknown, and a changed design has no evidence yet.
+  const outcome=async args=>(await read('evaluate_architecture',{name,spec,evidence,asOf,...args})).observations.results.map(({outcome,evidenceRefs})=>[outcome,evidenceRefs.map(ref=>ref.state)])
+  assert.deepEqual(await outcome({evidence:{schemaVersion:1,records:[{...record,measuredMs:1800001}]}}),[['violated',['selected']]])
+  assert.deepEqual([await outcome({asOf:'2027-05-31T23:59:59.999Z'}),await outcome({asOf:'2027-06-01T00:00:00Z'})],[[['satisfied',['selected']]],[['unknown',['expired']]]])
+  assert.deepEqual(await outcome({name:undefined,text:text.replace('30m','1h')}),[['unknown',['mismatched']]])
+  // A time is never assumed: evidence without one is refused, and so is a time that is not UTC.
+  for(const tool of ['evaluate_architecture','design_summary'])for(const session of [viewer,editor]){
+    assert.match(await refused(session,tool,{name,spec,evidence}),/Supply asOf with evidence: the UTC time the user gave/)
+    assert.match(await refused(session,tool,{name,spec,evidence,asOf:'2026-12-18T10:30:00+01:00'}),/asOf: provide a UTC time such as 2026-12-18T09:30:00Z\. The clock is never read\./)
+  }
+  assert.match(await refused(viewer,'design_summary',{name,evidence,asOf}),/Evidence is read against a requirements companion/)
+  const future=await read('evaluate_architecture',{name,spec,evidence,asOf:'2026-11-30T00:00:00Z'})
+  assert.deepEqual([future.observations.diagnostics.map(({code,pointer})=>[code,pointer]),future.observations.results[0].outcome],[[['future-timestamp','/records/0/capturedAt']],'unknown'])
+  // The summary names each verification method and the observation, labelled user-supplied.
+  const summary=await read('design_summary',{name,spec,evidence,asOf})
+  assert.deepEqual(summary.warnings,[])
+  assert.match(summary.markdown,/\| ID \| Requirement \| Status \| Priority \| Acceptance \| Verification \| Goal \| Linked to \|\n[\s\S]+\| observation \| recovery-time: 30m \| node db \|\n[\s\S]+\nObservations \(user-supplied\) as of 2026-12-18T09:30:00\.000Z:\n\n- `restore-time`: \*\*satisfied\*\*\. Expected at most 1800000 ms \(recovery-time: 30m\), observed 1800000 ms\. User-supplied evidence `drill-1`\.\n\nAn observation is a measurement that someone supplied for one design digest\. AzWeave did not take, fetch or attest it, and unknown is not a pass\.\n/)
+  assert.doesNotMatch(summary.markdown,/example\.com|Restore drill/)
+  assert.deepEqual(await write('design_summary',{name,spec,evidence,asOf}),summary)
+  // A baseline needs current evidence for the observation: a passing check is not enough.
+  const found=result=>result.blockers.map(({code,id})=>[code,id])
+  const unproven=await read('prepare_baseline',{name,spec,evaluatedAt:asOf,submit:true})
+  assert.deepEqual([unproven.state,unproven.scope,found(unproven),unproven.report.results.map(({id,outcome})=>[id,outcome])],
+    ['draft','traceability, checks and observations',[['evidence-required','restore-time']],[['sql-path','satisfied'],['restore-time','unknown']]])
+  const candidate=await read('prepare_baseline',{name,spec,evidence,evaluatedAt:asOf,submit:true})
+  assert.deepEqual([candidate.state,candidate.blockers,candidate.designDigest,candidate.evidenceDigests.length,candidate.report],['in-review',[],design,1,met.report])
+  assert.deepEqual(await write('prepare_baseline',{name,spec,evidence,evaluatedAt:asOf,submit:true}),candidate)
+  // Another bundle is another candidate of the same design.
+  const retested=await read('prepare_baseline',{name,spec,evidence:{schemaVersion:1,records:[{...record,measuredMs:1700000}]},evaluatedAt:asOf,submit:true})
+  assert.deepEqual([retested.designDigest,retested.state],[design,'in-review'])
+  assert.notEqual(retested.candidateDigest,candidate.candidateDigest)
+  assert.deepEqual(found(await read('prepare_baseline',{name,spec,evidence,evaluatedAt:'2027-06-01T00:00:00Z',submit:true})),[['evidence-unknown','restore-time']])
+  // Approval stays write-only, is prepared again from the same evidence, and no other tool mutates anything.
+  const reviewed={name,spec,evidence,evaluatedAt:asOf,candidateDigest:candidate.candidateDigest,reviewer:'A. Reviewer',approvedAt,acceptances:[]}
+  assert.match(await refused(viewer,'approve_baseline',reviewed),/approve_baseline/)
+  const expiredAtApproval=await write('approve_baseline',{...reviewed,approvedAt:record.expiresAt})
+  assert.deepEqual([expiredAtApproval.approved,found(expiredAtApproval)],[false,[['evidence-unknown','restore-time']]])
+  const {evidence:removed,...unsupplied}=reviewed,stale=await write('approve_baseline',unsupplied)
+  assert.deepEqual([stale.approved,stale.record,found(stale)],[false,null,[['evidence-required','restore-time'],['stale-candidate',candidate.candidateDigest]]])
+  const {approved,record:baseline}=await write('approve_baseline',reviewed)
+  assert.deepEqual([approved,baseline.state,baseline.report,baseline.evidenceDigests],[true,'approved',candidate.report,candidate.evidenceDigests])
+  assert.doesNotMatch(JSON.stringify(baseline),/example\.com|Restore drill|sourceRef/)
+  // Later the record is read with a time, and reports the evidence it was approved on as expired.
+  const kept=JSON.stringify(baseline)
+  assert.equal((await read('verify_baseline',{baseline,name,spec})).evidence,null)
+  const current=await read('verify_baseline',{baseline,name,spec,evidence,asOf:'2027-01-08T09:00:00Z'})
+  assert.deepEqual([current.valid,current.designMatches,current.evidence.asOf,current.evidence.expired,current.evidence.results[0].outcome],[true,true,'2027-01-08T09:00:00.000Z',[],'satisfied'])
+  const lapsed=await read('verify_baseline',{baseline:kept,name,spec,asOf:'2027-06-01T00:00:00Z'})
+  assert.deepEqual([lapsed.valid,lapsed.evidence.expired,lapsed.evidence.results[0].outcome],[true,[{requirement:'restore-time',id:'drill-1',expiresAt:'2027-06-01T00:00:00.000Z'}],'unknown'])
+  assert.match(await refused(viewer,'verify_baseline',{baseline,name,spec,evidence}),/Supply asOf with evidence/)
+  assert.equal(JSON.stringify(baseline),kept)
+  // Tool contracts: evidence is optional inline content on the read-only tools and on approval, and there is no tool to store it.
+  const readable=(await viewer.listTools()).tools,writable=(await editor.listTools()).tools
+  assert.ok(readable.every(tool=>tool.annotations.readOnlyHint))
+  assert.ok(![...readable,...writable].some(tool=>/evidence|observ/i.test(tool.name)))
+  assert.deepEqual(writable.filter(tool=>Object.hasOwn(tool.inputSchema.properties??{},'evidence')).map(tool=>[tool.name,tool.annotations.readOnlyHint,tool.annotations.destructiveHint]),
+    [['evaluate_architecture',true,false],['design_summary',true,false],['prepare_baseline',true,false],['verify_baseline',true,false],['approve_baseline',false,false]])
+  assert.deepEqual(readable.filter(tool=>Object.hasOwn(tool.inputSchema.properties??{},'evidence')).map(tool=>tool.name),['evaluate_architecture','design_summary','prepare_baseline','verify_baseline'])
+  for(const tools of [readable,writable]){
+    const described=id=>tools.find(tool=>tool.name===id)
+    for(const id of ['evaluate_architecture','design_summary','verify_baseline'])assert.ok(Object.hasOwn(described(id).inputSchema.properties,'asOf')&&!described(id).inputSchema.required?.includes('asOf'),id)
+    assert.deepEqual(described('evaluate_architecture').inputSchema.required,['spec'])
+    assert.match(described('evaluate_architecture').inputSchema.properties.evidence.description,/Never a path or URL, and nothing named inside it is opened\. User-supplied measurements; never write one yourself\./)
+    assert.match(described('evaluate_architecture').description,/user-supplied measurement for one design digest: AzWeave did not take, fetch or attest it, a reference in it is never opened, and expired, tied or mismatched evidence is unknown\. Never invent a measurement or a time\.[\s\S]+No writes/)
+    assert.match(described('design_summary').description,/labelled user-supplied: AzWeave did not take, fetch or attest the measurement, and unknown is not a pass\.[\s\S]+No writes/)
+    assert.match(described('prepare_baseline').description,/needs a current record for this design digest whose measurement meets the goal, a missing, expired, tied, mismatched or failing one blocks, and a check never replaces it\. Evidence is user-supplied and not attested[\s\S]+No writes/)
+    assert.match(described('verify_baseline').description,/has expired by then[\s\S]+user-supplied and not attested[\s\S]+No writes/)
+  }
+  assert.match(writable.find(tool=>tool.name==='approve_baseline').description,/with the same evidence bundle the user supplied[\s\S]+Never write or alter evidence to clear a blocker\. Writes nothing to the library/)
+  for(const session of [viewer,editor]){
+    const {guide}=(await session.callTool({name:'get_agent_guide',arguments:{}})).structuredContent
+    assert.match(guide,/verification: observation[\s\S]+asOf[\s\S]+user-supplied[\s\S]+[Nn]ever (?:invent|write) a measurement/)
+    for(const file of ['architecture-evidence-v1','architecture-report-v1']){
+      const published=JSON.parse(fs.readFileSync(join(import.meta.dirname,'..','schemas',file+'.schema.json'),'utf8'))
+      assert.equal((await session.listResources()).resources.find(resource=>resource.uri===published.$id).mimeType,'application/schema+json')
+      assert.deepEqual(JSON.parse((await session.readResource({uri:'azweave://schemas/'+file})).contents[0].text),published)
+    }
+  }
+  // Nothing was written or changed, in either session.
+  assert.deepEqual(fs.readdirSync(dir),before)
+  assert.deepEqual([fs.readFileSync(join(dir,name),'utf8'),fs.readFileSync(join(dir,'Orders.evidence.json'),'utf8')],[text,JSON.stringify(evidence)])
 })
 
 test('read-only clients complete prompts and templates and read exact source and model',async t=>{
@@ -839,10 +991,10 @@ test('baselines are prepared and verified read-only and approved only in a write
   const same=await read('verify_baseline',{baseline:first,name,spec})
   assert.deepEqual([same.designMatches,same.sourceMatches,same.revision],[true,true,revision])
   // 3. A successor names the baseline it supersedes; the earlier record is only ever read.
-  const next={...reviewed,name:undefined,text:text.replace('private-endpoint','public'),evaluatedAt:'2027-01-08T09:00:00Z',previous:first}
+  const next={...reviewed,name:undefined,text:text.replace('private-endpoint','public'),evaluatedAt:'2027-01-08T09:00:00Z',approvedAt:'2027-01-08T10:00:00Z',previous:first}
   const draft=await read('prepare_baseline',{text:next.text,spec,evaluatedAt:next.evaluatedAt,previous:kept,submit:true})
   assert.deepEqual([draft.state,draft.predecessor.baselineDigest,draft.diff.summary],['in-review',first.baselineDigest,['Connection api -> db: connectivity private-endpoint → public']])
-  const second=(await write('approve_baseline',{...next,candidateDigest:draft.candidateDigest,reviewer:'B. Reviewer',approvedAt:'2027-01-08T10:00:00Z'})).record
+  const second=(await write('approve_baseline',{...next,candidateDigest:draft.candidateDigest,reviewer:'B. Reviewer'})).record
   assert.deepEqual([second.supersedes,second.predecessor.baselineDigest,second.approval.reviewer],[first.baselineDigest,first.baselineDigest,'B. Reviewer'])
   assert.equal(JSON.stringify(first),kept)
   const superseded=await read('verify_baseline',{baseline:first,name,spec,others:[second]})

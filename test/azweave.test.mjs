@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {compileAzWeave} from '../src/core/azweave.mjs'
+import {readFile} from 'node:fs/promises'
+import {compileAzWeave,since} from '../src/core/azweave.mjs'
 import {catalogRevision} from '../src/intelligence/services.mjs'
 import {runD2,disposeD2} from '../src/core/d2-engine.mjs'
 
@@ -204,11 +205,58 @@ test('Azure resource types are valid services, mapped to a profile only when una
   assert.match(compileAzWeave('x: {service: Nope.Nothing/at-all-here}').warnings[0].message,/Use a catalog ID/)
 })
 
+test('0.2 opts into the version gate without changing Orders API compilation',async()=>{
+  const source=await readFile(new URL('../examples/Orders API.azweave',import.meta.url),'utf8')
+  const original=compileAzWeave(source)
+  const next=compileAzWeave(source.replace('# azweave: 0.1','# azweave: 0.2'))
+  assert.equal(original.model.version,'0.1')
+  assert.deepEqual(next.model,{...original.model,version:'0.2'})
+  assert.equal(next.text,original.text.replace('# azweave: 0.1','# azweave: 0.2'))
+  assert.deepEqual(next.warnings,[])
+  assert.equal(compileAzWeave('a').model.version,'0.1')
+  assert.equal(since('0.1','0.2'),false)
+  assert.equal(since('0.2','0.2'),true)
+  assert.equal(since('0.2','0.1'),true)
+})
+
 test('version syntax is checked on the header and editor metadata passes through',()=>{
+  assert.throws(()=>compileAzWeave('# azweave: 0.3'),{
+    message:'Line 1: Unsupported AzWeave version or malformed header. Use # azweave: 0.1 or 0.2.'
+  })
   for(const header of ['# azweave:','# azweave 0.1','# azweave: 0.1 extra','# azweave: 7','# azweave = 0.1'])
     assert.throws(()=>compileAzWeave(header+'\na'),/Line 1: .*0\.1/)
   for(const source of ['# @azweave: {"version":1}','# azweave: 0.1\r\na','a # azweave: 9'])
     assert.equal(compileAzWeave(source).text,source)
+})
+
+test('field typos warn without changing D2 children in either version',()=>{
+  for(const version of ['0.1','0.2']){
+    const header=`# azweave: ${version}\n`
+    const {text,warnings,model}=compileAzWeave(header+'api: {service: azure.app-service; identiy: system-assigned}')
+    assert.equal(text,header+'api: {icon: "azure:app-services"; identiy: system-assigned}')
+    assert.equal(model.services[0].identity,undefined)
+    assert.deepEqual(warnings,[{code:'unknown-field',id:'api',message:'Line 2: "identiy" is not an AzWeave field and will render as a D2 child. Did you mean "identity"?'}])
+  }
+})
+
+test('typo suggestions cover boundaries, edges and requirements within two edits',()=>{
+  const {warnings}=compileAzWeave(`net: {boundary: vnet; grion: west; adress-spce: local}
+api -> db: {protcol: HTTPS; authnetication: token}
+requirements: {recovery-pont: 15m; latency: 1s}`)
+  assert.deepEqual(warnings.map(w=>[w.code,w.id,w.message.match(/Did you mean "([^"]+)"\?$/)?.[1]]),[
+    ['unknown-field','net','region'],
+    ['unknown-field','net','address-space'],
+    ['unknown-field','api -> db','protocol'],
+    ['unknown-field','api -> db','authentication'],
+    ['unknown-requirement','requirements','recovery-point'],
+    ['unknown-requirement','requirements',undefined]
+  ])
+})
+
+test('ordinary maps, D2 properties, short keys and non-scalars do not trigger typo warnings',()=>{
+  const {warnings}=compileAzWeave(`group: {identiy: x}
+api: {service: azure.app-service; tooltip: hi; label: x; style.fill: red; skx: y; identiy: x {child}; regon; regin: [west]; regonx: null; idenxxyz: y}`)
+  assert.deepEqual(warnings,[])
 })
 
 test('bounds adversarial nesting, long chains and repeated annotation expansion',()=>{

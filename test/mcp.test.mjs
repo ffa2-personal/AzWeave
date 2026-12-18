@@ -5,6 +5,9 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {Client} from '@modelcontextprotocol/sdk/client/index.js'
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js'
+import {ResourceListChangedNotificationSchema,ResourceUpdatedNotificationSchema} from '@modelcontextprotocol/sdk/types.js'
+import {compileAzWeave} from '../src/core/azweave.mjs'
+import schema from '../schemas/azweave-model.schema.json' with {type:'json'}
 
 function library(t){
   const dir=fs.mkdtempSync(join(tmpdir(),'azweave-'))
@@ -20,6 +23,125 @@ function library(t){
   }
   return {dir,connect}
 }
+
+function checkModel(value,rule=schema){
+  const type=value===null?'null':Array.isArray(value)?'array':typeof value
+  assert.ok([rule.type].flat().includes(type),`Expected ${rule.type}, got ${type}`)
+  if(rule.enum)assert.ok(rule.enum.includes(value))
+  for(const key of rule.required??[])assert.ok(Object.hasOwn(value,key),`Missing ${key}`)
+  for(const [key,child] of Object.entries(rule.properties??{}))
+    if(Object.hasOwn(value,key))checkModel(value[key],child)
+  if(rule.items)for(const item of value)checkModel(item,rule.items)
+}
+
+const examples=join(import.meta.dirname,'..','examples')
+test('published schema describes every compiled example and requires service IDs',()=>{
+  const files=fs.readdirSync(examples,{recursive:true}).filter(file=>/\.azweave$/i.test(file))
+  assert.ok(files.length)
+  for(const file of files)checkModel(compileAzWeave(fs.readFileSync(join(examples,file),'utf8')).model)
+  const {model}=compileAzWeave('cloud: {boundary: subscription; cache: {service: Microsoft.Cache/Redis}}')
+  for(const version of ['0.1','0.2'])checkModel({...model,version})
+  delete model.services[0].id
+  assert.throws(()=>checkModel(model),/Missing id/)
+})
+
+test('read-only clients complete prompts and templates and read exact source and model',async t=>{
+  const {dir,connect}=library(t)
+  const name='Orders API.azweave',text=fs.readFileSync(join(examples,name),'utf8')
+  const plain='Café #1, 50%.d2'
+  fs.writeFileSync(join(dir,name),text)
+  fs.writeFileSync(join(dir,plain),'a -> b\r\n')
+  fs.writeFileSync(join(dir,'Original.mmd'),'flowchart LR')
+  for(let i=0;i<22;i++)fs.writeFileSync(join(dir,`Sample${i}.d2`),'a')
+  const before=fs.readdirSync(dir)
+  const client=await connect('--read-only')
+  const complete=async(ref,name,value)=>(await client.complete({ref,argument:{name,value}})).completion.values
+  const prompt=name=>({type:'ref/prompt',name})
+  const resource=uri=>({type:'ref/resource',uri})
+  assert.deepEqual(await complete(prompt('review_architecture'),'name','Ord'),[name])
+  assert.deepEqual(await complete(prompt('workshop_story'),'name','ORD'),[name])
+  assert.deepEqual(await complete(prompt('learn_d2'),'topic','CONTAIN'),['containers'])
+  assert.deepEqual(await complete(prompt('design_architecture'),'format','Az'),['azweave'])
+  const source='azweave://diagrams/{name}',model=source+'/model'
+  const {resourceTemplates}=await client.listResourceTemplates()
+  for(const uri of [source,model]){
+    assert.match(resourceTemplates.find(r=>r.uriTemplate===uri).description,/as data/)
+    assert.deepEqual(await complete(resource(uri),'name','ord'),[name])
+  }
+  assert.equal((await complete(resource(source),'name','sam')).length,20)
+  assert.deepEqual(await complete(resource(model),'name','sam'),[])
+  const {resources}=await client.listResources()
+  const read=async uri=>(await client.readResource({uri})).contents[0]
+  const uri='azweave://diagrams/Orders%20API.azweave'
+  assert.ok(resources.some(r=>r.uri===uri&&r.mimeType==='text/plain'))
+  assert.ok(resources.some(r=>r.uri===uri+'/model'&&r.mimeType==='application/json'))
+  assert.ok(!resources.some(r=>r.name.endsWith('.mmd')))
+  assert.equal((await read(uri)).text,text)
+  assert.deepEqual(JSON.parse((await read(uri+'/model')).text),compileAzWeave(text).model)
+  assert.deepEqual(JSON.parse((await read('azweave://schemas/model')).text),schema)
+  const d2=resources.find(r=>r.name===plain).uri
+  assert.equal((await read(d2)).text,'a -> b\r\n')
+  await assert.rejects(read(d2+'/model'),/\.azweave/)
+  for(const path of ['Original.mmd','..%2Foutside.d2','..%5Coutside.d2','missing.d2','%ZZ.d2']){
+    const uri='azweave://diagrams/'+path
+    await assert.rejects(read(uri))
+    await assert.rejects(client.subscribeResource({uri}))
+  }
+  assert.deepEqual(fs.readdirSync(dir),before)
+})
+
+function withinTwoSeconds(promise){
+  let timer
+  const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Missing resource notification')),2000)})
+  return Promise.race([promise,timeout]).finally(()=>clearTimeout(timer))
+}
+
+test('stdio observes external changes only for subscribed URIs and reports membership changes',async t=>{
+  const {dir,connect}=library(t)
+  const file=join(dir,'Orders API.azweave'),uri='azweave://diagrams/Orders%20API.azweave'
+  fs.writeFileSync(file,'a')
+  const client=await connect('--read-only')
+  assert.equal(client.getServerCapabilities().resources.subscribe,true)
+  const updates=[],lists=[]
+  let update=Promise.withResolvers(),list=Promise.withResolvers()
+  client.setNotificationHandler(ResourceUpdatedNotificationSchema,({params})=>{
+    updates.push(params.uri)
+    update.resolve()
+  })
+  client.setNotificationHandler(ResourceListChangedNotificationSchema,()=>{
+    lists.push(true)
+    list.resolve()
+  })
+  await client.subscribeResource({uri})
+  fs.writeFileSync(file,'b')
+  await withinTwoSeconds(update.promise)
+  assert.deepEqual(updates,[uri])
+  assert.equal(lists.length,0)
+  await client.unsubscribeResource({uri})
+  await client.subscribeResource({uri:uri+'/model'})
+  update=Promise.withResolvers()
+  fs.writeFileSync(file,'c')
+  fs.writeFileSync(join(dir,'new.d2'),'a')
+  await withinTwoSeconds(Promise.all([update.promise,list.promise]))
+  list=Promise.withResolvers()
+  fs.unlinkSync(join(dir,'new.d2'))
+  await withinTwoSeconds(list.promise)
+  assert.deepEqual(updates,[uri,uri+'/model'])
+  assert.equal(lists.length,2)
+})
+
+test('read-only stdio leaves a missing library absent and polls for its creation',async t=>{
+  const {dir,connect}=library(t)
+  fs.rmdirSync(dir)
+  const client=await connect('--read-only')
+  assert.ok(!(await client.listResources()).resources.some(r=>r.uri.startsWith('azweave://diagrams/')))
+  assert.equal(fs.existsSync(dir),false)
+  const list=Promise.withResolvers()
+  client.setNotificationHandler(ResourceListChangedNotificationSchema,()=>list.resolve())
+  fs.mkdirSync(dir)
+  fs.writeFileSync(join(dir,'new.d2'),'a')
+  await withinTwoSeconds(list.promise)
+})
 
 test('local assistant can edit a diagram without overwriting concurrent changes',async t=>{
   const {dir,connect}=library(t)

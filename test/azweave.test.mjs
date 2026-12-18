@@ -206,6 +206,33 @@ for(const [product,code,resourceType] of [
   assert.deepEqual(model.services,[{id:'x',service,icon:`azure:${code}`,catalogId:service,resourceType}])
 })
 
+// Fabric and Power Platform items, Foundry Models and Foundry Tools have no ARM type.
+for(const [service,icon,resourceType] of [
+  ['fabric.warehouse','fabric:data-warehouse-item',null],
+  ['fabric.eventhouse','fabric:eventhouse',null],
+  ['fabric.eventstream','fabric:eventstream',null],
+  ['fabric.notebook','fabric:notebook',null],
+  ['fabric.dataflow-gen2','fabric:dataflow-gen2',null],
+  ['fabric.mirrored-database','fabric:mirrored-generic-database',null],
+  ['azure.databricks','azure:azure-databricks','Microsoft.Databricks/workspaces'],
+  ['azure.data-explorer','azure:azure-data-explorer-clusters','Microsoft.Kusto/clusters'],
+  ['azure.stream-analytics','azure:stream-analytics-jobs','Microsoft.StreamAnalytics/streamingjobs'],
+  ['azure.foundry-models','azure:foundry-models',null],
+  ['azure.foundry-tools','azure:cognitive-services',null],
+  ['azure.speech','azure:speech-services','Microsoft.CognitiveServices/accounts'],
+  ['azure.document-intelligence','azure:form-recognizers','Microsoft.CognitiveServices/accounts'],
+  ['azure.content-safety','azure:content-safety','Microsoft.CognitiveServices/accounts'],
+  ['azure.language','azure:language','Microsoft.CognitiveServices/accounts'],
+  ['azure.machine-learning','azure:azure-machine-learning','Microsoft.MachineLearningServices/workspaces'],
+  ['power.power-apps','power:power-apps',null],
+  ['power.power-automate','power:power-automate',null],
+  ['power.dataverse','power:dataverse',null]
+])test(`${service} compiles with its icon and resource type`,()=>{
+  const {model,warnings}=compileAzWeave(`x: {service: ${service}}`)
+  assert.deepEqual(warnings,[])
+  assert.deepEqual(model.services,[{id:'x',service,icon,catalogId:service,resourceType}])
+})
+
 test('Azure resource types are valid services, mapped to a profile only when unambiguous',async t=>{
   t.after(disposeD2)
   const plain=compileAzWeave('cache: "Session cache" {service: Microsoft.Cache/redis; sku: Standard}\napi -> cache')
@@ -230,9 +257,14 @@ test('Azure resource types are valid services, mapped to a profile only when una
   assert.deepEqual(shared.warnings.map(w=>w.code),['shared-resource-type'])
   assert.match(shared.warnings[0].message,/azure\.app-service, azure\.functions/)
 
-  // Classic CDN, ExpressRoute gateways and Azure Cache for Redis Enterprise
-  // share these types, so the single profile is suggested, not chosen.
-  for(const [type,service] of [['Microsoft.Cdn/profiles','azure.front-door'],['Microsoft.Network/virtualNetworkGateways','azure.vpn-gateway'],['Microsoft.Cache/redisEnterprise','azure.managed-redis']]){
+  const accounts=compileAzWeave('ai: {service: Microsoft.CognitiveServices/accounts}')
+  assert.deepEqual(accounts.model.services[0],{id:'ai',service:'Microsoft.CognitiveServices/accounts',icon:null,catalogId:null,resourceType:'Microsoft.CognitiveServices/accounts'})
+  assert.deepEqual(accounts.warnings.map(w=>w.code),['shared-resource-type'])
+  assert.match(accounts.warnings[0].message,/used by azure\.speech, azure\.document-intelligence, azure\.content-safety, azure\.language, azure\.foundry, azure\.openai\./)
+
+  // Classic CDN, ExpressRoute gateways, Azure Cache for Redis Enterprise and
+  // Foundry hubs share these types, so the single profile is suggested, not chosen.
+  for(const [type,service] of [['Microsoft.Cdn/profiles','azure.front-door'],['Microsoft.Network/virtualNetworkGateways','azure.vpn-gateway'],['Microsoft.Cache/redisEnterprise','azure.managed-redis'],['Microsoft.MachineLearningServices/workspaces','azure.machine-learning']]){
     const {model,warnings}=compileAzWeave(`x: {service: ${type}}`)
     assert.deepEqual(model.services[0],{id:'x',service:type,icon:null,catalogId:null,resourceType:type})
     assert.deepEqual(warnings.map(w=>w.code),['shared-resource-type'])

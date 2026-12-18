@@ -26,7 +26,7 @@ test('catalog entries have unique IDs, real icons, known roles and Learn paths',
 
 test('unfiltered service search returns every profile with a distinct review icon',()=>{
   const all=findServices()
-  assert.equal(all.length,53)
+  assert.equal(all.length,72)
   assert.equal(new Set(all.map(s=>s.icon)).size,all.length)
 })
 

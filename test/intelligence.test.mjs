@@ -27,6 +27,31 @@ edge -> proxy -> web`,{format:'azweave'})
   assert.deepEqual(origins.map(f=>f.ids),[['edge','api'],['gateway','web']])
   assert.ok(guidance('application gateway').some(r=>r.id==='front-door-origin'))
 })
+test('prompt filtering applies only to direct app-to-generative-model paths',async()=>{
+  const result=await review(`web: {service: azure.app-service}
+app: {service: power.power-apps}
+worker: {service: azure.functions}
+proxy: {service: azure.api-management}
+model: {service: azure.openai}
+catalog: {service: azure.foundry-models}
+hub: {service: azure.foundry}
+speech: {service: azure.speech}
+filter: {service: azure.content-safety}
+web -> model
+web -> model
+catalog <- app
+worker -> hub
+model -> worker
+app -- model
+web -> speech
+web -> filter
+proxy -> catalog`,{format:'azweave'})
+  const filtered=result.findings.filter(f=>f.id==='content-safety')
+  assert.deepEqual(filtered.map(f=>f.ids),[['web','model'],['app','catalog'],['worker','hub']])
+  assert.equal(filtered[0].question,'Where are prompts and responses filtered, and who reviews blocked content?')
+  assert.deepEqual(filtered[0].sources.map(s=>s.url),['https://learn.microsoft.com/en-us/azure/well-architected/ai/responsible-ai','https://learn.microsoft.com/en-us/azure/foundry/guardrails/guardrails-overview'])
+  assert.ok(guidance('foundry models').some(r=>r.id==='content-safety'))
+})
 test('guidance is searchable and traces every rule to an official source',()=>{
   const all=guidance()
   assert.equal(new Set(all.map(r=>r.id)).size,all.length)

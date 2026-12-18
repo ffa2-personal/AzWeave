@@ -147,7 +147,6 @@ test('identical input gives identical paths, whatever order the connectors arriv
   const pinned={'1':[[80,48],[290,48],[290,212],[300,212]],'2':[[380,48],[390,48],[390,270],[65,270],[65,260]],'3':[[80,30],[300,30]],
     '4':[[80,230],[300,230]],'5':[[150,120],[65,120],[65,60]],'6':[[315,200],[315,150],[40,150],[40,60]]}
   for(const [id,points] of Object.entries(pinned))assert.deepEqual(once.routes.get(id).points.map(p=>[p.x,p.y]),points,id)
-  assert.deepEqual(once.routes.get('3').points,[{x:80,y:30},{x:300,y:30}])
   assert.deepEqual([once.routes.get('3').caption.x,once.routes.get('5').caption.y],[170,109.5])
 })
 
@@ -253,10 +252,8 @@ test('the routing choice is read from the source and defaults by format',()=>{
 })
 
 // The shared large-diagram fixture from scripts/browser-drag.mjs.
-// Search steps, not time, so the bound holds on any machine: 529,997 as
-// measured, with a tenth of headroom. The developer machine takes 2 to 2.9
-// million steps a second, so the bound is 200 to 290 ms there.
-const SHARED_STEPS=583000
+// A deterministic ceiling for both layouts. browser-drag measures elapsed time.
+const SHARED_STEPS=400000
 const id=i=>`region${i%3}.tier.apps.node${i}`
 const shared=[fixtures.nested,`# @ports ${JSON.stringify({[`(${id(0)} -> ${id(1)})[0]`]:['right','left']})}`,
   `# @canvas ${JSON.stringify({locks:[id(0)]})}`,`# @azweave ${JSON.stringify({version:1,positions:{[id(0)]:[80,140]}})}`].join('\n')
@@ -279,9 +276,7 @@ for(const [name,body] of Object.entries({...fixtures,'shared Nested.d2':shared})
     assert.deepEqual(routed.routing.unrouted,[])
     assert.deepEqual([routed.routing.left,routed.routing.spent,routed.routing.hurried,routed.routing.close,routed.routing.relaxed,routed.routing.missed],[[],false,[],[],[],[]])
     apart(routed.routing.boxes,routed.routing.edges,e=>e.route)
-    // Search steps, not time, so the bound holds on any machine: the developer
-    // machine takes about 2.5 million steps a second, 250 ms for these.
-    if(name.startsWith('shared')&&layout==='elk')assert.ok(routed.routing.work<SHARED_STEPS,`${routed.routing.work} steps`)
+    if(name.startsWith('shared'))assert.ok(routed.routing.work<SHARED_STEPS,`${routed.routing.work} steps`)
     assert.deepEqual(geometry.skipped,[])
     assert.equal(routed.routing.edges.filter(e=>e.route).length,engine.edges.length)
     // Boxes, endpoints, arrowheads and caption text are the layout engine's.
@@ -482,7 +477,7 @@ test('a board too large to route in full stops at its budget of search steps and
   // The bound is the step count, which is the same everywhere. Three million
   // steps take 1 to 2 seconds on the developer machine; the time is only
   // checked loosely, for a search that no longer stops.
-  assert.ok(full.spent&&full.work<=3001000,`${full.work} steps`)
+  assert.ok(full.spent&&full.work<=3000000,`${full.work} steps`)
   assert.ok(performance.now()-started<60000)
   assert.ok(full.unrouted.length>0&&full.routes.size>0)
   // Every line left is left for the budget, and lines drawn after it fell behind were hurried.
@@ -493,12 +488,12 @@ test('a board too large to route in full stops at its budget of search steps and
   apart(input.boxes,input.edges,e=>full.routes.get(e.id)?.points)
   const text=r=>JSON.stringify([r.unrouted,[...r.routes].map(([id,route])=>[id,route.points])])
   const small=routeConnectors(input,{budget:200000})
-  assert.ok(small.spent&&small.work<=201000&&small.unrouted.length>full.unrouted.length)
+  assert.ok(small.spent&&small.work<=200000&&small.unrouted.length>full.unrouted.length)
   assert.equal(text(routeConnectors(structuredClone(input),{budget:200000})),text(small))
   // A drag routes a few lines on every pointer move, with a smaller budget.
   const kept=input.edges.map(e=>({...e,route:full.routes.get(e.id)?.points}))
   const drag=routeConnectors({...input,edges:kept},{only:new Set(full.unrouted.slice(0,40)),budget:250000,passes:1})
-  assert.ok(drag.spent&&drag.work<=251000,`${drag.work} steps`)
+  assert.ok(drag.spent&&drag.work<=250000,`${drag.work} steps`)
   // Every line of the moved box comes back and ends on its two boxes, whether
   // the router found it a path or, with nothing to spend, it took the plain route.
   const routing={boxes:input.boxes,walls:[],edges:kept},lines=b=>kept.filter(e=>e.route&&(e.src===b.id||e.dst===b.id))
@@ -575,6 +570,25 @@ test('a connector to a table or class is left to D2, which alone knows the row i
   assert.deepEqual([routed.routing.left,routed.routing.unrouted],[left,[]])
   const drawn=result=>new Map(drawingGeometry(result).paths.map(p=>[p.id,p.parts]))
   for(const id of left)assert.deepEqual(drawn(routed).get(id),drawn(engine).get(id),id)
+  const fixed=await runD2({text:'# @routing clear\n# @ports '+JSON.stringify(Object.fromEntries(left.map(id=>[id,['right','left']])))+'\n'+text})
+  for(const id of left)assert.deepEqual(drawn(fixed).get(id),drawn(engine).get(id),id)
+  const users=engine.shapes.find(s=>s.id==='users')
+  const pinned=await runD2({text:`# @routing clear\n# @azweave {"positions":{"users":[${users.pos.x+30},${users.pos.y+50}]}}\n`+text})
+  for(const id of left.slice(0,2)){
+    const before=drawn(engine).get(id).at(-1)[1],after=drawn(pinned).get(id).at(-1)[1]
+    assert.ok(Math.abs(after.y-before.y-50)<4,id)
+  }
+  // Moving both tables together carries all bends and curve controls with them.
+  const dagre=text.replace('@layout elk','@layout dagre')
+  const before=await runD2({text:'# @routing clear\n'+dagre})
+  const positions=Object.fromEntries(before.shapes.map(s=>[s.id,[s.pos.x,s.pos.y+500]]))
+  const shifted=await runD2({text:`# @routing clear\n# @azweave ${JSON.stringify({positions})}\n`+dagre})
+  const original=drawn(before).get(left[0]),translated=drawn(shifted).get(left[0])
+  assert.ok(original.length>1)
+  assert.equal(original.length,translated.length)
+  for(const [i,[p,q]] of original.entries())for(const [j,point] of [p,q].entries()){
+    assert.ok(Math.abs(translated[i][j].y-point.y-500)<.01)
+  }
   assert.equal(routed.routing.edges.find(e=>e.id==='(x -> y)[0]').route.length>1,true)
   const check=layoutIssues(routed,text)
   assert.deepEqual(check.unrouted,[])
@@ -663,7 +677,7 @@ layers: {
   assert.equal(named(fixed,'detail').svg,named(plain,'detail').svg)
   // A cloud takes lines at mid-side only: four places for six lines.
   assert.deepEqual([plain.routing.unrouted,named(plain,'later').unrouted,named(plain,'detail').unrouted.length],[[],[],2])
-  assert.match(layoutIssues(plain,head+body).notes.join(' '),/On board "detail": "hub" takes lines only at certain points of its outline and they are in use, so "\(hub -> t\d\)\[0\]", "\(hub -> t\d\)\[0\]" keep the layout engine's route/)
+  assert.match(layoutIssues(plain,head+body).notes.join(' '),/On board "detail": "hub" has limited attachment points. None were available for "\(hub -> t\d\)\[0\]", "\(hub -> t\d\)\[0\]"/)
   assert.deepEqual(Object.values(named(plain,'detail').reasons),[{reason:'places',box:'hub',shape:true},{reason:'places',box:'hub',shape:true}])
   // A board the router cannot take claims nothing and is drawn as D2 draws it.
   assert.equal(named(plain,'talk').svg,named(engine,'talk').svg)
@@ -683,7 +697,6 @@ layers: {
   }finally{await d2.dispose()}
 })
 
-// Review 2.
 const pathOf=(result,id)=>drawingGeometry(result).paths.find(p=>p.id===id).parts
 test('a file has one budget of search steps for all its boards, the base board first',async()=>{
   let body='direction: right\n'
@@ -700,25 +713,45 @@ test('a file has one budget of search steps for all its boards, the base board f
   // Too little for the file: the base board takes at most half, each step an
   // equal share of the rest, and what is left is said to be left for the budget.
   const routingBudget=Math.round(full.routing.work*.8),tight=await runD2({text,routingBudget})
-  // A search may run up to 500 steps past its board's share before it is stopped.
-  assert.ok(spent(tight)<=routingBudget+7*500,spent(tight)+' of '+routingBudget)
-  assert.ok(tight.routing.work<=routingBudget/2+500&&tight.boards.every(b=>b.work<=routingBudget/6+500))
+  assert.ok(spent(tight)<=routingBudget,spent(tight)+' of '+routingBudget)
+  assert.ok(tight.routing.work<=routingBudget/2&&tight.boards.every(b=>b.work<=routingBudget/6))
   const left=tight.boards.flatMap(b=>Object.values(b.reasons))
   assert.ok(left.length&&left.every(r=>r.reason==='budget'))
   const notes=layoutIssues(tight,text).notes.join(' ')
-  assert.match(notes,/On board "s\d": the routing budget for the file ran out: \d+ connections? kept the layout engine's route/)
+  assert.match(notes,/On board "s\d": the routing limit was reached: \d+ connections? kept the original route/)
   assert.doesNotMatch(notes,/no clear path/i)
   assert.equal((await runD2({text,routingBudget})).svg,tight.svg)
   // A caller that shows the base board alone has no other board routed or drawn.
   const alone=await runD2({text,baseOnly:true})
   assert.deepEqual([alone.boards,alone.svg===full.svg],[[],true])
   assert.deepEqual(alone.routing.unrouted,[])
+  const limited=await runD2({text,baseOnly:true,routingBudget})
+  assert.equal(limited.skippedBoards,6)
+  assert.equal(limited.svg,tight.svg)
+  assert.deepEqual(limited.routing,tight.routing)
   // A scenario that moves nothing keeps the lines its parent drew, for no further work.
   const still='# @layout elk\n# @routing clear\n'+body.slice(0,body.indexOf('steps: {'))+'scenarios: { hot: { g0.n0.style.stroke-dash: 3 } }\n'
   const kept=await runD2({text:still}),[hot]=kept.boards
   assert.deepEqual([hot.work,hot.reused,hot.unrouted],[0,16,[]])
   const lines=svg=>[...svg.matchAll(/<path d="([^"]+)"[^>]*class="connection/g)].map(m=>m[1])
   assert.deepEqual(lines(hot.svg).sort(),lines(kept.svg).sort())
+})
+
+test('distant pins cannot exhaust the search budget by sampling a single caption',()=>{
+  const input={boxes:[box('a',0,0),box('b',1e9,0)],edges:[{id:'e',src:'a',dst:'b',caption:{width:100,height:21}}]}
+  const full=routeConnectors(input)
+  assert.ok(full.work<2000)
+  assert.deepEqual(full.unrouted,[])
+  assert.ok(!full.routes.get('e').caption.missed)
+  const limited=routeConnectors(input,{budget:2})
+  assert.ok(limited.spent&&limited.work<=2)
+  assert.equal(limited.reasons.get('e').reason,'budget')
+})
+
+test('reverse searches stop and account for work even with a tiny allocation',()=>{
+  const input={boxes:[box('a',0,0),box('b',500,300)],edges:[{id:'e',src:'a',dst:'b'}]}
+  const {work,spent,reasons}=routeConnectors(input,{budget:50})
+  assert.deepEqual([work,spent,reasons.get('e').reason],[50,true,'budget'])
 })
 
 test('a connector the router leaves keeps the sides its ports line fixes, and Dagre draws it',async()=>{
@@ -730,7 +763,7 @@ test('a connector the router leaves keeps the sides its ports line fixes, and Da
     assert.deepEqual([routed.routing.unrouted,routed.routing.reasons[id]],[[id],{reason:'places',box:'p',shape:true}])
     assert.deepEqual(pathOf(routed,id),pathOf(engine,id))
     assert.notDeepEqual(pathOf(routed,id),pathOf(free,id))
-    assert.match(layoutIssues(routed,head).notes.join(' '),/"p" takes lines only at certain points of its outline and they are in use, so "\(p -> b\)\[0\]" keeps the layout engine's route/)
+    assert.match(layoutIssues(routed,head).notes.join(' '),/"p" has limited attachment points. None were available for "\(p -> b\)\[0\]"/)
     // With boxes moved by hand it is still drawn, to where the boxes are now.
     const pinned='# @azweave {"version":1,"positions":{"p":[0,0],"b":[260,180],"c":[520,0]}}\n'
     const moved=await runD2({text:head+'# @routing clear\n'+ports+body+pinned})
@@ -742,6 +775,15 @@ test('a connector the router leaves keeps the sides its ports line fixes, and Da
   assert.deepEqual(down.routing.unrouted,[])
   const user=down.routing.boxes.find(b=>b.id==='user')
   assert.equal(down.routing.edges.filter(e=>e.route[0].y===user.y+user.height).length,4)
+  const story=await runD2({text:'# @layout dagre\n# @routing clear\n'+ports+body+'steps: { next: { c -> d } }'})
+  const step=story.boards[0]
+  assert.deepEqual(step.unrouted,[id])
+  const first=pathOf({...story,svg:step.svg},id)[0]
+  assert.ok(first[0].x>first[1].x&&first[0].y===first[1].y,'the step still leaves the person on the left')
+  const limited=await runD2({text:'# @layout dagre\n# @routing clear\n'+ports+body,routingBudget:0})
+  assert.deepEqual([limited.routing.work,limited.routing.spent,limited.routing.reasons[id].reason],[0,true,'budget'])
+  const [start,end]=pathOf(limited,id)[0]
+  assert.ok(start.x>end.x&&start.y===end.y)
 })
 
 test('a plain .d2 file on Dagre with moved boxes or fixed sides is drawn, not refused',async()=>{
@@ -772,6 +814,41 @@ test('a line fixed to a side whose middle another line took is still routed',asy
   const ends=routed.routing.edges.map(e=>e.src==='b'?e.route[0]:e.route.at(-1))
   assert.ok(ends.every(p=>p.y===b.y+b.height)&&Math.abs(ends[0].x-ends[1].x)>=12)
   assert.deepEqual(layoutIssues(routed,text).issues,[])
+})
+
+test('two fixed ends on a short side can displace a midpoint, including one inherited from a parent',async()=>{
+  const head='# @layout dagre\n# @routing clear\n'
+  const text=head+'# @ports {"(a -> b)[0]":["bottom","top"],"(a -> b)[1]":["bottom","top"]}\na -> b\na -> b'
+  const parallel=await runD2({text})
+  assert.deepEqual(parallel.routing.unrouted,[])
+  apart(parallel.routing.boxes,parallel.routing.edges,e=>e.route)
+  assert.deepEqual(layoutIssues(parallel,text).issues,[])
+  const story=head+'# @ports {"(a -> b)[0]":["bottom","bottom"],"(b -> c)[0]":["bottom","auto"]}\na -> b\nscenarios: { later: { b -> c } }'
+  const result=await runD2({text:story}),[later]=result.boards
+  assert.deepEqual([later.reused,later.unrouted,later.relaxed],[0,[],[]])
+  const first=pathOf({...result,svg:later.svg},'(a -> b)[0]').at(-1)[1]
+  const next=pathOf({...result,svg:later.svg,edges:[{id:'(b -> c)[0]',src:'b',dst:'c'}]},'(b -> c)[0]')[0][0]
+  assert.ok(Math.abs(first.x-next.x)>=12)
+})
+
+test('nearby tracks on misaligned boxes leave space for four parallel lines',()=>{
+  const edges=[0,1,2,3].map(i=>({id:`e${i}`,src:'a',dst:'b'}))
+  for(const y of [1,2,4]){
+    const input={boxes:[box('a',0,0),box('b',300,y)],edges,ports:new Map(edges.map(e=>[e.id,['right','left']]))}
+    const {routes,unrouted}=routeConnectors(input)
+    assert.deepEqual(unrouted,[])
+    apart(input.boxes,edges,e=>routes.get(e.id).points)
+    assert.deepEqual(conflicts(input,routes),[])
+  }
+})
+
+test('a self-loop chooses a different corner when the first crosses another caption',async()=>{
+  const text='# @layout elk\n# @routing clear\n# @azweave {"positions":{"a":[0,0],"b":[152,0]}}\n'+
+    'a: { width: 80; height: 60 }\nb: { width: 80; height: 60 }\na -> b: "Azure\\nAzure"\na -> a'
+  const result=await runD2({text})
+  assert.deepEqual(result.routing.unrouted,[])
+  assert.deepEqual(layoutIssues(result,text).issues,[])
+  assert.equal(result.routing.edges[1].route[0].x,0)
 })
 
 test('a caption wider or taller than the gap between two close boxes gets a span made for it',()=>{
@@ -826,12 +903,12 @@ test('what the router could not do is told for every board, each kind in its own
   boards:[{title:'later',unrouted:[],reasons:{},left:[],close:['near'],relaxed:['over'],missed:['cap'],hurried:[]},{title:'talk'}]}
   const {notes}=layoutIssues(drawing,'# @routing clear\n')
   assert.deepEqual(notes,['No clear path for "b". It is drawn as without the router.',
-    'No side of "x" has room for another line end 12 units from the others, so "c" keeps the layout engine\'s route.',
+    'No available attachment point on "x" for "c" with 12 units between line ends. It is drawn as without the router.',
     'No free corner of "x" for the self-connection "d". It is drawn as without the router.',
-    'The routing budget for the file ran out: 1 connection kept the layout engine\'s route, the longest first. Split the diagram, or use "# @routing engine".',
+    'The routing limit was reached: 1 connection kept the original route. Consider splitting the diagram into smaller files.',
     'To stay within the routing budget, 1 connection was routed with a quicker search and may bend more than needed.',
-    'On board "later": with no clearer path, "near" passes closer than 6 units to a shape.',
-    'On board "later": with no clear path, "over" runs along another line or under a caption.',
+    'On board "later": check "near" for gaps of less than 6 units from a shape.',
+    'On board "later": check "over" for shared lines, tight bends or obscured captions.',
     'On board "later": no room on the line for the caption of "cap".',
     'Only the base board is checked.'])
   // A line that must pass close to a shape on a step is named for that step.

@@ -519,6 +519,14 @@ require('node:net').Socket.prototype.connect=require('node:dns').lookup=require(
   assert.equal(shown.routing.engine,'clear')
   assert.deepEqual(lines(semanticRender.content.find(c=>c.type==='resource').resource.text),lines(shown.svg))
   assert.equal(lines(shown.svg).length,2)
+  const story='# @layout elk\n# @routing clear\na -> b: request\nsteps: { later: { b -> c } }\nlayers: { detail: { d -> e } }'
+  const base=(await call('check_layout',{text:story})).structuredContent
+  assert.deepEqual(base.unrouted,[])
+  assert.equal(base.connections,1)
+  assert.match(base.notes.join(' '),/Only the base board is checked.*skipped for routing and rendering: 2/)
+  const image=await call('render_diagram',{text:story})
+  assert.match(image.structuredContent.warnings.join(' '),/Only the base board is shown. Child boards skipped: 2/)
+  assert.equal(lines(image.content.find(c=>c.type==='resource').resource.text).length,1)
   for(const id of ['render_diagram','check_layout']){
     assert.equal((await viewer.callTool({name:id,arguments:{name,text}})).isError,true)
     assert.equal((await viewer.callTool({name:id,arguments:{name:'../Orders.d2'}})).isError,true)

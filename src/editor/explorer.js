@@ -127,6 +127,20 @@ export function setupExplorer({api,notify,applyGeometry}){
     // Lines crossing on straight runs are counted apart: they need no fix.
     const crossings=after.length-issues.length
     add(checks,'p',`${improve?before.length+' → ':''}${issues.length} potential conflicts · ${crossings} crossing${crossings===1?'':'s'} · curves are sampled.`)
+    // A fallback can be perfectly readable. List it separately from conflicts.
+    const routing=svg.d2.routing
+    if(routing?.unrouted.length){
+      const groups=new Map(svg.d2.edges.map(e=>[e.id,e.group]))
+      add(checks,'p','These connections kept their original routes:')
+      for(const id of routing.unrouted){
+        const reason=routing.reasons?.[id]?.reason
+        const why=reason==='budget'?'Routing limit reached':reason==='places'?'No free attachment point':'No clear path'
+        button(checks,`${why}: ${id}`,()=>focus(groups.get(id)))
+      }
+    }
+    if(clean.original)for(const {title,unrouted} of graph.boards.values()){
+      if(unrouted?.length)add(checks,'p',`Original routes on board “${title}”: ${unrouted.join(', ')}`)
+    }
     if(improve){
       // Copy geometry only. Keep interaction state and hidden data out of exports.
       const xml=new DOMParser().parseFromString(clean.xml,'image/svg+xml')
@@ -186,7 +200,7 @@ export function setupExplorer({api,notify,applyGeometry}){
       const originalView=view.value==='full'&&!collapsed.size
       let result,byKey
       if(originalView){
-        result={svg:applied||original,shapes:[...graph.nodes.values()],edges:graph.edges,warnings:[]}
+        result={svg:applied||original,shapes:[...graph.nodes.values()],edges:graph.edges,routing:graph.routing,warnings:[]}
         byKey=graph.nodes
       }else{
         const source=projectionSource(projection)

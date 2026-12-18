@@ -224,13 +224,13 @@ export function layoutIssues(result,text=''){
     for(const [key,ids] of full){
       const [box,shape,loop]=JSON.parse(key)
       notes.push(start(loop?`No free corner of "${box}" for the self-connection${ids.length>1?'s':''} ${quote(ids)}. ${drawn(ids)}`:
-        shape?`"${box}" takes lines only at certain points of its outline and they are in use, so ${quote(ids)} ${ids.length>1?'keep':'keeps'} the layout engine's route. A rectangle takes more lines.`:
-          `No side of "${box}" has room for another line end 12 units from the others, so ${quote(ids)} ${ids.length>1?'keep':'keeps'} the layout engine's route.`))
+        shape?`"${box}" has limited attachment points. None were available for ${quote(ids)}. ${drawn(ids)} Try a rectangle or move the label.`:
+          `No available attachment point on "${box}" for ${quote(ids)} with 12 units between line ends. ${drawn(ids)}`))
     }
-    if(spent.length)notes.push(start(`The routing budget for the file ran out: ${spent.length} connection${spent.length>1?'s':''} kept the layout engine's route, the longest first. Split the diagram, or use "# @routing engine".`))
+    if(spent.length)notes.push(start(`The routing limit was reached: ${spent.length} connection${spent.length>1?'s':''} kept the original route. Consider splitting the diagram into smaller files.`))
     if(report.hurried?.length)notes.push(start(`To stay within the routing budget, ${report.hurried.length} connection${report.hurried.length>1?'s were':' was'} routed with a quicker search and may bend more than needed.`))
-    if(report.close?.length)notes.push(start(`With no clearer path, ${quote(report.close)} ${report.close.length>1?'pass':'passes'} closer than 6 units to a shape.`))
-    if(report.relaxed?.length)notes.push(start(`With no clear path, ${quote(report.relaxed)} ${report.relaxed.length>1?'run':'runs'} along another line or under a caption.`))
+    if(report.close?.length)notes.push(start(`Check ${quote(report.close)} for gaps of less than 6 units from a shape.`))
+    if(report.relaxed?.length)notes.push(start(`Check ${quote(report.relaxed)} for shared lines, tight bends or obscured captions.`))
     if(report.missed?.length)notes.push(start(`No room on the line for the caption of ${quote(report.missed)}.`))
     if(report.left?.length)notes.push(start(`Connections to a table, a class or a sequence diagram are left to the layout engine: ${quote(report.left)}.`))
   }
@@ -239,7 +239,8 @@ export function layoutIssues(result,text=''){
   for(const board of result.boards||[])told(board,`On board "${board.title}": `)
   if(!chosen&&issues.some(i=>lineKinds.has(i.kind)))
     notes.push('A "# @routing clear" line reroutes connections around boxes, titles and captions without moving a shape.')
-  if(result.boards?.length)notes.push('Only the base board is checked.')
+  if(result.skippedBoards)notes.push(`Only the base board is checked. Child boards skipped for routing and rendering: ${result.skippedBoards}.`)
+  else if(result.boards?.length)notes.push('Only the base board is checked.')
   if(issues.length>limit)notes.push(`Showing the first ${limit} of ${issues.length} issues.`)
   if(crossed.size>limit)notes.push(`Showing the first ${limit} of ${crossed.size} crossings.`)
   return {issues:issues.slice(0,limit),total:issues.length,crossings:[...crossed.values()].slice(0,limit),crossingTotal:crossed.size,

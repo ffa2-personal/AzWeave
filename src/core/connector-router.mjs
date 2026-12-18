@@ -112,7 +112,7 @@ const defaults={clear:10,keep:6,gap:12,spread:20,lane:22,lanes:6,margin:26,bend:
 // and work: the search steps taken.
 export const fileBudget=defaults.budget
 export const clearance=defaults.keep
-export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...custom}={}){
+export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,inherited,...custom}={}){
   const o={...defaults,...custom}
   boxes=boxes.filter(b=>[b.x,b.y,b.width,b.height].every(Number.isFinite))
   const byId=new Map(boxes.map(b=>[b.id,b]))
@@ -241,6 +241,12 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
     const from=n%2?centre:low+size/2
     for(let k=1;step&&k<=n>>1&&apart()<n;k++)for(const v of [from-(n%2?k:k-.5)*step,from+(n%2?k:k-.5)*step])
       if(v>=low+inset&&v<=low+size-inset&&!have.some(u=>Math.abs(u-v)<o.gap/2))add(v)
+    // Tracks from a slightly offset neighbour can be close to every
+    // desired point yet leave too little room for the last end.
+    if(apart()<n)for(let k=0;k<n;k++){
+      const v=low+size/2+(k-(n-1)/2)*step
+      if(!have.includes(v))add(v)
+    }
   }
   for(const b of [...leaves].sort((p,q)=>p.id<q.id?-1:p.id>q.id?1:0))for(const [axis,list,sides] of [['x',xs,['top','bottom']],['y',ys,['left','right']]]){
     const modes=sides.map(side=>rule(b,side)),mode=['all','inner','curve','mid'].find(m=>modes.includes(m))
@@ -396,21 +402,44 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
   const g=new Float64Array(count*8),fk=new Float64Array(count*8),from=new Int32Array(count*8),stamp=new Uint32Array(count*8),goalAt=new Uint32Array(count)
   const hx=new Float64Array(nx),hy=new Float64Array(ny),back=new Uint32Array(count*4),startAt=new Uint32Array(count*4)
   const budget=o.budget
-  let run=0,work=0,spent=false,capped=false,fault=null,haste=1
+  let run=0,work=0,spent=false,capped=false,fault=null,haste=1,packing=false
+  function charge(n){
+    if(work+n>budget){
+      spent=true
+      return false
+    }
+    work+=n
+    return true
+  }
   // tier 0 keeps every rule. Tier 1 lets a line pass close to a box where
   // nothing else reaches. Tier 2 also charges for, and no longer forbids,
   // a shared track, a line under a caption and a crossing on a bend.
   // need: the caption the path must make a straight span for.
   function search(edge,tier,need){
-    const a=byId.get(edge.src),b=byId.get(edge.dst),pair=ports.get(edge.id)||[]
-    const open=(id,door)=>!(tier===0&&door.tight)&&!busy(id,door.side,door.v)
-    const out=doors(edge.src,pair[0],ancestor(edge.src,edge.dst)),into=doors(edge.dst,pair[1],ancestor(edge.dst,edge.src))
-    const starts=out.filter(door=>open(edge.src,door))
-    const goals=new Map()
     capped=false
+    if(spent){
+      fault={reason:'budget'}
+      return null
+    }
+    const a=byId.get(edge.src),b=byId.get(edge.dst),pair=ports.get(edge.id)||[]
+    // On a retry, use a maximal set of spaced points on each side. In
+    // particular, a midpoint on a short side can block both usable ends.
+    const available=(id,list)=>{
+      const last=packing?new Map():null
+      return list.filter(door=>{
+        if((tier===0&&door.tight)||busy(id,door.side,door.v))return false
+        if(last){
+          if(door.v-(last.get(door.side)??-Infinity)<o.gap)return false
+          last.set(door.side,door.v)
+        }
+        return true
+      })
+    }
+    const out=doors(edge.src,pair[0],ancestor(edge.src,edge.dst)),into=doors(edge.dst,pair[1],ancestor(edge.dst,edge.src))
+    const starts=available(edge.src,out)
+    const goals=new Map()
     run++
-    for(const door of into){
-      if(!open(edge.dst,door))continue
+    for(const door of available(edge.dst,into)){
       if(!goals.has(door.node))goals.set(door.node,[])
       goals.get(door.node).push(door)
       goalAt[door.node]=run
@@ -467,6 +496,7 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
       const want=(next&1?need.height:need.width)+12
       let cur=at,heading=dir,total=0,length=0
       for(;;){
+        if(!charge(1))return
         const i=cur%nx,j=(cur/nx)|0,c=step(cur,i,j,heading,next)
         if(!(c<Infinity))return
         total+=c
@@ -476,7 +506,6 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
         if(length>=want)break
         if(nH[cur]||nV[cur])return
       }
-      work+=4
       const x=(xs[at%nx]+xs[cur%nx])/2,y=(ys[(at/nx)|0]+ys[(cur/nx)|0])/2
       const box={x:x-need.width/2,y:y-need.height/2,width:need.width,height:need.height}
       if(leaves.some(n=>overlaps(n,box,4))||need.taken.some(l=>overlaps(l,box,4))||need.parts.some(([c,d])=>hits(c,d,box,5)))return
@@ -495,10 +524,8 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
       }
       for(let k=0;k<queue.length;k++){
         const state=queue[k],d=state&3,at=(state>>2)-DX[d]-DY[d]*nx,i=(state>>2)%nx-DX[d],j=(((state>>2)/nx)|0)-DY[d]
-        if(k>=o.probe||startAt[state]===run){
-          work+=k
-          return false
-        }
+        if(k>=o.probe||startAt[state]===run)return false
+        if(!charge(1))return true
         if(i<0||j<0||i>=nx||j>=ny)continue
         for(let from=0;from<4;from++){
           if(from===(d+2)%4||back[at*4+from]===run||!(step(at,i,j,from,d)<Infinity))continue
@@ -506,7 +533,6 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
           queue.push(at*4+from)
         }
       }
-      work+=queue.length
       return true
     }
     // A line may run close to the two boxes it joins.
@@ -516,8 +542,7 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
       const state=heap.pop()
       // An entry a cheaper way has since replaced.
       if(heap.key>fk[state])continue
-      if(++steps>limit||++work>budget){
-        if(work>budget)spent=true
+      if(++steps>limit||spent||!charge(1)){
         capped=true
         break
       }
@@ -536,7 +561,7 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
       }
     }
     for(const box of [a,b])if(!box.group)halo(box,1)
-    fault={reason:work>budget?'budget':'path'}
+    fault={reason:spent?'budget':'path'}
     if(!end)return null
     const points=[end.door.tip]
     let state=end.state
@@ -548,24 +573,6 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
     points.push(start.tip)
     return {points:simplify(points.reverse()),ends:[start,end.door].map(({side,v})=>({side,v})),tier,relaxed:tier===2}
   }
-  // Lines this path crosses, counted before it is recorded.
-  function crossings(points){
-    let total=0
-    for(let k=1;k<points.length;k++){
-      const a=points[k-1],b=points[k]
-      if(a.y===b.y){
-        const j=first(ys,a.y)
-        if(ys[j]!==a.y)continue
-        for(let i=after(xs,Math.min(a.x,b.x)),i1=first(xs,Math.max(a.x,b.x));i<i1;i++)if(nV[j*nx+i])total++
-      }else if(a.x===b.x){
-        const i=first(xs,a.x)
-        if(xs[i]!==a.x)continue
-        for(let j=after(ys,Math.min(a.y,b.y)),j1=first(ys,Math.max(a.y,b.y));j<j1;j++)if(nH[j*nx+i])total++
-      }
-    }
-    return total
-  }
-
   const drawn=()=>[...routes.values()].flatMap(r=>r.points.slice(1).map((p,i)=>[r.points[i],p,r]))
   const lettered=route=>[...walls,...[...routes.values()].filter(r=>r!==route&&r.caption).map(r=>r.caption)]
   // On its own line, preferably a level span near the middle. A span too
@@ -597,14 +604,15 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
     for(const {k,len,flat,need,fits} of [...spans.filter(s=>s.fits),...spans.filter(s=>!s.fits)]){
       if(!fits&&winner)break
       const a=pts[k],b=pts[k+1],walked=starts[k]
-      const steps=len>need?Math.max(1,Math.floor((len-need)/12)):0
+      // A distant manual pin must not create millions of caption candidates.
+      const steps=len>need?Math.min(512,Math.max(1,Math.floor((len-need)/12))):0
       for(let s=0;len&&s<=steps;s++){
+        if(!charge(1))return winner||null
         const along=steps?need/2+(len-need)*s/steps:len/2
         const score=Math.abs(walked+along-total/2)+(flat?0:40)
         if(score>=(fits?best:second))continue
         const x=a.x+Math.sign(b.x-a.x)*along,y=a.y+Math.sign(b.y-a.y)*along
         const box={x:x-size.width/2,y:y-size.height/2,width:size.width,height:size.height,percentage:(walked+along)/total}
-        work++
         const clear=!boxes.some(n=>overlaps(n,box,4))&&!taken.some(l=>overlaps(l,box,4))&&
           !parts.some(([c,d])=>hits(c,d,box,5))&&
           (!fits||!!route.loop||!pts.slice(1).some((p,i)=>i!==k&&hits(pts[i],p,box,5)))
@@ -637,7 +645,7 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
       const at=[0,1,-1,2,-2,3,-3].map(k=>Math.round((lo+hi)/2)+k*o.gap).find(v=>v>=lo+4&&v<=hi-4&&!busy(p.id,name,v)&&!busy(q.id,other,v))
       if(at===undefined)continue
       const points=[{[low]:p[low]+p[high],[from]:at},{[low]:q[low],[from]:at}]
-      if(leaves.some(l=>l!==a&&l!==b&&hits(points[0],points[1],l,o.keep))||walls.some(w=>hits(points[0],points[1],w,2)))continue
+      if(leaves.some(l=>l!==a&&l!==b&&hits(points[0],points[1],l,o.keep))||lettered().some(w=>hits(points[0],points[1],w,2)))continue
       return {points:flip?points.reverse():points,tier:0}
     }
     return null
@@ -666,18 +674,19 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
   // The nearest corner of its box a loop can wrap: both ends on a straight
   // side, 12 units from any other end, clear of boxes, titles and lines.
   function loop(b){
+    const reserved=lettered()
     for(let turn=0;turn<turns;turn++)for(let k=0;k<4;k++){
       const points=corner(b,k,turn)
       if(!points)continue
       const ends=[points[0],points.at(-1)].map(p=>({side:sideOf(b,p),v:p.x===b.x||p.x===b.x+b.width?p.y:p.x}))
       if(ends.some(end=>rule(b,end.side)!=='all'||busy(b.id,end.side,end.v)))continue
-      if(points.slice(1).some((point,i)=>leaves.some(l=>l!==b&&hits(points[i],point,l,o.keep))||walls.some(w=>hits(points[i],point,w,5)))||occupied(points))continue
+      if(points.slice(1).some((point,i)=>leaves.some(l=>l!==b&&hits(points[i],point,l,o.keep))||reserved.some(w=>hits(points[i],point,w,5)))||occupied(points))continue
       return points
     }
     return null
   }
   for(const edge of kept){
-    const route={points:edge.route,caption:edge.box||null}
+    const route=inherited?.get(edge.id)??{points:edge.route,caption:edge.box||null}
     routes.set(edge.id,route)
     place(edge,route,1)
   }
@@ -704,6 +713,10 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
     if(route!==old&&edge.caption){
       const parts=drawn()
       route.caption=caption(edge,route,parts)
+      if(!route.caption){
+        fault={reason:spent?'budget':'path'}
+        return old
+      }
       // No room on this path: look for one with a span made to carry it.
       if(route.caption.missed&&!route.loop){
         // An upright span may turn out to be crossed by the path's own
@@ -713,22 +726,22 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
           const longer=search(edge,0,need)||(capped?null:search(edge,1,need))
           if(!longer)continue
           longer.caption=caption(edge,longer,parts)
-          if(longer.caption.missed)continue
+          if(!longer.caption||longer.caption.missed)continue
           route=longer
           break
         }
       }
     }
-    if(route!==old){
-      route.crossings=crossings(route.points)
-      if(haste>1)route.hurried=true
-    }
+    if(route!==old&&haste>1)route.hurried=true
     return route
   }
   // Give a line first choice of the places on a full box, then draw the
   // box's other lines again. Everything goes back as it was unless all fit.
   function make(edge,full){
-    const rivals=order.filter(e=>e!==edge&&e.src!==e.dst&&(e.src===full.box||e.dst===full.box)&&routes.has(e.id))
+    // A step may need to move an inherited end to make room for a new
+    // connection. During a drag, unrelated lines must stay where they are.
+    const candidates=inherited?[...order,...kept]:order
+    const rivals=candidates.filter(e=>e!==edge&&e.src!==e.dst&&(e.src===full.box||e.dst===full.box)&&routes.has(e.id))
     const before=rivals.map(e=>routes.get(e.id)),done=[]
     const set=(e,route)=>{
       routes.set(e.id,route)
@@ -739,16 +752,18 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
       routes.delete(e.id)
     }
     rivals.forEach(unset)
+    packing=true
     for(const e of rivals.length?[edge,...rivals]:[]){
       const route=find(e)
       if(!route)break
       set(e,route)
       done.push(e)
     }
+    packing=false
     if(done.length>rivals.length)return true
     done.forEach(unset)
     rivals.forEach((e,i)=>set(e,before[i]))
-    fault=full
+    fault=spent?{reason:'budget'}:full
     return false
   }
   // The first pass may spend half the budget and the second the rest, each
@@ -759,9 +774,10 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
   for(let pass=0;pass<o.passes&&!spent;pass++)for(const [index,edge] of order.entries()){
     if(spent)break
     const old=routes.get(edge.id)
-    // A path that crosses nothing has little to gain from another search.
-    if(old&&!old.crossings&&!old.tier&&!old.caption?.missed)continue
-    const due=budget*(.05+.45*index/order.length+(pass?.5:0))
+    // A straight crossing is readable. Spend the second pass on tight
+    // clearance, shared tracks, missing paths and captions that did not fit.
+    if(old&&!old.tier&&!old.caption?.missed)continue
+    const due=budget*(.05+.45*index/order.length+(pass ? .5 : 0))
     if(old&&work>due)continue
     haste=work<=due?1:work<=2*due?o.hurry:o.rush
     if(old){
@@ -771,7 +787,7 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
     let route=find(edge,old)
     // Its box is full, perhaps only because a line took the middle of a
     // side: the lines of that box are routed again after this one.
-    if(!route&&fault?.reason==='places'&&!fault.loop&&make(edge,fault))continue
+    if(!route&&!spent&&fault?.reason==='places'&&!fault.loop&&make(edge,fault))continue
     if(!route){
       why.set(edge.id,fault||{reason:'path'})
       continue
@@ -784,7 +800,7 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
     unrouted.push(edge.id)
     reasons.set(edge.id,why.get(edge.id)||{reason:'budget'})
   }
-  for(const edge of kept)routes.delete(edge.id)
+  for(const edge of kept)if(!inherited||routes.get(edge.id)===inherited.get(edge.id))routes.delete(edge.id)
   return {routes,unrouted,reasons,size:[nx,ny],work,spent}
 }
 
@@ -797,11 +813,11 @@ export function rerouted(routing,ids,dx,dy,ports,only,options){
   const boxes=routing.boxes.map(shift)
   const {routes}=routeConnectors({boxes,walls:routing.walls.map(shift),edges:routing.edges,ports},{only,budget:defaults.drag,each:Math.ceil(defaults.drag/2/Math.max(1,only.size)),passes:1,...options})
   const shape=b=>({id:b.id,pos:{x:b.x,y:b.y},width:b.width,height:b.height}),byId=new Map(boxes.map(b=>[b.id,b]))
-  const leaves=boxes.filter(b=>!b.group).map(shape)
   for(const edge of routing.edges){
     if(!only.has(edge.id)||routes.has(edge.id)||!byId.has(edge.src)||!byId.has(edge.dst))continue
     const a=byId.get(edge.src),x=a.x+a.width,y=a.y+a.height/2
-    const points=edge.src===edge.dst?[{x,y},{x:x+32,y},{x:x+32,y:y-16},{x,y:y-16}]:plain(shape(a),shape(byId.get(edge.dst)),leaves,ports?.get(edge.id))
+    // Keep the frame cheap after the budget is spent: avoid just the two ends.
+    const points=edge.src===edge.dst?[{x,y},{x:x+32,y},{x:x+32,y:y-16},{x,y:y-16}]:plain(shape(a),shape(byId.get(edge.dst)),[],ports?.get(edge.id))
     // Its caption rides on the middle bend or span.
     const mid=points[points.length>>1],prev=points[(points.length>>1)-1],at=points.length%2?mid:{x:(mid.x+prev.x)/2,y:(mid.y+prev.y)/2}
     routes.set(edge.id,{plain:true,points,caption:edge.box?{...edge.box,x:at.x-edge.box.width/2,y:at.y-edge.box.height/2}:null})

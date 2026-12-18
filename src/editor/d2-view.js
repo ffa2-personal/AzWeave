@@ -63,8 +63,8 @@ export function buildD2(result){
   svg.d2.model=result.model
   svg.d2.compiledD2=result.compiledD2
   svg.d2.sequence=result.sequence
-  svg.d2.boards=new Map((result.boards||[]).map(({key,title,kind,svg})=>[
-    key,{title,kind,root:buildD2({svg,shapes:[],edges:[],warnings:result.warnings})}
+  svg.d2.boards=new Map((result.boards||[]).map(({key,title,kind,svg,unrouted})=>[
+    key,{title,kind,unrouted,root:buildD2({svg,shapes:[],edges:[],warnings:result.warnings})}
   ]))
   return svg
 }
@@ -140,7 +140,7 @@ export function d2Connectors(svg,ids){
         return ids.has(key)?{...n,pos:{x:n.pos.x+dx,y:n.pos.y+dy}}:n
       }
       if(src===dst)line.setAttribute('transform',`translate(${dx},${dy})`)
-      else line.setAttribute('d','M'+route(shifted(src),shifted(dst),[...nodes.keys()].map(shifted),svg.ports.get(id)).map(p=>`${p.x},${p.y}`).join('L'))
+      else line.setAttribute('d','M'+route(shifted(src),shifted(dst),routing?[]:[...nodes.keys()].map(shifted),svg.ports.get(id)).map(p=>`${p.x},${p.y}`).join('L'))
       const p=src===dst?{x:center.x+dx,y:center.y+dy}:line.getPointAtLength(line.getTotalLength()/2)
       labels.forEach((label,i)=>label.setAttribute('transform',`translate(${p.x-center.x},${p.y-center.y}) ${initial[i]}`))
     })

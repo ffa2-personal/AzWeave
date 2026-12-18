@@ -64,11 +64,12 @@ async function compile({text,format=false,check=false,move,sourceFormat='d2',inc
         children.get(parent).push(node)
       }
     }
-    const moved=new Set(),{sizes}=canvasState(text)
+    const moved=new Set(),{sizes}=canvasState(text),original=new Map()
     for(const node of nodes.values()){
       if(!Object.hasOwn(positions,node.id)||children.has(node.id))continue
       const [x,y]=positions[node.id]
       if(x!==node.pos.x||y!==node.pos.y)moved.add(node.id)
+      original.set(node.id,node.pos)
       node.pos={x,y}
     }
     for(const [id,items] of [...children].sort(([a],[b])=>b.length-a.length)){
@@ -90,26 +91,19 @@ async function compile({text,format=false,check=false,move,sourceFormat='d2',inc
     // The base board may take half of it when there are others; each of
     // those then takes an equal share of what is left when its turn comes.
     const others=board=>['layers','scenarios','steps'].reduce((sum,kind)=>sum+(board[kind]||[]).reduce((n,child)=>n+1+others(child),0),0)
-    const budget={left:routingBudget,boards:baseOnly?0:others(diagram)}
-    const base=clear?routeBoard(diagram,ports,budget,null,budget.left*(budget.boards?.5:1)):null,routing=base?.report
-    if(routing)extra.routing=routing
+    // Keep the base drawing identical for the editor and base-only MCP calls.
+    const count=clear||baseOnly?others(diagram):0
+    const budget={left:Number.isSafeInteger(routingBudget)?Math.max(0,Math.min(fileBudget,routingBudget)):fileBudget,boards:count}
+    const base=clear?routeBoard(diagram,ports,budget,null,count?budget.left/2:budget.left):null
+    const routing=base?.report
+    if(manual||ports.size)applyFallback(diagram,ports,base,nodes,diagram.shapes.filter(s=>!children.has(s.id)),manual,original)
+    if(routing)extra.routing={engine:'clear',...routing,boxes:base.input.boxes,walls:base.input.walls,
+      edges:base.input.edges.map(e=>{
+        const route=base.routes.get(e.id),{x,y,width,height}=route?.caption||{}
+        return {...e,route:route?.points,box:route?.caption?{x,y,width,height}:undefined}
+      })}
     // Asked for, but this board is one only D2 can draw.
     else if(clear)extra.unroutable=true
-    const stay=new Set(routing?[...routing.unrouted,...routing.left]:[])
-    const obstacles=diagram.shapes.filter(s=>!children.has(s.id))
-    for(const edge of diagram.connections){
-      const a=nodes.get(edge.src),b=nodes.get(edge.dst)
-      // A line the router leaves is drawn as without the router: by the
-      // engine, or to a moved box and from the sides the author fixed.
-      if(!a||!b||(routing&&!stay.has(edge.id))||(!manual&&!ports.has(edge.id)))continue
-      edge.borderRadius=Math.min(edge.borderRadius||0,4)
-      // Dagre marks its lines as curves, which D2 then refuses to draw through these points.
-      edge.isCurve=false
-      if(a===b){
-        const x=a.pos.x+a.width,y=a.pos.y+a.height/2
-        edge.route=[{x,y},{x:x+32,y},{x:x+32,y:y-16},{x,y:y-16}]
-      }else edge.route=route(a,b,obstacles,ports.get(edge.id))
-    }
     const shapes=diagram.shapes.map(({id,pos,width,height,type,label,language,icon})=>({
       id,pos,width,height,type,label,language,group:children.has(id),
       icon:icon?(icon.Scheme==='data'?'embedded':`${icon.Scheme}:${icon.Opaque}`):undefined
@@ -133,21 +127,60 @@ async function compile({text,format=false,check=false,move,sourceFormat='d2',inc
         for(const child of parent[kind]||[]){
           const keys=[...path,kind,child.name],own=kind==='layers'?none:fixed
           // A scenario or step also keeps the lines its parent drew, where nothing near them changed.
-          const routed=clear?routeBoard(child,own,budget,kind==='layers'?null:above,budget.left/budget.boards--):null
+          const routed=clear?routeBoard(child,own,budget,kind==='layers'?null:above,budget.left/budget.boards):null
+          if(clear)budget.boards--
+          if(routed&&own.size&&routed.report.unrouted.some(id=>own.has(id))){
+            const nodes=new Map(child.shapes.map(s=>[s.id,s]))
+            applyFallback(child,own,routed,nodes,routed.input.boxes.filter(b=>!b.group).map(b=>nodes.get(b.id)),false)
+          }
           if(child.shapes.length)boards.push({key:JSON.stringify(keys),title:keys.filter((_,i)=>i%2).join(' / '),
-            kind:kind.slice(0,-1),svg:await engine.render(child,renderOptions),
-            ...(routed?(({boxes,walls,edges,engine,...told})=>told)(routed.report):{})})
+            kind:kind.slice(0,-1),svg:await engine.render(child,renderOptions),...routed?.report})
           await collect(child,keys,own,routed)
         }
       }
     }
     if(!baseOnly)await collect(diagram,[],ports,base)
+    else if(count)extra.skippedBoards=count
     const fragments=d2Fragments(text,graph.ast,shapes)
     return {...extra,layout,shapes,edges,boards,sequence,fragments,svg:await engine.render(diagram,renderOptions)}
   }catch(error){
     let message=error.message
     try{message=JSON.parse(message).map(e=>e.errmsg).join('\n')}catch{}
     throw Error(message)
+  }
+}
+
+// D2's automatic routes predate manual positions and fixed sides. Apply the
+// same fallback to an inherited connector when its step runs out of room.
+function applyFallback(board,ports,routed,nodes,obstacles,manual,original){
+  const managed=new Set(routed?.report.left)
+  for(const edge of board.connections){
+    if(routed?.routes.has(edge.id)||(!manual&&!ports.has(edge.id)))continue
+    let a=nodes.get(edge.src),b=nodes.get(edge.dst)
+    if(!a||!b)continue
+    if(managed.has(edge.id)){
+      // Preserve D2's row and member anchors. A common translation keeps
+      // every bend; a relative move needs a new path between those anchors.
+      const shift=node=>{
+        const pos=original?.get(node.id)??node.pos
+        return {x:node.pos.x-pos.x,y:node.pos.y-pos.y}
+      }
+      const u=shift(a),v=shift(b)
+      const plus=(p,d)=>({x:p.x+d.x,y:p.y+d.y})
+      if(u.x===v.x&&u.y===v.y){
+        if(u.x||u.y)edge.route=edge.route.map(p=>plus(p,u))
+        continue
+      }
+      a={...a,anchor:plus(edge.route[0],u)}
+      b={...b,anchor:plus(edge.route.at(-1),v)}
+    }
+    edge.borderRadius=Math.min(edge.borderRadius||0,4)
+    // Dagre's cubic flag is invalid for an orthogonal polyline.
+    edge.isCurve=false
+    if(a===b){
+      const x=a.pos.x+a.width,y=a.pos.y+a.height/2
+      edge.route=[{x,y},{x:x+32,y},{x:x+32,y:y-16},{x,y:y-16}]
+    }else edge.route=route(a,b,obstacles,ports.get(edge.id),routed?.spend)
   }
 }
 
@@ -161,7 +194,8 @@ function routeBoard(board,ports,budget,above,share){
   const input=routingInput(board)
   // A sequence diagram is D2's to draw.
   if(!input)return null
-  const same=(a,b)=>a&&b&&a.x===b.x&&a.y===b.y&&a.width===b.width&&a.height===b.height
+  const same=(a,b)=>a&&b&&a.x===b.x&&a.y===b.y&&a.width===b.width&&a.height===b.height&&
+    a.group===b.group&&a.round===b.round&&a.outline===b.outline&&a.sides===b.sides
   const meets=(p,q,box,pad)=>Math.max(p.x,q.x)>box.x-pad&&Math.min(p.x,q.x)<box.x+box.width+pad&&Math.max(p.y,q.y)>box.y-pad&&Math.min(p.y,q.y)<box.y+box.height+pad
   // A parent's line is kept where it joins the same two boxes in the same
   // places and still keeps its distance from every box and title here.
@@ -169,7 +203,7 @@ function routeBoard(board,ports,budget,above,share){
   if(above){
     const now=new Map(input.boxes.map(b=>[b.id,b])),leaves=input.boxes.filter(b=>!b.group)
     for(const edge of input.edges){
-      const was=above.input.edges.find(e=>e.id===edge.id),route=above.routes.get(edge.id)
+      const was=above.edges.get(edge.id),route=above.routes.get(edge.id)
       if(!was||!route||route.tier||route.caption?.missed||was.src!==edge.src||was.dst!==edge.dst)continue
       if(!same(was.caption||{},edge.caption||{})||!same(above.boxes.get(edge.src),now.get(edge.src))||!same(above.boxes.get(edge.dst),now.get(edge.dst)))continue
       const spans=route.points.slice(1).map((p,i)=>[route.points[i],p]),text=route.caption
@@ -181,7 +215,7 @@ function routeBoard(board,ports,budget,above,share){
   const todo=input.edges.filter(e=>!held.has(e.id))
   const edges=input.edges.map(e=>held.has(e.id)?{...e,route:held.get(e.id).points,box:held.get(e.id).caption}:e)
   const out=!todo.length?{routes:new Map(),unrouted:[],reasons:new Map()}:
-    share>=1?routeConnectors({...input,edges,ports},{budget:Math.floor(share),...(held.size?{only:new Set(todo.map(e=>e.id))}:{})}):
+    share>=1?routeConnectors({...input,edges,ports},{budget:Math.floor(share),...(held.size?{only:new Set(todo.map(e=>e.id)),inherited:held}:{})}):
       {routes:new Map(),unrouted:todo.map(e=>e.id),reasons:new Map(todo.map(e=>[e.id,{reason:'budget'}])),spent:true}
   const {unrouted,reasons,work=0,spent=false}=out,routes=new Map([...held,...out.routes])
   budget.left-=work
@@ -199,13 +233,19 @@ function routeBoard(board,ports,budget,above,share){
   const ids=test=>input.edges.filter(e=>routes.has(e.id)&&test(routes.get(e.id))).map(e=>e.id)
   // close: nearer a shape than the clearance. relaxed: along another line
   // or under a caption. missed: no room for the caption on the line.
-  const report={engine:'clear',unrouted,reasons:Object.fromEntries(reasons),left:input.left,
-    close:ids(r=>r.tier===1),relaxed:ids(r=>r.tier===2),missed:ids(r=>r.caption?.missed),hurried:ids(r=>r.hurried),work,spent,reused:held.size,
-    boxes:input.boxes,walls:input.walls,edges:input.edges.map(e=>{
-      const route=routes.get(e.id),{x,y,width,height}=route?.caption||{}
-      return {...e,route:route?.points,box:route?.caption?{x,y,width,height}:undefined}
-    })}
-  return {report,input,routes,boxes:new Map(input.boxes.map(b=>[b.id,b]))}
+  const report={unrouted,reasons:Object.fromEntries(reasons),left:input.left,
+    close:ids(r=>r.tier===1),relaxed:ids(r=>r.tier===2),missed:ids(r=>r.caption?.missed),hurried:ids(r=>r.hurried),work,spent,reused:routes.size-out.routes.size}
+  // Manual and fixed-side fallbacks can spend only this board's remaining share.
+  function spend(n){
+    if(report.spent||report.work+n>share){
+      report.spent=true
+      return false
+    }
+    report.work+=n
+    budget.left-=n
+    return true
+  }
+  return {report,input,routes,spend,boxes:new Map(input.boxes.map(b=>[b.id,b])),edges:new Map(input.edges.map(e=>[e.id,e]))}
 }
 
 // Structural edits slice the author's source, not the transient D2 projection.

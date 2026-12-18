@@ -190,7 +190,7 @@ In a decision or question, `invalid-field` also covers a missing or unknown deci
 
 ### Connector routing
 
-An `.azweave` drawing uses the clear connector router. After the layout engine or your manual positions place the shapes, every connection is routed at right angles around shapes, container titles and other captions, and each caption sits on its own line. Shapes never move, `# @ports` sides are kept, and layers, scenarios and steps are routed the same way. Two lines may cross on straight runs; `check_layout` counts those crossings separately from conflicts. A connection with no clear path, or one on a board too large to route in full, keeps the layout engine's route and is named by `check_layout`.
+An `.azweave` drawing uses Clear lines. Once the shapes are in place, AzWeave looks for right-angle paths around shapes, container titles and captions. Shapes stay put, `# @ports` sides are kept, and layers, scenarios and steps share the same routing limit. Straight lines may cross; `check_layout` counts those crossings separately from conflicts. A connection with no clear path, no free attachment point or no remaining search budget keeps its original route. **Explore → Check layout** lists these connections. The MCP tools `render_diagram` and `check_layout` cover the base drawing only.
 
 To keep the layout engine's own lines, add this comment on its own line, or choose **Engine lines** beside the layout menu:
 

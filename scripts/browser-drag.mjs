@@ -28,6 +28,7 @@ fs.copyFileSync(new URL('../examples/Fabric and Foundry.mmd',import.meta.url),fi
 const server=spawn(process.execPath,['server.mjs'],{
   cwd:root,env:{...process.env,AZWEAVE_DIR:dir,AZWEAVE_PORT:String(port)},stdio:['ignore','pipe','pipe']
 })
+server.stderr.pipe(process.stderr)
 let browser
 const errors=[]
 try{
@@ -38,6 +39,10 @@ try{
   browser=await chromium.launch({executablePath,headless:true})
   const page=await browser.newPage({viewport:{width:1440,height:1000},deviceScaleFactor:1.25})
   page.on('pageerror',e=>errors.push(e.message))
+  page.on('requestfailed',r=>{
+    if(r.url().startsWith(base+'/api/')&&r.failure()?.errorText!=='net::ERR_ABORTED')
+      console.warn(r.url(),r.failure()?.errorText)
+  })
   await page.goto(base)
   await page.locator('#connect').click()
   await page.locator('#client').selectOption('codex')
@@ -1410,6 +1415,13 @@ west: { apps: Apps { c } }`
   assert.equal(fs.readFileSync(join(dir,'Routed.azweave'),'utf8'),'# @routing engine\n'+released)
   await openChecks()
   await page.getByRole('button',{name:'Improve connectors'}).waitFor()
+  await page.locator('#geometryDetails summary').first().click()
+  await page.keyboard.press('Escape')
+  await openFlow('Fallback.d2','# @layout dagre\n# @routing clear\n# @ports {"(p -> b)[0]":["left","auto"]}\np: { shape: person }\np -> b\nsteps: { later: { b -> c } }')
+  await openChecks()
+  await page.getByRole('button',{name:'No free attachment point: (p -> b)[0]'}).click()
+  assert.equal(await page.locator('#exploreCanvas .located path.connection').count(),1)
+  assert.match(await page.locator('#geometryDetails').textContent(),/Original routes on board “later”: \(p -> b\)\[0\]/)
   await page.locator('#geometryDetails summary').first().click()
   await page.keyboard.press('Escape')
   await page.locator('#file').setInputFiles({name:'Orders API.azweave',mimeType:'text/plain',buffer:Buffer.from(records)})

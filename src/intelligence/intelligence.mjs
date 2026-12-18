@@ -3,7 +3,7 @@ import {profile,serviceProperty} from './services.mjs'
 
 import {checks,patterns,modelChecks,recoveryServices} from './guidance.mjs'
 import {geographyOf,residencyCode} from './regions.mjs'
-import {durationSeconds} from '../core/azweave.mjs'
+import {durationSeconds,validateField} from '../core/azweave.mjs'
 import {trackedBy} from '../core/records.mjs'
 
 function evaluate(nodes,flows,sequence){
@@ -45,8 +45,8 @@ function evaluate(nodes,flows,sequence){
 // unknown region or residency value yields no finding.
 function compare({services,connections,requirements},shielded){
   const {availability,'recovery-point':rpo,'data-residency':residency}=requirements
-  const geography=residencyCode(residency),seconds=durationSeconds(rpo)
-  const recovery=['recovery-time','recovery-point'].filter(key=>durationSeconds(requirements[key])!==null).map(key=>`${key} ${requirements[key]}`).join(', ')
+  const geography=residencyCode(residency),seconds=durationSeconds(rpo,'recovery-point')
+  const recovery=['recovery-time','recovery-point'].filter(key=>durationSeconds(requirements[key],key)!==null).map(key=>`${key} ${requirements[key]}`).join(', ')
   const percent=/^\d+(?:\.\d+)?%?$/.test(availability)?parseFloat(availability):NaN
   const identities=new Map(services.map(s=>[s.id,s.identity]))
   const calls=(c,id)=>c.arrow!=='--'&&(c.src===id||(c.arrow==='<->'&&c.dst===id))
@@ -70,6 +70,15 @@ function compare({services,connections,requirements},shielded){
         seen.add(pair)
         add([src,dst],`Declared: managed-identity authentication from ${src} to ${dst}, no identity.`,{src,dst})
       }
+    }else if(rule.id==='sensitive-public'){
+      const seen=new Set()
+      for(const {src,dst,data,connectivity} of connections){
+        if(connectivity!=='public'||!['confidential','restricted'].includes(data))continue
+        const key=JSON.stringify([src,dst,data])
+        if(seen.has(key))continue
+        seen.add(key)
+        add([src,dst],`Declared: data ${data}, connectivity ${connectivity}.`,{src,dst,data})
+      }
     }else for(const s of services){
       if(match&&![match].flat().includes(profile(s.icon)?.role))continue
       const found=evidence[rule.id](s)
@@ -91,16 +100,29 @@ export async function review(text,options={}){
   const flows=edges.filter(e=>ids.has(e.src)&&ids.has(e.dst))
   const findings=evaluate(nodes,flows,sequence)
   if(model){
-    const targets=Object.entries(model.requirements).filter(([key])=>['recovery-time','recovery-point','availability'].includes(key))
+    const goals=Object.entries(model.requirements)
+    const recovery=goals.filter(([key])=>['recovery-time','recovery-point','availability'].includes(key))
+    const performance=goals.filter(([key,value])=>['latency','throughput'].includes(key)&&!validateField(key,value))
+    const declared=targets=>' Declared targets: '+targets.map(([k,v])=>`${k}: ${v}`).join(', ')+'.'
     for(const f of findings){
       if(f.id==='managed-sql'&&model.connections.some(c=>c.authentication==='managed-identity'&&c.arrow!=='--'&&
         ((c.src===f.ids[0]&&c.dst===f.ids[1])||(c.arrow==='<->'&&c.src===f.ids[1]&&c.dst===f.ids[0])))){
         f.evidence+=' Managed identity is specified.'
         f.question='Which database permissions does the managed identity need, and how will you verify them?'
       }
-      if(f.id==='restore'&&targets.length){
-        f.evidence+=' Declared targets: '+targets.map(([k,v])=>`${k}: ${v}`).join(', ')+'.'
+      if(f.id==='landing-zone'){
+        const owners=model.boundaries.filter(b=>b.owner&&!validateField('owner',b.owner)&&f.ids.includes(b.id))
+        if(owners.length)f.evidence+=' Declared boundary owners: '+owners.map(b=>`${b.id}: ${b.owner}`).join(', ')+'.'
+      }
+      if(f.id==='restore'&&recovery.length){
+        f.evidence+=declared(recovery)
         f.question='When was recovery tested against these targets?'
+      }
+      if(f.id==='capacity'&&performance.length){
+        const {throughput,latency}=Object.fromEntries(performance)
+        const target=throughput&&latency?`${throughput} at ${latency}`:throughput?`throughput of ${throughput}`:`latency of ${latency}`
+        f.evidence+=declared(performance)
+        f.question=`How was ${target} validated?`
       }
     }
     findings.push(...compare(model,nodes.some(n=>recoveryServices.includes(n.service?.icon))))

@@ -449,10 +449,10 @@ function createServer(){
       }
       return {...await write('save',{...args,text},after),...result}
     })
-  tool('set_field','Set or remove one .azweave field without resending the file: a service or boundary field on node, a connection field on edge, or a requirement with neither. Edits only the affected lines and rejects invalid values. Use the revision from read_diagram or inspect_diagram.',
+  tool('set_field','Set or remove one .azweave field without resending the file: a service or boundary field on node, a connection field on edge, or a requirement with neither. Owner, environment, tier, data, encryption, latency and throughput require version 0.2. Edits only the affected lines and rejects invalid values. Use the revision from read_diagram or inspect_diagram.',
     {name,revision,node:z.string().min(1).optional().describe('Dotted node ID for service or boundary fields.'),
       edge:z.object({src:z.string().min(1),dst:z.string().min(1),
-        index:z.number().int().nonnegative().optional().describe('Zero-based index for this ordered pair in compiled order. Required for parallel connections.')}).strict().optional().describe('Directed connection for authentication, connectivity or protocol.'),
+        index:z.number().int().nonnegative().optional().describe('Zero-based index for this ordered pair in compiled order. Required for parallel connections.')}).strict().optional().describe('Directed connection for authentication, connectivity, protocol, data or encryption.'),
       field:z.enum(semanticFields),value:z.string().min(1).max(500).nullable().describe('New value, or null to remove the field.')},false,async args=>{
       if(sourceFormat(args.name)!=='azweave')throw Error('set_field edits .azweave files. Use update_diagram for .d2.')
       const doc=api('read',args)
@@ -476,7 +476,7 @@ function createServer(){
   const recordId=z.string().regex(/^[a-z0-9-]+$/,'Use lowercase letters, digits and hyphens.').max(80).optional()
   const shared={on:line.optional().describe('One dotted node ID such as db, or one connection as "api -> db". Omit for the whole diagram.'),
     rule:line.optional().describe('Guidance ID that raised it, e.g. the id of a review_design finding.')}
-  tool('record_question','Add or update one open question in an .azweave file without resending it, e.g. from a review_design finding: copy the finding id to rule and its node or "src -> dst" pair to on. Omit id to create a question; pass an existing id to update it, such as status answered with the answer, or decision once a decision settles it. Omitted fields are unchanged. Edits only the affected lines; a 0.1 file is upgraded to # azweave: 0.2 and upgraded is true. Use the revision from read_diagram or inspect_diagram.',
+  tool('record_question','Add or update one open question in an .azweave file without resending it, e.g. from a review_design finding: copy the finding id to rule and its node or "src -> dst" pair to on. New targeted review questions default to the service or caller owner when declared. Omit id to create a question; pass an existing id to update it, such as status answered with the answer, or decision once a decision settles it. Omitted fields are unchanged. Edits only the affected lines; a 0.1 file is upgraded to # azweave: 0.2 and upgraded is true. Use the revision from read_diagram or inspect_diagram.',
     {name,revision,id:recordId.describe('Existing question to update, or the ID for a new one. Omit to derive one from rule or text.'),
       text:line.describe('The question, one answerable sentence.'),...shared,owner:line.optional().describe('Who must answer. Only when stated.'),due:day,
       status:z.enum(['open','answered','dropped']).optional().describe('Defaults to open.'),answer:prose.describe('The answer in the user\'s words; set status answered with it.'),

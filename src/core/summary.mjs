@@ -12,7 +12,9 @@ const meanings={
   availability:'Fraction of time the workload should be available',
   'recovery-time':'Maximum time to restore service after disruption (RTO)',
   'recovery-point':'Maximum tolerable data loss measured in time (RPO)',
-  'data-residency':'Where the specified data may be stored'
+  'data-residency':'Where the specified data may be stored',
+  latency:'Target response time',
+  throughput:'Target number of operations per unit of time'
 }
 const decisionGroups={agreed:'Agreed',proposed:'Proposed',rejected:'Rejected',superseded:'Superseded'}
 
@@ -160,7 +162,11 @@ export function summarySections({nodes,flows,findings=[],model,traced,policy}){
   const services=nodes.filter(n=>n.declared||(n.service&&!n.group)).map(({id,label,service,declared={}})=>({...declared,id,label,
     service:service?.title??declared.resourceType??declared.service}))
   if(services.length)add('Services',table([['ID','id'],['Label','label'],['Service','service'],['Identity','identity',true],
-    ['Region','region',true],['SKU','sku',true],['Redundancy','redundancy',true]],services))
+    ['Region','region',true],['SKU','sku',true],['Tier','tier',true],['Redundancy','redundancy',true],
+    ['Owner','owner',true],['Environment','environment',true]],services))
+
+  const boundaries=model?.boundaries??[]
+  if(boundaries.some(b=>b.owner))add('Boundaries',table([['ID','id'],['Boundary','boundary'],['Owner','owner']],boundaries))
 
   // Pair each drawn edge with its declared connection, in source order.
   const declared=new Map()
@@ -173,7 +179,7 @@ export function summarySections({nodes,flows,findings=[],model,traced,policy}){
     return {...declared.get(JSON.stringify([from,to]))?.shift(),from,to,label:e.label}
   })
   if(connections.length)add('Connections',table([['From','from'],['To','to'],['Operation','label'],['Authentication','authentication',true],
-    ['Protocol','protocol',true],['Connectivity','connectivity',true]],connections))
+    ['Protocol','protocol',true],['Connectivity','connectivity',true],['Data','data',true],['Encryption','encryption',true]],connections))
 
   return sections
 }

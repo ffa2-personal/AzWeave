@@ -157,7 +157,7 @@ test('availability and recovery point targets ask about undeclared redundancy',a
   assert.equal(point.question,'How will db meet a PT30M recovery point: backups, geo-replication or both?')
   for(const rpo of ['1h','0','"45 minutes"'])assert.deepEqual((await sql(rpo)).map(f=>f.id),['rpo-redundancy'],rpo)
   assert.deepEqual(await sql('PT30M','; redundancy: geo'),[])
-  for(const rpo of ['4h','PT1H1S','soon'])assert.deepEqual(await sql(rpo),[],rpo)
+  for(const rpo of ['4h','PT1H1S','soon','200ms'])assert.deepEqual(await sql(rpo),[],rpo)
 })
 test('recovery targets ask what protects each data store when no vault is shown',async()=>{
   const protection=async(requirements,extra='')=>(await review(`requirements: {${requirements}}
@@ -177,9 +177,59 @@ ${extra}`,{format:'azweave'})).findings.filter(f=>f.id==='backup-target')
   for(const vault of ['vault: {service: azure.recovery-services-vault}','vault: {service: azure.backup-vault}','vault: {service: Microsoft.RecoveryServices/vaults}','vault: {icon: "azure:backup-vault"}'])
     assert.deepEqual(await protection('recovery-time: 4h; recovery-point: 15m',vault),[],vault)
   assert.equal((await protection('recovery-point: 15m','ops: {service: azure.automation-account}')).length,2)
-  for(const requirements of ['availability: 99.99%; data-residency: EU','recovery-time: soon','recovery-point: 15'])
+  for(const requirements of ['availability: 99.99%; data-residency: EU','recovery-time: soon','recovery-point: 15','recovery-time: 200ms'])
     assert.deepEqual(await protection(requirements),[],requirements)
   assert.ok(guidance('backup').some(r=>r.id==='backup-target'))
+})
+test('capacity uses only valid declared performance targets and keeps recovery targets separate',async()=>{
+  const findings=async(goals,version='0.2')=>(await review(`# azweave: ${version}
+requirements: {${goals}}
+api: {service: azure.app-service}
+db: {service: azure.sql-database}
+api -> db: Read`,{format:'azweave'})).findings
+  const capacity=async(...args)=>(await findings(...args)).find(f=>f.id==='capacity')
+  const both=await findings('latency: 200ms; throughput: 500/s; recovery-time: 4h')
+  const peak=both.find(f=>f.id==='capacity'),restore=both.find(f=>f.id==='restore')
+  assert.equal(peak.question,'How was 500/s at 200ms validated?')
+  assert.match(peak.evidence,/Declared targets: latency: 200ms, throughput: 500\/s\.$/)
+  assert.match(restore.evidence,/Declared targets: recovery-time: 4h\.$/)
+  assert.equal((await capacity('latency: 200ms; throughput: fast')).question,'How was latency of 200ms validated?')
+  assert.equal((await capacity('throughput: 12.5/m')).question,'How was throughput of 12.5/m validated?')
+  const baseline=await capacity('recovery-time: 4h')
+  assert.deepEqual(await capacity('latency: quick; throughput: fast'),baseline)
+  assert.deepEqual(await capacity('latency: 200ms; throughput: 500/s','0.1'),baseline)
+})
+test('landing zone evidence identifies only owners of matching Azure boundaries',async()=>{
+  const {findings}=await review(`# azweave: 0.2
+zone: {boundary: subscription; owner: Platform; api: {service: azure.app-service; owner: Apps}}
+other: {boundary: network; owner: Partners; client}
+other.client -> zone.api: Request`,{format:'azweave'})
+  const landing=findings.find(f=>f.id==='landing-zone')
+  assert.deepEqual(landing.ids,['zone'])
+  assert.match(landing.evidence,/Declared boundary owners: zone: Platform\.$/)
+  assert.doesNotMatch(landing.evidence,/Partners|Apps/)
+})
+test('sensitive-public needs both declarations on the same path and tracks the directed endpoints',async()=>{
+  const {findings,flows}=await review(`# azweave: 0.2
+questions: {access: "Which clients need access?" {rule: sensitive-public; on: "api -> db"}}
+db <- api: Read {data: confidential; connectivity: public; encryption: "TLS 1.2"}
+api -> db: Write {data: confidential; connectivity: public}
+api -> storage: Upload {data: restricted; connectivity: public}
+api -> privateStore: Read {data: confidential; connectivity: private}
+api -> files: Write {data: restricted; connectivity: private-endpoint}
+api -> news: Read {data: public; connectivity: public}
+api -> cache: Read {data: internal; connectivity: public}
+api -> misc: Read {data: secret; connectivity: public}
+api -> logs: Log {data: confidential}
+api -> logs: Ping {connectivity: public}`,{format:'azweave'})
+  const matches=findings.filter(f=>f.id==='sensitive-public')
+  assert.deepEqual(matches.map(f=>findingTarget(f,flows)),['api -> db','api -> storage'])
+  assert.equal(matches[0].question,'Is public network access acceptable for confidential data between api and db?')
+  assert.equal(matches[1].question,'Is public network access acceptable for restricted data between api and storage?')
+  assert.equal(matches[0].pillar,'Security')
+  assert.match(matches[0].evidence,/data confidential, connectivity public/)
+  assert.deepEqual(matches[0].sources.map(s=>s.url),['https://learn.microsoft.com/en-us/azure/well-architected/security/networking'])
+  assert.deepEqual(matches.map(f=>f.tracked?.id),['access',undefined])
 })
 test('durations convert every accepted form and reject the rest',()=>{
   for(const [value,seconds] of [['0',0],['30s',30],['15m',900],['4h',14400],['2d',172800],['1h 30m',5400],['1h30m',5400],['1.5h',5400],
@@ -217,8 +267,9 @@ files -> db: {authentication: managed-identity}`
   assert.ok(drawn.nodes.some(n=>n.id==='db.region')&&drawn.nodes.some(n=>n.id==='db'&&n.service.role==='Storage'))
   assert.deepEqual(drawn.findings.filter(f=>modelIds.includes(f.id)),[])
   assert.deepEqual(await declared(text,'d2'),[])
-  assert.deepEqual(modelChecks.map(r=>r.id),[...modelIds,'backup-target'])
-  for(const id of [...modelIds,'backup-target']){
+  const expected=[...modelIds,'backup-target','sensitive-public']
+  assert.deepEqual(modelChecks.map(r=>r.id),expected)
+  for(const id of expected){
     const [rule]=guidance(id)
     assert.equal(rule.id,id)
     assert.ok(rule.question&&rule.pillar&&rule.sources.every(s=>sources[s.id]===s))

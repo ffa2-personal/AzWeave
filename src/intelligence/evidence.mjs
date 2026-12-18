@@ -156,7 +156,7 @@ export function evaluateObservations(spec,model,evidence,{designDigest:design=nu
   const results=(spec.requirements??[]).filter(record=>record.verification==='observation').map(record=>{
     const {id,goalRef}=record,value=observedGoals.includes(goalRef)&&Object.hasOwn(goals,goalRef)?goals[goalRef]:undefined
     // The goal as the source declares it, in milliseconds. One that is not a whole number of them is not compared.
-    const seconds=durationSeconds(value),limit=seconds===null?NaN:Math.round(seconds*1000)
+    const seconds=durationSeconds(value,goalRef),limit=seconds===null?NaN:Math.round(seconds*1000)
     const expected=Number.isSafeInteger(limit)&&Math.abs(limit-seconds*1000)<1e-6?limit:null
     const result={id,requirement:id,basis:'observation',outcome:'unknown',gating:gates(record),target:{goal:goalRef??null},field:'measuredMs',op:'lte',expected,observed:null,
       pointer:value===undefined?null:pointerOf(['requirements',goalRef]),reason:null,evidenceRefs:[]}

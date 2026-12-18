@@ -1,6 +1,7 @@
 // Browser-safe reader for SDA-09/10. Contract v1 has a closed set of paths.
 // Never extract a file, interpret Markdown, resolve a reference or execute data.
 import {canonicalJson,sha256,utcTime} from './digest.mjs'
+import {fieldsFor,since,validateField} from './azweave.mjs'
 import {parseSpec,validateComparison} from './architecture-spec.mjs'
 import {trace,targetKey} from './traceability.mjs'
 import {evaluateChecks,outcomeCounts,outcomes} from '../intelligence/fitness.mjs'
@@ -95,6 +96,23 @@ function verifyPolicies(spec){
   requireThat(!bound.size&&used.size===spec.policies.length,'unbound policy')
 }
 
+// Imported packages have no source to compile. Keep the same versioned field
+// sets as the compiler, including for goals a companion can reference. Invalid
+// classifications and performance targets never enter the compiled model.
+function verifyModelFields(model){
+  requireThat(since(model.language,'0.1'),'unsupported model language')
+  const {serviceFields,boundaryFields,edgeFields,goals}=fieldsFor(model.language)
+  function check(items,fields,metadata=[]){
+    for(const item of items)requireThat(object(item)&&Object.entries(item).every(([key,value])=>
+      metadata.includes(key)||fields.includes(key)&&typeof value==='string'&&
+      (!['data','latency','throughput'].includes(key)||!validateField(key,value))),'invalid model field for language version')
+  }
+  check(model.services,serviceFields,['id','catalogId','resourceType'])
+  check(model.boundaries,boundaryFields,['id'])
+  check(model.connections,edgeFields,['src','dst','arrow'])
+  check([model.goals],goals)
+}
+
 function verifyContents({manifest,model,records,spec,traceability,report,brief}){
   const approved=manifest.state==='approved'
   for(const key of ['state','asOf','designDigest','baselineDigest','toolVersion','catalogRevision'])
@@ -107,6 +125,7 @@ function verifyContents({manifest,model,records,spec,traceability,report,brief})
     requireThat(Array.isArray(items),'missing collection')
   requireThat(object(model.goals)&&same(spec.policyDigests,report.policyDigests)&&spec.policyDigests.every(hash)&&
     spec.policies.every(p=>text(p.id)&&text(p.version))&&same(spec.policyDigests,spec.policies.map(p=>p.digest).sort()),'invalid goals or policy digests')
+  verifyModelFields(model)
   const ids=new Set(model.nodes.map(node=>node.id))
   requireThat(model.edges.every(e=>ids.has(e.src)&&ids.has(e.dst)&&['->','<-','<->','--'].includes(e.direction)),'invalid edge')
   const mapped=mappings(model)

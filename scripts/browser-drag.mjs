@@ -1393,6 +1393,50 @@ try{
     await waitForReady()
     console.log(`${name}: import through first preview ${Date.now()-start} ms`)
   }
+  // The Model and Review panels use the same 0.2 declarations. Tracking a
+  // service or connection question copies the service or caller's owner.
+  {
+    const name='Performance and access.azweave'
+    const text=`# azweave: 0.2
+# @layout elk
+requirements: {latency: 200ms; throughput: 500/s}
+zone: {
+  boundary: subscription
+  owner: Platform
+  api: API {service: azure.app-service; owner: "App team"; environment: prod; tier: "Premium v3"}
+  db: DB {service: azure.sql-database; owner: Storage}
+  api -> db: Read {data: confidential; encryption: "TLS 1.2"; connectivity: public}
+}`
+    await loadWorkshop(name,text)
+    await page.locator('#intelligence').click()
+    const rule=id=>page.locator(`#ideaList [data-finding="${id}"]`)
+    await rule('capacity').waitFor()
+    assert.equal(await rule('capacity').locator('p').first().textContent(),'How was 500/s at 200ms validated?')
+    assert.match(await rule('landing-zone').textContent(),/zone: Platform/)
+    assert.match(await rule('sensitive-public').textContent(),/confidential data between zone\.api and zone\.db/)
+    await page.locator('[data-view=model]').click()
+    const properties=await page.locator('#ideaList dl').evaluateAll(tables=>Object.fromEntries(tables.map(dl=>[
+      dl.previousElementSibling.textContent,Object.fromEntries(Array.from(dl.querySelectorAll('dt'),dt=>[dt.textContent,dt.nextElementSibling.textContent]))
+    ])))
+    assert.deepEqual(properties['Workload requirements'],{latency:'200ms',throughput:'500/s'})
+    assert.equal(properties['Boundary · zone'].owner,'Platform')
+    const api=properties['Service · zone.api'],edge=properties['Connection · zone.api → zone.db']
+    assert.deepEqual([api.owner,api.environment,api.tier,edge.data,edge.encryption],['App team','prod','Premium v3','confidential','TLS 1.2'])
+    await page.locator('[data-view=review]').click()
+    for(const id of ['capacity','sensitive-public']){
+      await rule(id).getByRole('button',{name:'Track question'}).click()
+      await page.locator(`#ideaList [data-finding="${id}"].tracked`).waitFor()
+    }
+    await page.locator('[data-view=questions]').click()
+    for(const [id,target] of [['capacity','zone.api'],['sensitive-public','zone.api → zone.db']]){
+      const card=page.locator(`#ideaList [data-question="${id}"]`)
+      assert.match(await card.locator('.fine').textContent(),/^App team · /)
+      assert.equal(await card.locator('button').first().textContent(),target)
+    }
+    await page.keyboard.press('Escape')
+    await waitForReady()
+    assert.equal(fs.readFileSync(join(dir,name),'utf8').match(/owner: "App team"/g).length,3)
+  }
   // Moving a component in the editor carries both kinds of inline target.
   {
     const name='Move records.azweave'

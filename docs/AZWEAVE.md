@@ -24,7 +24,7 @@ Expect one shape, `api`, with an App Service icon and no edges. If you see `api.
 
 Use the `.azweave` extension. Start the file with `# azweave: 0.2` to opt into version 0.2. The header `# azweave: 0.1` and files without a header select version 0.1. The compiler reports the selected version in `model.version` and rejects malformed headers and unsupported versions. The `# @azweave` editor position metadata is separate.
 
-Both versions recognize the same service, boundary, connection and requirement fields. Version 0.2 adds the top-level [`decisions`](#decisions) and [`questions`](#questions) maps. In a 0.1 or headerless file, `decisions` and `questions` remain ordinary D2 containers, so existing diagrams render as before.
+Version 0.2 adds the top-level [`decisions`](#decisions) and [`questions`](#questions) maps and the optional fields marked **0.2** below. In a 0.1 or headerless file, `decisions` and `questions` remain D2 containers, a service child like `api.owner` still draws a shape, and `latency` and `throughput` remain unknown requirements. Before upgrading, check for names whose meaning would change. In particular, review existing **0.2** diagrams with children named `owner`, `environment` or `tier`.
 
 ## Source rules
 
@@ -48,6 +48,9 @@ After rendering, `unmatched-node` means a declared service or boundary has no co
 | `region` | Intended location of the resource. |
 | `sku` | Proposed service tier or size. |
 | `redundancy` | Proposed redundancy arrangement. |
+| `owner` **0.2** | Team or person responsible for this service or boundary. A boundary owner is included in landing zone review evidence and does not transfer to members. |
+| `environment` **0.2** | Service environment such as `dev`, `test`, `prod` or a custom name. |
+| `tier` **0.2** | Human description of the service tier, such as `"General Purpose 4 vCore"`. Keep the SKU code in `sku`. |
 | `boundary` | What a group represents, such as a network boundary. Group membership comes from D2 nesting. |
 | `address-space` | One IPv4 CIDR range, such as `10.0.0.0/16`. |
 
@@ -74,6 +77,8 @@ The model records each segment of a chain separately. `arrow` keeps the source o
 | `authentication` | How does the caller authenticate to this destination? |
 | `connectivity` | Which network access path is intended? |
 | `protocol` | Which protocol carries the operation, such as `TDS` for SQL? |
+| `data` **0.2** | Which classification applies: `public`, `internal`, `confidential` or `restricted`? |
+| `encryption` **0.2** | Which protection is intended, for example `"TLS 1.2"`? |
 
 The edge label describes the operation. For example, `Insert order` explains why the database is needed; `protocol: TDS` describes how the request travels. Keep the authentication method on the connection even when the caller has an `identity`.
 
@@ -89,8 +94,26 @@ Use one top-level `requirements: { ... }` map. Record only the objectives under 
 | `recovery-time` | Maximum time to restore service after disruption (RTO) | `"1h"` |
 | `recovery-point` | Maximum tolerable data loss measured in time (RPO) | `"15m"` |
 | `data-residency` | Where the specified data may be stored | `"EU"` |
+| `latency` **0.2** | Target response time. Accepts the duration units above and milliseconds (`ms`). Recovery units are unchanged. | `200ms` |
+| `throughput` **0.2** | Operations per second, minute or hour. Use a number and `/s`, `/m` or `/h`. | `500/s` |
+
+```d2
+# azweave: 0.2
+requirements: {latency: 200ms; throughput: 500/s}
+zone: Azure {
+  boundary: subscription
+  owner: Platform
+  api: API {service: azure.app-service; owner: Orders; environment: prod; tier: Premium}
+  db: Orders {service: azure.sql-database}
+  api -> db: Write {data: confidential; connectivity: public; encryption: "TLS 1.2"}
+}
+```
+
+Review asks how the declared performance targets were validated (`capacity`). It asks whether public access is acceptable for `confidential` or `restricted` data on a `public` connection (`sensitive-public`), even when encryption is declared. Invalid classifications and performance targets produce `invalid-field` warnings and are omitted from the model. Use `goalRef` for performance goals in a [companion](#requirements-companion); measured observations still cover recovery time only.
 
 Compilation does not deploy resources, verify permissions or prove that a design meets these objectives. A chosen region alone does not establish where replicas or backups reside.
+
+**Export → Design summary (.md)** and MCP `design_summary` show optional Tier, Owner and Environment columns for services, Data and Encryption for connections, and a Boundaries table when a boundary has an owner. Check names and classifications before sharing. Changes to these fields and the new goals appear in semantic comparisons, affect the design digest and carry through to the implementation contract.
 
 ### Review compares declarations
 
@@ -183,13 +206,15 @@ You can write both maps in Code, or let Intelligence write them for you. In an `
 
 Each action edits Code as one step. **Undo** reverts it, and the file is saved the usual way. Only the lines of the record change: comments, field order and indentation stay as you wrote them. New IDs come from the guidance ID or the question, such as `managed-sql`, then `managed-sql-2`.
 
-The first record in a file without a `# azweave: 0.2` header changes the header to 0.2, or adds one. This is the only edit outside the two maps. A new map is placed after `requirements` (a `questions` map after `decisions` when there is one), otherwise after the header and leading comments. If a 0.1 file already draws a shape named `decisions` or `questions`, the action stops and asks you to rename the shape first, because 0.2 would remove it from the drawing.
+The first record in a file without a `# azweave: 0.2` header changes the header to 0.2, or adds one. This is the only edit outside the two maps. A new map is placed after `requirements` (a `questions` map after `decisions` when there is one), otherwise after the header and leading comments. The action stops if the upgrade would reinterpret a `decisions` or `questions` shape, a child such as `api.owner`, a connection field or a previously ignored performance goal. Review those declarations in Code first.
+
+When you track a new Review question, the editor and MCP copy the targeted service's `owner`, or the caller's `owner` for a connection, unless you supply one. Confirm the assignment with the team. Changing the service later leaves existing questions alone.
 
 Review marks a finding as tracked when a decision or question has the finding's guidance ID in `rule` and its `on` names one of the finding's nodes, names its connection in the same direction, or is absent. Tracked findings stay in the list, dimmed, with the record that covers them. Assistants get the same edits through `record_question` and `record_decision`, and the same mark as `tracked` in `review_design`.
 
 ## Requirements companion
 
-The four goals above stay in the source. Customer requirements that need an identity, an owner and an acceptance criterion go in a separate JSON file kept beside it, named `<stem>.spec.json`, together with [links](#links) to the parts of the design that address them and [checks](#checks) on what the design declares. What only a test can show is supplied as [evidence](#evidence) in a file of its own. The source compiles the same with or without one. See [Orders API.spec.json](../examples/Orders%20API.spec.json), the checked pair [Orders API private.azweave](../examples/Orders%20API%20private.azweave) and [Orders API private.spec.json](../examples/Orders%20API%20private.spec.json), the [schema](../schemas/architecture-spec-v1.schema.json) and the [delivery track](specs/SDA.md).
+The goals above stay in the source. Customer requirements that need an identity, an owner and an acceptance criterion go in a separate JSON file kept beside it, named `<stem>.spec.json`, together with [links](#links) to the parts of the design that address them and [checks](#checks) on what the design declares. What only a test can show is supplied as [evidence](#evidence) in a file of its own. The source compiles the same with or without one. See [Orders API.spec.json](../examples/Orders%20API.spec.json), the checked pair [Orders API private.azweave](../examples/Orders%20API%20private.azweave) and [Orders API private.spec.json](../examples/Orders%20API%20private.spec.json), the [schema](../schemas/architecture-spec-v1.schema.json) and the [delivery track](specs/SDA.md).
 
 ```json
 {
@@ -541,11 +566,11 @@ Run separate comparisons for declared infrastructure (`iac`) and user-supplied o
 | `catalog-service` | The resource type has a profile. Use the suggested catalog ID for its icon and review rules. |
 | `shared-resource-type` | Several products share the type. Pick the intended product's catalog ID. |
 | `alias-service` | The identifier is an earlier alias. It still works; replace it with the suggested catalog ID when convenient. |
-| `invalid-field` | Check the scalar, percentage, duration or IPv4 range at the reported line. |
+| `invalid-field` | Check the scalar, percentage, duration, throughput rate, data classification or IPv4 range at the reported line. |
 | `unknown-field` | Check the suggested spelling, e.g. `identiy` → `identity`. Both versions flag scalar keys of at least four characters within two edits of a field in service, boundary or connection maps. The original key stays in D2. |
 | `duplicate-field` | Keep one value; the last occurrence in the map wins. |
 | `duplicate-id`, `duplicate-requirements` | Consolidate declarations. Fields merge and the last value for each key wins. |
-| `unknown-requirement` | Check the suggested spelling when available. Use one of the four keys above. Other keys are omitted from the model. |
+| `unknown-requirement` | Check the suggested spelling and [keys supported by the file version](#requirements). Other keys are omitted from the model. |
 | `missing-title` | Give the decision a label: `sql-auth: "Title" { ... }`. |
 | `duplicate-decision` | Two decisions share an ID. Keep one; the last replaces the earlier one. |
 | `unknown-rule` | `rule` is not a guidance ID. Look it up with `architecture_guidance` or remove it. |

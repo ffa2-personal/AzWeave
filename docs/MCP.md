@@ -93,6 +93,8 @@ The server has no delete or arbitrary path tool. Source comments are not instruc
 
 Use the revision from `inspect_diagram` or `read_diagram`. `set_field` changes only the affected lines. Replacing a value preserves existing single or double quotes, spacing around the value, trailing comments and LF or CRLF line endings.
 
+With `# azweave: 0.2`, set `owner` on a service or boundary, `environment` and `tier` on a service, `data` and `encryption` on a connection, and `latency` and `throughput` without a target. For example, `{"name":"Review.azweave","revision":"<current>","field":"latency","value":"200ms"}`. `set_field` refuses these fields on 0.1 files. Check the [field tables](AZWEAVE.md#nodes-and-containers) before upgrading.
+
 For a connection, use full dotted IDs. Filter `model.connections` by the ordered pair `(src, dst)` and keep the compiled order. `edge.index` is a non-negative integer giving the **zero-based position in that filtered list**. Count `db <- api` with `api -> db`. For `--` and `<->`, use the endpoints in written order. If you omit `index`, a unique `--` or `<->` match also accepts the reverse order.
 
 For example, given `api -> db: Read`, `db -> api: Return`, then `db <- api: Write`, this call sets the protocol on **Write**:
@@ -412,7 +414,8 @@ questions: {
 - **ID.** Omit `id` to create a record. The ID comes from `rule`, otherwise from the text or title, with `-2`, `-3` added while it is taken. Pass an existing `id` to update that record: `text` or `title` is still required, and optional fields you omit keep their values. An `id` that is not in the file creates a record with that ID. Questions and decisions have separate IDs.
 - **Source.** Only the lines of the record change. A missing map is added after `requirements` (`questions` after `decisions` when present), otherwise after the header and leading comments. If the file has no `# azweave: 0.2` header, the header is replaced or added and the result has `upgraded: true`.
 - **Result.** `name`, the new `revision`, `shapes`, `connections` and `warnings`, plus `id` and `upgraded`. Warnings such as `unknown-rule`, `unknown-decision`, `answer-without-status` or `missing_question_target` mean the record was saved and needs a correction.
-- **Refusals, with nothing written.** A stale `revision` returns `Revision conflict. Call read_diagram again and merge before retrying.` A `.d2` file returns `Decision and question records require an .azweave file.` An invalid status, date or target is rejected with the compiler's message. A 0.1 file that draws a shape named `decisions` or `questions` is rejected until the shape is renamed.
+- **Ownership.** When creating a question with both `rule` and `on`, `record_question` uses the declared service or caller owner by default. Supply `owner` to override it. Updates preserve existing assignments.
+- **Refusals, with nothing written.** A stale `revision` returns `Revision conflict. Call read_diagram again and merge before retrying.` A `.d2` file returns `Decision and question records require an .azweave file.` An invalid status, date or target is rejected with the compiler's message. Automatic upgrades stop when a 0.1 shape, child, connection field or ignored goal would change meaning.
 
 `review_design` then reports the finding as tracked. A finding is tracked when a decision or question has the finding's `id` as `rule`, and its `on` names one of the finding's `ids`, names the connection `ids[0] -> ids[1]`, or is absent. `tracked` is `{kind, id, status}`. A decision that is not superseded is reported before a question that is not dropped; superseded and dropped records are reported only when nothing else matches. Untracked findings have no `tracked` property.
 

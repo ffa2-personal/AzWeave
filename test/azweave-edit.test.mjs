@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {setField} from '../src/core/azweave-edit.mjs'
+import {setField,semanticFields} from '../src/core/azweave-edit.mjs'
+import {upsertRecord} from '../src/core/azweave-records.mjs'
 import {compileAzWeave} from '../src/core/azweave.mjs'
 import {runD2,disposeD2} from '../src/core/d2-engine.mjs'
 
@@ -54,6 +55,79 @@ test('set_field refuses edits that would be ignored or invalid',()=>{
   for(const [args,message] of cases)assert.throws(()=>setField(text,args),message)
   // Replacing one invalid value with another does not increase the warning count.
   assert.throws(()=>setField('requirements: {availability: 101%}',{field:'availability',value:'102%'}),/percentage/)
+})
+
+test('set_field writes and removes 0.2 fields only on opted-in sources',()=>{
+  const body='requirements: {availability: 99%}\napi: {service: azure.app-service}\nzone: {boundary: subscription}\napi -> zone: {protocol: HTTPS}\n'
+  const source='# azweave: 0.2\n'+body
+  const edge={src:'api',dst:'zone'}
+  for(const edit of [
+    {node:'api',field:'owner',value:'API team'},{node:'api',field:'tier',value:'Premium v3'},
+    {node:'api',field:'environment',value:'pilot'},{node:'zone',field:'owner',value:'Ops'},
+    {edge,field:'data',value:'restricted'},{edge,field:'encryption',value:'TLS 1.2'},
+    {field:'latency',value:'200ms'},{field:'throughput',value:'1.5 / h'}
+  ]){
+    assert.ok(semanticFields.includes(edit.field))
+    const {text,warnings}=setField(source,edit)
+    assert.deepEqual(warnings,[])
+    assert.notEqual(text,source)
+    assert.equal(setField(text,{...edit,value:null}).text,source)
+    for(const header of ['','# azweave: 0.1\n']){
+      assert.throws(()=>setField(header+body,edit),/0\.2/)
+      assert.throws(()=>setField(header+body,{...edit,value:null}),/0\.2/)
+    }
+  }
+  assert.throws(()=>setField(source,{node:'zone',field:'tier',value:'Premium'}),/no service declaration/)
+  assert.throws(()=>setField(source,{edge,field:'data',value:'secret'}),/confidential/)
+  assert.throws(()=>setField(source,{field:'throughput',value:'fast'}),/500\/s/)
+  assert.throws(()=>setField(source,{field:'latency',value:'250'}),/duration/)
+  assert.throws(()=>setField(source,{field:'recovery-point',value:'200ms'}),/duration/)
+})
+
+test('shared owner requires a service or boundary and survives removal of either one',()=>{
+  const source='# azweave: 0.2\napi: {service: azure.app-service; boundary: network}'
+  const edit=(text,field,value=null)=>setField(text,{node:'api',field,value}).text
+  const owned=edit(source,'owner','Ops')
+  const model=compileAzWeave(owned).model
+  assert.equal(model.services[0].owner,'Ops')
+  assert.equal(model.boundaries[0].owner,'Ops')
+  for(const [first,last] of [['service','boundary'],['boundary','service']]){
+    const remaining=edit(owned,first)
+    assert.match(remaining,/owner: Ops/)
+    assert.throws(()=>edit(remaining,last),/Remove owner/)
+  }
+  const child='api: {service: azure.app-service; owner: Ops}'
+  assert.throws(()=>edit(child,'owner'),/0\.2/)
+  assert.equal(edit(child,'service'),'api: {owner: Ops}')
+})
+
+test('review question owners follow resolved node and caller IDs, including optional D2 quotes',()=>{
+  const source='# azweave: 0.2\nCloud: {API: {service: azure.app-service; owner: "Order team"}}\nCloud.API -> db'
+  const ask=fields=>compileAzWeave(upsertRecord(source,{kind:'question',label:'Confirmed?',fields}).text).model.questions[0]
+  const rule='sensitive-public'
+  assert.equal(ask({rule,on:'cloud."api" -> db'}).owner,'Order team')
+  assert.equal(ask({rule,on:'Cloud.api'}).owner,'Order team')
+  assert.equal(ask({rule,on:'Cloud.API',owner:null}).owner,undefined)
+  assert.equal(ask({rule}).owner,undefined)
+  assert.equal(ask({on:'Cloud.API'}).owner,undefined)
+})
+
+test('first record refuses any 0.1 upgrade that would absorb a D2 child or activate a goal',()=>{
+  const add=source=>upsertRecord(source,{kind:'question',label:'Ready?'})
+  for(const header of ['','# azweave: 0.1\n']){
+    for(const [source,key] of [
+      ['api: {service: azure.app-service; owner: Ops}','owner'],
+      ['api: {environment: {inside: x}; service: azure.app-service}','environment'],
+      ['cloud: {api: {service: azure.app-service; tier}}','tier'],
+      ['zone: {boundary: subnet; owner: Ops}','owner'],
+      ['a -> b: {data: secret}','data'],
+      ['a -> b -> c: {encryption: TLS}','encryption'],
+      ['requirements: {latency: 1s}','latency'],
+      ['requirements: {throughput: 500/s}','throughput']
+    ])assert.throws(()=>add(header+source),new RegExp(`0\\.2.*"${key}"`),source)
+    const safe='api: {owner: Ops}\napi: {service: azure.app-service; "owner": Ops}\nzone: {boundary: vnet; tier: Gold}'
+    assert.ok(add(header+safe).text.endsWith(safe))
+  }
 })
 
 test('field replacements preserve the original value delimiters, comments and line endings',()=>{

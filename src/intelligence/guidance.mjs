@@ -133,12 +133,15 @@ export const modelChecks=[
     'A call can use a system-assigned or a user-assigned identity. Each has a different lifecycle and its own role assignments.'),
   check('Storage','Reliability','Which service protects {id}, and how often are restores tested?',
     'backup-target','Show what protects each data store','recovery backup','A recovery time or recovery point is declared and no backup or recovery service is shown.',
-    'A recovery target needs an owner for backups and restores. Many data services include built-in backups, so a vault is not always required. Test restores against the target.')
+    'A recovery target needs an owner for backups and restores. Many data services include built-in backups, so a vault is not always required. Test restores against the target.'),
+  check(undefined,'Security','Is public network access acceptable for {data} data between {src} and {dst}?',
+    'sensitive-public','Review public access for sensitive data','networkSecurity','A connection declares confidential or restricted data and public connectivity.',
+    'Public endpoints can expose a service to unexpected callers. Check whether the flow can stay private and which controls restrict access if it must be public.')
 ]
 const normalize=text=>text.toLowerCase().replace(/[-_:./]+/g,' ')
 // A lookup has no finding to fill the braces from, so it reads generically.
 const generic={id:'this service',region:'its region',residency:'declared',availability:'declared availability',rpo:'declared',
-  identity:'declared',src:'the caller',dst:'the target'}
+  identity:'declared',src:'the caller',dst:'the target',data:'sensitive'}
 const general=modelChecks.map(item=>({...item,question:item.question.replace(/\{(\w+)\}/g,(_,key)=>generic[key])}))
 const entries=[...checks,...general,...patterns].map(item=>{
   const keys=[item.from,item.to,...[item.match].flatMap(m=>m?.src?[m.src,m.dst]:m)].flat().filter(Boolean)

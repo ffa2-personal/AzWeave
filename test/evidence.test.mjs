@@ -110,6 +110,8 @@ test('1. a 30m goal and a measurement of 1,800,000 ms satisfy the criterion, and
   // A goal that is not a duration is not compared, whatever was measured.
   const vague=await design(orders.replace('30m','"soon"')),unread=observe(vague,bundle(drill(vague.id,{measuredMs:0})))
   assert.deepEqual(seen(unread),[['restore-time','unknown',null,null]])
+  const latencyUnit=await design(orders.replace('30m','200ms'))
+  assert.deepEqual(seen(observe(latencyUnit,bundle(drill(latencyUnit.id,{measuredMs:1})))),[['restore-time','unknown',null,null]])
   assert.equal(unread.observations.results[0].reason,'Goal recovery-time is "soon", which is not a duration in whole milliseconds, so the measurement is not compared.')
   // The requirement stands on the observation, and the summary says whose measurement it is.
   const rows=results=>verificationSummary(parsed,[...results.checks.results,...results.observations.results])

@@ -44,6 +44,43 @@ function checkModel(value,rule=schema){
 }
 
 const examples=join(import.meta.dirname,'..','examples')
+test('v0.2 targeted edits feed MCP review, owner defaults and summaries',async t=>{
+  const {dir,connect}=library(t),name='Review.azweave',edge={src:'api',dst:'db'}
+  const old='api: {service: azure.app-service; owner: Team}\ndb: {service: azure.sql-database}\napi -> db: Query {connectivity: public}'
+  fs.writeFileSync(join(dir,name),old)
+  const client=await connect()
+  const call=async(tool,args={})=>{
+    const res=await client.callTool({name:tool,arguments:{name,...args}})
+    assert.ok(!res.isError,res.content[0].text)
+    return res.structuredContent
+  }
+  let {revision}=await call('read_diagram')
+  for(const [tool,args] of [['set_field',{node:'api',field:'owner',value:'Ops'}],['record_question',{text:'Who owns DNS?'}]]){
+    const res=await client.callTool({name:tool,arguments:{name,revision,...args}})
+    assert.equal(res.isError,true)
+    assert.match(res.content[0].text,/0\.2/)
+    assert.equal(fs.readFileSync(join(dir,name),'utf8'),old)
+  }
+  revision=(await call('update_diagram',{revision,text:'# azweave: 0.2\n'+old})).revision
+  for(const change of [{edge,field:'data',value:'confidential'},{edge,field:'encryption',value:'TLS 1.2'},
+    {field:'latency',value:'200ms'},{field:'throughput',value:'500/s'},{node:'api',field:'owner',value:'App team'}])
+    revision=(await call('set_field',{...change,revision})).revision
+  const {model,findings}=await call('review_design')
+  checkModel(model)
+  const finding=findings.find(f=>f.id==='sensitive-public')
+  assert.match(findings.find(f=>f.id==='capacity').question,/500\/s at 200ms/)
+  const question={text:finding.question,rule:finding.id,on:'api -> db'}
+  const created=await call('record_question',{...question,revision})
+  const reviewed=await call('review_design')
+  assert.equal(reviewed.model.questions[0].owner,'App team')
+  assert.equal(reviewed.findings.find(f=>f.id===finding.id).tracked.id,created.id)
+  const changed=await call('set_field',{revision:created.revision,node:'api',field:'owner',value:'Ops'})
+  const updated=await call('record_question',{...question,id:created.id,revision:changed.revision})
+  await call('record_question',{...question,owner:'Security',revision:updated.revision})
+  assert.deepEqual((await call('inspect_diagram')).model.questions.map(q=>q.owner),['App team','Security'])
+  assert.match((await call('design_summary')).markdown,/confidential \| TLS 1\.2/)
+})
+
 test('published schema describes every compiled example and requires service IDs',()=>{
   const files=fs.readdirSync(examples,{recursive:true}).filter(file=>/\.azweave$/i.test(file))
   assert.ok(files.length)

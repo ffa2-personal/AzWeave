@@ -21,7 +21,10 @@
           "identity": {"type": "string"},
           "region": {"type": "string"},
           "sku": {"type": "string"},
-          "redundancy": {"type": "string"}
+          "redundancy": {"type": "string"},
+          "owner": {"type": "string"},
+          "environment": {"type": "string", "examples": ["dev", "test", "prod"]},
+          "tier": {"type": "string", "description": "Human-readable description of the service tier, separate from sku."}
         }
       }
     },
@@ -34,7 +37,8 @@
           "id": {"type": "string"},
           "boundary": {"type": "string"},
           "address-space": {"type": "string"},
-          "region": {"type": "string"}
+          "region": {"type": "string"},
+          "owner": {"type": "string"}
         }
       }
     },
@@ -49,7 +53,9 @@
           "arrow": {"type": "string"},
           "authentication": {"type": "string"},
           "connectivity": {"type": "string"},
-          "protocol": {"type": "string"}
+          "protocol": {"type": "string"},
+          "data": {"type": "string", "enum": ["public", "internal", "confidential", "restricted"]},
+          "encryption": {"type": "string"}
         }
       }
     },
@@ -59,7 +65,9 @@
         "availability": {"type": "string"},
         "recovery-time": {"type": "string"},
         "recovery-point": {"type": "string"},
-        "data-residency": {"type": "string"}
+        "data-residency": {"type": "string"},
+        "latency": {"type": "string", "description": "Duration, including milliseconds (e.g. 200ms)."},
+        "throughput": {"type": "string", "pattern": "^\\d+(?:\\.\\d+)?\\s*/\\s*[smh]$"}
       }
     },
     "decisions": {
@@ -117,6 +125,15 @@
           "line": {"type": "integer", "description": "1-based source line of the record."}
         }
       }
+    }
+  },
+  "if": {"properties": {"version": {"const": "0.1"}}},
+  "then": {
+    "properties": {
+      "services": {"type": "array", "items": {"type": "object", "properties": {"owner": false, "environment": false, "tier": false}}},
+      "boundaries": {"type": "array", "items": {"type": "object", "properties": {"owner": false}}},
+      "connections": {"type": "array", "items": {"type": "object", "properties": {"data": false, "encryption": false}}},
+      "requirements": {"type": "object", "properties": {"latency": false, "throughput": false}}
     }
   }
 }

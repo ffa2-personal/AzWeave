@@ -36,7 +36,7 @@ type, use the catalog ID to select a specific profile.
 | Version | Theme | Status | Adds |
 | --- | --- | --- | --- |
 | 0.1 | Describe the design | Shipped (preview) | Services, boundaries, connection properties, four requirements |
-| 0.2 | Record the conversation | Partially implemented | Decisions, questions, shared targets, typo diagnostics and model JSON Schema are available. More fields and controlled vocabularies remain planned |
+| 0.2 | Record the conversation | Preview | Decisions, questions, shared targets, typo diagnostics, model JSON Schema, ownership, environments, tiers, connection data and encryption, performance targets |
 | 0.3 | Reuse and variants | Planned | Semantic classes, environments, alternatives through D2 boards, versioned catalog IDs |
 | 0.4 | Checkable intent | Exploratory | User-written expectations checked against the model |
 | 1.0 | Stable | Goal | Formal grammar, conformance suite, compatibility promise, deprecation policy, migration tool |
@@ -82,7 +82,7 @@ Targets are checked against the rendered D2 topology, not the source text, so th
 
 ### Controlled vocabularies
 
-Proposed for AW-08: keep free text legal, recognize these values and normalize common spellings with a hint diagnostic.
+AW-08 validates `data` against the four values below. The remaining rows are proposals for recognizing commonly used free text and suggesting normalized spellings.
 
 | Field | Recognized values |
 | --- | --- |

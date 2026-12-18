@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
-import {compileAzWeave,since,modelSignature} from '../src/core/azweave.mjs'
+import {compileAzWeave,since,modelSignature,durationSeconds,serviceFields,boundaryFields,edgeFields,goals} from '../src/core/azweave.mjs'
+import schema from '../schemas/azweave-model.schema.json' with {type:'json'}
 import {inspect} from '../src/core/inspect.mjs'
 import {catalogRevision} from '../src/intelligence/services.mjs'
 import {runD2,disposeD2} from '../src/core/d2-engine.mjs'
@@ -316,6 +317,101 @@ test('0.2 opts into the version gate without changing Orders API compilation',as
   assert.equal(since('0.1','0.2'),false)
   assert.equal(since('0.2','0.2'),true)
   assert.equal(since('0.2','0.1'),true)
+})
+
+const performanceSource=`requirements: {latency: 200ms; throughput: 500/s}
+api: {service: azure.app-service; owner: "API team"; environment: staging; sku: P1v3; tier: "Premium v3"}
+zone: {boundary: subscription; owner: Platform; db: {service: azure.sql-database}}
+api -> zone.db: Read {connectivity: private; data: confidential; encryption: "TLS 1.2"}`
+
+test('0.2 service, boundary, connection and performance fields are model facts only',async t=>{
+  t.after(disposeD2)
+  const {model,text,warnings}=compileAzWeave('# azweave: 0.2\n'+performanceSource)
+  assert.deepEqual(warnings,[])
+  assert.deepEqual(model.requirements,{latency:'200ms',throughput:'500/s'})
+  assert.deepEqual(model.services[0],{id:'api',service:'azure.app-service',icon:'azure:app-services',catalogId:'azure.app-service',
+    resourceType:'Microsoft.Web/sites',owner:'API team',environment:'staging',sku:'P1v3',tier:'Premium v3'})
+  assert.deepEqual(model.boundaries,[{id:'zone',boundary:'subscription',owner:'Platform'}])
+  assert.deepEqual(model.connections,[{src:'api',dst:'zone.db',arrow:'->',connectivity:'private',data:'confidential',encryption:'TLS 1.2'}])
+  assert.doesNotMatch(text,/\b(?:latency|throughput|owner|environment|tier|data|encryption):/)
+  const {shapes,edges}=await runD2({text,check:true})
+  assert.deepEqual(shapes.map(s=>s.id).sort(),['api','zone','zone.db'])
+  assert.deepEqual(edges.map(e=>[e.src,e.dst,e.label]),[['api','zone.db','Read']])
+})
+
+test('0.1 and headerless sources retain D2 children and unknown requirements',async t=>{
+  t.after(disposeD2)
+  for(const header of ['# azweave: 0.1\n','']){
+    const {model,text,warnings}=compileAzWeave(header+performanceSource)
+    assert.deepEqual(warnings.map(w=>w.code),['unknown-requirement','unknown-requirement'])
+    assert.deepEqual(model.requirements,{})
+    assert.equal(model.services[0].owner,undefined)
+    assert.deepEqual(model.boundaries,[{id:'zone',boundary:'subscription'}])
+    assert.deepEqual(model.connections,[{src:'api',dst:'zone.db',arrow:'->',connectivity:'private'}])
+    // Unknown D2 edge attributes pass through verbatim. Render the node maps separately.
+    assert.match(text,/data: confidential; encryption: "TLS 1.2"/)
+    const {shapes}=await runD2({text:text.slice(0,text.indexOf('api ->')),check:true})
+    for(const id of ['api.owner','api.environment','api.tier','zone.owner'])assert.ok(shapes.some(s=>s.id===id),id)
+  }
+})
+
+test('0.2 validates classifications and rates, and ignores invalid targets even after duplicates',()=>{
+  const compile=body=>compileAzWeave('# azweave: 0.2\n'+body)
+  for(const data of ['public','internal','confidential','restricted']){
+    const {warnings,model}=compile(`a -> b -> c: {data: ${data}}`)
+    assert.deepEqual(warnings,[])
+    assert.deepEqual(model.connections.map(c=>c.data),[data,data])
+  }
+  for(const rate of ['500/s','0.5 / m','1/h'])assert.deepEqual(compile(`requirements: {throughput: ${rate}}`).warnings,[])
+  for(const rate of ['fast','5','5/d','0.1/S','-1/m','1./s','12e3/h'])assert.equal(compile(`requirements: {throughput: ${rate}}`).warnings[0].code,'invalid-field',rate)
+  const {warnings,model}=compile(`requirements: {latency: 1s; throughput: 500/s}
+requirements: {latency: fast; throughput: fast}
+a -> b: {data: public; data: secret}`)
+  assert.deepEqual(warnings.map(w=>w.code),['duplicate-requirements','invalid-field','invalid-field','invalid-field','duplicate-field'])
+  assert.match(warnings[3].message,/data: .*public, internal, confidential, restricted/)
+  assert.deepEqual(model.requirements,{})
+  assert.deepEqual(model.connections,[{src:'a',dst:'b',arrow:'->'}])
+})
+
+test('latency accepts milliseconds while recovery goals keep their original duration grammar',()=>{
+  for(const [value,seconds] of [['200ms',0.2],['1.5 MS',0.0015],['1s250ms',1.25],['1 minute 500ms',60.5],['PT1M',60],['0',0]]){
+    assert.equal(durationSeconds(value),seconds,value)
+    assert.deepEqual(compileAzWeave(`# azweave: 0.2\nrequirements: {latency: ${value}}`).warnings,[])
+  }
+  for(const value of ['ms','2m s','PT2MS','1msx','1.5','-1ms'])assert.equal(durationSeconds(value),null,value)
+  for(const key of ['recovery-time','recovery-point']){
+    assert.equal(durationSeconds('200ms',key),null)
+    assert.equal(durationSeconds('1.5 minutes',key),90)
+    for(const version of ['0.1','0.2'])
+      assert.equal(compileAzWeave(`# azweave: ${version}\nrequirements: {${key}: 200ms}`).warnings[0].code,'invalid-field')
+  }
+})
+
+test('new typo suggestions and scope diagnostics apply only in 0.2',()=>{
+  const source=`api: {service: azure.app-service; enviroment: dev; teir: x}
+zone: {boundary: subnet; onwer: Ops}
+api -> db: {daat: public; encrpytion: TLS}
+requirements: {latncy: 50ms; throughpt: 50/s}
+api.owner: Team`
+  const {warnings}=compileAzWeave('# azweave: 0.2\n'+source)
+  assert.deepEqual(warnings.slice(0,-1).map(w=>w.message.match(/Did you mean "([^"]+)"\?$/)?.[1]),
+    ['environment','tier','owner','data','encryption','latency','throughput'])
+  assert.equal(warnings.at(-1).code,'unsupported-scope')
+  assert.match(warnings.at(-1).message,/a service or boundary map/)
+  const old=compileAzWeave(source)
+  assert.deepEqual(old.warnings.map(w=>w.code),['unknown-requirement','unknown-requirement'])
+  assert.ok(old.warnings.every(w=>!w.message.includes('Did you mean')))
+})
+
+test('the model schema covers all exported semantic fields, including 0.2 constraints',()=>{
+  for(const [section,fields] of [['services',serviceFields],['boundaries',boundaryFields],['connections',edgeFields],['requirements',goals]]){
+    const rule=schema.properties[section]
+    for(const name of fields)assert.equal((rule.items??rule).properties[name].type,'string',`${section}.${name}`)
+  }
+  assert.deepEqual(schema.properties.connections.items.properties.data.enum,['public','internal','confidential','restricted'])
+  const rate=new RegExp(schema.properties.requirements.properties.throughput.pattern)
+  assert.match('1.5 / h',rate)
+  assert.doesNotMatch('fast',rate)
 })
 
 const decisions=`decisions: {

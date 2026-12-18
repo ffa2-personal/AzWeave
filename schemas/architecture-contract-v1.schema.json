@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "azweave://schemas/architecture-contract-v1",
+  "title": "AzWeave implementation contract manifest, version 1",
+  "description": "manifest.json in a contract. Hash each UTF-8 entry exactly as supplied. The manifest is last and does not hash itself.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractVersion", "state", "asOf", "designDigest", "baselineDigest", "toolVersion", "catalogRevision", "files"],
+  "properties": {
+    "contractVersion": {"const": 1},
+    "state": {"enum": ["draft", "approved"]},
+    "asOf": {"type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z$"},
+    "designDigest": {"$ref": "#/$defs/digest"},
+    "baselineDigest": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/digest"}]},
+    "toolVersion": {"type": "string", "pattern": "\\S"},
+    "catalogRevision": {"type": "string", "pattern": "\\S"},
+    "files": {
+      "type": "array",
+      "minItems": 6,
+      "items": false,
+      "prefixItems": [
+        {"$ref": "#/$defs/file", "properties": {"path": {"const": "architecture-model.json"}}},
+        {"$ref": "#/$defs/file", "properties": {"path": {"const": "decisions.json"}}},
+        {"$ref": "#/$defs/file", "properties": {"path": {"const": "implementation-brief.md"}}},
+        {"$ref": "#/$defs/file", "properties": {"path": {"const": "requirements.json"}}},
+        {"$ref": "#/$defs/file", "properties": {"path": {"const": "traceability.json"}}},
+        {"$ref": "#/$defs/file", "properties": {"path": {"const": "validation-report.json"}}}
+      ]
+    }
+  },
+  "if": {"properties": {"state": {"const": "approved"}}},
+  "then": {"properties": {"baselineDigest": {"$ref": "#/$defs/digest"}}},
+  "else": {"properties": {"baselineDigest": {"type": "null"}}},
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {"path": {"type": "string"}, "sha256": {"$ref": "#/$defs/digest"}}
+    }
+  }
+}

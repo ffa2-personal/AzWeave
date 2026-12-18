@@ -467,6 +467,15 @@ The record keeps the evaluation as `report`, in the [report format](../schemas/a
 
 Assistants use the MCP tools [`prepare_baseline`, `verify_baseline` and `approve_baseline`](MCP.md#review-and-baseline-a-revision), which give the same records from the same inputs.
 
+### Implementation contract
+
+1. Open an `.azweave` design. In **Intelligence → Requirements**, select its companion and any evidence bundle.
+2. In **Baseline**, approve a reviewed candidate or select an existing approved record as the previous baseline. Skip this step for a draft.
+3. Under **Implementation contract**, enter the UTC export time or choose **Use current export time**. Select **Preview draft contract** for exploration or **Preview approved contract** for handoff. An approved preview requires the reviewed inputs and current mandatory evidence at export. Changing the export time clears the preview.
+4. Check owner names, decision rationale, unresolved items and the contents of each file. Select **Download contract** to keep the [complete JSON package](MCP.md#export-an-implementation-contract). AzWeave keeps no copy.
+
+The brief covers the base diagram. The package excludes raw source, comments, story notes, reference metadata and raw evidence. Text containing recognizable local paths or links is withheld; remove such paths from identifiers before export. Review free text for sensitive information. Hashes detect changes but cannot verify who approved a design or whether it was deployed.
+
 ## Check the result
 
 `compile_azweave` returns the D2 drawing in `d2` and a `model` containing `version`, `services`, `boundaries`, `connections` and `requirements`, plus `decisions` and `questions` when declared. Match service and boundary `id` values to shape paths and connection `src` and `dst` to the intended endpoints. Check `shapes`, `edges` and `warnings` too: a misspelled key can survive as ordinary D2.

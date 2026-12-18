@@ -7,6 +7,7 @@ import {Client} from '@modelcontextprotocol/sdk/client/index.js'
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js'
 import {ResourceListChangedNotificationSchema,ResourceUpdatedNotificationSchema} from '@modelcontextprotocol/sdk/types.js'
 import {compileAzWeave} from '../src/core/azweave.mjs'
+import {verifyContract} from '../src/core/contract-verification.mjs'
 import schema from '../schemas/azweave-model.schema.json' with {type:'json'}
 
 function library(t){
@@ -437,17 +438,31 @@ test('evidence is inline content evaluated as of a supplied time, in both sessio
   assert.deepEqual([lapsed.valid,lapsed.evidence.expired,lapsed.evidence.results[0].outcome],[true,[{requirement:'restore-time',id:'drill-1',expiresAt:'2027-06-01T00:00:00.000Z'}],'unknown'])
   assert.match(await refused(viewer,'verify_baseline',{baseline,name,spec,evidence}),/Supply asOf with evidence/)
   assert.equal(JSON.stringify(baseline),kept)
+  // Both modes produce the same inline handoff. Approved mode never accepts
+  // replacement evidence or falls back to a draft when verification fails.
+  const contractArgs={text,spec,evidence,baseline,state:'approved',asOf:approvedAt}
+  const contract=await read('build_contract',contractArgs)
+  assert.deepEqual(await write('build_contract',contractArgs),contract)
+  assert.equal(verifyContract(contract,{baselineDigest:baseline.baselineDigest}).manifest.state,'approved')
+  assert.doesNotMatch(JSON.stringify(contract),/example\.com|Restore drill|sourceRef|drill-1/)
+  assert.match(await refused(viewer,'build_contract',{...contractArgs,asOf:record.expiresAt}),/evidence-unknown/)
+  assert.match(await refused(editor,'build_contract',{...contractArgs,evidence:undefined}),/Stale/)
+  assert.match(await refused(viewer,'build_contract',{...contractArgs,baseline:'Orders.baseline.json'}),/intact approved baseline/)
+  await refused(viewer,'build_contract',{...contractArgs,text:undefined,name})
+  const exploratory=await read('build_contract',{text,spec,state:'draft',asOf})
+  assert.match(verifyContract(exploratory).brief,/DRAFT[\s\S]+evidence-required/)
   // Tool contracts: evidence is optional inline content on the read-only tools and on approval, and there is no tool to store it.
   const readable=(await viewer.listTools()).tools,writable=(await editor.listTools()).tools
   assert.ok(readable.every(tool=>tool.annotations.readOnlyHint))
   assert.ok(![...readable,...writable].some(tool=>/evidence|observ/i.test(tool.name)))
   assert.deepEqual(writable.filter(tool=>Object.hasOwn(tool.inputSchema.properties??{},'evidence')).map(tool=>[tool.name,tool.annotations.readOnlyHint,tool.annotations.destructiveHint]),
-    [['evaluate_architecture',true,false],['design_summary',true,false],['prepare_baseline',true,false],['verify_baseline',true,false],['approve_baseline',false,false]])
-  assert.deepEqual(readable.filter(tool=>Object.hasOwn(tool.inputSchema.properties??{},'evidence')).map(tool=>tool.name),['evaluate_architecture','design_summary','prepare_baseline','verify_baseline'])
+    [['evaluate_architecture',true,false],['design_summary',true,false],['prepare_baseline',true,false],['verify_baseline',true,false],['approve_baseline',false,false],['build_contract',true,false]])
+  assert.deepEqual(readable.filter(tool=>Object.hasOwn(tool.inputSchema.properties??{},'evidence')).map(tool=>tool.name),['evaluate_architecture','design_summary','prepare_baseline','verify_baseline','build_contract'])
   for(const tools of [readable,writable]){
     const described=id=>tools.find(tool=>tool.name===id)
     for(const id of ['evaluate_architecture','design_summary','verify_baseline'])assert.ok(Object.hasOwn(described(id).inputSchema.properties,'asOf')&&!described(id).inputSchema.required?.includes('asOf'),id)
     assert.deepEqual(described('evaluate_architecture').inputSchema.required,['spec'])
+    assert.deepEqual(described('build_contract').inputSchema.required,['text','spec','state','asOf'])
     assert.match(described('evaluate_architecture').inputSchema.properties.evidence.description,/Never a path or URL, and nothing named inside it is opened\. User-supplied measurements; never write one yourself\./)
     assert.match(described('evaluate_architecture').description,/user-supplied measurement for one design digest: AzWeave did not take, fetch or attest it, a reference in it is never opened, and expired, tied or mismatched evidence is unknown\. Never invent a measurement or a time\.[\s\S]+No writes/)
     assert.match(described('design_summary').description,/labelled user-supplied: AzWeave did not take, fetch or attest the measurement, and unknown is not a pass\.[\s\S]+No writes/)
@@ -458,7 +473,7 @@ test('evidence is inline content evaluated as of a supplied time, in both sessio
   for(const session of [viewer,editor]){
     const {guide}=(await session.callTool({name:'get_agent_guide',arguments:{}})).structuredContent
     assert.match(guide,/verification: observation[\s\S]+asOf[\s\S]+user-supplied[\s\S]+[Nn]ever (?:invent|write) a measurement/)
-    for(const file of ['architecture-evidence-v1','architecture-report-v1']){
+    for(const file of ['architecture-evidence-v1','architecture-report-v1','architecture-contract-v1']){
       const published=JSON.parse(fs.readFileSync(join(import.meta.dirname,'..','schemas',file+'.schema.json'),'utf8'))
       assert.equal((await session.listResources()).resources.find(resource=>resource.uri===published.$id).mimeType,'application/schema+json')
       assert.deepEqual(JSON.parse((await session.readResource({uri:'azweave://schemas/'+file})).contents[0].text),published)

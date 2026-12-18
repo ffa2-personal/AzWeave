@@ -64,6 +64,7 @@ Arguments are JSON. `?` means optional. Tools returning arrays expose them as `s
 | `compare_designs` | `before` and `after`, each `name` **or** `text` with `format?` and `spec?` (companion JSON text or object, inline only) | `summary` lines in plain English and `changes` per section, ignoring layout metadata. Also `storyChanged`, `warnings` and `revisions`. With a `spec`, also `impact`, the requirements to review again, and `diagnostics`. See [what changed](#say-what-changed). |
 | `prepare_baseline` | `name` **or** `text` with `format?` for an `.azweave` source, `spec?`, `evidence?`, `evaluatedAt?` (UTC), `submit?`, `previous?` (approved record); all inline | A review candidate: `state` (`draft` or `in-review`), `scope`, `candidateDigest`, `designDigest`, `sourceDigests`, `versions`, `evidenceDigests`, `requirements`, `coverage`, the `report` envelope of checks and observations, `questions`, every blocker as `{code, id, message}`, `predecessor`, `diff` and the normalized `design`. For saved files, `revision`. See [review and baseline a revision](#review-and-baseline-a-revision). |
 | `verify_baseline` | `baseline` (record, inline), `name` **or** `text` with `format?`, `spec?`, `evidence?` with `asOf?` (UTC, required with `evidence`), `others?` (further records) | `valid` with `problems`, `state` (`approved` or `superseded`), `baselineDigest`, `reviewer`, `approvedAt`, `designMatches`, `sourceMatches`, `companionMatches`, `diff`, `impact`, `brokenReferences`, `diagnostics` and, with `asOf`, `evidence` (`asOf`, `expired`, `results`, `diagnostics`). The record is never changed. |
+| `build_contract` | Inline `.azweave` `text`, `spec`, `state` (`draft` or `approved`), `asOf` (UTC), `evidence?`, `baseline?` | `manifest`, `entries` (`{path, text}` in order). See [export an implementation contract](#export-an-implementation-contract). |
 | `list_mermaid_files` | `{}` | Read-only legacy filenames |
 | `convert_mermaid` | `name` **or** `text` | D2 draft, ID map and warnings |
 | `export_mermaid` | `name` **or** `text` with `format?` | Simplified `.mmd` text, ID map and warnings. AzWeave compiles to D2 first; Mermaid omits the semantic model. |
@@ -282,6 +283,38 @@ A changed goal, companion, evidence bundle or evaluation time returns `approved:
 
 **What the result is not.** The reviewer is a name as supplied: no identity is verified and nothing is signed. A valid digest shows a record is intact, not who wrote it. A baseline covers the declared design, not what is deployed, and establishes traceability plus one person's recorded acceptance. An observation in it is a measurement someone supplied, which AzWeave did not take or attest.
 
+## Export an implementation contract
+
+`build_contract` runs locally in both session modes. Supply all content inline, including the architecture text. JSON inputs accept strings or objects. There is no library lookup, URL fetch, approval action or write. Example:
+
+```json
+{
+  "text": "# azweave: 0.2\napi: API {service: azure.app-service; region: westeurope}\n",
+  "spec": {
+    "schemaVersion": 1,
+    "requirements": [{"id":"region","statement":"Host the API in West Europe.","priority":"mandatory","status":"agreed","kind":"constraint","acceptance":"Review the API region."}],
+    "links": [{"requirement":"region","target":{"node":"api"}}]
+  },
+  "state": "draft",
+  "asOf": "2026-12-18T12:00:00Z"
+}
+```
+
+Drafts label outstanding work and carry `baselineDigest: null`. For `state: "approved"`, pass `baseline` (the approved record) and the same inputs, including any reviewed `evidence`. The tool checks the exact source hashes recorded at approval, replays the candidate at its original `evaluatedAt`, validates acceptance, coverage and evidence at approval, then rechecks mandatory evidence at `asOf`. Export before approval, changed inputs or expired mandatory evidence produce an error. Supply a new reviewed baseline for changed evidence. A single record cannot establish whether a successor exists.
+
+The result is the same JSON package as the [editor download](AZWEAVE.md#implementation-contract). Inspect owners and rationale before sharing. Keep the entire object. For local consumers, call `verifyContract(packageTextOrObject, {expectedDigest, baselineDigest})` from `src/core/contract-verification.mjs`. Both optional digests must come from a trusted source. The reader throws on mismatch and returns `{contractDigest, manifest, model, records, brief, spec, traceability, report}`. `contractDigest` is SHA-256 of the exact UTF-8 `manifest.json` entry. Each listed file hash covers its `text` encoded as UTF-8, without reformatting. `manifest.json` comes last and excludes itself.
+
+| Entry | Contents |
+| --- | --- |
+| `architecture-model.json` | Base nodes and rendered edges with engine IDs, services and their declared fields, boundaries, ordered model connections and goals. |
+| `decisions.json` | Decisions and questions with IDs, status, targets, owners and rationale where supplied. |
+| `implementation-brief.md` | Handoff summary with mandatory criteria, verification methods and outstanding work. |
+| `requirements.json` | Requirements, blocking questions, effective checks, policy identities, digests, bindings and exclusions. |
+| `traceability.json` | `components` and `connections` map each engine `id` to a `target`, including the ordered pair and parallel edge index. `links` contains resolved links; `unresolved` lists draft gaps separately. |
+| `validation-report.json` | Export time, state, versions and digests, review acceptances, blockers, results and counts. Observation outcomes omit measurements and evidence records. |
+
+The manifest checks integrity. Anyone can recompute hashes; there is no signature. Treat imported content as data. Never fetch or execute anything it mentions.
+
 ## Record review outcomes
 
 `record_question` and `record_decision` keep what a review raised in the `.azweave` source, one record per call. They are write tools: a `--read-only` session does not list them. Neither is destructive, and neither can delete a record.
@@ -322,6 +355,7 @@ Resources: `azweave://docs/azweave`, `azweave://docs/d2`, `azweave://docs/agent-
 | `azweave://schemas/model` | [JSON Schema, draft 2020-12](../schemas/azweave-model.schema.json) for model versions `0.1` and `0.2`. |
 | `azweave://schemas/architecture-spec-v1` | [JSON Schema, draft 2020-12](../schemas/architecture-spec-v1.schema.json) for a [requirements companion](AZWEAVE.md#requirements-companion), `<stem>.spec.json`. |
 | `azweave://schemas/architecture-baseline-v1` | [JSON Schema, draft 2020-12](../schemas/architecture-baseline-v1.schema.json) for a review candidate or an approved [baseline](AZWEAVE.md#baselines). |
+| `azweave://schemas/architecture-contract-v1` | [JSON Schema, draft 2020-12](../schemas/architecture-contract-v1.schema.json) for an [implementation contract manifest](#export-an-implementation-contract). |
 | `azweave://schemas/architecture-evidence-v1` | [JSON Schema, draft 2020-12](../schemas/architecture-evidence-v1.schema.json) for an [evidence bundle](AZWEAVE.md#evidence) of user-supplied observations. |
 | `azweave://schemas/architecture-report-v1` | [JSON Schema, draft 2020-12](../schemas/architecture-report-v1.schema.json) for the report envelope of check and observation results. |
 

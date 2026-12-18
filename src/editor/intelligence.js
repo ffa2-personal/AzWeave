@@ -440,7 +440,8 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     if(!list.children.length)card('Start with a service','Use Services to add a component, or declare one in Code: api: API {service: azure.app-service}')
   }
   // The Baseline tab reads the companion and the evidence selected under Requirements.
-  const baselines=setupBaseline({picker:$('#baselineFile'),add,card,action,message,isOpen:()=>dialog.open,requirements:()=>show('requirements'),async refresh(){
+  const baselines=setupBaseline({picker:$('#baselineFile'),api,add,card,action,message,isOpen:()=>dialog.open,
+    isCurrent:()=>dialog.open&&file===current()&&original===source(),requirements:()=>show('requirements'),async refresh(){
     const top=$('#ideaBody').scrollTop
     await show('baseline')
     $('#ideaBody').scrollTop=top

@@ -159,6 +159,44 @@ questions: {
 
 The model lists each question as `{id, text, status, on, owner, due, answer, rule, decision, line}`, and `model.questions` is present only when the file declares a `questions` map. **Intelligence → Questions** lists open questions first, then answered and dropped ones. The Intelligence button shows the number of open questions. An open question whose `due` date has passed is marked overdue from the date on your device; nothing about it is saved.
 
+## Requirements companion
+
+The four goals above stay in the source. Customer requirements that need an identity, an owner and an acceptance criterion go in a separate JSON file kept beside it, named `<stem>.spec.json`. The source compiles the same with or without one. See [Orders API.spec.json](../examples/Orders%20API.spec.json), the [schema](../schemas/architecture-spec-v1.schema.json) and the [delivery track](specs/SDA.md).
+
+```json
+{
+  "schemaVersion": 1,
+  "requirements": [
+    {
+      "id": "order-loss",
+      "statement": "Lose at most the agreed window of orders.",
+      "kind": "quality",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "A restore test recovers every order older than the window.",
+      "owner": "Business owner",
+      "goalRef": "recovery-point"
+    }
+  ]
+}
+```
+
+| Field | Values |
+| --- | --- |
+| `id` | Required. Lowercase letters and digits separated by single hyphens, unique in the file. Keep it when the statement changes or the record is retired. |
+| `statement` | Required text. |
+| `kind` | Required: `objective`, `functional`, `quality`, `constraint`, `principle` or `assumption`. |
+| `priority` | Required: `mandatory`, `recommended` or `optional`. |
+| `status` | Required: `proposed`, `agreed` or `retired`. |
+| `acceptance` | What a reviewer would accept. Required once a mandatory requirement is agreed. |
+| `owner`, `source` | Optional text. A cited source is kept as text and never fetched. |
+| `goalRef` | Optional key of a goal in the source's `requirements` map. The value is read from the source each time, so the companion never holds a copy. |
+| `verification` | Optional. Only `review`, the default, is supported so far. |
+
+In **Intelligence → Requirements**, choose **Select companion file**. AzWeave reads the file once, lists the requirements by status with each resolved goal, and lists goals that no requirement references. It never changes or stores the file; after editing it, select it again. The selection lasts while the diagram stays open. Requirements can come first: an empty `.azweave` file still lists them.
+
+A problem is reported with a JSON pointer to the record and field, such as `/requirements/1/priority`, and that record is left out of the list. Unknown keys, a `schemaVersion` other than 1 and sections this version does not read yet (`links`, `checks`, `blockingQuestions`, `policyBindings`, `exclusions`) are rejected instead of skipped. A `goalRef` to a goal the source no longer declares is reported as `broken-goal-ref`. Listing a requirement does not show that the design meets it.
+
 ## Check the result
 
 `compile_azweave` returns the D2 drawing in `d2` and a `model` containing `version`, `services`, `boundaries`, `connections` and `requirements`, plus `decisions` and `questions` when declared. Match service and boundary `id` values to shape paths and connection `src` and `dst` to the intended endpoints. Check `shapes`, `edges` and `warnings` too: a misspelled key can survive as ordinary D2.

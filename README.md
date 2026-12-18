@@ -65,6 +65,8 @@ Open **Intelligence** in the library sidebar. **Review** checks the base diagram
 
 **Guidance** searches a curated knowledge base spanning Azure Architecture Center patterns and reference architectures, Well-Architected recommendations, the Cloud Adoption Framework and service documentation. In Review and Suggestions, expand **Why this matters** for the trade-off and Microsoft sources. Rules use observed icons, group membership and connections. For example, an App Service → Azure SQL connection prompts a question about managed identity; it doesn't establish how the application authenticates.
 
+For an `.azweave` file, **Requirements** lists customer requirements from a [companion JSON file](docs/AZWEAVE.md#requirements-companion) you select, with the current value of any goal they reference. The companion is read, never changed.
+
 Intelligence runs locally without an AI account or API key. For AI-assisted design, use [Connect assistant](#connect-an-assistant) to give your preferred MCP client access to `architecture_guidance`, `review_design` and `service_catalog`.
 
 ## Architecture storytelling

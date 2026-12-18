@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "azweave://schemas/architecture-spec-v1",
+  "title": "AzWeave architecture spec companion, version 1",
+  "description": "Requirements kept beside one .azweave source as <stem>.spec.json. Sections other than requirements are rejected until their specs land.",
+  "type": "object",
+  "required": ["schemaVersion", "requirements"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "requirements": {
+      "type": "array",
+      "description": "IDs are unique within this array.",
+      "items": {
+        "type": "object",
+        "required": ["id", "statement", "kind", "priority", "status"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Stable identity. Keep it when the statement changes or the record is retired."},
+          "statement": {"type": "string", "pattern": "\\S"},
+          "kind": {"type": "string", "enum": ["objective", "functional", "quality", "constraint", "principle", "assumption"]},
+          "priority": {"type": "string", "enum": ["mandatory", "recommended", "optional"]},
+          "status": {"type": "string", "enum": ["proposed", "agreed", "retired"]},
+          "verification": {"type": "string", "enum": ["review"], "description": "How the requirement is verified. Defaults to review."},
+          "owner": {"type": "string", "pattern": "\\S"},
+          "source": {"type": "string", "pattern": "\\S", "description": "Citation kept as text. Never fetched."},
+          "acceptance": {"type": "string", "pattern": "\\S", "description": "Required when status is agreed and priority is mandatory."},
+          "goalRef": {"type": "string", "pattern": "\\S", "description": "Key of a goal in the architecture source's requirements map, such as recovery-point. Its value is read from the source on every evaluation."}
+        },
+        "if": {
+          "required": ["status", "priority"],
+          "properties": {"status": {"const": "agreed"}, "priority": {"const": "mandatory"}}
+        },
+        "then": {"required": ["acceptance"]}
+      }
+    }
+  }
+}

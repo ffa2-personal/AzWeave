@@ -5,6 +5,7 @@ import {isAzWeave} from '../core/formats.mjs'
 import {guidance} from '../intelligence/guidance.mjs'
 import {resourceCount,searchResources} from '../intelligence/azure-resources.mjs'
 import {byStatus,overdue,targetLabel} from '../core/records.mjs'
+import {parseSpec,maxSpecSource} from '../core/architecture-spec.mjs'
 
 const $=s=>document.querySelector(s)
 function add(parent,tag,text){
@@ -14,10 +15,12 @@ function add(parent,tag,text){
   return el
 }
 const decisionOrder=['agreed','proposed','rejected','superseded'],questionOrder=['open','answered','dropped']
+const requirementOrder=['agreed','proposed','retired']
 export function setupIntelligence({editor,api,source,current,locate}){
   const dialog=$('#ideas'),list=$('#ideaList'),status=$('#ideaStatus'),search=$('#findService')
-  const lookup=$('#findGuidance')
-  let original,file,report,version=0
+  const lookup=$('#findGuidance'),picker=$('#specFile')
+  // The companion as last selected for one diagram. Kept in memory only.
+  let original,file,report,companion,version=0
   function message(text,error=false){
     status.classList.toggle('error',error)
     status.textContent=text
@@ -146,6 +149,54 @@ export function setupIntelligence({editor,api,source,current,locate}){
     }
     if(!questions.length)card('No questions recorded','In a # azweave: 0.2 file, add them in Code: questions: { sql-network: "Will the API reach SQL privately?" {on: db} }')
   }
+  // Read-only. The model is absent while requirements precede the design.
+  function showRequirements(model){
+    const loaded=companion?.file===file?companion:null
+    const selection=card(loaded?.name??'No companion selected',loaded?'After editing the file, select it again to read the new version.':
+      'Requirements live in a JSON file kept beside the diagram, such as Orders API.spec.json. Select it to list them here. The file stays on this device and is never changed.')
+    action(selection,loaded?'Select again':'Select companion file',()=>picker.click())
+    if(!loaded)return message('')
+    const {requirements,goals,diagnostics}=parseSpec(loaded.text,model)
+    const count=value=>requirements.filter(r=>r.status===value).length
+    if(diagnostics.length)message(`${diagnostics.length} ${diagnostics.length>1?'problems':'problem'} in ${loaded.name}. Correct the file, then select it again.`,true)
+    else message(`Requirements: ${requirements.length} · Agreed: ${count('agreed')} · Proposed: ${count('proposed')} · Retired: ${count('retired')}`)
+    for(const d of diagnostics)card(d.pointer||loaded.name,d.message).dataset.diagnostic=d.code
+    const values=new Map(goals.map(goal=>[goal.key,goal.value]))
+    for(const [status,items] of byStatus(requirements,requirementOrder)){
+      add(list,'h3',`${status} (${items.length})`)
+      for(const r of items){
+        const box=card(r.statement)
+        box.dataset.requirement=r.id
+        add(box,'p',[r.id,r.kind,r.priority,r.owner].filter(Boolean).join(' · ')).className='fine'
+        if(r.acceptance)add(box,'p',`Acceptance: ${r.acceptance}`)
+        if(r.goalRef)add(box,'p',values.has(r.goalRef)?`Goal ${r.goalRef}: ${values.get(r.goalRef)}`:`Goal ${r.goalRef} is not declared in this file.`)
+        if(r.source)add(box,'p',`Source: ${r.source}`).className='fine'
+      }
+    }
+    const unlinked=goals.filter(goal=>!goal.requirements.length)
+    if(unlinked.length){
+      const box=card('Unlinked goals','No requirement references these goals. Name one in a requirement as goalRef.')
+      box.dataset.unlinked=unlinked.length
+      const table=add(box,'dl','')
+      for(const {key,value} of unlinked){
+        add(table,'dt',key)
+        add(table,'dd',value)
+      }
+    }
+    if(!requirements.length&&!diagnostics.length)card('No requirements yet','Add records to "requirements" in the companion: an id, statement, kind, priority and status each.')
+  }
+  picker.onchange=async()=>{
+    const [chosen]=picker.files,token=version
+    picker.value=''
+    if(!chosen||!dialog.open)return
+    try{
+      if(chosen.size>maxSpecSource)throw Error('The companion is too large.')
+      const text=await chosen.text()
+      if(token!==version)return
+      companion={file,name:chosen.name,text}
+      show('requirements')
+    }catch(e){if(token===version)message(e.message,true)}
+  }
   function showModel({model,warnings}){
     const {services,boundaries,connections,requirements}=model
     message(`AzWeave ${model.version} · Services: ${services.length} · Boundaries: ${boundaries.length} · Connections: ${connections.length}`)
@@ -186,6 +237,7 @@ export function setupIntelligence({editor,api,source,current,locate}){
   function showReview(data,view){
     if(view==='model')return showModel(data)
     if(view==='questions')return showQuestions(data)
+    if(view==='requirements')return showRequirements(data.model)
     const {nodes,flows,findings,warnings,suggestions}=data
     const known=nodes.filter(n=>n.service)
     message(`${nodes.length} shapes · ${flows.length} connections · ${known.length} recognized services`)
@@ -234,6 +286,7 @@ export function setupIntelligence({editor,api,source,current,locate}){
     $('#ideaContext').textContent=({review:'Base diagram · Discovery questions, not deployment failures.',
       model:'Declared architecture intent from this .azweave file. Edit in Code or export the model as JSON.',
       questions:'What is still undecided, as recorded in this .azweave file. Answer or drop a question in Code.',
+      requirements:'Requirements from a companion JSON file you select, read against this .azweave file. Edit the companion outside AzWeave.',
       suggest:'Optional additions based on service icons. Check the proposed data flow before applying.',
       catalog:'Search services or Bicep resource types, e.g. Microsoft.Web/sites. Versions come from a local snapshot, not your subscription.',
       guidance:'AzWeave design guidance based on Microsoft documentation. Open a source to read the full article online.'})[view]
@@ -241,6 +294,8 @@ export function setupIntelligence({editor,api,source,current,locate}){
     try{
       if(view==='catalog')return showCatalog()
       if(view==='guidance')return showGuidance()
+      // Requirements can precede the design, so an empty file still lists them.
+      if(view==='requirements'&&!original.trim())return showRequirements()
       if(!original.trim())return message('Open or create a diagram to see reviews and suggestions.')
       message('Checking the diagram locally…')
       const data=report??await api('review',{text:original})
@@ -254,7 +309,8 @@ export function setupIntelligence({editor,api,source,current,locate}){
   $('#intelligence').onclick=()=>{
     original=source()
     file=current()
-    $('[data-view=model]').hidden=$('[data-view=questions]').hidden=!isAzWeave(file)
+    $('[data-view=model]').hidden=$('[data-view=questions]').hidden=$('[data-view=requirements]').hidden=!isAzWeave(file)
+    if(companion?.file!==file)companion=null
     report=null
     lookup.value=search.value=''
     dialog.showModal()

@@ -18,6 +18,8 @@ v0.1 to a stable 1.0.
 
 The [SDA delivery plan](specs/SDA.md) builds on AW-04 through AW-07. The first milestone traces an Orders API requirement to a connection, checks the declared design and records a reviewed baseline. Later milestones cover evidence, reusable policies, CI and implementation handoff.
 
+**Started:** SDA-01 reads a [requirements companion](AZWEAVE.md#requirements-companion) and lists it in Intelligence. Links, checks and baselines are not built yet.
+
 ## Current focus: navigating large architectures
 
 | Spec | Workshop outcome |

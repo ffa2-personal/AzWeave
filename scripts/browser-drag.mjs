@@ -65,6 +65,7 @@ try{
   assert.equal(await page.locator('#starter option[value="mermaid"]').count(),0)
   await page.locator('#intelligence').click()
   await page.locator('#ideaList').getByText(/Reliability/).first().waitFor()
+  assert.equal(await page.locator('[data-view=requirements]').isVisible(),false)
   await page.locator('#ideaList summary').first().click()
   await page.locator('#ideaList .guidanceNote a').first().waitFor()
   await page.locator('[data-view="guidance"]').click()
@@ -472,6 +473,46 @@ try{
   assert.match(await page.locator('#ideaList [data-question=private-access] .fine').textContent(),/Due 2020-01-31/)
   await page.keyboard.press('Escape')
   assert.equal(fs.readFileSync(join(dir,'Dated.azweave'),'utf8'),dated)
+  // A requirements companion is selected explicitly, read against the current model and stored nowhere.
+  const spec=JSON.parse(fs.readFileSync(new URL('../examples/Orders API.spec.json',import.meta.url),'utf8'))
+  spec.requirements.push({id:'order-loss',statement:'Lose at most the agreed window of orders.',kind:'quality',priority:'recommended',status:'proposed',
+    owner:'Business owner',source:'Workshop notes, https://example.com/notes',goalRef:'recovery-point'},
+    {id:'one-region',statement:'Host in one region.',kind:'constraint',priority:'optional',status:'retired'})
+  const selectSpec=value=>page.locator('#specFile').setInputFiles({name:'Dated.spec.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))})
+  await page.locator('#intelligence').click()
+  await page.locator('[data-view=requirements]').click()
+  await page.locator('#ideaList button:text-is("Select companion file")').waitFor()
+  assert.equal(await page.locator('#ideaList [data-requirement]').count(),0)
+  await selectSpec(spec)
+  await page.locator('#ideaList [data-requirement]').first().waitFor()
+  assert.equal(await page.locator('#ideaStatus').textContent(),'Requirements: 4 · Agreed: 2 · Proposed: 1 · Retired: 1')
+  assert.deepEqual(await page.locator('#ideaList h3').allTextContents(),['agreed (2)','proposed (1)','retired (1)'])
+  assert.deepEqual(await page.locator('#ideaList [data-requirement]').evaluateAll(cards=>cards.map(card=>[card.dataset.requirement,
+    card.querySelector('b').textContent,...Array.from(card.querySelectorAll('p'),p=>p.textContent)])),[
+    ['sql-private','The Orders API must use a private endpoint for SQL.','sql-private · constraint · mandatory','Acceptance: The API to SQL connection declares private-endpoint.'],
+    ['audit-owner','Assign responsibility for reviewing order audit logs.','audit-owner · functional · mandatory','Acceptance: Record an agreed decision naming the responsible team.'],
+    ['order-loss','Lose at most the agreed window of orders.','order-loss · quality · recommended · Business owner','Goal recovery-point: 15m','Source: Workshop notes, https://example.com/notes'],
+    ['one-region','Host in one region.','one-region · constraint · optional']])
+  // A cited source stays text: nothing in a requirement can be followed or fetched.
+  assert.equal(await page.locator('#ideaList [data-requirement] a').count(),0)
+  assert.deepEqual(await page.locator('#ideaList [data-unlinked] dt').allTextContents(),['recovery-time'])
+  // The selection lasts while this diagram stays open.
+  await page.keyboard.press('Escape')
+  await page.locator('#intelligence').click()
+  await page.locator('[data-view=requirements]').click()
+  await page.locator('#ideaList [data-requirement=order-loss]').waitFor()
+  spec.requirements[0].priority='urgent'
+  spec.requirements[2].goalRef='availability'
+  await selectSpec(spec)
+  await page.locator('#ideaList [data-diagnostic]').first().waitFor()
+  assert.deepEqual(await page.locator('#ideaList [data-diagnostic]').evaluateAll(cards=>cards.map(card=>[card.dataset.diagnostic,card.querySelector('b').textContent])),
+    [['invalid-field','/requirements/0/priority'],['broken-goal-ref','/requirements/2/goalRef']])
+  assert.match(await page.locator('#ideaStatus.error').textContent(),/^2 problems in Dated\.spec\.json\./)
+  assert.deepEqual(await page.locator('#ideaList [data-requirement]').evaluateAll(cards=>cards.map(card=>card.dataset.requirement)),['audit-owner','order-loss','one-region'])
+  assert.match(await page.locator('#ideaList [data-requirement=order-loss]').textContent(),/Goal availability is not declared in this file\./)
+  await page.keyboard.press('Escape')
+  assert.equal(fs.readFileSync(join(dir,'Dated.azweave'),'utf8'),dated)
+  assert.deepEqual(fs.readdirSync(dir,{recursive:true}).filter(name=>/spec\.json$/i.test(name)),[])
   await page.locator('#new').click()
   await page.locator('#starter').selectOption('azweave')
   await page.getByLabel('Diagram name').fill('Workshop')
@@ -495,6 +536,9 @@ try{
   await page.locator('#intelligence').click()
   await page.locator('[data-view=model]').click()
   await page.locator('#ideaList dd:text-is("managed-identity")').waitFor()
+  // A companion belongs to the diagram it was selected for.
+  await page.locator('[data-view=requirements]').click()
+  await page.locator('#ideaList b:text-is("No companion selected")').waitFor()
   await page.keyboard.press('Escape')
   await page.locator('#editMode').click()
   await page.locator('#drawing [data-id="api"] image').click()

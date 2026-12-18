@@ -2,6 +2,7 @@
 
 ## 1.1.0-preview.1 — AzWeave language v0.1
 
+- Keep customer requirements beside an `.azweave` file in a `<stem>.spec.json` companion. Each has a stable ID, kind, priority, status and acceptance text, and can name a goal in the source. **Intelligence → Requirements** reads a companion you select, shows each goal's current value, lists goals no requirement references and reports problems by record and field. The file is never changed or stored, and existing sources compile as before. See the [format](docs/AZWEAVE.md#requirements-companion).
 - Slow TALA layouts now finish. The editor shows ELK while TALA works in the background, switches to TALA when it is ready and stores the result in `.azweave-cache` beside your diagrams, so an unchanged diagram reopens immediately.
 - Assistants can now see and check a drawing over MCP. `render_diagram` returns the diagram as a standalone SVG resource with its size and inventory, and `check_layout` reports crossed labels, connectors through shapes, overlaps, oversized containers and tiny icons with the IDs involved and a suggested fix. The `polish_diagram` prompt fixes one issue at a time. Both tools are read-only and run offline. PNG export still needs the editor.
 - Start a file with `# azweave: 0.2` to opt into language version 0.2. Files without a header, or with `# azweave: 0.1`, keep their meaning. Unsupported versions are rejected, and misspelled fields and requirements such as `identiy` or `recovery-pont` get an `unknown-field` or `unknown-requirement` suggestion.

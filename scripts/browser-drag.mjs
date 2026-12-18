@@ -544,6 +544,114 @@ try{
   await page.locator('#geometryDetails summary').first().click()
   await page.keyboard.press('Escape')
   assert.deepEqual(await geometry('#drawing'),initialRoutes)
+  // Client → API → database with long captions. Dagre draws the first call as
+  // a straight cubic through the group title; ELK leaves no room to avoid it.
+  const flow=layout=>`# @layout ${layout}\ndirection: down\nclient: Client application\nazure: Azure subscription {\n  api: Orders API\n`+
+    '  db: Orders database\n  api -> db: Parameterised SQL query over a private endpoint\n  api -> api: Retry with backoff\n}\n'+
+    'client -> azure.api: HTTPS request with a bearer token and a long caption\n'
+  async function openFlow(name,text){
+    await page.locator('#file').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(text)})
+    await page.locator('dialog[open] form button.primary:text-is("Import")').click()
+    await page.waitForFunction(n=>document.querySelector('strong').textContent===n,name)
+    await waitForReady()
+  }
+  async function openChecks(){
+    await page.locator('#exploreBtn').click()
+    await page.locator('#saveViewSvg:enabled').waitFor()
+    if(!await page.locator('#geometryDetails').evaluate(el=>el.open))await page.locator('#geometryDetails summary').first().click()
+    await page.locator('#geometryDetails p').first().waitFor()
+  }
+  const conflicts=()=>page.locator('#geometryDetails p').first().textContent()
+  const improve=async()=>{
+    await page.getByRole('button',{name:'Improve connectors'}).click()
+    await page.getByRole('button',{name:'Apply to preview'}).waitFor()
+  }
+  // Measured without the collision module: sample each drawn line on screen
+  // against every other text box and every node it doesn't connect.
+  const intrusions=()=>page.locator('#exploreCanvas svg').first().evaluate(svg=>{
+    const found=new Set(),nodes=[...svg.querySelectorAll('g.node[data-id]')]
+    for(const edge of svg.d2.edges){
+      const path=edge.group.querySelector('path.connection'),matrix=path.getScreenCTM(),length=path.getTotalLength()
+      const own=[...edge.group.querySelectorAll('text')]
+      const boxes=[...[...svg.querySelectorAll('text')].filter(t=>!own.includes(t)).map(t=>[t.textContent,t.getBoundingClientRect()]),
+        ...nodes.filter(n=>![edge.src,edge.dst].includes(n.dataset.id)).map(n=>[n.dataset.id,n.getBoundingClientRect()])]
+      for(let at=0;at<=length;at+=2){
+        const p=path.getPointAtLength(at).matrixTransform(matrix)
+        for(const [name,r] of boxes)if(p.x>r.left&&p.x<r.right&&p.y>r.top&&p.y<r.bottom)found.add(`${edge.id} / ${name}`)
+      }
+    }
+    return [...found]
+  })
+  const anchors=()=>page.locator('#exploreCanvas svg').first().evaluate(svg=>svg.d2.edges.map(edge=>{
+    const path=edge.group.querySelector('path.connection'),a=path.getPointAtLength(0),b=path.getPointAtLength(path.getTotalLength())
+    return [edge.id,[a.x,a.y,b.x,b.y].map(n=>Math.round(n*100)/100),path.getAttribute('marker-start'),path.getAttribute('marker-end'),
+      [...edge.group.querySelectorAll('text')].map(t=>t.textContent)]
+  }))
+  const png=async()=>fs.readFileSync(await (await downloadFile('png')).path())
+  const firstCall='(client -> azure.api)[0] / Azure subscription'
+  await openFlow('Flow.d2',flow('dagre'))
+  const plainPng=await png()
+  assert.deepEqual(await png(),plainPng)
+  await openChecks()
+  assert.match(await conflicts(),/^1 potential conflicts/)
+  assert.deepEqual(await intrusions(),[firstCall])
+  const anchored=await anchors()
+  assert.equal(anchored.length,3)
+  const improveStart=Date.now()
+  await improve()
+  console.log(`Flow.d2: Improve connectors ${Date.now()-improveStart} ms`)
+  assert.match(await conflicts(),/^1 → 0 potential conflicts/)
+  assert.deepEqual(await intrusions(),[])
+  assert.deepEqual(await anchors(),anchored)
+  const flowRoutes=await geometry('#exploreCanvas')
+  await page.locator('#explorePlus').click()
+  assert.deepEqual(await intrusions(),[])
+  assert.deepEqual(await geometry('#exploreCanvas'),flowRoutes)
+  await page.getByRole('button',{name:'Restore routes'}).click()
+  await improve()
+  assert.deepEqual(await geometry('#exploreCanvas'),flowRoutes)
+  const viewPng=page.waitForEvent('download')
+  await page.locator('#saveViewPng').click()
+  assert.equal(fs.readFileSync(await (await viewPng).path()).subarray(1,4).toString(),'PNG')
+  await page.getByRole('button',{name:'Apply to preview'}).click()
+  assert.deepEqual(await geometry('#drawing'),flowRoutes)
+  const improvedPng=await png()
+  assert.equal(improvedPng.subarray(1,4).toString(),'PNG')
+  assert.notDeepEqual(improvedPng,plainPng)
+  assert.equal(await downloadText('d2'),flow('dagre'))
+  await openFlow('Tight.d2',flow('elk'))
+  await openChecks()
+  assert.deepEqual(await intrusions(),[firstCall])
+  const tight=await anchors()
+  await improve()
+  assert.match(await conflicts(),/^2 → 1 potential conflicts/)
+  assert.deepEqual(await intrusions(),[firstCall])
+  assert.deepEqual(await anchors(),tight)
+  await page.getByRole('button',{name:'Line near label: HTTPS request with a bearer token and a long caption / Azure subscription'}).click()
+  assert.match(await page.locator('#exploreCanvas .located').textContent(),/HTTPS request with a bearer token/)
+  const tightRoutes=await geometry('#exploreCanvas')
+  assert.ok(tightRoutes.some(([text,,shift])=>text==='Retry with backoff'&&shift))
+  await page.getByRole('button',{name:'Apply to preview'}).click()
+  assert.deepEqual(await geometry('#drawing'),tightRoutes)
+  // A drag is an edit: routes come from the new graph and conflicts are measured again.
+  await page.locator('#editMode').click()
+  const moving=await page.locator('#drawing [data-id="azure.db"]').boundingBox()
+  await page.mouse.move(moving.x+moving.width/2,moving.y+moving.height/2)
+  await page.mouse.down()
+  await page.mouse.move(moving.x+moving.width/2+90,moving.y+moving.height/2+12,{steps:6})
+  await page.mouse.up()
+  await page.waitForFunction(()=>document.querySelector('#layoutBadge').textContent==='D2 · Manual')
+  await waitForReady()
+  await page.locator('#editMode').click()
+  const dragged=await geometry('#drawing')
+  assert.ok(dragged.every(([,,shift])=>!shift))
+  assert.notDeepEqual(dragged,tightRoutes)
+  await openChecks()
+  assert.match(await conflicts(),/^\d+ potential conflicts/)
+  assert.equal(await page.getByRole('button',{name:'Restore original preview'}).count(),0)
+  assert.equal((await anchors()).length,3)
+  await page.locator('#geometryDetails summary').first().click()
+  await page.keyboard.press('Escape')
   await page.setViewportSize({width:1440,height:900})
   async function loadWorkshop(name,text){
     await page.locator('#file').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(text)})
@@ -703,6 +811,22 @@ west: { apps: Apps { c } }`
     return [feedback,elapsed].map(samples=>Math.round(samples.sort((a,b)=>a-b)[18]))
   },denseRevision)
   console.log(`Nested preview: 20 warm toggles, p95 feedback ${timings[0]} ms, settled ${timings[1]} ms`)
+  await untouched(...denseState)
+  // Improve connectors on the shared fixture: a timed preview, never an edit.
+  await page.locator('#geometryDetails summary').first().click()
+  await page.getByRole('button',{name:'Improve connectors'}).waitFor()
+  const denseAnchors=await anchors()
+  const denseStart=Date.now()
+  await improve()
+  const denseImprove=Date.now()-denseStart
+  const [,denseBefore,denseAfter]=(await conflicts()).match(/^(\d+) → (\d+) potential/)
+  console.log(`Nested preview: Improve connectors ${denseImprove} ms, ${denseBefore} → ${denseAfter} potential conflicts`)
+  assert.ok(Number(denseAfter)<=Number(denseBefore)&&denseImprove<1000)
+  assert.deepEqual(await anchors(),denseAnchors)
+  await untouched(...denseState)
+  await page.getByRole('button',{name:'Restore routes'}).click()
+  await settled()
+  await page.locator('#geometryDetails summary').first().click()
   await untouched(...denseState)
   assert.deepEqual(await snapshot(),beforeDense)
   assert.ok(requests.length>0&&requests.every(text=>text.startsWith('# @layout elk')))

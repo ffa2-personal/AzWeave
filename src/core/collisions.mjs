@@ -24,10 +24,30 @@ function vertexCrossing(parts,other){
   }
   return false
 }
-const crossing=(parts,q)=>parts.some(([a,b])=>q.parts.some(([c,d])=>intersects(a,b,c,d)))||
-  vertexCrossing(parts,q.parts)||vertexCrossing(q.parts,parts)
+// Most connectors are nowhere near each other: compare extents before segments.
+const extents=new WeakMap()
+function extent(parts){
+  let box=extents.get(parts)
+  if(box)return box
+  box={x0:Infinity,y0:Infinity,x1:-Infinity,y1:-Infinity}
+  for(const part of parts)for(const {x,y} of part){
+    if(x<box.x0)box.x0=x
+    if(x>box.x1)box.x1=x
+    if(y<box.y0)box.y0=y
+    if(y>box.y1)box.y1=y
+  }
+  extents.set(parts,box)
+  return box
+}
+function apart(parts,other){
+  const a=extent(parts),b=extent(other)
+  return a.x1<b.x0||b.x1<a.x0||a.y1<b.y0||b.y1<a.y0
+}
+const crossing=(parts,q)=>!apart(parts,q.parts)&&(parts.some(([a,b])=>q.parts.some(([c,d])=>intersects(a,b,c,d)))||
+  vertexCrossing(parts,q.parts)||vertexCrossing(q.parts,parts))
 function sharedLength(parts,q){
   let total=0
+  if(apart(parts,q.parts))return total
   for(const [a,b] of parts)for(const [c,d] of q.parts){
     if(cross(a,b,c)||cross(a,b,d))continue
     const k=Math.abs(a.x-b.x)>Math.abs(a.y-b.y)?'x':'y'
@@ -36,22 +56,52 @@ function sharedLength(parts,q){
   }
   return total
 }
+const numeric='[-+]?(?:\\d*\\.?\\d+)(?:e[+-]?\\d+)?'
 const midpoint=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2})
 const length=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y)
 
-// D2 emits absolute M/L/C/S paths. Keep actual corner positions and flatten
-// each Bézier independently so a short bend on a long path isn't skipped.
+// D2 emits absolute M/L/C/S paths; other tools add relative, H/V, Q/T and A
+// commands. Keep actual corner positions and flatten each curve independently
+// so a short bend on a long path isn't skipped. One open subpath only.
 export function pathPoints(d,lineOffsets){
   const tokens=[]
   const offsets=[]
-  for(const match of d.matchAll(/[a-z]|[-+]?(?:\d*\.?\d+)(?:e[+-]?\d+)?/gi)){
+  for(const match of d.matchAll(RegExp('[a-z]|'+numeric,'gi'))){
     if(tokens.length>=3600)return null
     tokens.push(match[0])
     offsets.push(match.index)
   }
   const points=[]
-  let ctrl,i=0
-  const point=()=>({x:Number(tokens[i++]),y:Number(tokens[i++])})
+  let ctrl,quad,cmd,i=0
+  const number=()=>Number(tokens[i++])
+  const toward=(p,q)=>({x:p.x+(q.x-p.x)*2/3,y:p.y+(q.y-p.y)*2/3})
+  // Endpoint to centre form (SVG 1.1 F.6.5), sampled within half a unit.
+  function arc(a,rx,ry,rotation,large,sweep,b){
+    rx=Math.abs(rx)
+    ry=Math.abs(ry)
+    if(!rx||!ry||(a.x===b.x&&a.y===b.y))return points.push(b)
+    const phi=rotation*Math.PI/180,cos=Math.cos(phi),sin=Math.sin(phi)
+    const dx=(a.x-b.x)/2,dy=(a.y-b.y)/2,x=cos*dx+sin*dy,y=cos*dy-sin*dx
+    const grow=Math.sqrt(x*x/(rx*rx)+y*y/(ry*ry))
+    if(grow>1){
+      rx*=grow
+      ry*=grow
+    }
+    const k=(large===sweep?-1:1)*Math.sqrt(Math.max(0,rx*rx*ry*ry/(rx*rx*y*y+ry*ry*x*x)-1))
+    const cx=k*rx*y/ry,cy=-k*ry*x/rx
+    const centre={x:cos*cx-sin*cy+(a.x+b.x)/2,y:sin*cx+cos*cy+(a.y+b.y)/2}
+    const from=Math.atan2((y-cy)/ry,(x-cx)/rx)
+    let turn=Math.atan2((-y-cy)/ry,(-x-cx)/rx)-from
+    if(sweep&&turn<0)turn+=2*Math.PI
+    else if(!sweep&&turn>0)turn-=2*Math.PI
+    const step=2*Math.acos(Math.max(0,1-.5/Math.max(rx,ry)))
+    const steps=Math.min(64,Math.max(2,Math.ceil(Math.abs(turn)/step)))
+    for(let s=1;s<steps;s++){
+      const t=from+turn*s/steps,px=rx*Math.cos(t),py=ry*Math.sin(t)
+      points.push({x:cos*px-sin*py+centre.x,y:sin*px+cos*py+centre.y})
+    }
+    points.push(b)
+  }
   function cubic(a,b,c,d,level){
     const chord=length(a,d)
     const tolerance=.5*Math.max(chord,1)
@@ -66,18 +116,45 @@ export function pathPoints(d,lineOffsets){
     cubic(mid,right,cd,d,level+1)
   }
   while(i<tokens.length){
-    const cmd=tokens[i++],a=points.at(-1)
-    if((!a&&cmd==='M')||(a&&cmd==='L')){
-      // Only actual L commands are editable. Sampled curve chords have
-      // no offset even when the chord happens to be horizontal or vertical.
-      if(cmd==='L')lineOffsets?.set(points.length-1,offsets[i-1])
+    // Coordinates without a letter repeat the command; after a move they are lines.
+    const explicit=/^[a-z]$/i.test(tokens[i])
+    if(explicit)cmd=tokens[i++]
+    else if(cmd==='M'||cmd==='m')cmd=cmd==='M'?'L':'l'
+    const a=points.at(-1),type=cmd?.toUpperCase(),relative=cmd!==type
+    if(a?type==='M':type!=='M'||!explicit)return null
+    const origin=relative&&a?a:{x:0,y:0}
+    const point=()=>({x:origin.x+number(),y:origin.y+number()})
+    const mirror=c=>c?{x:2*a.x-c.x,y:2*a.y-c.y}:a
+    let nextCtrl,nextQuad
+    if(type==='M')points.push(point())
+    else if(type==='L'){
+      // Only written, absolute L commands are editable. Sampled curve chords
+      // have no offset even when the chord happens to be horizontal or vertical.
+      if(explicit&&!relative)lineOffsets?.set(points.length-1,offsets[i-1])
       points.push(point())
-      ctrl=null
-    }else if(a&&(cmd==='C'||cmd==='S')){
-      const b=cmd==='C'?point():ctrl?{x:2*a.x-ctrl.x,y:2*a.y-ctrl.y}:a
-      ctrl=point()
-      cubic(a,b,ctrl,point(),0)
+    }else if(type==='H')points.push({x:origin.x+number(),y:a.y})
+    else if(type==='V')points.push({x:a.x,y:origin.y+number()})
+    else if(type==='C'||type==='S'){
+      const at=offsets[i-1],b=type==='C'?point():mirror(ctrl),count=points.length
+      nextCtrl=point()
+      const end=point()
+      cubic(a,b,nextCtrl,end,0)
+      // A cubic drawn as a straight line can be rewritten as one, unless a
+      // following S or bare coordinates depend on it staying a curve.
+      if(type==='C'&&explicit&&!relative&&points.length===count+1&&!cross(a,end,b)&&!cross(a,end,nextCtrl)&&
+        (i>=tokens.length||/^[a-rt-z]$/i.test(tokens[i])))lineOffsets?.set(count-1,at)
+    }else if(type==='Q'||type==='T'){
+      nextQuad=type==='Q'?point():mirror(quad)
+      const end=point()
+      cubic(a,toward(a,nextQuad),toward(end,nextQuad),end,0)
+    }else if(type==='A'){
+      const rx=number(),ry=number(),rotation=number(),large=tokens[i++],sweep=tokens[i++]
+      // Compact flags such as "01" would be misread as one number.
+      if(!/^[01]$/.test(large)||!/^[01]$/.test(sweep))return null
+      arc(a,rx,ry,rotation,large==='1',sweep==='1',point())
     }else return null
+    ctrl=nextCtrl
+    quad=nextQuad
     if(points.length>512||!Number.isFinite(points.at(-1).x+points.at(-1).y))return null
   }
   return points.length>1?points:null
@@ -85,13 +162,16 @@ export function pathPoints(d,lineOffsets){
 
 // Insert the detour before the original L. Retain the exact destination,
 // adjacent Béziers (including S control reflection), and both marker tangents.
+// A straight cubic becomes a line to its endpoint as written.
+const straightCubic=RegExp(`^C(?:[\\s,]*${numeric}){4}[\\s,]*(${numeric})[\\s,]*(${numeric})`,'i')
 export function insertDetour(d,{offset,points},toLocal=p=>p){
-  if(d[offset]!=='L')throw Error('The connector changed before routing.')
+  const curve=d[offset]==='C'&&straightCubic.exec(d.slice(offset))
+  if(d[offset]!=='L'&&!curve)throw Error('The connector changed before routing.')
   const commands=points.map(point=>{
     const {x,y}=toLocal(point)
     return `L${x},${y} `
   })
-  return d.slice(0,offset)+commands.join('')+d.slice(offset)
+  return d.slice(0,offset)+commands.join('')+(curve?`L${curve[1]},${curve[2]}`+d.slice(offset+curve[0].length):d.slice(offset))
 }
 function hits(a,b,box,pad){
   let from=0,to=1
@@ -109,7 +189,10 @@ function hits(a,b,box,pad){
   return from<to
 }
 const overlaps=(a,b,gap=0)=>a.x<b.x+b.width+gap&&a.x+a.width+gap>b.x&&a.y<b.y+b.height+gap&&a.y+a.height+gap>b.y
-const touch=(parts,b,pad=4)=>parts.some(([s,t])=>hits(s,t,b,pad))
+function touch(parts,b,pad=4){
+  const e=extent(parts)
+  return e.x1>b.x-pad&&e.x0<b.x+b.width+pad&&e.y1>b.y-pad&&e.y0<b.y+b.height+pad&&parts.some(([s,t])=>hits(s,t,b,pad))
+}
 export function collisions(paths,labels,nodes){
   const issues=[]
   for(const [i,a] of labels.entries()){
@@ -123,11 +206,11 @@ export function collisions(paths,labels,nodes){
   for(const [i,p] of paths.entries()){
     for(const box of labels){
       if(box.id===p.id&&p.masked)continue
-      if(p.parts.some(([a,b])=>hits(a,b,box,4)))issues.push({kind:'Line near label',ids:[p.id,box.id]})
+      if(touch(p.parts,box))issues.push({kind:'Line near label',ids:[p.id,box.id]})
     }
     for(const box of nodes){
       if(p.src===box.id||p.dst===box.id)continue
-      if(p.parts.some(([a,b])=>hits(a,b,box,0)))issues.push({kind:'Line through node',ids:[p.id,box.id]})
+      if(touch(p.parts,box,0))issues.push({kind:'Line through node',ids:[p.id,box.id]})
     }
     for(const q of paths.slice(i+1)){
       if(crossing(p.parts,q))
@@ -183,8 +266,10 @@ export function placeCaptions(paths,labels,nodes,bounds){
 
 // Try bounded orthogonal detours, retaining both port tips and their approach
 // directions. Never detach an existing caption or introduce a new conflict.
-export function improveRoutes(paths,labels,nodes,bounds,detours=new Map()){
-  const routes=paths.slice(),changed=new Map()
+// A caption on the moved span travels with it; moved records that shift.
+export function improveRoutes(paths,labels,nodes,bounds,detours=new Map(),moved=new Map()){
+  const routes=paths.slice(),changed=new Map(),placed=labels.slice()
+  const fits=b=>b.x>=bounds.x+4&&b.y>=bounds.y+4&&b.x+b.width<=bounds.x+bounds.width-4&&b.y+b.height<=bounds.y+bounds.height-4
   const inside=p=>p.x>=bounds.x+4&&p.x<=bounds.x+bounds.width-4&&p.y>=bounds.y+4&&p.y<=bounds.y+bounds.height-4
   let budget=600
   for(const original of [...paths].sort((a,b)=>a.id.localeCompare(b.id))){
@@ -192,8 +277,8 @@ export function improveRoutes(paths,labels,nodes,bounds,detours=new Map()){
     if(original.src===original.dst)continue
     if(original.lineOffsets?!original.lineOffsets.size:original.curved||original.parts.length>12)continue
     const others=routes.filter(q=>q.id!==original.id)
-    const obstacles=labels.filter(l=>l.id!==original.id)
-    const own=labels.filter(l=>l.id===original.id)
+    const obstacles=placed.filter(l=>l.id!==original.id)
+    const own=placed.filter(l=>l.id===original.id)
     const conflicts=parts=>[
       nodes.filter(n=>n.id!==original.src&&n.id!==original.dst&&touch(parts,n,0)),
       obstacles.filter(l=>touch(parts,l)),
@@ -202,7 +287,7 @@ export function improveRoutes(paths,labels,nodes,bounds,detours=new Map()){
     ]
     const before=conflicts(original.parts)
     if(before.every(group=>!group.length))continue
-    let best=before.map(group=>group.length),winner,detour
+    let best=before.map(group=>group.length),winner,detour,shift
     for(const [i,[a,b]] of original.parts.entries()){
       if(original.lineOffsets&&!original.lineOffsets.has(i))continue
       const horizontal=a.y===b.y
@@ -213,6 +298,7 @@ export function improveRoutes(paths,labels,nodes,bounds,detours=new Map()){
       const start={x:a.x,y:a.y},end={x:b.x,y:b.y}
       start[along]+=inset
       end[along]-=inset
+      const riding=own.filter(l=>l.caption&&hits(start,end,l,0))
       for(const delta of [20,-20,36,-36,40,-40,80,-80,140,-140]){
         if(!budget)break
         budget--
@@ -224,7 +310,20 @@ export function improveRoutes(paths,labels,nodes,bounds,detours=new Map()){
         if(crossing(bend,{parts:rest.slice(0,i)})||crossing(bend,{parts:rest.slice(i)})||
           sharedLength(bend,{parts:rest})>0)continue
         const parts=[...original.parts.slice(0,i),[a,start],...bend,[end,b],...original.parts.slice(i+1)]
-        if(own.some(l=>!touch(parts,l,12)||(!touch(original.parts,l)&&touch(parts,l))))continue
+        const clear=(box,route)=>fits(box)&&!touch(route,box)&&!nodes.some(n=>overlaps(n,box,4))&&
+          !obstacles.some(o=>overlaps(o,box,4))&&!others.some(r=>touch(r.parts,box))
+        // Keep the caption on the moved span, or failing that right beside it.
+        const carried=riding.map(l=>{
+          const ride={...l,[across]:l[across]+delta}
+          if(clear(ride,[bend[0],bend[2],...rest]))return ride
+          const wide=horizontal?l.width:l.height,deep=horizontal?l.height:l.width
+          for(const t of [.5,.3,.7])for(const side of [1,-1]){
+            const box={...l,[along]:p[along]+(q[along]-p[along])*t-wide/2,[across]:p[across]+side*(8+deep/2)-deep/2}
+            if(clear(box,parts))return box
+          }
+        })
+        if(carried.includes(undefined))continue
+        if(own.some(l=>!riding.includes(l)&&(!touch(parts,l,12)||(!touch(original.parts,l)&&touch(parts,l)))))continue
         const after=conflicts(parts)
         if(after.some((group,j)=>group.some(item=>!before[j].includes(item))))continue
         const score=after.map(group=>group.length)
@@ -235,6 +334,7 @@ export function improveRoutes(paths,labels,nodes,bounds,detours=new Map()){
         const first=score.findIndex((v,j)=>v!==best[j])
         if(first<0||score[first]>=best[first])continue
         winner={...original,parts}
+        shift=carried.length?{from:riding,to:carried,x:carried[0].x-riding[0].x,y:carried[0].y-riding[0].y}:null
         if(original.lineOffsets)detour={offset:original.lineOffsets.get(i),points:[start,p,q,end]}
         best=score
       }
@@ -243,6 +343,10 @@ export function improveRoutes(paths,labels,nodes,bounds,detours=new Map()){
       routes[routes.indexOf(original)]=winner
       changed.set(original.id,winner.parts)
       if(detour)detours.set(original.id,detour)
+      if(shift){
+        shift.from.forEach((l,j)=>placed[placed.indexOf(l)]=shift.to[j])
+        moved.set(original.id,{x:shift.x,y:shift.y})
+      }
     }
   }
   return changed

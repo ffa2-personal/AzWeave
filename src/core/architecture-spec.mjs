@@ -1,36 +1,43 @@
-// Architecture spec companion: requirements kept beside one .azweave source as
-// <stem>.spec.json (docs/specs/SDA.md). Pure: callers supply the content, and
-// no path, import or URL inside it is ever resolved.
+// Architecture spec companion: requirements and their links kept beside one
+// .azweave source as <stem>.spec.json (docs/specs/SDA.md). Pure: callers supply
+// the content, and no path, import or URL inside it is ever resolved.
 
 export const kinds=['objective','functional','quality','constraint','principle','assumption']
 export const priorities=['mandatory','recommended','optional']
 export const statuses=['proposed','agreed','retired']
+// A link target has exactly one of these keys.
+export const targetKinds=['node','decision','question','edge']
+const sections=['schemaVersion','requirements','links']
 // Sections and verification methods that arrive with later SDA specs. Reject
 // them by name so a companion is never accepted with part of it unread.
-const laterSections=['links','blockingQuestions','checks','policyBindings','exclusions']
+const laterSections=['blockingQuestions','checks','policyBindings','exclusions']
 const verifications=['review'],laterVerifications=['model','observation']
 const enums={kind:kinds,priority:priorities,status:statuses,verification:verifications}
 const fields=['id','statement','kind','priority','status','verification','owner','source','acceptance','goalRef']
 const required=fields.slice(0,5)
+const linkFields=['requirement','target'],edgeFields=['src','dst','index']
+const targetForms='{"node": id}, {"decision": id}, {"question": id} or {"edge": {"src", "dst", "index"}}'
 export const maxSpecSource=4*1024*1024
 const maxRecords=10_000
 
 const isMap=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
+const isText=value=>typeof value==='string'&&!!value.trim()
 // RFC 6901 JSON pointer.
 const pointerOf=path=>path.map(part=>'/'+String(part).replaceAll('~','~0').replaceAll('/','~1')).join('')
 
 // `json` is the companion as text or as a parsed value. `model` is the compiled
 // model of the paired source, or nothing while requirements precede the design.
-// Returns the records that passed every check, each goal of the model with the
-// active requirements that reference it, and one diagnostic per problem. Any
-// diagnostic means the companion must not be evaluated further.
+// Returns the records and links that passed every check, each goal of the model
+// with the active requirements that reference it, and one diagnostic per
+// problem. Any diagnostic means the companion must not be evaluated further.
+// Links are checked for shape only; traceability.mjs resolves their targets.
 export function parseSpec(json,model){
-  const diagnostics=[],requirements=[],declared=isMap(model?.requirements)?model.requirements:{}
+  const diagnostics=[],requirements=[],links=[],declared=isMap(model?.requirements)?model.requirements:{}
   const report=(code,path,message)=>{diagnostics.push({code,pointer:pointerOf(path),message})}
   function result(){
     const linked=new Map(Object.keys(declared).map(key=>[key,[]]))
     for(const {id,status,goalRef} of requirements)if(status!=='retired')linked.get(goalRef)?.push(id)
-    return {requirements,goals:Array.from(linked,([key,ids])=>({key,value:declared[key],requirements:ids})),diagnostics}
+    return {requirements,links,goals:Array.from(linked,([key,ids])=>({key,value:declared[key],requirements:ids})),diagnostics}
   }
   let spec=json
   if(typeof json==='string'){
@@ -52,9 +59,9 @@ export function parseSpec(json,model){
     return result()
   }
   for(const key of Object.keys(spec)){
-    if(key==='schemaVersion'||key==='requirements')continue
-    if(laterSections.includes(key))report('unsupported-section',[key],`"${key}" is not supported yet. Only requirements are read; remove this section.`)
-    else report('unknown-key',[key],`Unknown key "${key}". Use schemaVersion and requirements.`)
+    if(sections.includes(key))continue
+    if(laterSections.includes(key))report('unsupported-section',[key],`"${key}" is not supported yet. Only requirements and links are read; remove this section.`)
+    else report('unknown-key',[key],`Unknown key "${key}". Use schemaVersion, requirements and links.`)
   }
   const records=Object.hasOwn(spec,'requirements')?spec.requirements:undefined
   if(!Array.isArray(records)||records.length>maxRecords){
@@ -95,6 +102,43 @@ export function parseSpec(json,model){
     // Read the goal from the model each time; the companion never holds its value.
     if(Object.hasOwn(record,'goalRef')&&!Object.hasOwn(declared,record.goalRef))
       bad('goalRef',`no "${record.goalRef}" goal in the architecture source. Declare it under requirements there, or remove goalRef.`,'broken-goal-ref')
+  })
+  const entries=Object.hasOwn(spec,'links')?spec.links:[]
+  if(!Array.isArray(entries)||entries.length>maxRecords){
+    if(Array.isArray(entries))report('too-large',['links'],`Keep at most ${maxRecords} links.`)
+    else report('invalid-field',['links'],'links: provide an array, or leave the section out.')
+    return result()
+  }
+  // One target of one kind, copied with a fixed key order.
+  function readTarget(target,at){
+    const keys=isMap(target)?Object.keys(target):[],[kind]=keys
+    if(keys.length!==1||!targetKinds.includes(kind))return report('invalid-target',at,`target: use exactly one of ${targetForms}.`)
+    const value=target[kind],bad=(path,message,code='invalid-field')=>report(code,[...at,...path],`target.${path.join('.')}: ${message}`)
+    if(kind==='node')return isText(value)?{node:value}:bad([kind],'use the full ID of a shape, e.g. cloud.db.')
+    if(kind!=='edge')return typeof value==='string'&&/^[a-z0-9-]+$/.test(value)?{[kind]:value}:bad([kind],`use the ID of a ${kind} in the architecture source, e.g. sql-auth.`)
+    if(!isMap(value))return bad([kind],'use an object with src, dst and index.')
+    for(const key of Object.keys(value))
+      if(!edgeFields.includes(key))report('unknown-key',[...at,kind,key],`Unknown key "${key}". Use ${edgeFields.join(', ')}.`)
+    for(const field of edgeFields){
+      if(!Object.hasOwn(value,field))bad([kind,field],'required.','missing-field')
+      else if(field==='index'){
+        if(!Number.isSafeInteger(value.index)||value.index<0)bad([kind,field],'use 0 for the first connection from src to dst, 1 for the second.')
+      }else if(!isText(value[field]))bad([kind,field],'use the full ID of a shape, e.g. cloud.db.')
+    }
+    return {edge:{src:value.src,dst:value.dst,index:value.index}}
+  }
+  entries.forEach((item,index)=>{
+    const at=['links',index],before=diagnostics.length
+    if(!isMap(item))return report('invalid-record',at,`Use an object with ${linkFields.join(' and ')}.`)
+    for(const key of Object.keys(item))
+      if(!linkFields.includes(key))report('unknown-key',[...at,key],`Unknown key "${key}". Use ${linkFields.join(' and ')}.`)
+    for(const field of linkFields)
+      if(!Object.hasOwn(item,field))report('missing-field',[...at,field],`${field}: required.`)
+    // Any requirement ID in this file can be named, including a retired one.
+    if(Object.hasOwn(item,'requirement')&&!seen.has(item.requirement))
+      report('unknown-requirement',[...at,'requirement'],`requirement: no requirement "${item.requirement}" in this file. Use the id of a record under requirements.`)
+    const target=Object.hasOwn(item,'target')?readTarget(item.target,[...at,'target']):undefined
+    if(diagnostics.length===before)links.push({requirement:item.requirement,target})
   })
   return result()
 }

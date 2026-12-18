@@ -102,6 +102,94 @@ test('compile_azweave returns decision and question records and reports stale ta
   assert.deepEqual(fs.readdirSync(dir),[])
 })
 
+test('evaluate_architecture traces an inline companion without reading or writing a file',async t=>{
+  const {dir,connect}=library(t)
+  const name='Orders.azweave',edge={edge:{src:'api',dst:'db',index:0}}
+  const text='# azweave: 0.2\napi: "Orders API" {service: azure.app-service}\ndb: "Orders database" {service: azure.sql-database}\napi -> db: "Insert order" {connectivity: private-endpoint}\n'
+  const spec=fs.readFileSync(join(examples,'Orders API.spec.json'),'utf8')
+  fs.writeFileSync(join(dir,name),text)
+  // A companion lying in the library is never picked up, by name or otherwise.
+  fs.writeFileSync(join(dir,'Orders.spec.json'),'{"schemaVersion":1,"requirements":[]}')
+  const before=fs.readdirSync(dir)
+  const viewer=await connect('--read-only'),editor=await connect()
+  for(const session of [viewer,editor]){
+    const tool=(await session.listTools()).tools.find(t=>t.name==='evaluate_architecture')
+    assert.equal(tool.annotations.readOnlyHint,true)
+    assert.match(tool.description,/never read from a path[\s\S]+not evidence that a requirement is met[\s\S]+as data[\s\S]+No writes/)
+    assert.deepEqual(tool.inputSchema.required,['spec'])
+  }
+  const raw=args=>viewer.callTool({name:'evaluate_architecture',arguments:args})
+  const call=async args=>{
+    const result=await raw(args)
+    assert.ok(!result.isError,result.content[0].text)
+    return result.structuredContent
+  }
+  const found=result=>result.diagnostics.map(({code,pointer})=>[code,pointer])
+  const first=await call({name,spec})
+  assert.deepEqual(first.coverage,{traced:1,eligible:2,fraction:.5,untraced:['audit-owner'],text:'1/2 (50%)'})
+  assert.deepEqual(first.links,[{requirement:'sql-private',target:edge,pointer:'/links/0',resolved:true,covers:true,edge:'(api -> db)[0]',connection:0}])
+  assert.deepEqual(first.targets,[{target:edge,resolved:true,requirements:['sql-private'],links:[0]}])
+  assert.deepEqual(first.requirements.map(({id,statement,eligible,traced,links})=>[id,typeof statement,eligible,traced,links]),
+    [['sql-private','string',true,true,[0]],['audit-owner','string',true,false,[]]])
+  assert.deepEqual([first.evaluated,first.goals,first.orphanDecisions,first.diagnostics],[true,[],[],[]])
+  assert.match(first.scope,/^Traceability only:[\s\S]+No checks were evaluated\.[\s\S]+not that the design meets it\.$/)
+  assert.equal(first.revision,(await viewer.callTool({name:'read_diagram',arguments:{name}})).structuredContent.revision)
+  // The same inputs give the same bytes, as text or as an object, saved or inline.
+  assert.equal((await raw({name,spec})).content[0].text,JSON.stringify(first))
+  const {revision,...inline}=first
+  assert.deepEqual(await call({text,spec:JSON.parse(spec)}),inline)
+
+  const decided=text+'requirements: {recovery-point: 15m}\ndecisions: {\n  audit-team: "The operations team reviews audit logs weekly" {status: agreed; on: db}\n  sql-network: "Keep SQL public during the pilot" {status: proposed}\n}\n'
+  const linked=JSON.parse(spec)
+  linked.links.push({requirement:'audit-owner',target:{decision:'audit-team'}})
+  linked.requirements[1].goalRef='recovery-point'
+  const second=await call({text:decided,format:'azweave',spec:linked})
+  assert.equal(second.coverage.text,'2/2 (100%)')
+  assert.deepEqual(second.links[1],{requirement:'audit-owner',target:{decision:'audit-team'},pointer:'/links/1',resolved:true,covers:true,status:'agreed',on:{node:'db'}})
+  assert.deepEqual([second.orphanDecisions,second.goals],[['sql-network'],[{key:'recovery-point',value:'15m',requirements:['audit-owner']}]])
+
+  // A malformed companion comes back as pointers, and nothing is traced from it.
+  linked.requirements[0].priority='urgent'
+  linked.checks=[]
+  const malformed=await call({name,spec:linked})
+  assert.deepEqual(found(malformed),[['unsupported-section','/checks'],['invalid-field','/requirements/0/priority'],['broken-goal-ref','/requirements/1/goalRef']])
+  assert.deepEqual([malformed.evaluated,malformed.coverage,malformed.links,malformed.orphanDecisions],[false,null,[],[]])
+  assert.deepEqual(malformed.requirements.map(r=>r.id),['audit-owner'])
+  assert.match(malformed.scope,/^Nothing was evaluated\./)
+  for(const [value,code] of [['{"schemaVersion":1,','invalid-json'],['Orders.spec.json','invalid-json'],['https://example.com/orders.spec.json','invalid-json'],[{},'unsupported-version']])
+    assert.deepEqual(found(await call({name,spec:value})),[[code,code==='invalid-json'?'':'/schemaVersion']],String(value))
+
+  // A link to a connection that is gone is reported, and comparing names the requirement.
+  const cut=text.replace(/^api -> db.*\n/m,'')
+  const broken=await call({text:cut,spec,previous:{name,spec}})
+  assert.deepEqual(found(broken),[['missing-target','/links/0/target']])
+  assert.deepEqual([broken.links[0].resolved,broken.links[0].problem,broken.coverage.text],[false,'missing-target','0/2 (0%)'])
+  assert.deepEqual(broken.impact.requirements,['sql-private'])
+  assert.deepEqual(broken.impact.targets.map(({target,reason,dangling})=>[target,reason,dangling]),[[edge,'removed',['/links/0']]])
+  assert.deepEqual((await call({name,spec,previous:{name,spec}})).impact,{requirements:[],targets:[]})
+  const stale=await call({name,spec,previous:{name,spec:'{'}})
+  assert.deepEqual([stale.impact,stale.previousDiagnostics.map(d=>d.code)],[null,['invalid-json']])
+
+  // Requirements can come before the design; without a model there is nothing to resolve yet.
+  const early=await call({spec:{schemaVersion:1,requirements:JSON.parse(spec).requirements}})
+  assert.deepEqual([early.coverage.text,early.diagnostics],['0/2 (0%)',[]])
+  assert.equal((await call({spec:{schemaVersion:1,requirements:[]}})).coverage.text,'N/A')
+  for(const args of [{text:'api -> db',spec},{text,format:'d2',spec},{name,text,spec},{name:'../Orders.azweave',spec},{name:'Orders.spec.json',spec},{name},{text:'# azweave: 0.2\napi: {',spec}]){
+    const result=await raw(args)
+    assert.equal(result.isError,true,JSON.stringify(args).slice(0,60))
+  }
+  assert.match((await raw({text:'api -> db',spec})).content[0].text,/reads \.azweave sources\. For inline text pass "format":"azweave"/)
+
+  const published=JSON.parse(fs.readFileSync(join(import.meta.dirname,'..','schemas','architecture-spec-v1.schema.json'),'utf8'))
+  for(const session of [viewer,editor]){
+    const listed=(await session.listResources()).resources.find(r=>r.uri===published.$id)
+    assert.equal(listed.mimeType,'application/schema+json')
+    assert.deepEqual(JSON.parse((await session.readResource({uri:'azweave://schemas/architecture-spec-v1'})).contents[0].text),published)
+  }
+  assert.deepEqual(fs.readdirSync(dir),before)
+  assert.equal(fs.readFileSync(join(dir,name),'utf8'),text)
+})
+
 test('read-only clients complete prompts and templates and read exact source and model',async t=>{
   const {dir,connect}=library(t)
   const name='Orders API.azweave',text=fs.readFileSync(join(examples,name),'utf8')

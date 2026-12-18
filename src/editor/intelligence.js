@@ -6,6 +6,7 @@ import {guidance} from '../intelligence/guidance.mjs'
 import {resourceCount,searchResources} from '../intelligence/azure-resources.mjs'
 import {byStatus,overdue,targetLabel} from '../core/records.mjs'
 import {parseSpec,maxSpecSource} from '../core/architecture-spec.mjs'
+import {trace,coverageText,describe} from '../core/traceability.mjs'
 
 const $=s=>document.querySelector(s)
 function add(parent,tag,text){
@@ -149,18 +150,30 @@ export function setupIntelligence({editor,api,source,current,locate}){
     }
     if(!questions.length)card('No questions recorded','In a # azweave: 0.2 file, add them in Code: questions: { sql-network: "Will the API reach SQL privately?" {on: db} }')
   }
-  // Read-only. The model is absent while requirements precede the design.
-  function showRequirements(model){
-    const loaded=companion?.file===file?companion:null
+  // Read-only. The review is absent while requirements precede the design.
+  function showRequirements(data){
+    const model=data?.model,loaded=companion?.file===file?companion:null
     const selection=card(loaded?.name??'No companion selected',loaded?'After editing the file, select it again to read the new version.':
       'Requirements live in a JSON file kept beside the diagram, such as Orders API.spec.json. Select it to list them here. The file stays on this device and is never changed.')
     action(selection,loaded?'Select again':'Select companion file',()=>picker.click())
     if(!loaded)return message('')
-    const {requirements,goals,diagnostics}=parseSpec(loaded.text,model)
+    const spec=parseSpec(loaded.text,model),{requirements,goals}=spec
+    // Links are resolved against the base diagram once the whole companion reads cleanly.
+    const index=spec.diagnostics.length?null:trace(spec,{shapes:data?.nodes,edges:data?.flows},model)
+    const diagnostics=index?.diagnostics??spec.diagnostics
     const count=value=>requirements.filter(r=>r.status===value).length
-    if(diagnostics.length)message(`${diagnostics.length} ${diagnostics.length>1?'problems':'problem'} in ${loaded.name}. Correct the file, then select it again.`,true)
-    else message(`Requirements: ${requirements.length} · Agreed: ${count('agreed')} · Proposed: ${count('proposed')} · Retired: ${count('retired')}`)
+    if(!diagnostics.length)message(`Requirements: ${requirements.length} · Agreed: ${count('agreed')} · Proposed: ${count('proposed')} · Retired: ${count('retired')}`)
+    else if(index)message(`${diagnostics.length} broken ${diagnostics.length>1?'links':'link'} in ${loaded.name}. Correct the link or the diagram, then select the file again.`,true)
+    else message(`${diagnostics.length} ${diagnostics.length>1?'problems':'problem'} in ${loaded.name}. Correct the file, then select it again.`,true)
     for(const d of diagnostics)card(d.pointer||loaded.name,d.message).dataset.diagnostic=d.code
+    if(index&&requirements.length){
+      const {coverage}=index
+      const box=card(`Traced: ${coverageText(coverage)}`,coverage.eligible?'Agreed mandatory requirements linked to a node, a connection or an agreed decision. A link shows where a requirement is addressed, not that the design meets it.':
+        'No agreed mandatory requirement to trace yet.')
+      box.dataset.coverage=coverage.eligible?`${coverage.traced}/${coverage.eligible}`:'N/A'
+      if(coverage.untraced.length)add(box,'p',`Not traced: ${coverage.untraced.join(', ')}`)
+    }
+    const traced=new Map(index?.requirements.map(row=>[row.id,row.links.map(i=>index.links[i])]))
     const values=new Map(goals.map(goal=>[goal.key,goal.value]))
     for(const [status,items] of byStatus(requirements,requirementOrder)){
       add(list,'h3',`${status} (${items.length})`)
@@ -171,6 +184,21 @@ export function setupIntelligence({editor,api,source,current,locate}){
         if(r.acceptance)add(box,'p',`Acceptance: ${r.acceptance}`)
         if(r.goalRef)add(box,'p',values.has(r.goalRef)?`Goal ${r.goalRef}: ${values.get(r.goalRef)}`:`Goal ${r.goalRef} is not declared in this file.`)
         if(r.source)add(box,'p',`Source: ${r.source}`).className='fine'
+        // A question or a decision that is not agreed is context and supplies no coverage.
+        for(const link of traced.get(r.id)??[]){
+          const state=link.resolved?link.covers?'Linked':'Context':'Broken link'
+          add(box,'p',`${state}: ${describe(link.target)}${link.status?` (${link.status})`:''}`).dataset.link=state
+        }
+      }
+    }
+    if(index?.orphanDecisions.length){
+      const box=card('Decisions without a requirement','No requirement links to these decisions. Name one in a link as {"decision": id}.')
+      box.dataset.orphans=index.orphanDecisions.length
+      const table=add(box,'dl','')
+      for(const id of index.orphanDecisions){
+        const {title,status}=model.decisions.find(d=>d.id===id)
+        add(table,'dt',id)
+        add(table,'dd',[title,status].filter(Boolean).join(' · '))
       }
     }
     const unlinked=goals.filter(goal=>!goal.requirements.length)
@@ -237,7 +265,7 @@ export function setupIntelligence({editor,api,source,current,locate}){
   function showReview(data,view){
     if(view==='model')return showModel(data)
     if(view==='questions')return showQuestions(data)
-    if(view==='requirements')return showRequirements(data.model)
+    if(view==='requirements')return showRequirements(data)
     const {nodes,flows,findings,warnings,suggestions}=data
     const known=nodes.filter(n=>n.service)
     message(`${nodes.length} shapes · ${flows.length} connections · ${known.length} recognized services`)
@@ -286,7 +314,7 @@ export function setupIntelligence({editor,api,source,current,locate}){
     $('#ideaContext').textContent=({review:'Base diagram · Discovery questions, not deployment failures.',
       model:'Declared architecture intent from this .azweave file. Edit in Code or export the model as JSON.',
       questions:'What is still undecided, as recorded in this .azweave file. Answer or drop a question in Code.',
-      requirements:'Requirements from a companion JSON file you select, read against this .azweave file. Edit the companion outside AzWeave.',
+      requirements:'Requirements and their links from a companion JSON file you select, read against this .azweave file. Edit the companion outside AzWeave.',
       suggest:'Optional additions based on service icons. Check the proposed data flow before applying.',
       catalog:'Search services or Bicep resource types, e.g. Microsoft.Web/sites. Versions come from a local snapshot, not your subscription.',
       guidance:'AzWeave design guidance based on Microsoft documentation. Open a source to read the full article online.'})[view]

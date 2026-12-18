@@ -478,6 +478,8 @@ try{
   spec.requirements.push({id:'order-loss',statement:'Lose at most the agreed window of orders.',kind:'quality',priority:'recommended',status:'proposed',
     owner:'Business owner',source:'Workshop notes, https://example.com/notes',goalRef:'recovery-point'},
     {id:'one-region',statement:'Host in one region.',kind:'constraint',priority:'optional',status:'retired'})
+  // The example links sql-private to the connection. A proposed decision and a question are context only.
+  spec.links.push({requirement:'audit-owner',target:{decision:'sql-network'}},{requirement:'order-loss',target:{question:'private-access'}})
   const selectSpec=value=>page.locator('#specFile').setInputFiles({name:'Dated.spec.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))})
   await page.locator('#intelligence').click()
   await page.locator('[data-view=requirements]').click()
@@ -489,10 +491,19 @@ try{
   assert.deepEqual(await page.locator('#ideaList h3').allTextContents(),['agreed (2)','proposed (1)','retired (1)'])
   assert.deepEqual(await page.locator('#ideaList [data-requirement]').evaluateAll(cards=>cards.map(card=>[card.dataset.requirement,
     card.querySelector('b').textContent,...Array.from(card.querySelectorAll('p'),p=>p.textContent)])),[
-    ['sql-private','The Orders API must use a private endpoint for SQL.','sql-private · constraint · mandatory','Acceptance: The API to SQL connection declares private-endpoint.'],
-    ['audit-owner','Assign responsibility for reviewing order audit logs.','audit-owner · functional · mandatory','Acceptance: Record an agreed decision naming the responsible team.'],
-    ['order-loss','Lose at most the agreed window of orders.','order-loss · quality · recommended · Business owner','Goal recovery-point: 15m','Source: Workshop notes, https://example.com/notes'],
+    ['sql-private','The Orders API must use a private endpoint for SQL.','sql-private · constraint · mandatory','Acceptance: The API to SQL connection declares private-endpoint.',
+      'Linked: connection api → db [0]'],
+    ['audit-owner','Assign responsibility for reviewing order audit logs.','audit-owner · functional · mandatory','Acceptance: Record an agreed decision naming the responsible team.',
+      'Context: decision sql-network (proposed)'],
+    ['order-loss','Lose at most the agreed window of orders.','order-loss · quality · recommended · Business owner','Goal recovery-point: 15m','Source: Workshop notes, https://example.com/notes',
+      'Context: question private-access (open)'],
     ['one-region','Host in one region.','one-region · constraint · optional']])
+  // Coverage counts agreed mandatory requirements with a node, a connection or an agreed decision.
+  const coverage=()=>page.locator('#ideaList [data-coverage]').evaluate(card=>[card.dataset.coverage,card.querySelector('b').textContent,...Array.from(card.querySelectorAll('p'),p=>p.textContent).slice(1)])
+  assert.deepEqual(await coverage(),['1/2','Traced: 1/2 (50%)','Not traced: audit-owner'])
+  assert.match(await page.locator('#ideaList [data-coverage] p').first().textContent(),/not that the design meets it\.$/)
+  assert.deepEqual(await page.locator('#ideaList [data-orphans]').evaluate(card=>[card.dataset.orphans,...Array.from(card.querySelectorAll('dt,dd'),el=>el.textContent)]),
+    ['1','sql-auth','Use managed identity from the API to SQL · agreed'])
   // A cited source stays text: nothing in a requirement can be followed or fetched.
   assert.equal(await page.locator('#ideaList [data-requirement] a').count(),0)
   assert.deepEqual(await page.locator('#ideaList [data-unlinked] dt').allTextContents(),['recovery-time'])
@@ -501,6 +512,26 @@ try{
   await page.locator('#intelligence').click()
   await page.locator('[data-view=requirements]').click()
   await page.locator('#ideaList [data-requirement=order-loss]').waitFor()
+  // A link names an ID. A label is reported as a broken link, never matched.
+  spec.links.push({requirement:'order-loss',target:{node:'Orders database'}})
+  await selectSpec(spec)
+  await page.locator('#ideaList [data-diagnostic=missing-target]').waitFor()
+  assert.deepEqual(await page.locator('#ideaList [data-diagnostic]').evaluateAll(cards=>cards.map(card=>[card.dataset.diagnostic,card.querySelector('b').textContent])),
+    [['missing-target','/links/3/target']])
+  assert.match(await page.locator('#ideaStatus.error').textContent(),/^1 broken link in Dated\.spec\.json\./)
+  assert.deepEqual(await page.locator('#ideaList [data-requirement=order-loss] [data-link]').evaluateAll(lines=>lines.map(line=>[line.dataset.link,line.textContent])),
+    [['Context','Context: question private-access (open)'],['Broken link','Broken link: node Orders database']])
+  assert.equal((await coverage())[0],'1/2')
+  // Linking audit-owner to an agreed decision completes coverage.
+  spec.links.pop()
+  spec.links[1].target={decision:'sql-auth'}
+  await selectSpec(spec)
+  await page.locator('#ideaList [data-coverage="2/2"]').waitFor()
+  assert.deepEqual(await coverage(),['2/2','Traced: 2/2 (100%)'])
+  assert.equal(await page.locator('#ideaList [data-diagnostic]').count(),0)
+  assert.equal(await page.locator('#ideaStatus').textContent(),'Requirements: 4 · Agreed: 2 · Proposed: 1 · Retired: 1')
+  assert.equal(await page.locator('#ideaList [data-requirement=audit-owner] [data-link]').textContent(),'Linked: decision sql-auth (agreed)')
+  assert.deepEqual(await page.locator('#ideaList [data-orphans] dt').allTextContents(),['sql-network'])
   spec.requirements[0].priority='urgent'
   spec.requirements[2].goalRef='availability'
   await selectSpec(spec)
@@ -508,6 +539,8 @@ try{
   assert.deepEqual(await page.locator('#ideaList [data-diagnostic]').evaluateAll(cards=>cards.map(card=>[card.dataset.diagnostic,card.querySelector('b').textContent])),
     [['invalid-field','/requirements/0/priority'],['broken-goal-ref','/requirements/2/goalRef']])
   assert.match(await page.locator('#ideaStatus.error').textContent(),/^2 problems in Dated\.spec\.json\./)
+  // Nothing is traced from a companion that did not read cleanly.
+  assert.equal(await page.locator('#ideaList [data-coverage],#ideaList [data-link],#ideaList [data-orphans]').count(),0)
   assert.deepEqual(await page.locator('#ideaList [data-requirement]').evaluateAll(cards=>cards.map(card=>card.dataset.requirement)),['audit-owner','order-loss','one-region'])
   assert.match(await page.locator('#ideaList [data-requirement=order-loss]').textContent(),/Goal availability is not declared in this file\./)
   await page.keyboard.press('Escape')

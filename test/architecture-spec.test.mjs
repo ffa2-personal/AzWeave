@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
-import {parseSpec,kinds,priorities,statuses,maxSpecSource} from '../src/core/architecture-spec.mjs'
+import {parseSpec,kinds,priorities,statuses,targetKinds,maxSpecSource} from '../src/core/architecture-spec.mjs'
 import {compileAzWeave} from '../src/core/azweave.mjs'
 import schema from '../schemas/architecture-spec-v1.schema.json' with {type:'json'}
 
@@ -21,9 +21,11 @@ function freeze(value){
 
 test('the Orders companion parses before any service is modelled',()=>{
   for(const model of [undefined,null,compileAzWeave('').model]){
-    const {requirements,goals,diagnostics}=parseSpec(orders,model)
+    const {requirements,links,goals,diagnostics}=parseSpec(orders,model)
     assert.deepEqual(diagnostics,[])
     assert.deepEqual(goals,[])
+    // A link is read for shape alone here; the diagram need not exist yet.
+    assert.deepEqual(links,[{requirement:'sql-private',target:{edge:{src:'api',dst:'db',index:0}}}])
     assert.deepEqual(requirements,[
       {id:'sql-private',statement:'The Orders API must use a private endpoint for SQL.',kind:'constraint',priority:'mandatory',status:'agreed',
         verification:'review',acceptance:'The API to SQL connection declares private-endpoint.'},
@@ -34,7 +36,7 @@ test('the Orders companion parses before any service is modelled',()=>{
   // Text, a parsed value and a file saved with a byte order mark read the same.
   assert.deepEqual(parseSpec(JSON.parse(orders)),parseSpec(orders))
   assert.deepEqual(parseSpec('﻿'+orders),parseSpec(orders))
-  assert.deepEqual(parseSpec({schemaVersion:1,requirements:[]}),{requirements:[],goals:[],diagnostics:[]})
+  assert.deepEqual(parseSpec({schemaVersion:1,requirements:[]}),{requirements:[],links:[],goals:[],diagnostics:[]})
 })
 
 test('invalid records are rejected with the record index and field',()=>{
@@ -71,10 +73,12 @@ test('invalid records are rejected with the record index and field',()=>{
     ['invalid-field','/requirements/0/status'],
     ['invalid-field','/requirements/0/owner'],
     ['invalid-field','/requirements/0/source'],
-    ['invalid-record','/requirements/1']
+    ['invalid-record','/requirements/1'],
+    // The example links sql-private, an ID this edit removed from the file.
+    ['unknown-requirement','/links/0/requirement']
   ])
   for(const id of ['a--b','-a','a-','A','a b','',7])
-    assert.deepEqual(found(parseSpec(edit(records=>{records[0].id=id}))),[['invalid-field','/requirements/0/id']],String(id))
+    assert.deepEqual(found(parseSpec(edit(records=>{records[0].id=id}))),[['invalid-field','/requirements/0/id'],['unknown-requirement','/links/0/requirement']],String(id))
 })
 
 test('a malformed or newer companion is rejected, never read in part',()=>{
@@ -98,8 +102,8 @@ test('a malformed or newer companion is rejected, never read in part',()=>{
   const later=parseSpec(edit((records,spec)=>{
     Object.assign(spec,{links:[],blockingQuestions:[],checks:[],policyBindings:[],exclusions:[],notes:'x'})
   }))
-  assert.deepEqual(found(later),[...['links','blockingQuestions','checks','policyBindings','exclusions'].map(key=>['unsupported-section','/'+key]),['unknown-key','/notes']])
-  assert.match(later.diagnostics[0].message,/not supported yet/)
+  assert.deepEqual(found(later),[...['blockingQuestions','checks','policyBindings','exclusions'].map(key=>['unsupported-section','/'+key]),['unknown-key','/notes']])
+  assert.match(later.diagnostics[0].message,/not supported yet\. Only requirements and links are read/)
   assert.deepEqual(found(parseSpec(edit(records=>{
     records[0].verification='model'
     records[1].verification='inspection'
@@ -154,6 +158,77 @@ test('an ID outlives a new statement and a retired record',()=>{
   }))),[['duplicate-id','/requirements/2/id']])
 })
 
+test('a link names one requirement and exactly one target',()=>{
+  const link=target=>({requirement:'audit-owner',target})
+  const read=links=>parseSpec(edit((records,spec)=>{spec.links=links}))
+  const targets=[{node:'cloud.db'},{decision:'audit-team'},{question:'sql-network'},{edge:{src:'api',dst:'db',index:1}}]
+  const all=read(targets.map(link))
+  assert.deepEqual(all.diagnostics,[])
+  assert.deepEqual(all.links,targets.map(link))
+  // The section is optional, and an edge is returned with its keys in one order.
+  assert.deepEqual(parseSpec(edit((records,spec)=>{delete spec.links})).links,[])
+  assert.equal(JSON.stringify(read([link({edge:{index:0,dst:'db',src:'api'}})]).links[0].target),'{"edge":{"src":"api","dst":"db","index":0}}')
+  // A retired requirement keeps its links; an ID that is not in the file is an error.
+  assert.deepEqual(parseSpec(edit((records,spec)=>{
+    records[1].status='retired'
+    spec.links=[link({node:'db'})]
+  })).diagnostics,[])
+  const invalid=read([
+    {requirement:'audit-ownr',target:{node:'db'}},
+    link({node:'db',decision:'audit-team'}),
+    link({}),
+    link({service:'db'}),
+    link('db'),
+    link({node:' '}),
+    link({decision:'Audit Team'}),
+    link({question:7}),
+    link({edge:'api -> db'}),
+    link({edge:{src:'api',dst:'',index:-1,label:'Insert order'}}),
+    link({edge:{src:'api',dst:'db',index:'0'}}),
+    link({edge:{src:'api',dst:'db',index:1.5}}),
+    link({edge:{src:'api'}}),
+    {requirement:'audit-owner',target:{node:'db'},note:'x'},
+    {target:{node:'db'}},
+    {requirement:'audit-owner'},
+    'audit-owner -> db',
+    link({node:'db'})
+  ])
+  assert.deepEqual(found(invalid),[
+    ['unknown-requirement','/links/0/requirement'],
+    ['invalid-target','/links/1/target'],
+    ['invalid-target','/links/2/target'],
+    ['invalid-target','/links/3/target'],
+    ['invalid-target','/links/4/target'],
+    ['invalid-field','/links/5/target/node'],
+    ['invalid-field','/links/6/target/decision'],
+    ['invalid-field','/links/7/target/question'],
+    ['invalid-field','/links/8/target/edge'],
+    ['unknown-key','/links/9/target/edge/label'],
+    ['invalid-field','/links/9/target/edge/dst'],
+    ['invalid-field','/links/9/target/edge/index'],
+    ['invalid-field','/links/10/target/edge/index'],
+    ['invalid-field','/links/11/target/edge/index'],
+    ['missing-field','/links/12/target/edge/dst'],
+    ['missing-field','/links/12/target/edge/index'],
+    ['unknown-key','/links/13/note'],
+    ['missing-field','/links/14/requirement'],
+    ['missing-field','/links/15/target'],
+    ['invalid-record','/links/16']
+  ])
+  assert.match(invalid.diagnostics[0].message,/no requirement "audit-ownr" in this file/)
+  assert.match(invalid.diagnostics[1].message,/exactly one of \{"node": id\}, \{"decision": id\}, \{"question": id\} or \{"edge": \{"src", "dst", "index"\}\}/)
+  // Only links that passed every check are returned, and the requirements are unaffected.
+  assert.deepEqual(invalid.links,[link({node:'db'})])
+  assert.equal(invalid.requirements.length,2)
+  for(const [links,code] of [[{},'invalid-field'],['none','invalid-field'],[null,'invalid-field'],[Array(10_001).fill(link({node:'db'})),'too-large']])
+    assert.deepEqual(found(read(links)),[[code,'/links']])
+  // A link to a record that was itself rejected is not reported a second time.
+  assert.deepEqual(found(parseSpec(edit((records,spec)=>{
+    records[1].priority='urgent'
+    spec.links=[link({node:'db'})]
+  }))),[['invalid-field','/requirements/1/priority']])
+})
+
 // Captured before the companion existed. A change here means existing sources
 // compile differently, which this track must never cause.
 const compiled={
@@ -200,4 +275,30 @@ test('the published schema and the parser agree',()=>{
   }
   assert.deepEqual(record.if.properties,{status:{const:'agreed'},priority:{const:'mandatory'}})
   assert.deepEqual(record.then.required,['acceptance'])
+  // Links: the same keys, the same required keys and exactly one target key.
+  const link=schema.properties.links.items,target=link.properties.target,edge=target.properties.edge
+  assert.ok(!schema.required.includes('links'))
+  assert.deepEqual([link,target,edge].map(rule=>rule.additionalProperties),[false,false,false])
+  assert.deepEqual([target.minProperties,target.maxProperties],[1,1])
+  assert.deepEqual(Object.keys(target.properties),targetKinds)
+  assert.equal(link.properties.requirement.pattern,record.properties.id.pattern)
+  const problems=entry=>parseSpec({schemaVersion:1,requirements:[full],links:[entry]},{requirements:{availability:'99%'}}).diagnostics.length
+  const sample={node:'cloud.db',decision:'d-1',question:'q-1',edge:{src:'a',dst:'b',index:0}},whole={requirement:'a',target:{node:'db'}}
+  for(const kind of targetKinds)assert.equal(problems({...whole,target:{[kind]:sample[kind]}}),0,kind)
+  assert.deepEqual(Object.keys(link.properties),Object.keys(whole))
+  for(const key of Object.keys(whole)){
+    const {[key]:removed,...rest}=whole
+    assert.equal(problems(rest),Number(link.required.includes(key)),key)
+  }
+  assert.deepEqual(Object.keys(edge.properties),Object.keys(sample.edge))
+  for(const key of Object.keys(sample.edge)){
+    const {[key]:removed,...rest}=sample.edge
+    assert.equal(problems({...whole,target:{edge:rest}}),Number(edge.required.includes(key)),key)
+  }
+  for(const [kind,value,valid] of [['node',' ',false],['node','a b',true],['decision','a--b',true],['decision','A',false],['question','',false],['question','q1',true]]){
+    assert.equal(new RegExp(target.properties[kind].pattern).test(value),valid,value)
+    assert.equal(!problems({...whole,target:{[kind]:value}}),valid,value)
+  }
+  for(const end of ['src','dst'])assert.equal(edge.properties[end].pattern,target.properties.node.pattern)
+  assert.deepEqual([edge.properties.index.type,edge.properties.index.minimum],['integer',0])
 })

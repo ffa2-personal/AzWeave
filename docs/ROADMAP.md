@@ -2,13 +2,14 @@
 
 **Current delivery order for large diagrams:** VIS-01 collapsible groups →
 VIS-02 connector diagnostics, then routing → VIS-03 architecture views and
-exports. Each step builds on the same compiled graph. The language and
+exports → VIS-04 clear connector routing → VIS-05 interactive offline HTML
+viewer. Each step builds on the same compiled graph. The language and
 service catalog tracks retain their separate AW priorities.
 
 ## Next wave: decisions, workshops and handoff
 
-Prioritized, agent-ready specs are in [specs/](specs/README.md). Start with
-AW-01 to AW-07: decision records, open questions, the review loop, design
+[The backlog](specs/README.md) tracks delivery and priorities. AW-01 through AW-07
+are implemented: decision records, open questions, the review loop, design
 summaries, semantic diffs and requirement checks.
 
 The [language roadmap](LANGUAGE_ROADMAP.md) covers `.azweave` itself, from
@@ -26,6 +27,19 @@ The [architecture check command](ARCHITECTURE_CI.md) runs locally and in CI. The
 
 For [GitHub Spec Kit](SPEC_KIT.md), prepare planning context, a checklist and a task and test mapping in Baseline or via `prepare_spec_kit_context`. After handoff, [compare an approved contract](AZWEAVE.md#compare-implementation) with a normalized IaC or observed inventory in Baseline or via `compare_implementation`. The first version compares declared region and system-assigned identity. Direct ARM template import depends on AW-13.
 
+## Future opportunities
+
+These ideas are open for consideration. Specifications and delivery order are still undecided.
+
+| Feature | Value |
+| --- | --- |
+| Requirement-driven architecture | Start with customer requirements and have an assistant propose a design that traces each choice to a requirement and lists its assumptions. |
+| Architecture health dashboard | See unresolved decisions, requirement coverage, policy violations, stale evidence and approval readiness together. |
+| Dependency validation | Flag potentially missing service prerequisites and cite the Microsoft guidance behind each finding. |
+| What-if analysis | Try a different service, region or connectivity option and immediately see which requirements, decisions and checks it affects. |
+| Architecture review package | Export diagrams, decisions, requirements, evidence gaps and implementation contracts together for review. |
+| Reusable architecture patterns | Combine validated architectural building blocks into larger designs. |
+
 ## Current focus: navigating large architectures
 
 | Spec | Workshop outcome |
@@ -33,8 +47,10 @@ For [GitHub Spec Kit](SPEC_KIT.md), prepare planning context, a checklist and a 
 | [VIS-01 · Collapsible groups](specs/VIS-01-collapsible-groups.md) | Start with system boundaries, then open one group without losing its external connections. |
 | [VIS-02 · Connector routing](specs/VIS-02-connector-routing.md) | Follow a flow without lines obscuring labels, and identify unresolved collisions. |
 | [VIS-03 · Architecture views](specs/VIS-03-architecture-views.md) | Switch between executive, logical, network and security perspectives on one design. |
+| [VIS-04 · Clear connector routing](specs/VIS-04-clear-connector-router.md) | Follow connections around shapes, titles and captions. |
+| [VIS-05 · Explore in offline HTML](specs/VIS-05-offline-explore.md) (planned) | Share a single HTML file that looks and works like Explore, without suggestions. Recipients can collapse and expand groups, search, inspect connections and switch views offline. |
 
-All three share the
+These features share the
 [large diagram performance tests](specs/README.md#large-diagram-performance-tests).
 Once the full diagram is open, exploring it must work without waiting for TALA.
 
@@ -49,9 +65,9 @@ with rounded corners can detour along their straight sections while retaining
 the original curves and arrow directions. Dragging updates only attached lines
 before the normal render on release.
 
-**Remaining acceptance work:** verify complex groups across more D2 shapes,
-evaluate fully curved paths, and measure drag and view-switch latency
-on additional large fixtures. The complete specs remain open.
+**Follow-up testing:** verify complex groups across more D2 shapes and measure
+drag and view-switch latency on additional large fixtures. Fully curved
+routes remain outside the VIS-04 scope.
 
 ## Preview: `.azweave` architecture source
 
@@ -62,8 +78,8 @@ compiler. Plain `.d2` remains the default and needs no migration.
 Before stabilizing the language:
 
 - [x] Extend diagnostics for misspelled properties in v0.1 and v0.2.
-- [ ] Extend diagnostics for ambiguous scopes. Compare the
-  semantic model with actual D2 IDs for complex paths, overrides and boards.
+- [x] Warn about unsupported field scopes and compare semantic declarations
+  with base D2 node IDs and connections. Board-specific models remain planned.
 - Add source-preserving property controls and an explicit D2 adoption workflow.
 - Version catalog identifiers independently of service display names. Require
   source-backed prerequisites and regression examples for dependency rules.
@@ -77,9 +93,9 @@ the API connector crossed its label and small service icons sat in large boxes.
 - Give MCP authors examples of standalone Microsoft icons, consistent sizing,
   whitespace and restrained subscription and network boundary styling.
 - Use [VIS-02](specs/VIS-02-connector-routing.md) for label clearance and collision checks.
-- Provide reference architectures and visual review feedback before saving.
-  MCP `check_layout` and `render_diagram` now give assistants that feedback
-  ([AW-19](specs/AW-19-visual-feedback.md)); reference architectures remain open.
+- Use the five [reference architecture starters](specs/AW-20-reference-architectures.md)
+  and MCP `check_layout` and `render_diagram` for visual review before saving
+  ([AW-19](specs/AW-19-visual-feedback.md)).
 
 Acceptance example: a client calls an API inside Azure over HTTPS, and the API
 queries Azure SQL. Both service labels and connector captions should be legible

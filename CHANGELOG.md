@@ -2,6 +2,7 @@
 
 ## 1.1.0-preview.1 — AzWeave language v0.1
 
+- See what changed in the architecture, not in the text. **Intelligence → Changes** lists the differences since you opened the file, such as `Recovery point: 15m → 5m`, `Decision sql-auth: proposed → agreed` or `api → db: connectivity added (private)`. Assistants get the same summary from the read-only MCP tool `compare_designs`, for any two saved files or drafts. A renamed shape is reported as a rename. Moved shapes, ports and other layout edits are ignored.
 - Slow TALA layouts now finish. The editor shows ELK while TALA works in the background, switches to TALA when it is ready and stores the result in `.azweave-cache` beside your diagrams, so an unchanged diagram reopens immediately.
 - Assistants can now see and check a drawing over MCP. `render_diagram` returns the diagram as a standalone SVG resource with its size and inventory, and `check_layout` reports crossed labels, connectors through shapes, overlaps, oversized containers and tiny icons with the IDs involved and a suggested fix. The `polish_diagram` prompt fixes one issue at a time. Both tools are read-only and run offline. PNG export still needs the editor.
 - Start a file with `# azweave: 0.2` to opt into language version 0.2. Files without a header, or with `# azweave: 0.1`, keep their meaning. Unsupported versions are rejected, and misspelled fields and requirements such as `identiy` or `recovery-pont` get an `unknown-field` or `unknown-requirement` suggestion.

@@ -324,31 +324,44 @@ function schedule(reset=false){
     try{
       if(!code.trim()) {visual.exit();$('#editMode').hidden=true;focused=null;intelligence.questions();drawing.replaceChildren();$('#treeTab').hidden=$('#groups').hidden=true;$('pre').hidden=true;showLayoutInfo(null);return}
       if(!drawing.firstElementChild)showLayoutInfo(null,null,[`Rendering ${layoutOf(code).toUpperCase()} preview…`])
+      const show=async result=>{
+        while(id===sequence&&visual.busy)await new Promise(requestAnimationFrame)
+        if(id!==sequence)return
+        visual.beforeRender(code)
+        showLayoutInfo(result.layout,result.engine,result.warnings)
+        drawing.replaceChildren(result.element)
+        const svg=drawing.firstElementChild
+        svg.ports=readPorts(code)
+        intelligence.questions(svg.d2?.model)
+        const box=svg.viewBox.baseVal
+        w=box.width||svg.width.baseVal.value
+        h=box.height||svg.height.baseVal.value
+        svg.style.maxWidth='none'
+        svg.setAttribute('width',w)
+        svg.setAttribute('height',h)
+        outline(svg)
+        attachLinks(svg,code)
+        $('pre').hidden=true
+        rendered=new XMLSerializer().serializeToString(svg)
+        explorer.update(name,svg,rendered)
+        $('#storyBtn').disabled=false
+        try{$('[data-format=story]').hidden=!readStory(code).length}catch{}
+        minimap.render(rendered)
+        visual.afterRender(svg,code)
+        if(auto)fit()
+      }
       const result=await d2.render(code)
-      while(id===sequence&&visual.busy)await new Promise(requestAnimationFrame)
-      if(id!==sequence)return
-      visual.beforeRender(code)
-      showLayoutInfo(result.layout,result.engine,result.warnings)
-      drawing.replaceChildren(result.element)
-      const svg=drawing.firstElementChild
-      svg.ports=readPorts(code)
-      intelligence.questions(svg.d2?.model)
-      const box=svg.viewBox.baseVal
-      w=box.width||svg.width.baseVal.value
-      h=box.height||svg.height.baseVal.value
-      svg.style.maxWidth='none'
-      svg.setAttribute('width',w)
-      svg.setAttribute('height',h)
-      outline(svg)
-      attachLinks(svg,code)
-      $('pre').hidden=true
-      rendered=new XMLSerializer().serializeToString(svg)
-      explorer.update(name,svg,rendered)
-      $('#storyBtn').disabled=false
-      try{$('[data-format=story]').hidden=!readStory(code).length}catch{}
-      minimap.render(rendered)
-      visual.afterRender(svg,code)
-      if(auto)fit()
+      await show(result)
+      // TALA carries on after an interim ELK preview. Replace the preview when
+      // it finishes, unless the source has moved on.
+      if(result.pending&&id===sequence)d2.render(code,true).then(async final=>{
+        // Don't rearrange the drawing under an open dialog or a visual edit.
+        while(id===sequence&&(document.querySelector('dialog[open]')||$('#preview').classList.contains('editing')))
+          await new Promise(resolve=>setTimeout(resolve,250))
+        if(id!==sequence)return
+        if(final.arranged==='tala')return show(final)
+        showLayoutInfo(result.layout,result.engine,final.warnings)
+      }).catch(()=>{})
     }catch(e){
       if(id!==sequence)return
       showLayoutInfo(null)

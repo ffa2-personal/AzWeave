@@ -267,11 +267,12 @@ export function setupD2(editor,api,notify,refit,semantic){
   // Only the "# @routing" line changes: positions, ports and layout stay.
   $('#d2Routing').onchange=e=>replace(setRouting(source(),e.target.value,semantic()))
   return {
-    async render(text){
-      const result=await api('d2',{text})
+    // `wait` asks again for a layout the server is still arranging.
+    async render(text,wait=false){
+      const result=await api('d2',wait?{text,wait}:{text})
       result.warnings=(result.warnings||[]).map(w=>w.message)
       const element=buildD2(result)
-      return {element,layout:(result.model?'AzWeave':'D2')+' · '+(Object.keys(pins(text)).length?'Manual':result.layout.toUpperCase()),engine:'d2',warnings:result.warnings}
+      return {element,pending:!!result.pending,arranged:result.layout,layout:(result.model?'AzWeave':'D2')+' · '+(Object.keys(pins(text)).length?'Manual':result.layout.toUpperCase()),engine:'d2',warnings:result.warnings}
     },
     icon({id,selected,title,icon}){
       const code=source()

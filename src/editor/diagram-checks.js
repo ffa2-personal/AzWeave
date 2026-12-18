@@ -1,4 +1,4 @@
-import {collisions,improveRoutes,pathPoints,placeCaptions} from '../core/collisions.mjs'
+import {collisions,improveRoutes,insertDetour,pathPoints,placeCaptions} from '../core/collisions.mjs'
 
 // Only transfer geometry between copies of the same drawing, never editor controls.
 export function copyGeometry(from,to){
@@ -45,31 +45,30 @@ export function checkDrawing(svg,improve=false){
       if(index>=0)captions.set(id,[text,wash,...masks.splice(index,1)])
     }else measure(group,id)
     const transform=inverse.multiply(path.getScreenCTM())
-    const d=path.getAttribute('d'),parsed=pathPoints(d)
+    const d=path.getAttribute('d'),lineOffsets=new Map(),parsed=pathPoints(d,lineOffsets)
     const points=parsed?.map(({x,y})=>new DOMPoint(x,y).matrixTransform(transform))||[]
     if(!parsed){
+      lineOffsets.clear()
       const length=path.getTotalLength(),steps=Math.min(256,Math.max(1,Math.ceil(length/8)))
       for(let i=0;i<=steps;i++)points.push(path.getPointAtLength(length*i/steps).matrixTransform(transform))
     }
-    paths.push({id,src,dst,path,transform,curved:!parsed||/[CS]/.test(d),masked:path.hasAttribute('mask'),parts:points.slice(1).map((p,i)=>[points[i],p])})
+    paths.push({id,src,dst,path,transform,lineOffsets,masked:path.hasAttribute('mask'),parts:points.slice(1).map((p,i)=>[points[i],p])})
   }
   if(improve){
     const bounds=svg.viewBox.baseVal
     const placed=placeCaptions(paths,labels.map(l=>l.caption&&!captions.has(l.id)?{...l,caption:false}:l),nodes,bounds)
-    const changed=improveRoutes(paths,placed.labels,nodes,bounds)
+    const detours=new Map()
+    improveRoutes(paths,placed.labels,nodes,bounds,detours)
     for(const {id,path,transform} of paths){
       const move=placed.moved.get(id)
       if(move){
         const local=transform.inverse(),dx=local.a*move.x+local.c*move.y,dy=local.b*move.x+local.d*move.y
         for(const el of captions.get(id))el.setAttribute('transform',`translate(${dx},${dy})`)
       }
-      if(!changed.has(id))continue
-      const parts=changed.get(id),local=transform.inverse()
-      const points=[parts[0][0],...parts.map(pair=>pair[1])]
-      path.setAttribute('d','M'+points.map(({x,y})=>{
-        const p=new DOMPoint(x,y).matrixTransform(local)
-        return `${p.x},${p.y}`
-      }).join('L'))
+      if(!detours.has(id))continue
+      const local=transform.inverse()
+      path.setAttribute('d',insertDetour(path.getAttribute('d'),detours.get(id),
+        ({x,y})=>new DOMPoint(x,y).matrixTransform(local)))
     }
     return checkDrawing(svg)
   }

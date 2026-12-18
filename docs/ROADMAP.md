@@ -32,11 +32,13 @@ and SVG/PNG exports. The main editor continues to use the full source.
 
 **Connector progress:** Explore measures curved paths, flags shared routes,
 and tries moving captions alongside their lines. Full-view adjustments can
-be applied to Preview and its visual exports until the next edit. Dragging
-updates only attached lines before the normal render on release.
+be applied to Preview and its visual exports until the next edit. Connectors
+with rounded corners can detour along their straight sections while retaining
+the original curves and arrow directions. Dragging updates only attached lines
+before the normal render on release.
 
 **Remaining acceptance work:** verify complex groups across more D2 shapes,
-extend detours to curved paths, and measure drag and view-switch latency
+evaluate fully curved paths, and measure drag and view-switch latency
 on additional large fixtures. The complete specs remain open.
 
 ## Preview: `.azweave` architecture source

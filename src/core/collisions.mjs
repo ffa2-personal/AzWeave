@@ -41,8 +41,14 @@ const length=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y)
 
 // D2 emits absolute M/L/C/S paths. Keep actual corner positions and flatten
 // each Bézier independently so a short bend on a long path isn't skipped.
-export function pathPoints(d){
-  const tokens=d.match(/[a-z]|[-+]?(?:\d*\.?\d+)(?:e[+-]?\d+)?/gi)||[]
+export function pathPoints(d,lineOffsets){
+  const tokens=[]
+  const offsets=[]
+  for(const match of d.matchAll(/[a-z]|[-+]?(?:\d*\.?\d+)(?:e[+-]?\d+)?/gi)){
+    if(tokens.length>=3600)return null
+    tokens.push(match[0])
+    offsets.push(match.index)
+  }
   const points=[]
   let ctrl,i=0
   const point=()=>({x:Number(tokens[i++]),y:Number(tokens[i++])})
@@ -62,6 +68,9 @@ export function pathPoints(d){
   while(i<tokens.length){
     const cmd=tokens[i++],a=points.at(-1)
     if((!a&&cmd==='M')||(a&&cmd==='L')){
+      // Only actual L commands are editable. Sampled curve chords have
+      // no offset even when the chord happens to be horizontal or vertical.
+      if(cmd==='L')lineOffsets?.set(points.length-1,offsets[i-1])
       points.push(point())
       ctrl=null
     }else if(a&&(cmd==='C'||cmd==='S')){
@@ -72,6 +81,17 @@ export function pathPoints(d){
     if(points.length>512||!Number.isFinite(points.at(-1).x+points.at(-1).y))return null
   }
   return points.length>1?points:null
+}
+
+// Insert the detour before the original L. Retain the exact destination,
+// adjacent Béziers (including S control reflection), and both marker tangents.
+export function insertDetour(d,{offset,points},toLocal=p=>p){
+  if(d[offset]!=='L')throw Error('The connector changed before routing.')
+  const commands=points.map(point=>{
+    const {x,y}=toLocal(point)
+    return `L${x},${y} `
+  })
+  return d.slice(0,offset)+commands.join('')+d.slice(offset)
 }
 function hits(a,b,box,pad){
   let from=0,to=1
@@ -163,13 +183,14 @@ export function placeCaptions(paths,labels,nodes,bounds){
 
 // Try bounded orthogonal detours, retaining both port tips and their approach
 // directions. Never detach an existing caption or introduce a new conflict.
-export function improveRoutes(paths,labels,nodes,bounds){
+export function improveRoutes(paths,labels,nodes,bounds,detours=new Map()){
   const routes=paths.slice(),changed=new Map()
   const inside=p=>p.x>=bounds.x+4&&p.x<=bounds.x+bounds.width-4&&p.y>=bounds.y+4&&p.y<=bounds.y+bounds.height-4
   let budget=600
   for(const original of [...paths].sort((a,b)=>a.id.localeCompare(b.id))){
     if(!budget)break
-    if(original.curved||original.src===original.dst||original.parts.length>12)continue
+    if(original.src===original.dst)continue
+    if(original.lineOffsets?!original.lineOffsets.size:original.curved||original.parts.length>12)continue
     const others=routes.filter(q=>q.id!==original.id)
     const obstacles=labels.filter(l=>l.id!==original.id)
     const own=labels.filter(l=>l.id===original.id)
@@ -181,8 +202,9 @@ export function improveRoutes(paths,labels,nodes,bounds){
     ]
     const before=conflicts(original.parts)
     if(before.every(group=>!group.length))continue
-    let best=before.map(group=>group.length),winner
+    let best=before.map(group=>group.length),winner,detour
     for(const [i,[a,b]] of original.parts.entries()){
+      if(original.lineOffsets&&!original.lineOffsets.has(i))continue
       const horizontal=a.y===b.y
       if(!horizontal&&a.x!==b.x)continue
       const along=horizontal?'x':'y',across=horizontal?'y':'x'
@@ -198,20 +220,29 @@ export function improveRoutes(paths,labels,nodes,bounds){
         if(!inside(p)||!inside(q))continue
         const bend=[[start,p],[p,q],[q,end]]
         if(nodes.some(n=>touch(bend,n,2)))continue
+        const rest=original.parts.filter((_,j)=>j!==i)
+        if(crossing(bend,{parts:rest.slice(0,i)})||crossing(bend,{parts:rest.slice(i)})||
+          sharedLength(bend,{parts:rest})>0)continue
         const parts=[...original.parts.slice(0,i),[a,start],...bend,[end,b],...original.parts.slice(i+1)]
         if(own.some(l=>!touch(parts,l,12)||(!touch(original.parts,l)&&touch(parts,l))))continue
         const after=conflicts(parts)
         if(after.some((group,j)=>group.some(item=>!before[j].includes(item))))continue
         const score=after.map(group=>group.length)
+        // Only trade geometry for a real reduction in conflicts. Among
+        // equal improvements prefer less overlap, then the shortest detour.
+        if(score.every((count,j)=>count===before[j].length))continue
+        score.push(others.reduce((sum,path)=>sum+sharedLength(parts,path),0),Math.abs(delta))
         const first=score.findIndex((v,j)=>v!==best[j])
         if(first<0||score[first]>=best[first])continue
         winner={...original,parts}
+        if(original.lineOffsets)detour={offset:original.lineOffsets.get(i),points:[start,p,q,end]}
         best=score
       }
     }
     if(winner){
       routes[routes.indexOf(original)]=winner
       changed.set(original.id,winner.parts)
+      if(detour)detours.set(original.id,detour)
     }
   }
   return changed

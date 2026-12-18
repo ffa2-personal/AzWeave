@@ -210,14 +210,33 @@ export function layoutIssues(result,text=''){
   }
   const notes=[],unrouted=(result.routing?.unrouted||[]).filter(id=>edgeById.has(id))
   if(geometry.skipped.length)notes.push(`Not measured: ${quote(geometry.skipped)}.`)
-  const drawn=ids=>`${ids.length>1?'They are':'It is'} drawn as without the router.`
-  if(unrouted.length)notes.push(result.routing.spent?
-    `The board is too large to route in full: ${unrouted.length} of ${edges.length} connections kept the layout engine's route, the longest first. Split it into boards, or use "# @routing engine".`:
-    `No clear path for ${quote(unrouted)}. ${drawn(unrouted)}`)
-  const left=(result.routing?.left||[]).filter(id=>edgeById.has(id))
-  if(left.length)notes.push(`Connections to a table, a class or a sequence diagram are left to the layout engine: ${quote(left)}.`)
+  // What the router could not do on a board, each kind in its own words.
+  function told(report,where=''){
+    const start=text=>where?where+text[0].toLowerCase()+text.slice(1):text
+    const drawn=ids=>`${ids.length>1?'They are':'It is'} drawn as without the router.`
+    const why=id=>report.reasons?.[id]||{reason:'path'},of=reason=>(report.unrouted||[]).filter(id=>why(id).reason===reason)
+    const path=of('path'),spent=of('budget'),full=new Map()
+    for(const id of of('places')){
+      const key=JSON.stringify([why(id).box,!!why(id).shape,!!why(id).loop])
+      full.set(key,[...(full.get(key)||[]),id])
+    }
+    if(path.length)notes.push(start(`No clear path for ${quote(path)}. ${drawn(path)}`))
+    for(const [key,ids] of full){
+      const [box,shape,loop]=JSON.parse(key)
+      notes.push(start(loop?`No free corner of "${box}" for the self-connection${ids.length>1?'s':''} ${quote(ids)}. ${drawn(ids)}`:
+        shape?`"${box}" takes lines only at certain points of its outline and they are in use, so ${quote(ids)} ${ids.length>1?'keep':'keeps'} the layout engine's route. A rectangle takes more lines.`:
+          `No side of "${box}" has room for another line end 12 units from the others, so ${quote(ids)} ${ids.length>1?'keep':'keeps'} the layout engine's route.`))
+    }
+    if(spent.length)notes.push(start(`The routing budget for the file ran out: ${spent.length} connection${spent.length>1?'s':''} kept the layout engine's route, the longest first. Split the diagram, or use "# @routing engine".`))
+    if(report.hurried?.length)notes.push(start(`To stay within the routing budget, ${report.hurried.length} connection${report.hurried.length>1?'s were':' was'} routed with a quicker search and may bend more than needed.`))
+    if(report.close?.length)notes.push(start(`With no clearer path, ${quote(report.close)} ${report.close.length>1?'pass':'passes'} closer than 6 units to a shape.`))
+    if(report.relaxed?.length)notes.push(start(`With no clear path, ${quote(report.relaxed)} ${report.relaxed.length>1?'run':'runs'} along another line or under a caption.`))
+    if(report.missed?.length)notes.push(start(`No room on the line for the caption of ${quote(report.missed)}.`))
+    if(report.left?.length)notes.push(start(`Connections to a table, a class or a sequence diagram are left to the layout engine: ${quote(report.left)}.`))
+  }
+  if(result.routing)told(result.routing)
   if(result.unroutable)notes.push('This board is drawn by the layout engine: the router does not route it.')
-  for(const board of result.boards||[])if(board.unrouted?.length)notes.push(`On board "${board.title}": no clear path for ${quote(board.unrouted)}. ${drawn(board.unrouted)}`)
+  for(const board of result.boards||[])told(board,`On board "${board.title}": `)
   if(!chosen&&issues.some(i=>lineKinds.has(i.kind)))
     notes.push('A "# @routing clear" line reroutes connections around boxes, titles and captions without moving a shape.')
   if(result.boards?.length)notes.push('Only the base board is checked.')

@@ -1374,6 +1374,17 @@ west: { apps: Apps { c } }`
     if(src===mover||dst===mover)assert.notEqual(d,still[i][3],`${edge} did not follow the box`)
     else assert.equal(d,still[i][3],`${edge} moved with another box`)
   }
+  // Each of them ends on the box where it now is, not where it was.
+  const reach=await routedSvg().evaluate((svg,mover)=>{
+    const box=svg.querySelector(`[data-id="${mover}"]`).getBoundingClientRect()
+    return svg.d2.edges.filter(e=>e.src===mover||e.dst===mover).map(e=>{
+      const line=e.group.querySelector('path.connection')
+      const p=line.getPointAtLength(e.src===mover?0:line.getTotalLength()).matrixTransform(line.getScreenCTM())
+      return [e.id,Math.round(Math.max(box.left-p.x,p.x-box.right,box.top-p.y,p.y-box.bottom))]
+    })
+  },mover)
+  assert.ok(reach.length>1)
+  for(const [edge,gap] of reach)assert.ok(Math.abs(gap)<=6,`${edge} ends ${gap} px from the box being dragged`)
   assert.equal(fs.readFileSync(join(dir,'Routed.azweave'),'utf8'),fixture)
   const startX=await routedSvg().evaluate((svg,mover)=>svg.d2.nodes.get(mover).pos.x,mover)
   await page.mouse.up()

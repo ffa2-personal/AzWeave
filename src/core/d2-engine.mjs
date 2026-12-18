@@ -2,7 +2,7 @@ import {D2} from '@d2lang/d2'
 import {canvasState,d2Fragments} from './canvas-source.mjs'
 import {layoutOf,pins,routingOf} from './d2-source.mjs'
 import {route,readPorts} from './routing.mjs'
-import {routeConnectors,routingInput} from './connector-router.mjs'
+import {clearance,fileBudget,routeConnectors,routingInput} from './connector-router.mjs'
 import {moveD2,remapPorts,groupKey} from './group-source.mjs'
 import {compileAzWeave,modelSignature} from './azweave.mjs'
 import {layoutOptions} from './layout-options.mjs'
@@ -18,7 +18,9 @@ export function runD2(request){
   queue=job.catch(()=>{})
   return job
 }
-async function compile({text,format=false,check=false,move,sourceFormat='d2',includeD2=false,compare=false,previewLayout}){
+// baseOnly: the caller shows the base board alone, so no other board is routed or drawn.
+// routingBudget: the router's search steps for the whole file.
+async function compile({text,format=false,check=false,move,sourceFormat='d2',includeD2=false,compare=false,previewLayout,baseOnly=false,routingBudget=fileBudget}){
   if(typeof text!=='string')throw Error('D2 source is required.')
   const semantic=sourceFormat==='azweave'
   const compiled=semantic?compileAzWeave(text):null
@@ -84,7 +86,12 @@ async function compile({text,format=false,check=false,move,sourceFormat='d2',inc
     const sequence=graph.root.attributes?.shape?.value?.startsWith('sequence')
     // The clear router owns every path and caption; boxes stay where they are.
     const clear=routingOf(text,semantic)==='clear'&&!check&&!sequence
-    const routing=clear?routeBoard(diagram,ports):null
+    // One budget of search steps for the whole file, the base board first.
+    // The base board may take half of it when there are others; each of
+    // those then takes an equal share of what is left when its turn comes.
+    const others=board=>['layers','scenarios','steps'].reduce((sum,kind)=>sum+(board[kind]||[]).reduce((n,child)=>n+1+others(child),0),0)
+    const budget={left:routingBudget,boards:baseOnly?0:others(diagram)}
+    const base=clear?routeBoard(diagram,ports,budget,null,budget.left*(budget.boards?.5:1)):null,routing=base?.report
     if(routing)extra.routing=routing
     // Asked for, but this board is one only D2 can draw.
     else if(clear)extra.unroutable=true
@@ -92,9 +99,12 @@ async function compile({text,format=false,check=false,move,sourceFormat='d2',inc
     const obstacles=diagram.shapes.filter(s=>!children.has(s.id))
     for(const edge of diagram.connections){
       const a=nodes.get(edge.src),b=nodes.get(edge.dst)
-      // With no clear path, a moved box still needs a line that reaches it.
-      if(!a||!b||(routing?!manual||!stay.has(edge.id):!manual&&!ports.has(edge.id)))continue
+      // A line the router leaves is drawn as without the router: by the
+      // engine, or to a moved box and from the sides the author fixed.
+      if(!a||!b||(routing&&!stay.has(edge.id))||(!manual&&!ports.has(edge.id)))continue
       edge.borderRadius=Math.min(edge.borderRadius||0,4)
+      // Dagre marks its lines as curves, which D2 then refuses to draw through these points.
+      edge.isCurve=false
       if(a===b){
         const x=a.pos.x+a.width,y=a.pos.y+a.height/2
         edge.route=[{x,y},{x:x+32,y},{x:x+32,y:y-16},{x,y:y-16}]
@@ -118,19 +128,20 @@ async function compile({text,format=false,check=false,move,sourceFormat='d2',inc
     // a fixed side still names the same connector there. A layer starts
     // empty: the same ID in it is another connector.
     const none=new Map()
-    async function collect(parent,path,fixed){
+    async function collect(parent,path,fixed,above){
       for(const kind of ['layers','scenarios','steps']){
         for(const child of parent[kind]||[]){
           const keys=[...path,kind,child.name],own=kind==='layers'?none:fixed
-          const routed=clear?routeBoard(child,own):null
+          // A scenario or step also keeps the lines its parent drew, where nothing near them changed.
+          const routed=clear?routeBoard(child,own,budget,kind==='layers'?null:above,budget.left/budget.boards--):null
           if(child.shapes.length)boards.push({key:JSON.stringify(keys),title:keys.filter((_,i)=>i%2).join(' / '),
             kind:kind.slice(0,-1),svg:await engine.render(child,renderOptions),
-            ...(routed?{unrouted:routed.unrouted,left:routed.left}:{})})
-          await collect(child,keys,own)
+            ...(routed?(({boxes,walls,edges,engine,...told})=>told)(routed.report):{})})
+          await collect(child,keys,own,routed)
         }
       }
     }
-    await collect(diagram,[],ports)
+    if(!baseOnly)await collect(diagram,[],ports,base)
     const fragments=d2Fragments(text,graph.ast,shapes)
     return {...extra,layout,shapes,edges,boards,sequence,fragments,svg:await engine.render(diagram,renderOptions)}
   }catch(error){
@@ -144,11 +155,36 @@ async function compile({text,format=false,check=false,move,sourceFormat='d2',inc
 // length, so the router's choice of place is drawn exactly. A connector with
 // no clear path keeps the layout engine's route. left: the connectors D2
 // draws itself, to a table row or class member.
-function routeBoard(board,ports){
+// budget: the search steps the file has left, of which this board may take
+// share. above: the routed parent board of a scenario or step.
+function routeBoard(board,ports,budget,above,share){
   const input=routingInput(board)
   // A sequence diagram is D2's to draw.
   if(!input)return null
-  const {routes,unrouted,work=0,spent=false}=routeConnectors({...input,ports})
+  const same=(a,b)=>a&&b&&a.x===b.x&&a.y===b.y&&a.width===b.width&&a.height===b.height
+  const meets=(p,q,box,pad)=>Math.max(p.x,q.x)>box.x-pad&&Math.min(p.x,q.x)<box.x+box.width+pad&&Math.max(p.y,q.y)>box.y-pad&&Math.min(p.y,q.y)<box.y+box.height+pad
+  // A parent's line is kept where it joins the same two boxes in the same
+  // places and still keeps its distance from every box and title here.
+  const held=new Map()
+  if(above){
+    const now=new Map(input.boxes.map(b=>[b.id,b])),leaves=input.boxes.filter(b=>!b.group)
+    for(const edge of input.edges){
+      const was=above.input.edges.find(e=>e.id===edge.id),route=above.routes.get(edge.id)
+      if(!was||!route||route.tier||route.caption?.missed||was.src!==edge.src||was.dst!==edge.dst)continue
+      if(!same(was.caption||{},edge.caption||{})||!same(above.boxes.get(edge.src),now.get(edge.src))||!same(above.boxes.get(edge.dst),now.get(edge.dst)))continue
+      const spans=route.points.slice(1).map((p,i)=>[route.points[i],p]),text=route.caption
+      if(spans.some(([p,q])=>leaves.some(l=>l.id!==edge.src&&l.id!==edge.dst&&meets(p,q,l,clearance))||input.walls.some(w=>meets(p,q,w,5))))continue
+      if(text&&(leaves.some(l=>meets(text,{x:text.x+text.width,y:text.y+text.height},l,4))||input.walls.some(w=>meets(text,{x:text.x+text.width,y:text.y+text.height},w,4))))continue
+      held.set(edge.id,route)
+    }
+  }
+  const todo=input.edges.filter(e=>!held.has(e.id))
+  const edges=input.edges.map(e=>held.has(e.id)?{...e,route:held.get(e.id).points,box:held.get(e.id).caption}:e)
+  const out=!todo.length?{routes:new Map(),unrouted:[],reasons:new Map()}:
+    share>=1?routeConnectors({...input,edges,ports},{budget:Math.floor(share),...(held.size?{only:new Set(todo.map(e=>e.id))}:{})}):
+      {routes:new Map(),unrouted:todo.map(e=>e.id),reasons:new Map(todo.map(e=>[e.id,{reason:'budget'}])),spent:true}
+  const {unrouted,reasons,work=0,spent=false}=out,routes=new Map([...held,...out.routes])
+  budget.left-=work
   for(const edge of board.connections){
     const route=routes.get(edge.id)
     if(!route)continue
@@ -160,10 +196,16 @@ function routeBoard(board,ports){
     edge.labelPosition='UNLOCKED_MIDDLE'
     edge.labelPercentage=route.caption.percentage
   }
-  return {engine:'clear',unrouted,left:input.left,work,spent,boxes:input.boxes,walls:input.walls,edges:input.edges.map(e=>{
-    const route=routes.get(e.id),{x,y,width,height}=route?.caption||{}
-    return {...e,route:route?.points,box:route?.caption?{x,y,width,height}:undefined}
-  })}
+  const ids=test=>input.edges.filter(e=>routes.has(e.id)&&test(routes.get(e.id))).map(e=>e.id)
+  // close: nearer a shape than the clearance. relaxed: along another line
+  // or under a caption. missed: no room for the caption on the line.
+  const report={engine:'clear',unrouted,reasons:Object.fromEntries(reasons),left:input.left,
+    close:ids(r=>r.tier===1),relaxed:ids(r=>r.tier===2),missed:ids(r=>r.caption?.missed),hurried:ids(r=>r.hurried),work,spent,reused:held.size,
+    boxes:input.boxes,walls:input.walls,edges:input.edges.map(e=>{
+      const route=routes.get(e.id),{x,y,width,height}=route?.caption||{}
+      return {...e,route:route?.points,box:route?.caption?{x,y,width,height}:undefined}
+    })}
+  return {report,input,routes,boxes:new Map(input.boxes.map(b=>[b.id,b]))}
 }
 
 // Structural edits slice the author's source, not the transient D2 projection.

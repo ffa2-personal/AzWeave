@@ -14,13 +14,13 @@ summaries, semantic diffs and requirement checks.
 The [language roadmap](LANGUAGE_ROADMAP.md) covers `.azweave` itself, from
 v0.1 to a stable 1.0.
 
-## Proposed track for Spec-driven Architecture
+## Spec-driven Architecture
 
 The [SDA delivery plan](specs/SDA.md) builds on AW-04 through AW-07. The first milestone traces an Orders API requirement to a connection, checks the declared design and records a reviewed baseline. Later milestones cover evidence, reusable policies, CI and implementation handoff.
 
 **Available:** Intelligence and `evaluate_architecture` read a [requirements companion](AZWEAVE.md#requirements-companion), resolve [links](AZWEAVE.md#links), report coverage and run [checks](AZWEAVE.md#checks) on declared fields. [Baselines](AZWEAVE.md#baselines) record reviewer acceptance. [Evidence](AZWEAVE.md#evidence) adds recovery-time measurements supplied by the user and checks their freshness against a specific design.
 
-The [architecture check command](ARCHITECTURE_CI.md) runs locally and in CI. The editor, MCP and CLI share review readiness and default and strict exit codes.
+The [architecture check command](ARCHITECTURE_CI.md) runs locally and in CI. The editor, MCP and CLI share review readiness and default and strict exit codes. Export a draft or approved [implementation contract](AZWEAVE.md#implementation-contract) from Baseline or via `build_contract`.
 
 ## Current focus: navigating large architectures
 

@@ -4,7 +4,7 @@ These specs strengthen what sets AzWeave apart: **architecture decisions, custom
 
 ## Spec-driven Architecture
 
-The [SDA track and worked example](SDA.md) connect customer requirements to decisions, checks, reviewed baselines and engineering handoff. SDA-01 through SDA-05 are done. SDA-06 through SDA-08 are in progress. Every SDA feature ships in the editor and over MCP together.
+The [SDA track and worked example](SDA.md) connect customer requirements to decisions, checks, reviewed baselines and engineering handoff. Every SDA feature ships in the editor and over MCP together.
 
 ## Status
 
@@ -18,7 +18,7 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 | Language | AW-01, AW-02 decision records, AW-03 open questions, AW-04 review loop on `feature/aw-04-review-loop`: `record_question`, `record_decision`, tracked findings | ? | AW-08. `rename_node` and `set_field` do not rewrite a record's `on`. `set_field` drops the `\r` of a replaced line in a CRLF file and the space before a trailing comment |
 | Review | AW-07 requirement checks | ? | AW-05, AW-06 |
 | MCP and plugin | AW-17, AW-18, AW-19 `render_diagram` (SVG) and `check_layout` | ? | AW-09. PNG rendering still needs the editor |
-| Spec-driven Architecture | [SDA-01](SDA-01-requirements.md) companion, [SDA-02](SDA-02-traceability.md) traceability, [SDA-03](SDA-03-baselines.md) baselines, [SDA-04](SDA-04-fitness-functions.md) checks and [SDA-05](SDA-05-evidence.md) recovery-time evidence in Intelligence and MCP. Integrated with AW-04, AW-05 and AW-06 on `integration/sda-m1` | [SDA-06](SDA-06-policy-packs.md) on `feature/sda-06-policy-packs`, [SDA-07](SDA-07-cli-ci.md) on `feature/sda-07-cli-ci`, [SDA-08](SDA-08-implementation-contract.md) on `feature/sda-08-contract` | SDA-09 and SDA-10 after SDA-08. Only the base diagram is evaluated. Baseline diffs compare stored designs. `evaluatorVersion` stays 1 until a release has produced baselines |
+| Spec-driven Architecture | [SDA-01](SDA-01-requirements.md) companion, [SDA-02](SDA-02-traceability.md) traceability, [SDA-03](SDA-03-baselines.md) baselines, [SDA-04](SDA-04-fitness-functions.md) checks, [SDA-05](SDA-05-evidence.md) recovery-time evidence, [SDA-07](SDA-07-cli-ci.md) CLI and [SDA-08](SDA-08-implementation-contract.md) contracts on `integration/sda-m1` | [SDA-06](SDA-06-policy-packs.md) on `feature/sda-06-policy-packs`, [SDA-09](SDA-09-spec-kit.md) on `feature/sda-09-spec-kit`, [SDA-10](SDA-10-architecture-drift.md) on `feature/sda-10-drift` | Connect policy packs to CI checks and contracts. Only the base diagram is evaluated. Baseline diffs compare stored designs. `evaluatorVersion` stays 1 until a release has produced baselines |
 
 Sprint 2 was integrated on `integration/sprint-2` from `main` at `0ea15e7`.
 Claim Sprint 3 work here before starting.

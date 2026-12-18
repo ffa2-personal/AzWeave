@@ -1,6 +1,6 @@
 # Spec-driven Architecture delivery track
 
-**Engineering specifications for AzWeave.** SDA-01 through SDA-05 are implemented. Intelligence and MCP support requirements, traceability, model checks, reviewed baselines and user-supplied recovery-time observations. See the [status table](README.md#status) for work in progress.
+**Engineering specifications for AzWeave.** See the [status table](README.md#status) for implementation progress and the [requirements companion guide](../AZWEAVE.md#requirements-companion) for the editor workflow.
 
 An architect should be able to answer three questions from a reviewed revision. Which requirement led to this decision? Which parts of the design would a change affect? What evidence would establish that the implementation meets the requirement?
 

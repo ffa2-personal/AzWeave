@@ -17,5 +17,17 @@
       "status": "agreed",
       "acceptance": "Record an agreed decision naming the responsible team."
     }
+  ],
+  "links": [
+    {
+      "requirement": "sql-private",
+      "target": {
+        "edge": {
+          "src": "api",
+          "dst": "db",
+          "index": 0
+        }
+      }
+    }
   ]
 }

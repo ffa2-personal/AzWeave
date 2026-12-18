@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "azweave://schemas/architecture-spec-v1",
   "title": "AzWeave architecture spec companion, version 1",
-  "description": "Requirements kept beside one .azweave source as <stem>.spec.json. Sections other than requirements are rejected until their specs land.",
+  "description": "Requirements and their links kept beside one .azweave source as <stem>.spec.json. Sections other than requirements and links are rejected until their specs land.",
   "type": "object",
   "required": ["schemaVersion", "requirements"],
   "additionalProperties": false,
@@ -32,6 +32,41 @@
           "properties": {"status": {"const": "agreed"}, "priority": {"const": "mandatory"}}
         },
         "then": {"required": ["acceptance"]}
+      }
+    },
+    "links": {
+      "type": "array",
+      "description": "Where each requirement is addressed. Optional. A link records traceability only, never that the requirement is met.",
+      "items": {
+        "type": "object",
+        "required": ["requirement", "target"],
+        "additionalProperties": false,
+        "properties": {
+          "requirement": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "ID of a requirement in this file."},
+          "target": {
+            "type": "object",
+            "description": "Exactly one key.",
+            "minProperties": 1,
+            "maxProperties": 1,
+            "additionalProperties": false,
+            "properties": {
+              "node": {"type": "string", "pattern": "\\S", "description": "Full rendered ID of a shape in the base diagram, such as cloud.db."},
+              "decision": {"type": "string", "pattern": "^[a-z0-9-]+$", "description": "ID of a decision in the architecture source. Only an agreed decision counts toward coverage."},
+              "question": {"type": "string", "pattern": "^[a-z0-9-]+$", "description": "ID of a question in the architecture source. Context only."},
+              "edge": {
+                "type": "object",
+                "description": "One directed connection. The reverse direction never matches.",
+                "required": ["src", "dst", "index"],
+                "additionalProperties": false,
+                "properties": {
+                  "src": {"type": "string", "pattern": "\\S"},
+                  "dst": {"type": "string", "pattern": "\\S"},
+                  "index": {"type": "integer", "minimum": 0, "description": "Zero-based position among the connections declared from src to dst, in source order."}
+                }
+              }
+            }
+          }
+        }
       }
     }
   }

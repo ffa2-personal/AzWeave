@@ -161,7 +161,7 @@ The model lists each question as `{id, text, status, on, owner, due, answer, rul
 
 ## Requirements companion
 
-The four goals above stay in the source. Customer requirements that need an identity, an owner and an acceptance criterion go in a separate JSON file kept beside it, named `<stem>.spec.json`. The source compiles the same with or without one. See [Orders API.spec.json](../examples/Orders%20API.spec.json), the [schema](../schemas/architecture-spec-v1.schema.json) and the [delivery track](specs/SDA.md).
+The four goals above stay in the source. Customer requirements that need an identity, an owner and an acceptance criterion go in a separate JSON file kept beside it, named `<stem>.spec.json`, together with [links](#links) to the parts of the design that address them. The source compiles the same with or without one. See [Orders API.spec.json](../examples/Orders%20API.spec.json), the [schema](../schemas/architecture-spec-v1.schema.json) and the [delivery track](specs/SDA.md).
 
 ```json
 {
@@ -195,7 +195,39 @@ The four goals above stay in the source. Customer requirements that need an iden
 
 In **Intelligence → Requirements**, choose **Select companion file**. AzWeave reads the file once, lists the requirements by status with each resolved goal, and lists goals that no requirement references. It never changes or stores the file; after editing it, select it again. The selection lasts while the diagram stays open. Requirements can come first: an empty `.azweave` file still lists them.
 
-A problem is reported with a JSON pointer to the record and field, such as `/requirements/1/priority`, and that record is left out of the list. Unknown keys, a `schemaVersion` other than 1 and sections this version does not read yet (`links`, `checks`, `blockingQuestions`, `policyBindings`, `exclusions`) are rejected instead of skipped. A `goalRef` to a goal the source no longer declares is reported as `broken-goal-ref`. Listing a requirement does not show that the design meets it.
+A problem is reported with a JSON pointer to the record and field, such as `/requirements/1/priority`, and that record is left out of the list. Unknown keys, a `schemaVersion` other than 1 and sections this version does not read yet (`checks`, `blockingQuestions`, `policyBindings`, `exclusions`) are rejected instead of skipped. A `goalRef` to a goal the source no longer declares is reported as `broken-goal-ref`. Listing a requirement does not show that the design meets it.
+
+### Links
+
+An optional `links` array records where each requirement is addressed, so a reviewer can go from a requirement to the design and from a changed part of the design back to the requirements. Each link names one requirement in the same file and exactly one target. In the Orders API companion, beside `requirements`:
+
+```json
+"links": [
+  {"requirement": "sql-private", "target": {"edge": {"src": "api", "dst": "db", "index": 0}}},
+  {"requirement": "audit-owner", "target": {"decision": "audit-team"}}
+]
+```
+
+| Target | Resolves to |
+| --- | --- |
+| `{"node": "cloud.db"}` | The shape with that full dotted ID in the base diagram. |
+| `{"edge": {"src": "api", "dst": "db", "index": 0}}` | One connection from `src` to `dst`. `index` counts the connections declared between that ordered pair in source order, from 0. `db <- api` is a connection from `api` to `db`; `<->` and `--` keep the order they were written in. The reverse direction never matches. |
+| `{"decision": "audit-team"}` | The [decision](#decisions) with that ID. |
+| `{"question": "sql-network"}` | The [question](#questions) with that ID. |
+
+Links are explicit. AzWeave never matches a target by label, never follows a link to neighbouring shapes and never rewrites a link. After a rename, the link is reported as broken until you edit it.
+
+**Intelligence → Requirements** shows **Traced** as counts and a percentage, such as `1/2 (50%)`: the agreed mandatory requirements that have at least one resolved node, connection or *agreed* decision, out of all agreed mandatory requirements. With none to count it shows `N/A`. A question, or a decision that is proposed, rejected or superseded, is listed under the requirement as context and adds no coverage. Decisions that no requirement links to are listed separately. A link shows where a requirement is addressed. It does not show that the design meets it.
+
+| Diagnostic | Action |
+| --- | --- |
+| `invalid-target` | Give `target` exactly one of `node`, `edge`, `decision` or `question`. |
+| `unknown-requirement` | `requirement` is not the `id` of a record in this file. |
+| `missing-target` | Nothing in the base diagram or the source has that ID, or the connection has no such `index`. Use the full dotted ID. After a rename, edit the link and review it. |
+| `duplicate-link` | The same requirement is linked to the same target twice. Remove one. |
+| `ambiguous-target` | More than one shape or record has that ID. |
+
+Assistants read the same result with the read-only MCP tool [`evaluate_architecture`](MCP.md#trace-requirements), passing the companion as inline content. It can also compare two revisions and name the requirements to review again: a linked target that was removed, parallel connections that changed order or number, a linked decision that changed status, or a change to what a linked decision is recorded `on`.
 
 ## Check the result
 

@@ -1,6 +1,6 @@
 # SDA-02 Trace requirements to decisions and model elements
 
-**Priority** P0 · **Size** M · **Depends on** SDA-01, AW-02, AW-03 · **Status** Proposed
+**Priority** P0 · **Size** M · **Depends on** SDA-01, AW-02, AW-03 · **Status** Done on `feature/sda-02-traceability`
 
 Follow the [track contract](SDA.md) and [repository spec rules](README.md#rules-for-every-spec).
 

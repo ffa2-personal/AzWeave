@@ -1,6 +1,6 @@
 # Spec-driven Architecture delivery track
 
-**Proposed engineering specifications for AzWeave.** These documents describe future behavior, except where a spec is marked done. [SDA-01](SDA-01-requirements.md) is done: the companion's requirements section, its parser and a read-only list. No link, check, baseline, command or tool described here exists yet.
+**Proposed engineering specifications for AzWeave.** These documents describe future behavior, except where a spec is marked done. [SDA-01](SDA-01-requirements.md) is done: the companion's requirements section, its parser and a read-only list. [SDA-02](SDA-02-traceability.md) is done: links, coverage, change impact and the read-only `evaluate_architecture` tool, which reports traceability only. No check, baseline or command described here exists yet.
 
 An architect should be able to answer three questions from a reviewed revision. Which requirement led to this decision? Which parts of the design would a change affect? What evidence would establish that the implementation meets the requirement?
 

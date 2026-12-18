@@ -8,10 +8,17 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 
 | Track | Done | In progress | Next up |
 | --- | --- | --- | --- |
-| Large diagrams | – | VIS-01, VIS-02, VIS-03: initial Explore panel landed; acceptance work remains (see [ROADMAP](../ROADMAP.md)) | Finish VIS-02 so AW-19 can reuse its collision checks |
-| Service catalog | AW-15a, AW-15b | – | AW-16 wave A |
-| Language | – | – | AW-01, then AW-02 and AW-03 |
-| MCP and plugin | AW-17 | – | AW-18; AW-19 after VIS-02 |
+| Group navigation | Explore preview | VIS-01 acceptance · `feature/vis-01-groups` | VIS-03 acceptance after VIS-02 |
+| Connector routing | Initial diagnostics | VIS-02 · `feature/vis-02-routing` | Share collision checks with AW-19 |
+| Service catalog | AW-15a, AW-15b | AW-16 wave A · `feature/aw-16a-coverage` | Wave B |
+| Language | – | AW-01 · `feature/aw-01-language` | AW-02 and AW-03 |
+| MCP and plugin | AW-17 | AW-18 including model schema · `feature/aw-18-mcp` | AW-19 after VIS-02 |
+
+Sprint 1 starts from `main` at `bee80a7`. Keep the compiler and version
+diagnostics in AW-01; AW-18 owns the schema and MCP integration, including
+compatibility checks for both language versions. VIS-01 owns Explore controls
+and group state; VIS-02 owns collision geometry and routing. Validate each
+branch independently and check their combined behavior before merging.
 
 ## Priority and relevance
 

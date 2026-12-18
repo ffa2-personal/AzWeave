@@ -1,10 +1,11 @@
 // Routes every connector of one board at right angles and places its caption.
-// Boxes never move. Tracks come from box edges plus clearance and from lanes
-// in the gaps between them, so cost follows the number of shapes, not the
-// canvas area. Coordinates are D2 layout units.
+// Boxes never move. Tracks come from box edges plus clearance, from the places
+// lines may meet each box and from lanes in the gaps between boxes, so cost
+// follows the number of shapes, not the canvas area. Coordinates are D2
+// layout units.
 
 class Heap{
-  constructor(){this.keys=[];this.values=[]}
+  constructor(){this.keys=[];this.values=[];this.key=0}
   get size(){return this.keys.length}
   push(key,value){
     const {keys,values}=this
@@ -19,9 +20,11 @@ class Heap{
     }
     keys[i]=key;values[i]=value
   }
+  // The popped entry's key is left in this.key.
   pop(){
-    const {keys,values}=this,top=values[0],key=keys.pop(),value=values.pop()
-    const n=keys.length
+    const {keys,values}=this,top=values[0]
+    this.key=keys[0]
+    const key=keys.pop(),value=values.pop(),n=keys.length
     if(n){
       let i=0
       for(;;){
@@ -64,10 +67,11 @@ const after=(list,value)=>{
   }
   return lo
 }
+const sideOf=(b,p)=>p.x===b.x?'left':p.x===b.x+b.width?'right':p.y===b.y?'top':p.y===b.y+b.height?'bottom':null
 
 // Keep the more important of two tracks that would sit closer than gap, then
-// spread lanes over what is left between neighbours.
-function tracks(base,{gap,lane,lanes}){
+// spread lanes over what is left between neighbours. Rank 0 is always kept.
+function tracks(base,{gap,lane},lanes){
   const kept=[]
   for(const {v,rank} of base.sort((a,b)=>a.rank-b.rank||a.v-b.v)){
     const at=first(kept,v)
@@ -86,47 +90,79 @@ function tracks(base,{gap,lane,lanes}){
   return Float64Array.from(new Set(out)).sort()
 }
 
-const defaults={clear:10,gap:12,lane:22,lanes:6,margin:26,bend:40,cross:300,shared:4000,covered:1500,
-  near:1,hug:2,along:6,band:16,aside:22,foreign:.25,offCentre:.2,weight:1,passes:2,stub:6,detours:4}
+// budget and strict count search steps, not time, so the same board always
+// gets the same routes. budget bounds a whole board; strict bounds one search
+// under the full rules before the next, looser one is tried.
+const defaults={clear:10,keep:6,gap:12,spread:20,lane:22,lanes:6,margin:26,bend:40,cross:300,shared:4000,covered:1500,
+  near:1,hug:2,along:6,band:16,aside:22,foreign:.25,offCentre:.2,weight:1,passes:2,stub:6,
+  budget:6000000,drag:250000,strict:100000,probe:400,cells:1000000}
 
-// boxes: {id,x,y,width,height,group,parent,round}. A round box takes lines at
-// the middle of a side only. walls: titles and other text to keep off.
+// boxes: {id,x,y,width,height,group,parent,round,sides}. A round box takes
+// lines at the middle of a side only; sides names a rule per side instead:
+// 'all', 'mid' or 'none'. walls: titles and other text to keep off.
 // edges: {id,src,dst,caption:{width,height}}. ports: edge id to [side,side].
 // only: route these edge ids and keep every other edge's given route.
+// Returns routes, the ids left unrouted, and work: the search steps taken.
 export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...custom}={}){
   const o={...defaults,...custom}
+  boxes=boxes.filter(b=>[b.x,b.y,b.width,b.height].every(Number.isFinite))
   const byId=new Map(boxes.map(b=>[b.id,b]))
   const leaves=boxes.filter(b=>!b.group),groups=boxes.filter(b=>b.group).sort((a,b)=>b.width*b.height-a.width*a.height||(a.id<b.id?-1:1))
   const routes=new Map(),unrouted=[]
   const todo=edges.filter(e=>byId.has(e.src)&&byId.has(e.dst)&&(!only||only.has(e.id)))
-  if(!boxes.length||!todo.length)return {routes,unrouted}
+  if(!boxes.length||!todo.length)return {routes,unrouted,work:0}
   const ancestor=(a,b)=>{
     for(let id=byId.get(b)?.parent;id!==undefined&&id!==null;id=byId.get(id)?.parent)if(id===a)return true
     return false
   }
   const kept=only?edges.filter(e=>!only.has(e.id)&&e.route?.length>1):[]
 
-  // A self-loop wraps a free corner of its box. Its outline joins the tracks.
-  const loops=new Map(),loopCount=new Map()
+  const ends=new Map()
+  for(const e of edges)if(e.src!==e.dst&&byId.has(e.src)&&byId.has(e.dst))for(const id of [e.src,e.dst])ends.set(id,(ends.get(id)||0)+1)
+  const rule=(b,side)=>b.sides?.[side]??(b.outline?'curve':b.round?'mid':'all')
+
+  // Line ends in use on each box: a side and the place along it.
+  const tips=new Map()
+  function tip(id,p,by,end){
+    const side=end?.side??sideOf(byId.get(id),p)
+    if(!side)return
+    const v=side==='left'||side==='right'?p.y:p.x
+    if(!tips.has(id))tips.set(id,[])
+    const list=tips.get(id)
+    if(by>0)list.push({side,v})
+    else{
+      const at=list.findIndex(t=>t.side===side&&t.v===v)
+      if(at>=0)list.splice(at,1)
+    }
+  }
+  const busy=(id,side,v)=>tips.get(id)?.some(t=>t.side===side&&Math.abs(t.v-v)<o.gap)
+
+  // A self-loop wraps a corner of its box that no other loop has, further
+  // out when all four are in use. Its outline joins the tracks.
+  const loops=new Map(),wrapped=new Map()
   for(const edge of todo.filter(e=>e.src===e.dst).sort((a,b)=>a.id<b.id?-1:1)){
-    const b=byId.get(edge.src),n=loopCount.get(b.id)||0
-    loopCount.set(b.id,n+1)
-    const reach=18+12*(n>>2),p=Math.min(24,b.width/3),q=Math.min(16,b.height/3)
-    const corners=[0,1,2,3].map(k=>{
+    const b=byId.get(edge.src)
+    if(!wrapped.has(b.id))wrapped.set(b.id,[0,0,0,0])
+    const used=wrapped.get(b.id)
+    const corner=k=>{
+      const turn=used[k],reach=18+12*turn
+      const p=Math.min(Math.min(24,b.width/3)+12*turn,b.width-6),q=Math.min(Math.min(16,b.height/3)+12*turn,b.height-6)
       const sx=k===0||k===1?1:-1,sy=k===1||k===2?1:-1
       const ex=sx>0?b.x+b.width:b.x,ey=sy>0?b.y+b.height:b.y
       return [{x:ex,y:ey-sy*q},{x:ex+sx*reach,y:ey-sy*q},{x:ex+sx*reach,y:ey+sy*reach},{x:ex-sx*p,y:ey+sy*reach},{x:ex-sx*p,y:ey}]
-    })
-    const free=points=>!points.slice(1).some((point,i)=>leaves.some(l=>l!==b&&hits(points[i],point,l,2))||walls.some(w=>hits(points[i],point,w,5)))
-    const order=[0,1,2,3].map(k=>(k+n)%4)
-    loops.set(edge.id,corners[order.find(k=>free(corners[k]))??order[0]])
+    }
+    const free=points=>!points.slice(1).some((point,i)=>leaves.some(l=>l!==b&&hits(points[i],point,l,o.keep))||walls.some(w=>hits(points[i],point,w,5)))
+    const order=[0,1,2,3].sort((p,q)=>used[p]-used[q]||p-q)
+    const k=order.find(k=>used[k]===used[order[0]]&&free(corner(k)))??order.find(k=>free(corner(k)))??order[0]
+    loops.set(edge.id,corner(k))
+    used[k]++
   }
 
   const xb=[],yb=[]
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity
   for(const b of boxes){
     x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height)
-    const rank=b.group?3:2,middle=b.group?3:b.round?0:1
+    const rank=b.group?3:2
     if(b.group){
       xb.push({v:b.x+o.clear,rank},{v:b.x+b.width-o.clear,rank})
       yb.push({v:b.y+o.clear,rank},{v:b.y+b.height-o.clear,rank})
@@ -136,8 +172,8 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
         yb.push({v:b.y+d,rank:4},{v:b.y+b.height+d,rank:4})
       }
     }
-    xb.push({v:b.x-o.clear,rank},{v:b.x+b.width+o.clear,rank},{v:b.x+b.width/2,rank:middle})
-    yb.push({v:b.y-o.clear,rank},{v:b.y+b.height+o.clear,rank},{v:b.y+b.height/2,rank:middle})
+    xb.push({v:b.x-o.clear,rank},{v:b.x+b.width+o.clear,rank},{v:b.x+b.width/2,rank:b.group?3:1})
+    yb.push({v:b.y-o.clear,rank},{v:b.y+b.height+o.clear,rank},{v:b.y+b.height/2,rank:b.group?3:1})
   }
   for(const w of walls){
     xb.push({v:w.x-o.stub,rank:3},{v:w.x+w.width+o.stub,rank:3})
@@ -151,20 +187,75 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
     xb.push({v:x0-k*o.margin,rank:3},{v:x1+k*o.margin,rank:3})
     yb.push({v:y0-k*o.margin,rank:3},{v:y1+k*o.margin,rank:3})
   }
-  const xs=tracks(xb,o),ys=tracks(yb,o),nx=xs.length,ny=ys.length,count=nx*ny
+  // A board too large for its lanes goes without them, and one too large
+  // even then is left to the layout engine.
+  let xs=tracks(xb,o,o.lanes),ys=tracks(yb,o,o.lanes)
+  if(xs.length*ys.length>o.cells){
+    xs=tracks(xb,o,0)
+    ys=tracks(yb,o,0)
+  }
+  // A line meets a box where a track meets its side. A side needs as many
+  // such places as the box has connector ends, at least gap apart, or ends
+  // would stack; where the tracks so far give fewer, the box gets its own,
+  // spread from the middle. The middle is always one, so that lines between
+  // boxes in a row stay straight.
+  const own={x:[],y:[]},middle=new Map()
+  function places(b,axis,list,mode){
+    const size=axis==='x'?b.width:b.height,low=b[axis],more=own[axis]
+    // An oval or diamond falls away from its box towards the corners.
+    const inset=mode==='curve'?size/4:Math.min(12,size/4),usable=size-2*inset,room=Math.floor(usable/o.gap)+1
+    let n=mode==='mid'?1:Math.min(room,Math.max(1,ends.get(b.id)||0))
+    if(n%2===0&&n<room)n++
+    const have=[]
+    for(const from of [list,more])for(let t=first(from,low+inset);t<from.length&&from[t]<=low+size-inset;t++)have.push(from[t])
+    have.sort((p,q)=>p-q)
+    const add=v=>{
+      const at=first(more,v)
+      if(more[at]!==v)more.splice(at,0,v)
+      have.splice(first(have,v),0,v)
+    }
+    const apart=()=>{
+      let last=-Infinity,total=0
+      for(const v of have)if(v-last>=o.gap){
+        total++
+        last=v
+      }
+      return total
+    }
+    // A track almost through the middle stands in for it, except where only
+    // the middle is exact or the track runs close by another box.
+    let centre=low+size/2
+    const tight=v=>leaves.some(l=>l!==b&&v>l[axis]-o.keep&&v<l[axis]+(axis==='x'?l.width:l.height)+o.keep&&overlaps(l,b,60))
+    const near=mode==='mid'?centre:have.filter(v=>Math.abs(v-centre)<=Math.min(5,inset/2)&&!tight(v)).sort((p,q)=>Math.abs(p-centre)-Math.abs(q-centre)||p-q)[0]
+    if(near===undefined||!have.includes(near))add(centre)
+    else centre=near
+    middle.set(b.id+axis,centre)
+    const half=Math.ceil(n/2),step=n>1?Math.floor(Math.min(o.spread,usable/2/(n%2?half-1||1:half))):0
+    for(let k=1;step&&k<=half&&apart()<n;k++)for(const v of [centre-k*step,centre+k*step])
+      if(v>=low+inset&&v<=low+size-inset&&!have.some(u=>Math.abs(u-v)<o.gap/2))add(v)
+  }
+  for(const b of [...leaves].sort((p,q)=>p.id<q.id?-1:p.id>q.id?1:0))for(const [axis,list,sides] of [['x',xs,['top','bottom']],['y',ys,['left','right']]]){
+    const modes=sides.map(side=>rule(b,side)),mode=['all','curve','mid'].find(m=>modes.includes(m))
+    if(mode)places(b,axis,list,mode)
+  }
+  const merged=(list,more)=>more.length?Float64Array.from(new Set([...list,...more])).sort():list
+  xs=merged(xs,own.x)
+  ys=merged(ys,own.y)
+  const nx=xs.length,ny=ys.length,count=nx*ny
+  if(count>o.cells)return {routes,unrouted:todo.map(e=>e.id),size:[nx,ny],work:0,spent:true}
 
   // h arrays describe the span from a node to its right neighbour, v arrays
   // the span to the node below it.
-  const hBlock=new Uint8Array(count),vBlock=new Uint8Array(count)
+  const hBlock=new Uint8Array(count),vBlock=new Uint8Array(count),hNear=new Uint8Array(count),vNear=new Uint8Array(count)
   const hRate=new Float32Array(count),vRate=new Float32Array(count)
-  const hGroup=new Int16Array(count).fill(-1),vGroup=new Int16Array(count).fill(-1)
-  const hUse=new Uint8Array(count),vUse=new Uint8Array(count),hCover=new Uint8Array(count),vCover=new Uint8Array(count)
-  const nH=new Uint8Array(count),nV=new Uint8Array(count),bendAt=new Uint8Array(count)
-  // Tracks closer than the usual gap put a crossing within a rounded bend's
-  // reach: 1 for such a neighbour to the left or right, 2 for above or below.
-  const close=new Uint8Array(count)
-  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)close[j*nx+i]=((i&&xs[i]-xs[i-1]<o.gap)||(i<nx-1&&xs[i+1]-xs[i]<o.gap)?1:0)|
-    ((j&&ys[j]-ys[j-1]<o.gap)||(j<ny-1&&ys[j+1]-ys[j]<o.gap)?2:0)
+  const hGroup=new Int32Array(count).fill(-1),vGroup=new Int32Array(count).fill(-1)
+  const hUse=new Uint16Array(count),vUse=new Uint16Array(count),hCover=new Uint16Array(count),vCover=new Uint16Array(count)
+  const nH=new Uint16Array(count),nV=new Uint16Array(count),bendAt=new Uint16Array(count)
+  // Tracks closer than the usual gap: lines on both would read as one, and a
+  // crossing would fall within a rounded bend's reach.
+  const colClose=new Uint8Array(nx),rowClose=new Uint8Array(ny)
+  for(let i=0;i<nx;i++)colClose[i]=(i&&xs[i]-xs[i-1]<o.gap)||(i<nx-1&&xs[i+1]-xs[i]<o.gap)?1:0
+  for(let j=0;j<ny;j++)rowClose[j]=(j&&ys[j]-ys[j-1]<o.gap)||(j<ny-1&&ys[j+1]-ys[j]<o.gap)?1:0
   function beside(at,uses){
     const i=at%nx
     let total=0
@@ -179,14 +270,30 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
     for(let k=1;j+k<ny&&ys[j+k]-ys[j]<o.gap;k++)total+=uses[at+k*nx]
     return total
   }
+  // Uses on the nodes less than gap from a node, looking one way along its track.
+  function ahead(at,i,j,d,uses){
+    let total=0
+    if(d&1){
+      if(!rowClose[j])return 0
+      for(let s=DY[d],k=j+s;k>=0&&k<ny&&Math.abs(ys[k]-ys[j])<o.gap;k+=s)total+=uses[at+(k-j)*nx]
+    }else{
+      if(!colClose[i])return 0
+      for(let s=DX[d],k=i+s;k>=0&&k<nx&&Math.abs(xs[k]-xs[i])<o.gap;k+=s)total+=uses[at+k-i]
+    }
+    return total
+  }
   function zone(l,t,r,b,onH,onV){
     const i0=after(xs,l),i1=first(xs,r)-1,j0=after(ys,t),j1=first(ys,b)-1
     if(onH)for(let j=j0;j<=j1;j++)for(let i=Math.max(0,i0-1);i<=Math.min(nx-2,i1);i++)onH(j*nx+i)
     if(onV)for(let i=i0;i<=i1;i++)for(let j=Math.max(0,j0-1);j<=Math.min(ny-2,j1);j++)onV(j*nx+i)
   }
   const grown=(b,pad,onH,onV)=>zone(b.x-pad,b.y-pad,b.x+b.width+pad,b.y+b.height+pad,onH,onV)
+  // No line passes through a box. Within keep of one it does not connect, a
+  // line runs only when nothing else reaches; within clear it pays.
+  const halo=(b,by)=>grown(b,o.keep,at=>hNear[at]+=by,at=>vNear[at]+=by)
   for(const b of leaves){
     grown(b,2,at=>hBlock[at]=1,at=>vBlock[at]=1)
+    halo(b,1)
     grown(b,o.clear,at=>hRate[at]=o.near,at=>vRate[at]=o.near)
   }
   for(const w of walls)grown(w,5,at=>hBlock[at]=1,at=>vBlock[at]=1)
@@ -201,8 +308,6 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
   })
   const cover=(box,by)=>grown(box,5,at=>hCover[at]+=by,at=>vCover[at]+=by)
 
-  const portUse=new Map()
-  const portKey=(id,p)=>id+'\n'+p.x+','+p.y
   // Record a drawn polyline on the tracks it follows.
   function mark(points,by){
     for(let k=1;k<points.length;k++){
@@ -232,52 +337,71 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
   }
   function place(edge,route,by){
     mark(route.points,by)
-    for(const [id,p] of [[edge.src,route.points[0]],[edge.dst,route.points.at(-1)]]){
-      const key=portKey(id,p)
-      portUse.set(key,(portUse.get(key)||0)+by)
-    }
+    tip(edge.src,route.points[0],by,route.ends?.[0])
+    tip(edge.dst,route.points.at(-1),by,route.ends?.[1])
     if(route.caption)cover(route.caption,by)
     if(route.loop)cover(route.loop,by)
   }
 
-  // Where a line may leave a box: one door per track that meets a side.
+  // A door is one place a line may leave a box, with the short stub that
+  // takes it to the first track. A group takes lines wherever a track meets
+  // its border, at least gap apart.
   const doorCache=new Map()
   function doors(id,side,inward){
     const key=id+'\n'+side+'\n'+inward
     if(doorCache.has(key))return doorCache.get(key)
     const b=byId.get(id),out=[]
-    const blockers=[...leaves.filter(l=>l!==b),...walls]
+    const others=leaves.filter(l=>l!==b)
     for(const name of Object.hasOwn(sideDir,side)?[side]:Object.keys(sideDir)){
       const out0=sideDir[name],dir=inward?(out0+2)%4:out0,flat=out0%2===1
-      const list=flat?xs:ys,from=flat?b.x:b.y,size=flat?b.width:b.height
-      const inset=Math.min(12,size/4),centre=from+size/2
+      const list=flat?xs:ys,from=flat?b.x:b.y,size=flat?b.width:b.height,centre=middle.get(id+(flat?'x':'y'))??from+size/2
       const edge=name==='right'?b.x+b.width:name==='left'?b.x:name==='bottom'?b.y+b.height:b.y
       const across=flat?ys:xs,sign=flat?DY[dir]:DX[dir]
       const k=sign>0?first(across,edge+o.stub):after(across,edge-o.stub)-1
       if(k<0||k>=across.length)continue
-      for(let t=first(list,from+inset);t<list.length&&list[t]<=from+size-inset;t++){
-        if(b.round&&list[t]!==centre)continue
-        const tip=flat?{x:list[t],y:edge}:{x:edge,y:list[t]}
-        const node=flat?k*nx+t:t*nx+k,end=flat?{x:tip.x,y:across[k]}:{x:across[k],y:tip.y}
-        if(blockers.some(w=>hits(tip,end,w,2)))continue
-        out.push({node,dir,tip,length:Math.abs(across[k]-edge),off:Math.abs(list[t]-centre)*o.offCentre,key:portKey(id,tip)})
+      // Any track that meets the side will do; the places made for this box
+      // are among them, and ends in use keep the gap between themselves.
+      const mode=b.group?'all':rule(b,name),inset=mode==='curve'?size/4:Math.min(12,size/4)
+      const at=[]
+      if(mode==='mid')at.push(middle.get(id+(flat?'x':'y')))
+      else if(mode!=='none')for(let t=first(list,from+inset);t<list.length&&list[t]<=from+size-inset;t++)at.push(list[t])
+      for(const v of at){
+        const t=first(list,v)
+        if(list[t]!==v)continue
+        // D2 does not trim a given route, so the line stops on the outline itself.
+        const lean=(v-centre)/(size/2),deep=(flat?b.height:b.width)/2
+        const sink=b.outline==='ellipse'?Math.round(deep*(1-Math.sqrt(1-lean*lean))*10)/10:b.outline==='diamond'?Math.round(deep*Math.abs(lean)*10)/10:0
+        const rim=edge-Math.sign(DX[out0]+DY[out0])*sink
+        const point=flat?{x:v,y:rim}:{x:rim,y:v}
+        const node=flat?k*nx+t:t*nx+k,end=flat?{x:v,y:across[k]}:{x:across[k],y:v}
+        if(others.some(w=>hits(point,end,w,2))||walls.some(w=>hits(point,end,w,2)))continue
+        out.push({node,dir,tip:point,side:name,v,length:Math.abs(across[k]-rim),off:Math.abs(v-centre)*o.offCentre,
+          tight:others.some(w=>hits(point,end,w,o.keep))})
       }
     }
     doorCache.set(key,out)
     return out
   }
 
-  const g=new Float64Array(count*4),from=new Int32Array(count*4),stamp=new Uint32Array(count*4),goalAt=new Uint32Array(count)
-  const hx=new Float64Array(nx),hy=new Float64Array(ny)
-  let run=0
-  // strict forbids what relaxed only charges for: a shared track, a line
-  // under a caption and a crossing on a bend.
-  function search(edge,strict){
+  // A state is a node, the direction of travel into it, and whether the path
+  // already has the straight span its caption needs.
+  const g=new Float64Array(count*8),fk=new Float64Array(count*8),from=new Int32Array(count*8),stamp=new Uint32Array(count*8),goalAt=new Uint32Array(count)
+  const hx=new Float64Array(nx),hy=new Float64Array(ny),back=new Uint32Array(count*4),startAt=new Uint32Array(count*4)
+  // A drag routes a few lines on every pointer move and has less to spend.
+  const budget=only?Math.min(o.budget,o.drag):o.budget
+  let run=0,work=0,spent=false,capped=false
+  // tier 0 keeps every rule. Tier 1 lets a line pass close to a box where
+  // nothing else reaches. Tier 2 also charges for, and no longer forbids,
+  // a shared track, a line under a caption and a crossing on a bend.
+  // need: the caption the path must make a straight span for.
+  function search(edge,tier,need){
     const a=byId.get(edge.src),b=byId.get(edge.dst),pair=ports.get(edge.id)||[]
-    const starts=doors(edge.src,pair[0],ancestor(edge.src,edge.dst))
+    const open=(id,door)=>!(tier===0&&door.tight)&&!busy(id,door.side,door.v)
+    const starts=doors(edge.src,pair[0],ancestor(edge.src,edge.dst)).filter(door=>open(edge.src,door))
     const goals=new Map()
     run++
     for(const door of doors(edge.dst,pair[1],ancestor(edge.dst,edge.src))){
+      if(!open(edge.dst,door))continue
       if(!goals.has(door.node))goals.set(door.node,[])
       goals.get(door.node).push(door)
       goalAt[door.node]=run
@@ -287,67 +411,128 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
     // Distance to the box, negative before it, plus the bend it takes to face it.
     for(let i=0;i<nx;i++)hx[i]=xs[i]<b.x?xs[i]-b.x:Math.max(0,xs[i]-b.x-b.width)
     for(let j=0;j<ny;j++)hy[j]=ys[j]<b.y?ys[j]-b.y:Math.max(0,ys[j]-b.y-b.height)
-    const {bend,cross,weight}=o,shared=strict?Infinity:o.shared,covered=strict?Infinity:o.covered
+    const {bend,cross,weight}=o,shared=tier<2?Infinity:o.shared,covered=tier<2?Infinity:o.covered,wide=tier===0
+    const limit=tier<2?o.strict:Infinity
     const heap=new Heap()
-    let best=Infinity,end=null
-    const visit=(state,cost,parent)=>{
+    let best=Infinity,end=null,steps=0
+    const visit=(state,cost,parent,i,j)=>{
       if(stamp[state]===run&&g[state]<=cost)return
       stamp[state]=run
       g[state]=cost
       from[state]=parent
-      const at=state>>2,dir=state&3,dx=hx[at%nx],dy=hy[(at/nx)|0]
+      const dir=(state>>1)&3,dx=hx[i],dy=hy[j]
       const turn=dx&&dy?bend:dx?(dir===(dx<0?0:2)?0:bend):dy?(dir===(dy<0?1:3)?0:bend):0
-      heap.push(cost+(Math.abs(dx)+Math.abs(dy)+turn)*weight,state)
+      heap.push(fk[state]=cost+(Math.abs(dx)+Math.abs(dy)+turn)*weight,state)
     }
-    const port=door=>portUse.get(door.key)?shared:0
     // Passing node at with travel direction dir and leaving by next. A bend
     // is rounded, so a crossing also keeps off the tracks right beside one.
-    const through=(at,dir,next)=>{
-      const tight=close[at]
-      if(dir!==next)return bend+(nH[at]+nV[at]+(tight&1&&beside(at,nV))+(tight&2&&above(at,nH))?shared:0)
+    const through=(at,i,j,dir,next)=>{
+      if(dir!==next)return bend+(nH[at]+nV[at]||((colClose[i]||rowClose[j])&&ahead(at,i,j,(dir+2)%4,dir&1?nH:nV)+ahead(at,i,j,next,next&1?nH:nV))?shared:0)
       if(!(dir&1?nH[at]:nV[at]))return bendAt[at]?shared:0
-      return cross+(bendAt[at]+(dir&1?tight&1&&beside(at,bendAt):tight&2&&above(at,bendAt))?shared:0)
+      return cross+(bendAt[at]+(dir&1?colClose[i]&&beside(at,bendAt):rowClose[j]&&above(at,bendAt))?shared:0)
     }
-    starts.forEach((door,index)=>{
-      const cost=door.length+door.off+port(door)
-      if(cost<Infinity)visit(door.node*4+door.dir,cost,-1-index)
-    })
+    // The cost of leaving node at by next, or Infinity where no line may go.
+    const step=(at,i,j,dir,next)=>{
+      const ni=i+DX[next],nj=j+DY[next]
+      if(ni<0||nj<0||ni>=nx||nj>=ny)return Infinity
+      const span=next<2?at:nj*nx+ni
+      if(next&1){
+        if(vBlock[span]||(wide&&vNear[span]))return Infinity
+        const group=vGroup[span]
+        return through(at,i,j,dir,next)+Math.abs(ys[nj]-ys[j])*(1+vRate[span]+(group>=0&&!home[group]?o.foreign:0))+
+          (vUse[span]||(colClose[i]&&beside(span,vUse))?shared:0)+(vCover[span]?covered:0)
+      }
+      if(hBlock[span]||(wide&&hNear[span]))return Infinity
+      const group=hGroup[span]
+      return through(at,i,j,dir,next)+Math.abs(xs[ni]-xs[i])*(1+hRate[span]+(group>=0&&!home[group]?o.foreign:0))+
+        (hUse[span]||(rowClose[j]&&above(span,hUse))?shared:0)+(hCover[span]?covered:0)
+    }
+    // One straight run long enough for the caption, with room for it in the
+    // middle and no other line through it.
+    const leap=(state,at,dir,next,cost)=>{
+      const want=(next&1?need.height:need.width)+12
+      let cur=at,heading=dir,total=0,length=0
+      for(;;){
+        const i=cur%nx,j=(cur/nx)|0,c=step(cur,i,j,heading,next)
+        if(!(c<Infinity))return
+        total+=c
+        length+=next&1?Math.abs(ys[j+DY[next]]-ys[j]):Math.abs(xs[i+DX[next]]-xs[i])
+        cur+=DX[next]+DY[next]*nx
+        heading=next
+        if(length>=want)break
+        if(nH[cur]||nV[cur])return
+      }
+      work+=4
+      const x=(xs[at%nx]+xs[cur%nx])/2,y=(ys[(at/nx)|0]+ys[(cur/nx)|0])/2
+      const box={x:x-need.width/2,y:y-need.height/2,width:need.width,height:need.height}
+      if(leaves.some(n=>overlaps(n,box,4))||need.taken.some(l=>overlaps(l,box,4))||need.parts.some(([c,d])=>hits(c,d,box,5)))return
+      // An upright span is the second choice, as it is when the caption is placed.
+      visit((cur*4+next)*2+1,cost+total+(next&1?40:0),state,cur%nx,(cur/nx)|0)
+    }
+    // Walking back from the doors of the far box shows early that it is shut
+    // in, before the search forward has covered the board to learn the same.
+    const sealed=()=>{
+      for(const door of starts)startAt[door.node*4+door.dir]=run
+      const queue=[]
+      for(const [node,list] of goals)for(const door of list)for(let d=0;d<4;d++){
+        if(d===door.dir||back[node*4+d]===run||!(through(node,node%nx,(node/nx)|0,d,(door.dir+2)%4)<Infinity))continue
+        back[node*4+d]=run
+        queue.push(node*4+d)
+      }
+      for(let k=0;k<queue.length;k++){
+        const state=queue[k],d=state&3,at=(state>>2)-DX[d]-DY[d]*nx,i=(state>>2)%nx-DX[d],j=(((state>>2)/nx)|0)-DY[d]
+        if(k>=o.probe||startAt[state]===run){
+          work+=k
+          return false
+        }
+        if(i<0||j<0||i>=nx||j>=ny)continue
+        for(let from=0;from<4;from++){
+          if(from===(d+2)%4||back[at*4+from]===run||!(step(at,i,j,from,d)<Infinity))continue
+          back[at*4+from]=run
+          queue.push(at*4+from)
+        }
+      }
+      work+=queue.length
+      return true
+    }
+    // A line may run close to the two boxes it joins.
+    for(const box of [a,b])if(!box.group)halo(box,-1)
+    capped=false
+    if(tier===2||!sealed())starts.forEach((door,index)=>visit((door.node*4+door.dir)*2+(need?0:1),door.length+door.off,-1-index,door.node%nx,(door.node/nx)|0))
     while(heap.size&&heap.keys[0]<best){
-      const state=heap.pop(),at=state>>2,dir=state&3,cost=g[state]
-      if(goalAt[at]===run)for(const door of goals.get(at)){
+      const state=heap.pop()
+      // An entry a cheaper way has since replaced.
+      if(heap.key>fk[state])continue
+      if(++steps>limit||++work>budget){
+        if(work>budget)spent=true
+        capped=true
+        break
+      }
+      const at=state>>3,dir=(state>>1)&3,flag=state&1,cost=g[state],i=at%nx,j=(at/nx)|0
+      if(flag&&goalAt[at]===run)for(const door of goals.get(at)){
         // Arrive moving into the box: the door's direction points out of it.
         if(dir===door.dir)continue
-        const total=cost+through(at,dir,(door.dir+2)%4)+door.length+door.off+port(door)
+        const total=cost+through(at,i,j,dir,(door.dir+2)%4)+door.length+door.off
         if(total<best){best=total;end={state,door}}
       }
-      const i=at%nx,j=(at/nx)|0
       for(let next=0;next<4;next++){
         if(next===(dir+2)%4)continue
-        const ni=i+DX[next],nj=j+DY[next]
-        if(ni<0||nj<0||ni>=nx||nj>=ny)continue
-        const to=nj*nx+ni,span=next<2?at:to
-        let step=through(at,dir,next)
-        if(next&1){
-          if(vBlock[span])continue
-          const group=vGroup[span]
-          step+=Math.abs(ys[nj]-ys[j])*(1+vRate[span]+(group>=0&&!home[group]?o.foreign:0))+(vUse[span]?shared:0)+(vCover[span]?covered:0)
-        }else{
-          if(hBlock[span])continue
-          const group=hGroup[span]
-          step+=Math.abs(xs[ni]-xs[i])*(1+hRate[span]+(group>=0&&!home[group]?o.foreign:0))+(hUse[span]?shared:0)+(hCover[span]?covered:0)
-        }
-        if(step<Infinity)visit(to*4+next,cost+step,state)
+        const c=step(at,i,j,dir,next)
+        if(c<Infinity)visit(((at+DX[next]+DY[next]*nx)*4+next)*2+flag,cost+c,state,i+DX[next],j+DY[next])
+        if(!flag)leap(state,at,dir,next,cost)
       }
     }
+    for(const box of [a,b])if(!box.group)halo(box,1)
     if(!end)return null
     const points=[end.door.tip]
     let state=end.state
     while(state>=0){
-      points.push({x:xs[(state>>2)%nx],y:ys[((state>>2)/nx)|0]})
+      points.push({x:xs[(state>>3)%nx],y:ys[((state>>3)/nx)|0]})
       state=from[state]
     }
-    points.push(starts[-1-state].tip)
-    return {points:simplify(points.reverse()),relaxed:!strict}
+    const start=starts[-1-state]
+    points.push(start.tip)
+    return {points:simplify(points.reverse()),ends:[start,end.door].map(({side,v})=>({side,v})),tier,relaxed:tier===2}
   }
   // Lines this path crosses, counted before it is recorded.
   function crossings(points){
@@ -368,12 +553,13 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
   }
 
   const drawn=()=>[...routes.values()].flatMap(r=>r.points.slice(1).map((p,i)=>[r.points[i],p,r]))
+  const lettered=route=>[...walls,...[...routes.values()].filter(r=>r!==route&&r.caption).map(r=>r.caption)]
   // On its own line, preferably a level span near the middle. A span too
   // short to carry the caption is the fallback and is marked as missed.
   function caption(edge,route,parts){
     const size=edge.caption
     if(!size)return null
-    const pts=route.points,taken=[...walls,...[...routes.values()].filter(r=>r!==route&&r.caption).map(r=>r.caption)]
+    const pts=route.points,taken=lettered(route)
     const lengths=pts.slice(1).map((p,i)=>Math.abs(p.x-pts[i].x)+Math.abs(p.y-pts[i].y))
     const total=lengths.reduce((sum,v)=>sum+v,0)
     let best=Infinity,winner,second=Infinity,fallback,walked=0
@@ -408,7 +594,7 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
   // Boxes closer than two clearances have no track between them.
   function direct(edge){
     const a=byId.get(edge.src),b=byId.get(edge.dst),pair=ports.get(edge.id)||[]
-    if(a.group||b.group||a.round||b.round)return null
+    if(a.group||b.group||a.round||b.round||a.sides||b.sides)return null
     for(const [name,low,high,from,size] of [['right','x','width','y','height'],['bottom','y','height','x','width']])for(const [p,q,flip] of [[a,b,false],[b,a,true]]){
       const gap=q[low]-p[low]-p[high]
       if(gap<=0||gap>=2*o.clear+o.gap)continue
@@ -416,10 +602,12 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
       if(hi-lo<8)continue
       const other=name==='right'?'left':'top',sides=flip?[other,name]:[name,other]
       if(pair.some((side,i)=>side&&side!=='auto'&&side!==sides[i]))continue
-      const at=Math.round((lo+hi)/2)
+      // The middle of what the two sides share, or the nearest free place to it.
+      const at=[0,1,-1,2,-2,3,-3].map(k=>Math.round((lo+hi)/2)+k*o.gap).find(v=>v>=lo+4&&v<=hi-4&&!busy(p.id,name,v)&&!busy(q.id,other,v))
+      if(at===undefined)continue
       const points=[{[low]:p[low]+p[high],[from]:at},{[low]:q[low],[from]:at}]
-      if([...leaves.filter(l=>l!==a&&l!==b),...walls].some(w=>hits(points[0],points[1],w,2)))continue
-      return {points:flip?points.reverse():points}
+      if(leaves.some(l=>l!==a&&l!==b&&hits(points[0],points[1],l,o.keep))||walls.some(w=>hits(points[0],points[1],w,2)))continue
+      return {points:flip?points.reverse():points,tier:0}
     }
     return null
   }
@@ -432,11 +620,11 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
     routes.set(edge.id,route)
     place(edge,route,1)
   }
-  const failed=new Set()
-  for(let pass=0;pass<(only?1:o.passes);pass++)for(const edge of order){
+  for(let pass=0;pass<(only?1:o.passes)&&!spent;pass++)for(const edge of order){
+    if(spent)break
     const old=routes.get(edge.id)
     // A path that crosses nothing has little to gain from another search.
-    if(old&&!old.crossings&&!old.relaxed&&!old.caption?.missed)continue
+    if(old&&!old.crossings&&!old.tier&&!old.caption?.missed)continue
     if(old){
       place(edge,old,-1)
       routes.delete(edge.id)
@@ -445,42 +633,42 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,...
     if(loops.has(edge.id)){
       const points=loops.get(edge.id)
       const lx=Math.min(...points.map(p=>p.x)),ly=Math.min(...points.map(p=>p.y))
-      route={points,loop:{x:lx,y:ly,width:Math.max(...points.map(p=>p.x))-lx,height:Math.max(...points.map(p=>p.y))-ly}}
-    }else route=direct(edge)||search(edge,true)
-    // Others have closed in since: the earlier path is still the clear one.
-    if(!route&&old&&!old.relaxed){
-      routes.set(edge.id,old)
-      place(edge,old,1)
-      continue
+      route={points,tier:0,loop:{x:lx,y:ly,width:Math.max(...points.map(p=>p.x))-lx,height:Math.max(...points.map(p=>p.y))-ly}}
+    }else{
+      // A search that ran out of steps says nothing about a looser one succeeding sooner.
+      route=direct(edge)||search(edge,0)||(capped?null:search(edge,1))
+      // Others have closed in since: the earlier path is still the clear one.
+      if(!route&&old&&!old.relaxed)route=old
+      route||=search(edge,2)||old
     }
-    route||=search(edge,false)
-    if(!route){
-      failed.add(edge.id)
-      continue
-    }
-    failed.delete(edge.id)
-    if(edge.caption){
+    if(!route)continue
+    if(route!==old&&edge.caption){
       const parts=drawn()
       route.caption=caption(edge,route,parts)
-      // No room on this path: lengthen it by trying others that avoid it.
-      const marked=[]
-      for(let last=route;route.caption.missed&&!route.loop&&marked.length<o.detours;){
-        mark(last.points,1)
-        marked.push(last)
-        last=search(edge,true)
-        if(!last)break
-        last.caption=caption(edge,last,parts)
-        if(!last.caption.missed)route=last
+      // No room on this path: look for one with a span made to carry it.
+      if(route.caption.missed&&!route.loop){
+        const need={...edge.caption,taken:lettered(route),parts}
+        const longer=search(edge,0,need)||(capped?null:search(edge,1,need))
+        if(longer){
+          longer.caption=caption(edge,longer,parts)
+          if(!longer.caption.missed)route=longer
+        }
       }
-      for(const other of marked)mark(other.points,-1)
     }
-    route.crossings=crossings(route.points)
+    if(route!==old)route.crossings=crossings(route.points)
     routes.set(edge.id,route)
     place(edge,route,1)
   }
-  for(const edge of todo)if(failed.has(edge.id))unrouted.push(edge.id)
+  for(const edge of todo)if(!routes.has(edge.id))unrouted.push(edge.id)
   for(const edge of kept)routes.delete(edge.id)
-  return {routes,unrouted,size:[nx,ny]}
+  return {routes,unrouted,size:[nx,ny],work,spent}
+}
+
+// A drag: the lines named by only are routed again with the boxes in ids
+// moved by dx,dy. A title travels with its box, so the wall for it does too.
+export function rerouted(routing,ids,dx,dy,ports,only){
+  const shift=b=>ids.has(b.id)?{...b,x:b.x+dx,y:b.y+dy}:b
+  return routeConnectors({boxes:routing.boxes.map(shift),walls:routing.walls.map(shift),edges:routing.edges,ports},{only}).routes
 }
 
 function simplify(points){
@@ -519,8 +707,26 @@ export function labelBox(s){
   const width=Math.max(w,long*(s.fontSize||16)*.5)
   return {id:s.id,x:lx-(width-w)/2,y:ly,width,height:h}
 }
-const straightSided=new Set(['rectangle','square','page','document','cylinder','queue','package','step','callout','stored_data',
-  'class','sql_table','code','text','image','parallelogram','hierarchy','sequence_diagram'])
+const straightSided=new Set(['rectangle','square','class','sql_table','sql-table','code','text','image','hierarchy','sequence_diagram'])
+// D2 does not trim a given route, so a line may end only where the box's side
+// is the drawn outline: anywhere along it ('all'), at its middle ('mid') or
+// nowhere ('none'). Sides not named take lines anywhere. Seen by drawing each
+// shape with D2 0.4.0. A shape in neither list takes lines at mid-side.
+const sidesOf={
+  page:{top:'mid',right:'mid'},
+  document:{bottom:'mid'},
+  cylinder:{top:'mid',bottom:'mid'},
+  queue:{left:'mid',right:'mid'},
+  package:{top:'none',right:'mid'},
+  parallelogram:{top:'mid',bottom:'mid',left:'none',right:'none'},
+  step:{top:'mid',bottom:'mid',left:'none',right:'mid'},
+  callout:{left:'none',right:'none',bottom:'none'},
+  'stored-data':{top:'mid',bottom:'mid',left:'mid',right:'none'},
+  person:{top:'mid',bottom:'mid',left:'none',right:'none'},
+  'c4-person':{top:'mid',bottom:'mid',left:'none',right:'none'}
+}
+// Outlines whose edge is known exactly, so lines may end off the middle too.
+const outlines={oval:'ellipse',circle:'ellipse',diamond:'diamond'}
 
 // Router input for one D2 board. Shapes drawn by another shape (a sequence
 // diagram's actors, a table's rows) are left to D2 along with their lines.
@@ -535,7 +741,7 @@ export function routingInput(diagram){
       grouped.add(id.slice(0,end))
     }
   }
-  const opaque=new Set(diagram.shapes.filter(s=>s.type==='sequence_diagram'||s.type==='sql_table'||s.type==='class').map(s=>s.id))
+  const opaque=new Set(diagram.shapes.filter(s=>s.type==='sequence_diagram'||/^sql[_-]table$/.test(s.type)||s.type==='class').map(s=>s.id))
   const hidden=id=>{
     for(let p=parents.get(id);p!==undefined;p=parents.get(p))if(opaque.has(p))return true
     return false
@@ -545,13 +751,17 @@ export function routingInput(diagram){
   const boxes=[],walls=[]
   for(const s of diagram.shapes){
     if(hidden(s.id))continue
-    const group=grouped.has(s.id)&&!opaque.has(s.id)
-    boxes.push({id:s.id,x:s.pos.x,y:s.pos.y,width:s.width,height:s.height,group,parent:parents.get(s.id)??null,round:!group&&!straightSided.has(s.type)})
+    const group=grouped.has(s.id)&&!opaque.has(s.id),sides=group?undefined:sidesOf[s.type]
+    boxes.push({id:s.id,x:s.pos.x,y:s.pos.y,width:s.width,height:s.height,group,parent:parents.get(s.id)??null,
+      round:!group&&!sides&&!straightSided.has(s.type),...(sides?{sides}:{}),...(!group&&outlines[s.type]?{outline:outlines[s.type]}:{})})
     const label=labelBox(s)
     if(label&&(group||!/^INSIDE/.test(s.labelPosition)))walls.push(label)
   }
-  const shown=new Set(boxes.map(b=>b.id))
-  const edges=diagram.connections.filter(e=>shown.has(e.src)&&shown.has(e.dst)).map(e=>({id:e.id,src:e.src,dst:e.dst,
-    caption:e.label&&e.labelWidth?{width:e.labelWidth+10,height:e.labelHeight+4}:null}))
-  return {boxes,walls,edges}
+  const shown=new Set(boxes.map(b=>b.id)),edges=[],left=[]
+  for(const e of diagram.connections){
+    // D2 ends a line on the row or member it names, which only D2 can find.
+    if(!shown.has(e.src)||!shown.has(e.dst)||opaque.has(e.src)||opaque.has(e.dst))left.push(e.id)
+    else edges.push({id:e.id,src:e.src,dst:e.dst,caption:e.label&&e.labelWidth?{width:e.labelWidth+10,height:e.labelHeight+4}:null})
+  }
+  return {boxes,walls,edges,left}
 }

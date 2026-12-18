@@ -19,13 +19,15 @@ const box=(a,id)=>({id,x:+a.x,y:+a.y,width:+a.width,height:+a.height})
 const finite=b=>[b.x,b.y,b.width,b.height].every(Number.isFinite)
 
 // Group the drawing's elements under the first class of each top-level <g>:
-// D2 names it with the base64 of the shape or connection ID.
+// D2 names it with the base64 of the shape or connection ID. A <g> with no
+// class only wraps others (lines that share a shaft) and is looked through.
 function elements(svg){
   const groups=new Map()
   // Read around comments, styles, scripts and embedded HTML; nothing is rewritten.
   const comments=[...svg.matchAll(/<!--[\s\S]*?-->/g)].map(m=>[m.index,m.index+m[0].length])
   const ignored=['marker','mask','defs','svg','style','foreignObject','script']
-  let depth=0,current,skip=0
+  const open=[]
+  let depth=0,current,skip=0,veil
   for(const match of svg.matchAll(tag)){
     const [,close,name,source,empty]=match
     if(comments.some(([from,to])=>match.index>=from&&match.index<to))continue
@@ -39,15 +41,19 @@ function elements(svg){
     if(skip)continue
     if(name==='g'){
       if(close){
-        if(--depth===0)current=null
-      }else if(!empty&&depth++===0){
-        const key=attributes(source).class?.trim().split(/\s+/)[0]
-        if(key&&!groups.has(key))groups.set(key,current=[])
+        if(open.pop())veil=undefined
+        else if(--depth===0)current=null
+      }else if(!empty){
+        const given=depth?null:attributes(source),key=given?.class?.trim().split(/\s+/)[0]
+        open.push(!depth&&!key)
+        if(open.at(-1))veil=given.mask
+        if(open.at(-1)||depth++)continue
+        if(!groups.has(key))groups.set(key,current=[])
       }
       continue
     }
     if(close||!current)continue
-    const item={name,depth,...attributes(source)}
+    const item={name,depth,...(veil?{mask:veil}:{}),...attributes(source)}
     if(name==='text'&&!empty){
       const end=svg.indexOf('</text>',match.index)
       const inner=svg.slice(match.index+match[0].length,end<0?undefined:end)
@@ -127,6 +133,8 @@ export function layoutIssues(result,text=''){
   const pinned=Object.keys(pins(text)).filter(id=>shapeIds.has(id))
   const vertical=!/^direction:\s*(?:right|left)\b/m.test(text)
   const turn=vertical?'right':'down'
+  // Advice to add the routing line is for a source that has not chosen yet.
+  const chosen=!!result.routing||!!result.unroutable||/^# @routing /m.test(text)
   const issues=[],seen=new Set(),crossed=new Map()
   function add(kind,ids,message,action,fix){
     const key=kind+'\n'+[...ids].sort().join('\n')
@@ -162,8 +170,8 @@ export function layoutIssues(result,text=''){
       const key=[a,b].sort().join('\n')
       if(!crossed.has(key))crossed.set(key,{kind:mapped,shapes:[],edges:[a,b],message:`Connections "${a}" and "${b}" cross.`})
     }else if(kind==='Crossing on bend')
-      add(mapped,ids,`Connections "${a}" and "${b}" cross where one of them bends.`,...fixed(result.routing?'direction':'routing',
-        result.routing?`Try "direction: ${turn}", or group the endpoints so the routes separate.`:
+      add(mapped,ids,`Connections "${a}" and "${b}" cross where one of them bends.`,...fixed(chosen?'direction':'routing',
+        chosen?`Try "direction: ${turn}", or group the endpoints so the routes separate.`:
           `Add a "# @routing clear" line so lines cross on straight runs, or try "direction: ${turn}".`))
     else if(kind==='Shared route')
       add(mapped,ids,`Connections "${a}" and "${b}" run along the same line and read as one.`,...fixed('direction',
@@ -202,8 +210,15 @@ export function layoutIssues(result,text=''){
   }
   const notes=[],unrouted=(result.routing?.unrouted||[]).filter(id=>edgeById.has(id))
   if(geometry.skipped.length)notes.push(`Not measured: ${quote(geometry.skipped)}.`)
-  if(unrouted.length)notes.push(`No clear path for ${quote(unrouted)}. ${unrouted.length>1?'They are':'It is'} drawn as without the router.`)
-  else if(!result.routing&&issues.some(i=>lineKinds.has(i.kind)))
+  const drawn=ids=>`${ids.length>1?'They are':'It is'} drawn as without the router.`
+  if(unrouted.length)notes.push(result.routing.spent?
+    `The board is too large to route in full: ${unrouted.length} of ${edges.length} connections kept the layout engine's route, the longest first. Split it into boards, or use "# @routing engine".`:
+    `No clear path for ${quote(unrouted)}. ${drawn(unrouted)}`)
+  const left=(result.routing?.left||[]).filter(id=>edgeById.has(id))
+  if(left.length)notes.push(`Connections to a table, a class or a sequence diagram are left to the layout engine: ${quote(left)}.`)
+  if(result.unroutable)notes.push('This board is drawn by the layout engine: the router does not route it.')
+  for(const board of result.boards||[])if(board.unrouted?.length)notes.push(`On board "${board.title}": no clear path for ${quote(board.unrouted)}. ${drawn(board.unrouted)}`)
+  if(!chosen&&issues.some(i=>lineKinds.has(i.kind)))
     notes.push('A "# @routing clear" line reroutes connections around boxes, titles and captions without moving a shape.')
   if(result.boards?.length)notes.push('Only the base board is checked.')
   if(issues.length>limit)notes.push(`Showing the first ${limit} of ${issues.length} issues.`)

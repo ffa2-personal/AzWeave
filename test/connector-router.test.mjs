@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {D2} from '@d2lang/d2'
 import {runD2,disposeD2} from '../src/core/d2-engine.mjs'
-import {labelBox,routeConnectors,routingInput} from '../src/core/connector-router.mjs'
+import {labelBox,rerouted,routeConnectors,routingInput} from '../src/core/connector-router.mjs'
 import {routingOf,setRouting} from '../src/core/d2-source.mjs'
 import {drawingGeometry,layoutIssues} from '../src/core/layout-check.mjs'
 import {collisions,isConflict} from '../src/core/collisions.mjs'
@@ -17,8 +17,18 @@ after(disposeD2)
 const box=(id,x,y,width=80,height=60,extra={})=>({id,x,y,width,height,group:false,parent:null,round:false,...extra})
 const parts=points=>points.slice(1).map((p,i)=>[points[i],p])
 const side=(b,p)=>p.x===b.x?'left':p.x===b.x+b.width?'right':p.y===b.y?'top':p.y===b.y+b.height?'bottom':null
-// Every span is level or upright, stays out of other boxes, and the first and
-// last spans meet their box side at a right angle.
+const away=(p,q,b)=>Math.hypot(Math.max(b.x-Math.max(p.x,q.x),Math.min(p.x,q.x)-b.x-b.width,0),Math.max(b.y-Math.max(p.y,q.y),Math.min(p.y,q.y)-b.y-b.height,0))
+// No two line ends on one side of a box closer than 12 units.
+function apart(boxes,edges,route){
+  for(const b of boxes.filter(b=>!b.group)){
+    const tips=edges.flatMap(e=>route(e)?[[e.src,route(e)[0],e.id],[e.dst,route(e).at(-1),e.id]]:[]).filter(([id])=>id===b.id)
+    for(const [i,[,p,one]] of tips.entries())for(const [,q,other] of tips.slice(i+1))
+      assert.ok(Math.abs(p.x-q.x)+Math.abs(p.y-q.y)>=12,`${one} and ${other} end ${Math.abs(p.x-q.x)+Math.abs(p.y-q.y)} apart on ${b.id}`)
+  }
+}
+// Every span is level or upright, stays out of other boxes and, unless the
+// route says no clear way was left (tier), at least 6 units from them. The
+// first and last spans meet their box side at a right angle.
 function sound({boxes,edges},routes){
   const byId=new Map(boxes.map(b=>[b.id,b]))
   for(const edge of edges){
@@ -30,6 +40,8 @@ function sound({boxes,edges},routes){
       for(const other of boxes)if(!other.group&&other!==a&&other!==b)
         assert.ok(Math.max(p.x,q.x)<=other.x||Math.min(p.x,q.x)>=other.x+other.width||Math.max(p.y,q.y)<=other.y||Math.min(p.y,q.y)>=other.y+other.height,
           `${edge.id} passes through ${other.id}`)
+      if(!route.tier)for(const other of boxes)if(!other.group&&other!==a&&other!==b)
+        assert.ok(away(p,q,other)>=6,`${edge.id} runs ${away(p,q,other)} from ${other.id}`)
     }
     for(const [end,tip,next] of [[a,pts[0],pts[1]],[b,pts.at(-1),pts.at(-2)]]){
       const name=side(end,tip)
@@ -132,7 +144,10 @@ test('identical input gives identical paths, whatever order the connectors arriv
   assert.equal(text(routeConnectors(structuredClone(input))),text(once))
   assert.equal(text(routeConnectors({...input,edges:[...input.edges].reverse()})),text(once))
   // Pinned so that a change of platform or engine cannot shift a path unnoticed.
-  assert.deepEqual(once.routes.get('3').points,[{x:80,y:30},{x:300,y:30}])
+  const pinned={'1':[[80,48],[290,48],[290,212],[300,212]],'2':[[380,48],[390,48],[390,270],[65,270],[65,260]],'3':[[80,30],[300,30]],
+    '4':[[80,230],[300,230]],'5':[[150,120],[65,120],[65,60]],'6':[[315,200],[315,150],[40,150],[40,60]]}
+  for(const [id,points] of Object.entries(pinned))assert.deepEqual(once.routes.get(id).points.map(p=>[p.x,p.y]),points,id)
+  assert.deepEqual([once.routes.get('3').caption.x,once.routes.get('5').caption.y],[170,109.5])
 })
 
 test('during a drag only the named connectors are routed, around the paths the others keep',()=>{
@@ -257,6 +272,11 @@ for(const [name,body] of Object.entries({...fixtures,'shared Nested.d2':shared})
     console.log(`${name} ${layout}: ${JSON.stringify(tally(before.issues))} -> ${JSON.stringify(tally(issues))}`)
     assert.deepEqual(issues.filter(isConflict),[])
     assert.deepEqual(routed.routing.unrouted,[])
+    assert.deepEqual([routed.routing.left,routed.routing.spent],[[],false])
+    apart(routed.routing.boxes,routed.routing.edges,e=>e.route)
+    // Search steps, not time, so the bound holds on any machine: the developer
+    // machine takes about 2.5 million steps a second, 250 ms for these.
+    if(name.startsWith('shared'))assert.ok(routed.routing.work<600000,`${routed.routing.work} steps`)
     assert.deepEqual(geometry.skipped,[])
     assert.equal(routed.routing.edges.filter(e=>e.route).length,engine.edges.length)
     // Boxes, endpoints, arrowheads and caption text are the layout engine's.
@@ -437,4 +457,204 @@ layers: { detail: { x -> y: inner; y -> z; x -> z: skip } }
   assert.equal((await runD2({text:sequence})).svg,(await runD2({text:sequence.replace('# @routing clear\n','')})).svg)
   const mixed='# @layout elk\nq -> s\ns: { shape: sequence_diagram; x -> y: msg }\n'
   assert.deepEqual((await runD2({text:'# @routing clear\n'+mixed})).routing.unrouted,[])
+})
+
+// A synthetic board: n boxes in rows, three connectors for every two boxes.
+function board(n){
+  const cols=Math.ceil(Math.sqrt(n*1.6)),boxes=[],edges=[]
+  let seed=7
+  const random=()=>(seed=(seed*1103515245+12345)%2147483648)/2147483648
+  for(let i=0;i<n;i++)boxes.push(box('n'+i,(i%cols)*170+Math.floor(random()*30),Math.floor(i/cols)*130+Math.floor(random()*20)))
+  for(let i=0;i<n*1.5;i++){
+    const a=Math.floor(random()*n),b=Math.floor(random()*n)
+    if(a!==b)edges.push({id:'e'+i,src:'n'+a,dst:'n'+b})
+  }
+  return {boxes,edges}
+}
+test('a board too large to route in full stops at its budget of search steps and names what it left',()=>{
+  const input=board(300),started=performance.now()
+  const full=routeConnectors(input)
+  // The bound is the step count, which is the same everywhere. Six million
+  // steps take 2 to 4 seconds on the developer machine; the time is only
+  // checked loosely, for a search that no longer stops.
+  assert.ok(full.spent&&full.work<=6001000,`${full.work} steps`)
+  assert.ok(performance.now()-started<60000)
+  assert.ok(full.unrouted.length>0&&full.routes.size>0)
+  assert.equal(full.routes.size+full.unrouted.length,input.edges.length)
+  sound(input,full.routes)
+  apart(input.boxes,input.edges,e=>full.routes.get(e.id)?.points)
+  const text=r=>JSON.stringify([r.unrouted,[...r.routes].map(([id,route])=>[id,route.points])])
+  const small=routeConnectors(input,{budget:200000})
+  assert.ok(small.spent&&small.work<=201000&&small.unrouted.length>full.unrouted.length)
+  assert.equal(text(routeConnectors(structuredClone(input),{budget:200000})),text(small))
+  // A drag routes a few lines on every pointer move, with a smaller budget.
+  const kept=input.edges.map(e=>({...e,route:full.routes.get(e.id)?.points}))
+  const drag=routeConnectors({...input,edges:kept},{only:new Set(full.unrouted.slice(0,40))})
+  assert.ok(drag.work<=251000,`${drag.work} steps`)
+  // A board with more tracks than the router will hold is left to the layout engine whole.
+  const none=routeConnectors(input,{cells:1000})
+  assert.deepEqual([none.routes.size,none.unrouted.length,none.spent],[0,input.edges.length,true])
+})
+
+test('line ends on one box never stack: a side gets a place for each, and a box with too few is reported',()=>{
+  const fan=(extra,count)=>{
+    const boxes=[box('hub',300,300,80,60,extra)],edges=[]
+    for(let i=0;i<count;i++){
+      boxes.push(box('t'+i,i*120-100,0))
+      edges.push({id:'e'+i,src:'hub',dst:'t'+i})
+    }
+    return {boxes,edges}
+  }
+  const square=fan({},8),{routes,unrouted}=routeConnectors(square)
+  assert.deepEqual(unrouted,[])
+  sound(square,routes)
+  apart(square.boxes,square.edges,e=>routes.get(e.id)?.points)
+  assert.deepEqual(conflicts(square,routes),[])
+  // An oval takes lines along its outline, and each ends on the outline itself.
+  const oval=fan({round:true,outline:'ellipse'},6),curved=routeConnectors(oval)
+  assert.deepEqual(curved.unrouted,[])
+  apart(oval.boxes,oval.edges,e=>curved.routes.get(e.id)?.points)
+  for(const {points:[p]} of curved.routes.values())
+    assert.ok(Math.abs(((p.x-340)/40)**2+((p.y-330)/30)**2-1)<.02,`${p.x},${p.y} is off the oval`)
+  // A shape that takes lines at mid-side only has four places: two of six lines are left to the engine.
+  const round=fan({round:true},6),few=routeConnectors(round)
+  assert.equal(few.unrouted.length,2)
+  apart(round.boxes,round.edges,e=>few.routes.get(e.id)?.points)
+  // Two lines told to use one mid-side place cannot both have it.
+  const told={boxes:[box('a',0,0,80,60,{round:true}),box('b',300,-100),box('c',300,100)],edges:[{id:'1',src:'a',dst:'b'},{id:'2',src:'a',dst:'c'}],
+    ports:new Map([['1',['right','auto']],['2',['right','auto']]])}
+  assert.deepEqual(routeConnectors(told).unrouted,['2'])
+})
+
+test('lines D2 draws on one shaft are still measured',async()=>{
+  const d2=new D2()
+  try{
+    const {diagram,renderOptions}=await d2.compile('hub -> a\nhub -> b\nhub -> c\n',{layout:'elk',pad:32})
+    const hub=diagram.shapes.find(s=>s.id==='hub'),x=hub.pos.x+hub.width/2,y=hub.pos.y+hub.height
+    for(const edge of diagram.connections){
+      const to=diagram.shapes.find(s=>s.id===edge.dst),tx=to.pos.x+to.width/2
+      edge.route=[{x,y},{x,y:y+30},{x:tx,y:y+30},{x:tx,y:to.pos.y}]
+    }
+    const svg=await d2.render(diagram,renderOptions)
+    assert.match(svg,/class="shared-shaft/)
+    const geometry=drawingGeometry({svg,shapes:diagram.shapes,edges:diagram.connections})
+    assert.deepEqual(geometry.skipped,[])
+    assert.deepEqual(geometry.paths.map(p=>[p.id,p.masked]),diagram.connections.map(e=>[e.id,true]))
+  }finally{await d2.dispose()}
+})
+
+test('a connector to a table or class is left to D2, which alone knows the row it ends on',async()=>{
+  const text='# @layout elk\ndirection: right\nusers: { shape: sql_table; id: int; name: string; tenant: int }\n'+
+    'orders: { shape: sql_table; id: int; total: int; user_id: int }\nkind: { shape: class; +name: string }\n'+
+    'orders.user_id -> users.id\nx -> users.tenant\nx -> kind\nx -> y: plain\n'
+  const engine=await runD2({text}),routed=await runD2({text:'# @routing clear\n'+text})
+  const left=['(orders -> users)[0]','(x -> users)[0]','(x -> kind)[0]']
+  assert.deepEqual([routed.routing.left,routed.routing.unrouted],[left,[]])
+  const drawn=result=>new Map(drawingGeometry(result).paths.map(p=>[p.id,p.parts]))
+  for(const id of left)assert.deepEqual(drawn(routed).get(id),drawn(engine).get(id),id)
+  assert.equal(routed.routing.edges.find(e=>e.id==='(x -> y)[0]').route.length>1,true)
+  const check=layoutIssues(routed,text)
+  assert.deepEqual(check.unrouted,[])
+  assert.match(check.notes.join(' '),/left to the layout engine: "\(orders -> users\)\[0\]"/)
+})
+
+test('a line keeps 6 units from a box it does not join whenever a path allows it',()=>{
+  // The straight line would pass 3 units above the box in between.
+  const input={boxes:[box('s',0,0),box('t',300,0),box('o',150,33)],edges:[{id:'e',src:'s',dst:'t'}]}
+  const {routes}=routeConnectors(input),{points,tier}=routes.get('e')
+  assert.equal(tier,0)
+  assert.ok(Math.min(...parts(points).map(([p,q])=>away(p,q,input.boxes[2])))>=6)
+  sound(input,routes)
+  assert.throws(()=>sound(input,new Map([['e',{points:[{x:80,y:30},{x:300,y:30}],tier:0}]])),/runs 3 from o/)
+  // With boxes on every side the only way is a close one, and the route says so.
+  const shut={boxes:[box('s',0,0),box('t',300,0),box('n',150,-70,80,94),box('o',150,34,80,76)],edges:[{id:'e',src:'s',dst:'t'}],ports:new Map([['e',['right','left']]])}
+  const close=routeConnectors({...shut,boxes:[...shut.boxes,box('up',-40,-200,460,130),box('down',-40,110,460,130),box('west',-40,-70,30,180),box('east',390,-70,30,180)]})
+  assert.deepEqual(close.unrouted,[])
+  assert.ok(close.routes.get('e').tier>0)
+})
+
+test('each self-loop of a box has its own corner, ends and reach',()=>{
+  for(const input of [{boxes:[box('a',0,0,120,80),box('n',125,-70,80,60)],edges:['1','2'].map(id=>({id,src:'a',dst:'a'}))},
+    {boxes:[box('a',0,0,120,80)],edges:['1','2','3','4','5'].map(id=>({id,src:'a',dst:'a',caption:id<'3'?{width:30,height:21}:null}))}]){
+    const {routes,unrouted}=routeConnectors(input)
+    assert.deepEqual(unrouted,[])
+    sound(input,routes)
+    apart(input.boxes,input.edges,e=>routes.get(e.id).points)
+    assert.equal(new Set([...routes.values()].map(r=>JSON.stringify(r.points[2]))).size,input.edges.length)
+    assert.deepEqual(collisions(input.edges.map(e=>({id:e.id,src:e.src,dst:e.dst,masked:true,parts:parts(routes.get(e.id).points)})),[],input.boxes),[])
+  }
+})
+
+test('a line too short for its caption is made longer',()=>{
+  const input={boxes:[box('a',0,0),box('b',100,0)],edges:[{id:'e',src:'a',dst:'b',caption:{width:70,height:21}}]}
+  const {routes}=routeConnectors(input),{points,caption}=routes.get('e')
+  assert.ok(!caption.missed)
+  assert.ok(parts(points).some(([p,q])=>p.y===q.y&&Math.abs(p.x-q.x)>=82&&caption.x>=Math.min(p.x,q.x)&&caption.x+70<=Math.max(p.x,q.x)))
+  sound(input,routes)
+  assert.deepEqual(conflicts(input,routes),[])
+})
+
+test('during a drag the title of a moved box moves with it',()=>{
+  // The title of c is drawn above it. Where it was is free once c has moved.
+  const boxes=[box('a',0,55),box('c',300,100)],walls=[{id:'c',x:320,y:74,width:40,height:21}]
+  const edges=[{id:'e',src:'a',dst:'c'}],only=new Set(['e'])
+  const routing={boxes,walls,edges:[{...edges[0],route:routeConnectors({boxes,walls,edges}).routes.get('e').points}]}
+  const moved=rerouted(routing,new Set(['c']),300,-45,new Map(),only).get('e').points
+  assert.deepEqual(moved,[{x:80,y:85},{x:600,y:85}])
+  // Dropped where a line to its top must pass the title, the line goes beside it.
+  const top=rerouted(routing,new Set(['c']),0,100,new Map([['e',['auto','top']]]),only).get('e').points
+  const title={x:320,y:174,width:40,height:21}
+  assert.equal(side({...boxes[1],y:200},top.at(-1)),'top')
+  for(const [p,q] of parts(top))assert.ok(Math.max(p.x,q.x)<title.x-4||Math.min(p.x,q.x)>title.x+title.width+4||Math.max(p.y,q.y)<title.y-4||Math.min(p.y,q.y)>title.y+title.height+4)
+})
+
+test('advice to add the routing line is only given to a source that has not chosen',async()=>{
+  for(const [line,advised] of [['',true],['# @routing engine\n',false]]){
+    const text=line+through,check=layoutIssues(await runD2({text}),text)
+    assert.ok(check.issues.length)
+    assert.equal(/# @routing clear/.test(JSON.stringify([check.notes,check.issues.map(i=>i.fix)])),advised,line)
+  }
+  // The fix for a crossing on a bend names the line only while the source has none.
+  const drawing={svg:'<svg viewBox="0 0 400 400"><g class="YQ=="><path d="M 0 100 L 200 100" class="connection"/></g>'+
+    '<g class="Yg=="><path d="M 100 0 L 100 102 L 300 102" class="connection"/></g></svg>',shapes:[],edges:[{id:'a',src:'p',dst:'q'},{id:'b',src:'r',dst:'s'}]}
+  const bend=text=>layoutIssues(drawing,text).issues.find(i=>i.kind==='crossing-on-bend')
+  assert.deepEqual([bend('p -> q').action,bend('# @routing engine\np -> q').action],['routing','direction'])
+})
+
+test('each board reports its own connectors, and a fixed side follows a connector only where the board inherits it',async()=>{
+  const body=`direction: right
+a: Alpha; b: Beta
+a -> b
+scenarios: { later: { c: Gamma; b -> c } }
+layers: {
+  detail: { a: One; b: Two; a -> b; hub: { shape: hexagon }; hub -> t1; hub -> t2; hub -> t3; hub -> t4; hub -> t5; hub -> t6 }
+  talk: { shape: sequence_diagram; p -> q: hi }
+}
+`
+  const ports='# @ports {"(a -> b)[0]":["bottom","top"]}\n',head='# @layout elk\n# @routing clear\n'
+  const engine=await runD2({text:'# @layout elk\n'+body}),plain=await runD2({text:head+body}),fixed=await runD2({text:head+ports+body})
+  const named=(result,name)=>result.boards.find(b=>b.title===name)
+  assert.notEqual(fixed.svg,plain.svg)
+  // The scenario inherits a -> b and its fixed sides; the layer's a -> b is another connector.
+  assert.notEqual(named(fixed,'later').svg,named(plain,'later').svg)
+  assert.equal(named(fixed,'detail').svg,named(plain,'detail').svg)
+  // A hexagon takes lines at mid-side only: four places for six lines.
+  assert.deepEqual([plain.routing.unrouted,named(plain,'later').unrouted,named(plain,'detail').unrouted.length],[[],[],2])
+  assert.match(layoutIssues(plain,head+body).notes.join(' '),/On board "detail": no clear path for "\(hub -> t\d\)\[0\]", "\(hub -> t\d\)\[0\]"/)
+  // A board the router cannot take claims nothing and is drawn as D2 draws it.
+  assert.equal(named(plain,'talk').svg,named(engine,'talk').svg)
+  assert.ok(!('unrouted' in named(plain,'talk')))
+  // Board by board: no conflict among the lines the router drew.
+  const d2=new D2()
+  try{
+    const {diagram}=await d2.compile(body,{layout:'elk',pad:32})
+    for(const child of [diagram,diagram.scenarios[0],diagram.layers[0]]){
+      const input=routingInput(child),{routes}=routeConnectors(input)
+      assert.ok(routes.size)
+      sound(input,routes)
+      assert.deepEqual(conflicts(input,routes),[],child.name)
+      apart(input.boxes,input.edges,e=>routes.get(e.id)?.points)
+    }
+    assert.equal(routingInput(diagram.layers[1]),null)
+  }finally{await d2.dispose()}
 })

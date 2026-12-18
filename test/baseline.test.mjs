@@ -140,7 +140,7 @@ test('2. a goal changed after review makes the candidate stale; a formatting-onl
   for(const reviewed of [undefined,{},{candidateDigest:candidate.designDigest}])
     assert.deepEqual(found(sign(reviewed,current,{acceptances:candidate.requirements.acceptance})).map(([code])=>code),['stale-candidate'])
   // Comments, line endings and a moved node are not a design change.
-  const formatted=pin(decided.replace('\n','\n# Reviewed with the customer.\n'),{api:[400,40]}).replaceAll('\n','\r\n')
+  const formatted=pin('# Reviewed with the customer.\n'+decided,{api:[400,40]}).replaceAll('\n','\r\n')
   const moved=await inputs(formatted),{approved,record}=sign(candidate,moved)
   assert.notDeepEqual(moved.inventory,current.inventory)
   assert.equal(approved,true)

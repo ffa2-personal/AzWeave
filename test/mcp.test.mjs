@@ -1171,7 +1171,7 @@ test('baselines are prepared and verified read-only and approved only in a write
   // 2. A goal changed after review is stale. A formatting-only change is the same design with a new source hash.
   const stale=await write('approve_baseline',{...reviewed,name:undefined,text:text.replace('15m','5m')})
   assert.deepEqual([stale.approved,stale.state,stale.record,found(stale)],[false,'in-review',null,[['stale-candidate',candidate.candidateDigest]]])
-  const formatted=await write('approve_baseline',{...reviewed,name:undefined,text:text.replace('\n','\n# Reviewed with the customer.\n')})
+  const formatted=await write('approve_baseline',{...reviewed,name:undefined,text:text+'\n# Reviewed with the customer.\n'})
   assert.deepEqual([formatted.approved,formatted.record.designDigest,formatted.record.candidateDigest],[true,candidate.designDigest,candidate.candidateDigest])
   assert.notEqual(formatted.record.sourceDigests.architecture,candidate.sourceDigests.architecture)
   const {approved,state,record:first,blockers}=await write('approve_baseline',reviewed)

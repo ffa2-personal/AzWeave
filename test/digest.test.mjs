@@ -278,7 +278,7 @@ decisions: {
   }
 }
 `
-  const commented=source.replace('\n','\n# Reviewed with the customer.\n')+'# TODO: confirm the SKU\n'
+  const commented='# Reviewed with the customer.\n'+source+'# TODO: confirm the SKU\n'
   const layouts=[moved,await design(formatted),await design(commented),await design(source.replaceAll('\n','\r\n')),
     await design(source+'# @layout elk\n# @canvas {"sizes":{},"locks":["db"]}\n# @ports {"(api -> db)[0]":["bottom","top"]}\n'),
     await design(source,JSON.stringify(JSON.parse(orders)))]

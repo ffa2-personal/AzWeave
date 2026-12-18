@@ -354,6 +354,8 @@ test('decision fields report invalid values, unknown rules and broken references
   assert.deepEqual(codes('a: A {status: agreed; date: 2026-02-30}'),[['invalid-field','a']])
   assert.deepEqual(codes('a: A {status: agreed; rule: no-such-rule}'),[['unknown-rule','a']])
   assert.deepEqual(codes('a: A {status: agreed; rule: managed-sql}\nb: B {status: agreed; rule: lake-model}'),[])
+  // Model-based review rules are guidance IDs too.
+  assert.deepEqual(codes('a: A {status: agreed; rule: residency-region}\nb: B {status: agreed; rule: content-safety}'),[])
   assert.deepEqual(codes('a: A {status: agreed; supersedes: b}'),[['unknown-supersedes','a']])
   assert.deepEqual(codes('b: B {status: agreed; supersedes: a}\na: A {status: superseded}'),[])
   assert.deepEqual(codes('a: {status: agreed}\nb {status: agreed}\nc: |md x| {status: agreed}'),[['missing-title','a'],['missing-title','b'],['missing-title','c']])

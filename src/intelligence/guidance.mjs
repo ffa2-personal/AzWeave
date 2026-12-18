@@ -131,7 +131,11 @@ export const modelChecks=[
     'A call can use a system-assigned or a user-assigned identity. Each has a different lifecycle and its own role assignments.')
 ]
 const normalize=text=>text.toLowerCase().replace(/[-_:./]+/g,' ')
-const entries=[...checks,...modelChecks,...patterns].map(item=>{
+// A lookup has no finding to fill the braces from, so it reads generically.
+const generic={id:'this service',region:'its region',residency:'declared',availability:'declared availability',rpo:'declared',
+  identity:'declared',src:'the caller',dst:'the target'}
+const general=modelChecks.map(item=>({...item,question:item.question.replace(/\{(\w+)\}/g,(_,key)=>generic[key])}))
+const entries=[...checks,...general,...patterns].map(item=>{
   const keys=[item.from,item.to,...[item.match].flatMap(m=>m?.src?[m.src,m.dst]:m)].flat().filter(Boolean)
   const names=services.filter(s=>keys.includes(s.icon)||keys.includes(s.role)).map(s=>s.title+' '+s.icon)
   const refs=item.sources.map(s=>s.collection+' '+s.title)

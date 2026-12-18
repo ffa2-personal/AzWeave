@@ -8,20 +8,15 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 
 | Track | Done | In progress | Next up |
 | --- | --- | --- | --- |
-| Group navigation | Nested folding, search, keyboard focus; source, revision, undo history and graph IDs checked per interaction; no TALA requests | VIS-03 · `feature/vis-03-views`. VIS-01 leftovers ride along: document the reference machine; compare the Explore canvas after Expand all; test the Edit/Story round trip | – |
-| Connector routing | Diagnostics and detours on straight spans between curves | VIS-02 · `feature/vis-02-acceptance` · fully curved and arc (`A`, relative) paths; self-loops; re-check neighbors after drag; client → API → database fixture at two zooms; determinism, PNG export and Improve timing on the shared fixture | Share collision checks with AW-19 |
-| Service catalog | AW-15a, AW-15b, AW-16 wave A (24 of 25 profiles); shared resource types need an explicit catalog ID | AW-16 wave B · `feature/aw-16b-coverage`. Private DNS zone still needs a distinct icon | Wave C |
-| Language | AW-01 · header and typo diagnostics | AW-02, then AW-03 · `feature/aw-02-03-records` | AW-04 |
-| Review | – | AW-07 · `feature/aw-07-requirement-checks` | – |
-| MCP and plugin | AW-17, AW-18 including model schema | AW-19 · `feature/aw-19-visual-feedback` | AW-09 |
+| Group navigation | VIS-01 and VIS-03: nested folding, search, keyboard focus; five views with sourced inclusion reasons; labelled SVG and PNG exports; source, revision, undo history and graph IDs checked per interaction; no TALA requests | ? | Sprint 3 polish as issues arise |
+| Connector routing | VIS-02: diagnostics; detours on straight spans, including straight lines drawn as curves; captions carried with a moved span; arcs and relative paths measured; Improve about 0.5 s on the shared fixture | ? | Curved-route rerouting is out of scope; a conflict with no room stays listed |
+| Service catalog | AW-15a, AW-15b, AW-16 waves A and B (72 profiles); shared resource types need an explicit catalog ID | ? | Wave C. Gaps: Private DNS zone and Fabric Activator lack distinct icons; catalog titles come from icon files. Unverified `kind` values: `FormRecognizer`, `ContentSafety`, Machine Learning `Default` |
+| Language | AW-01, AW-02 decision records, AW-03 open questions | ? | AW-04. `rename_node` and `set_field` do not rewrite a record's `on` |
+| Review | AW-07 requirement checks | ? | AW-05, AW-06 |
+| MCP and plugin | AW-17, AW-18, AW-19 `render_diagram` (SVG) and `check_layout` | ? | AW-09. PNG rendering still needs the editor |
 
-Sprint 2 starts from `main` at `0ea15e7`. AW-02 and AW-03 run in sequence on
-one branch because they share `readRecords`; that branch also extends the
-model schema. AW-07 only adds the `durationSeconds` export to the compiler.
-VIS-02 owns `collisions.mjs`, `diagram-checks.js` and routing and keeps the
-exported signatures stable; AW-19 consumes them through its own Node adapter.
-VIS-03 owns `architecture-views.mjs` and the view parts of Explore. Validate
-each branch independently and check their combined behavior before merging.
+Sprint 2 was integrated on `integration/sprint-2` from `main` at `0ea15e7`.
+Claim Sprint 3 work here before starting.
 
 ## Priority and relevance
 

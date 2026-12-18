@@ -239,7 +239,7 @@ function createServer(){
   tool('d2_snippets','Get reusable Azure, Fabric, Markdown, code, and table D2 snippets. Replace $id with a unique identifier.',{},true,()=>snippets)
   tool('validate_d2','Compile a draft and check expected dotted node IDs and directed connections. Check expectationsMet and warnings even on success. Errors include compiler location and a d2_reference topic. No writes.',
     draft,true,args=>inspect(args.text,args))
-  tool('compile_azweave','Compile a .azweave draft to D2 with catalog icon IDs (d2) and a semantic model. Model services include catalogId and resourceType. Check expectationsMet and warnings (e.g. unknown-service, alias-service, shared-resource-type) for expected dotted node IDs and directed edges. No writes.',
+  tool('compile_azweave','Compile a .azweave draft to D2 with catalog icon IDs (d2) and a semantic model. Model services include catalogId and resourceType; a 0.2 file can also carry model.decisions and model.questions. Check expectationsMet and warnings (e.g. unknown-service, alias-service, shared-resource-type, unknown-rule, unknown-decision, missing_decision_target, missing_question_target) for expected dotted node IDs and directed edges. No writes.',
     draft,true,async({text,...options})=>{
       const {compiledD2:d2,...result}=await inspect(text,{...options,format:'azweave',includeD2:true})
       return {...result,d2}

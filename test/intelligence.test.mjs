@@ -166,5 +166,7 @@ files -> db: {authentication: managed-identity}`
     const [rule]=guidance(id)
     assert.equal(rule.id,id)
     assert.ok(rule.question&&rule.pillar&&rule.sources.every(s=>sources[s.id]===s))
+    // A lookup has no finding, so its question must read without placeholders.
+    assert.doesNotMatch(rule.question,/[{}]|undefined/)
   }
 })

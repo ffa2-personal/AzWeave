@@ -7,6 +7,24 @@ import {guidance} from '../src/intelligence/guidance.mjs'
 import {sources} from '../src/intelligence/guidance-sources.mjs'
 
 test.after(disposeD2)
+test('origin restrictions apply only to direct edge-to-compute paths',async()=>{
+  const result=await review(`edge: {service: azure.front-door}
+gateway: {service: azure.application-gateway}
+api: {service: azure.container-apps}
+web: {service: azure.app-service}
+storage: {service: azure.managed-redis}
+proxy: {service: azure.api-management}
+edge -> api
+edge -> api
+web <- gateway
+web -> edge
+gateway -- api
+edge -> storage
+edge -> proxy -> web`,{format:'azweave'})
+  const origins=result.findings.filter(f=>f.id==='front-door-origin')
+  assert.deepEqual(origins.map(f=>f.ids),[['edge','api'],['gateway','web']])
+  assert.ok(guidance('application gateway').some(r=>r.id==='front-door-origin'))
+})
 test('guidance is searchable and traces every rule to an official source',()=>{
   const all=guidance()
   assert.equal(new Set(all.map(r=>r.id)).size,all.length)

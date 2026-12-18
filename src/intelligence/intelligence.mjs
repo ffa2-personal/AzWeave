@@ -7,7 +7,8 @@ function evaluate(nodes,flows,sequence){
   const findings=[],paths=[]
   const services=nodes.filter(n=>n.service&&!n.group)
   const connected=new Set(flows.flatMap(e=>[e.src,e.dst]))
-  const byId=new Map(services.map(n=>[n.id,n.service.icon]))
+  const byId=new Map(services.map(n=>[n.id,n.service]))
+  const matches=(id,keys)=>keys.includes(byId.get(id)?.icon)||keys.includes(byId.get(id)?.role)
   for(const {match,...rule} of checks){
     const add=(ids,evidence)=>(match.src?paths:findings).push({...rule,ids,evidence})
     if(match==='unlabeled'){
@@ -18,11 +19,11 @@ function evaluate(nodes,flows,sequence){
       const groups=nodes.filter(g=>g.group&&services.some(n=>n.id.startsWith(g.id+'.')&&n.service.family==='azure'))
       if(groups.length)add(groups.map(g=>g.id),'Azure services appear inside a diagram boundary.')
     }else if(match.src){
-      const {src:from,dst:to}=match
+      const from=[match.src].flat(),to=[match.dst].flat()
       const seen=new Set()
       for(const e of flows){
-        const [src,dst,arrow]=byId.get(e.src)===from?[e.src,e.dst,e.dstArrow]:[e.dst,e.src,e.srcArrow]
-        if(byId.get(src)!==from||byId.get(dst)!==to||arrow==='none')continue
+        const [src,dst,arrow]=matches(e.src,from)?[e.src,e.dst,e.dstArrow]:[e.dst,e.src,e.srcArrow]
+        if(!matches(src,from)||!matches(dst,to)||arrow==='none')continue
         const pair=JSON.stringify([src,dst])
         if(seen.has(pair))continue
         seen.add(pair)
@@ -30,7 +31,7 @@ function evaluate(nodes,flows,sequence){
       }
     }else{
       const keys=[match].flat()
-      const matched=services.filter(n=>keys.includes(n.service.role)||keys.includes(n.service.icon))
+      const matched=services.filter(n=>matches(n.id,keys))
       if(matched.length)add(matched.map(n=>n.id),`Shown: ${[...new Set(matched.map(n=>n.service.title))].join(', ')}.`)
     }
   }

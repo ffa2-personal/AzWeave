@@ -2,6 +2,12 @@
 
 ## 1.1.0-preview.1 — AzWeave language v0.1
 
+- Start a file with `# azweave: 0.2` to opt into language version 0.2. Files without a header, or with `# azweave: 0.1`, keep their meaning. Unsupported versions are rejected, and misspelled fields and requirements such as `identiy` or `recovery-pont` get an `unknown-field` or `unknown-requirement` suggestion.
+- Added 24 Azure service profiles, including Container Apps, Front Door and Azure Managed Redis. Review asks how origins prevent direct access when Front Door or Application Gateway routes to compute.
+- A bare resource type that other products share, such as `Microsoft.Cdn/profiles` or `Microsoft.Network/virtualNetworkGateways`, now reports `shared-resource-type` instead of choosing Front Door or VPN Gateway. `service_catalog` returns VPN Gateway's `properties.gatewayType` rather than a `kind`.
+- MCP clients can complete diagram names and prompt arguments, read diagrams as `azweave://diagrams/{name}` resources, read a `.azweave` model with its JSON schema, and, over stdio, subscribe to file changes.
+- **Improve connectors** can detour straight spans between rounded corners without flattening the curves.
+
 - Explore nested groups, inspect bundled connections, check layout conflicts and export selected architecture views. Optional layout comparisons use a separate compiler queue.
 
 - Create `.azweave` files alongside `.d2`. Describe services, boundaries, connections and workload objectives in the [language preview](docs/AZWEAVE.md).

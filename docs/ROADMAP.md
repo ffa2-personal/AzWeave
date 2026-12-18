@@ -32,22 +32,25 @@ and SVG/PNG exports. The main editor continues to use the full source.
 
 **Connector progress:** Explore measures curved paths, flags shared routes,
 and tries moving captions alongside their lines. Full-view adjustments can
-be applied to Preview and its visual exports until the next edit. Dragging
-updates only attached lines before the normal render on release.
+be applied to Preview and its visual exports until the next edit. Connectors
+with rounded corners can detour along their straight sections while retaining
+the original curves and arrow directions. Dragging updates only attached lines
+before the normal render on release.
 
 **Remaining acceptance work:** verify complex groups across more D2 shapes,
-extend detours to curved paths, and measure drag and view-switch latency
+evaluate fully curved paths, and measure drag and view-switch latency
 on additional large fixtures. The complete specs remain open.
 
 ## Preview: `.azweave` architecture source
 
-The [v0.1 specification](AZWEAVE.md) covers service identities, boundaries,
+The [language specification](AZWEAVE.md) covers service identities, boundaries,
 connection properties and workload objectives. The editor and MCP share one
 compiler. Plain `.d2` remains the default and needs no migration.
 
 Before stabilizing the language:
 
-- Extend diagnostics for misspelled properties and ambiguous scopes. Compare the
+- [x] Extend diagnostics for misspelled properties in v0.1 and v0.2.
+- [ ] Extend diagnostics for ambiguous scopes. Compare the
   semantic model with actual D2 IDs for complex paths, overrides and boards.
 - Add source-preserving property controls and an explicit D2 adoption workflow.
 - Version catalog identifiers independently of service display names. Require

@@ -1,4 +1,4 @@
-# AzWeave language preview v0.1
+# AzWeave language preview v0.1 and v0.2
 
 Use `.azweave` to keep architecture decisions and requirements beside the diagram they describe. Start with [D2 keys, labels, maps and arrows](D2.md#basics--keys-labels-maps-and-comments). Add fields to the object or connection they describe. The compiler derives service icons and renders the diagram through D2. Keep the `.azweave` source for editing; a picture alone cannot preserve the decisions.
 
@@ -18,9 +18,14 @@ Call `azweave_reference` or read `azweave://docs/azweave` for the language refer
 
 Expect one shape, `api`, with an App Service icon and no edges. If you see `api.service` as a child, check that you used the AzWeave compiler. Plain D2 can interpret an unfamiliar property as another shape.
 
+## Version header
+
+Use the `.azweave` extension. Start the file with `# azweave: 0.2` to opt into version 0.2. The header `# azweave: 0.1` and files without a header select version 0.1. The compiler reports the selected version in `model.version` and rejects malformed headers and unsupported versions. The `# @azweave` editor position metadata is separate.
+
+Both versions currently recognize the same fields and produce the same D2 apart from the preserved header. Future keywords can use the version to keep existing D2 children in 0.1 files intact.
+
 ## Source rules
 
-- Use the `.azweave` extension. The optional first line `# azweave: 0.1` identifies this preview for readers. It is distinct from `# @azweave` editor position metadata.
 - Declare a node as `key: "Label" { ... }` and a directed connection as `source -> destination: "Action" { ... }`. Use stable keys and full dotted paths outside containers. A label change should not change an ID.
 - Separate fields with newlines or semicolons. Use the exact lowercase keys below, once per map. Use nonempty scalar values and quote text containing spaces or punctuation. Omit unknown facts. Use comments for assumptions and questions.
 - Put fields directly in the declaration map. Keep semantic declarations out of D2 classes, variables, boards and indexed edge overrides. Use a separate `->` statement for each call so the caller and destination are unambiguous.
@@ -50,7 +55,7 @@ For a service without a profile, use its Azure resource type from the local Bice
 cache: "Session cache" {service: Microsoft.Cache/redis; sku: Standard}
 ```
 
-The service is recorded in the model, but no icon or role-based review rules are derived. Add a D2 `icon` in the same map for artwork. If exactly one profile uses the type, it behaves like that catalog ID and a `catalog-service` hint suggests the ID. If several profiles share the type, such as App Service and Functions on `Microsoft.Web/sites`, no profile is chosen and `shared-resource-type` lists the candidates. Use `azure_resource_types` to find a type.
+The service is recorded in the model, but no icon or role-based review rules are derived. Add a D2 `icon` in the same map for artwork. If exactly one profile uses the type, it behaves like that catalog ID and a `catalog-service` hint suggests the ID. If several products share the type, no profile is chosen and `shared-resource-type` lists the catalog candidates. This covers App Service and Functions on `Microsoft.Web/sites`, and types the catalog shares with other products, such as `Microsoft.Cdn/profiles` (Front Door and classic CDN) or `Microsoft.Network/virtualNetworkGateways` (VPN and ExpressRoute gateways). Use `azure_resource_types` to find a type.
 
 In the model, `service` keeps the value you wrote, `catalogId` holds the canonical identifier and `resourceType` the indexed Azure resource type. Either is `null` when unknown. `model.catalog` records the catalog revision. The catalog changes independently of the language version: an update can add services, so an `unknown-service` warning can later resolve to an icon. Existing identifiers are never reassigned to another product.
 
@@ -88,16 +93,17 @@ Compilation does not deploy resources, verify permissions or prove that a design
 | Unsupported version or unclosed map/string | Fix the first reported syntax error and compile again. |
 | `unknown-service` | Check the catalog identifier or resource type; a close indexed type is suggested. No icon is derived for an unknown service. |
 | `catalog-service` | The resource type has a profile. Use the suggested catalog ID for its icon and review rules. |
-| `shared-resource-type` | Several profiles share the type. Pick the intended product's catalog ID. |
+| `shared-resource-type` | Several products share the type. Pick the intended product's catalog ID. |
 | `alias-service` | The identifier is an earlier alias. It still works; replace it with the suggested catalog ID when convenient. |
 | `invalid-field` | Check the scalar, percentage, duration or IPv4 range at the reported line. |
+| `unknown-field` | Check the suggested spelling, e.g. `identiy` → `identity`. Both versions flag scalar keys of at least four characters within two edits of a field in service, boundary or connection maps. The original key stays in D2. |
 | `duplicate-field` | Keep one value; the last occurrence in the map wins. |
 | `duplicate-id`, `duplicate-requirements` | Consolidate declarations. Fields merge and the last value for each key wins. |
-| `unknown-requirement` | Use one of the four keys above. Other keys are omitted from the model. |
+| `unknown-requirement` | Check the suggested spelling when available. Use one of the four keys above. Other keys are omitted from the model. |
 
 ## Compatibility and scope
 
-Version 0.1 describes explicit base-view maps. Wildcards, indexed overrides and D2 boards can affect the rendered diagram without generating corresponding model records. Use the compiled shape and edge inventory for rendered topology. For future breaking changes, use a new header version and migrate an explicit copy; unknown versions are rejected.
+Versions 0.1 and 0.2 describe explicit base-view maps. Wildcards, indexed overrides and D2 boards can affect the rendered diagram without generating corresponding model records. Use the compiled shape and edge inventory for rendered topology. For future breaking changes, use a new header version and migrate an explicit copy; unknown versions are rejected.
 
 ## Workshop: Orders API
 

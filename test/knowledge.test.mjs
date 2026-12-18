@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import snapshot from '../knowledge/azure-types.json' with {type:'json'}
 import catalog from '../knowledge/catalog.json' with {type:'json'}
-import {services,catalogEntry} from '../src/intelligence/services.mjs'
+import {services,catalogEntry,findServices} from '../src/intelligence/services.mjs'
 import {searchResources} from '../src/intelligence/azure-resources.mjs'
 import {d2Icon} from '../src/core/azure.js'
 import {checks,patterns} from '../src/intelligence/guidance.mjs'
@@ -11,7 +11,7 @@ test('catalog entries have unique IDs, real icons, known roles and Learn paths',
   const ids=catalog.services.flatMap(s=>[s.id,...(s.aliases||[])])
   assert.equal(new Set(ids).size,ids.length,'IDs and aliases must be unique')
   const roles=new Set(['Compute','Gateway','Storage','Messaging','Integration','Network','Security','Identity','Operations','Analytics','Reporting','Governance','AI','Search'])
-  for(const rule of [...checks,...patterns])for(const key of [rule.from,rule.to,...[rule.match].flat().flatMap(m=>m?.src?[m.src,m.dst]:[m])])
+  for(const rule of [...checks,...patterns])for(const key of [rule.from,rule.to,...[rule.match].flat().flatMap(m=>m?.src?[m.src,m.dst]:[m])].flat())
     if(key&&!key.includes(':')&&!['unlabeled','isolated','azure-boundary'].includes(key))assert.ok(roles.has(key),`Guidance role ${key}`)
   for(const s of catalog.services){
     assert.match(s.id,/^(azure|fabric|power|entra)\.[a-z0-9]+(?:-[a-z0-9]+)*$/,s.id)
@@ -24,19 +24,29 @@ test('catalog entries have unique IDs, real icons, known roles and Learn paths',
   }
 })
 
+test('unfiltered service search returns every profile with a distinct review icon',()=>{
+  const all=findServices()
+  assert.equal(all.length,53)
+  assert.equal(new Set(all.map(s=>s.icon)).size,all.length)
+})
+
 test('all mapped services point to an indexed stable schema and pinned source',()=>{
-  for(const {id,resource:{type,kind}={}} of catalog.services.filter(s=>s.resource)){
+  for(const {id,resource:{type,kind,properties}={}} of catalog.services.filter(s=>s.resource)){
     const {resource}=services.find(s=>s.service===id)
     const entry=searchResources(type).items[0]
     assert.equal(entry.type.toLowerCase(),type.toLowerCase(),`${id}: ${type} must be indexed`)
     assert.equal(resource.version,entry.stable)
     assert.equal(resource.kind,kind)
+    assert.deepEqual(resource.properties,properties)
+    // A kind discriminator must be a top-level field of the definition.
+    if(kind)assert.ok(resource.fields.includes('kind'),`${id}: ${type} has no kind field`)
     assert.ok(entry.services.includes(id))
     assert.ok(resource.fields.includes('name'))
     assert.ok(resource.source.startsWith(`https://github.com/Azure/bicep-types-az/blob/${snapshot.revision}/generated/`))
   }
   for(const [type,shared] of Object.entries(Object.groupBy(catalog.services.filter(s=>s.resource),s=>s.resource.type.toLowerCase())))
-    assert.ok(shared.filter(s=>!s.resource.kind).length<=1,`${type}: shared types need a kind on all but one entry`)
+    assert.ok(shared.filter(s=>!s.resource.kind&&!s.resource.properties).length<=1,`${type}: shared types need a discriminator on all but one entry`)
+  assert.deepEqual(services.find(s=>s.service==='azure.vpn-gateway').resource.properties,{gatewayType:'Vpn'})
   assert.equal(services.find(s=>s.service==='fabric.lakehouse').resource,undefined)
 })
 

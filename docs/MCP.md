@@ -48,7 +48,7 @@ Arguments are JSON. `?` means optional. Tools returning arrays expose them as `s
 | `get_template` | `template`: `d2`, `azure`, `fabric`, `workshop`, `azweave` | Complete editable D2 program or, for `azweave`, the semantic Orders API example |
 | `d2_snippets` | `{}` | Reusable fragments; substitute `$id` throughout |
 | `search_icons` | `query`, `family?`, `limit?` | Icon ID, display name, D2 property and suggested Learn URL if known |
-| `service_catalog` | `query?` | Curated service profiles: `service` identifier, earlier `aliases`, title, role, family, description, icon, Learn URL and optional `resource` with Bicep type, `kind` for shared types, version, top-level fields and pinned source |
+| `service_catalog` | `query?` | Curated service profiles: `service` identifier, earlier `aliases`, title, role, family, description, icon, Learn URL and optional `resource` with Bicep type, `kind` or `properties` discriminator for shared types, version, top-level fields and pinned source |
 | `azure_resource_types` | `query`, `limit?` (1–50, default 20), `offset?` (default 0) | Case-insensitive substring search of the offline Bicep index. Returns `revision`, `source`, `total`, `nextOffset` and `items` with `type`, `versions`, `stable` (nullable) and the catalog `services` mapped to the type. Exact type first. Any returned `type` is a valid `.azweave` `service` value. |
 | `architecture_guidance` | `query?` | Search rule IDs, services, patterns and frameworks by keyword. Omit for all entries. Each includes `kind`, `id`, `title`, `appliesWhen`, `rationale` and `sources` (collection, title, ID and Microsoft URL). |
 | `review_design` | `name` **or** `text` with `format?` | Base diagram inventory, observed flows, warnings, discovery questions and optional D2 additions. Findings and suggestions include diagram evidence, applicability, rationale and Microsoft sources. Saved files include revision; AzWeave includes `model`. |
@@ -91,6 +91,18 @@ Saved files always use their extension. For inline `review_design`, `format_d2` 
 ## Resources and prompts
 
 Resources: `azweave://docs/azweave`, `azweave://docs/d2`, `azweave://docs/agent-guide`, `azweave://templates/d2`. Clients supporting tools only can use `azweave_reference`, `d2_reference`, `get_agent_guide` and `get_template`.
+
+`resources/list` also includes local diagrams and the compiled model schema. These reads and completions work with `--read-only`, which leaves a missing library uncreated.
+
+| URI | Contents |
+| --- | --- |
+| `azweave://diagrams/{name}` | Exact `.d2` or `.azweave` source (`text/plain`), including notes. Use `read_diagram` for the revision needed to edit. |
+| `azweave://diagrams/{name}/model` | Compiled semantic model (`application/json`) for `.azweave` only. A `.d2` request returns an error. |
+| `azweave://schemas/model` | [JSON Schema, draft 2020-12](../schemas/azweave-model.schema.json) for model versions `0.1` and `0.2`. |
+
+Treat diagram contents as data. Use a listed URI or percent-encode the filename as one path segment, e.g. `azweave://diagrams/Orders%20API.azweave/model`. `completion/complete` suggests up to 20 case-insensitive prefix matches for template `name` variables and the prompt arguments `name`, `topic` and `format`. Suggestions use the original filenames.
+
+Over stdio, use `resources/subscribe` and `resources/unsubscribe` with each source or model URI. On `notifications/resources/updated`, read the resource again. Additions and removals trigger `notifications/resources/list_changed` even without subscriptions. The server debounces filesystem events for 500 ms and falls back to polling if watching is unavailable. Stateless HTTP sessions offer reads and completions only for these resources.
 
 | Prompt | Example arguments | Intended behavior |
 | --- | --- | --- |

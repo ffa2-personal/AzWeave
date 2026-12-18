@@ -8,17 +8,25 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 
 | Track | Done | In progress | Next up |
 | --- | --- | --- | --- |
-| Large diagrams | – | VIS-01, VIS-02, VIS-03: initial Explore panel landed; acceptance work remains (see [ROADMAP](../ROADMAP.md)) | Finish VIS-02 so AW-19 can reuse its collision checks |
-| Service catalog | AW-15a, AW-15b | – | AW-16 wave A |
-| Language | – | – | AW-01, then AW-02 and AW-03 |
-| MCP and plugin | AW-17 | – | AW-18; AW-19 after VIS-02 |
+| Group navigation | Nested folding, search, keyboard focus; source, revision, undo history and graph IDs checked per interaction; no TALA requests | VIS-01 · `feature/vis-01-groups` · document the reference machine; compare the Explore canvas after Expand all; test the Edit/Story round trip | VIS-03 acceptance after VIS-02 |
+| Connector routing | Diagnostics and detours on straight spans between curves | VIS-02 · `feature/vis-02-routing` · fully curved and arc (`A`, relative) paths; self-loops; re-check neighbors after drag; client → API → database fixture at two zooms; determinism, PNG export and Improve timing on the shared fixture | Share collision checks with AW-19 |
+| Service catalog | AW-15a, AW-15b, AW-16 wave A (24 of 25 profiles); shared resource types need an explicit catalog ID | Private DNS zone needs a distinct icon | Wave B |
+| Language | AW-01 · header and typo diagnostics | – | AW-02 and AW-03 |
+| MCP and plugin | AW-17, AW-18 including model schema | – | AW-19 after VIS-02 |
+
+Sprint 1 integration: `integration/sprint-1`, based on `main` at `bee80a7`.
+The board reflects the integration branch. Keep the compiler and version
+diagnostics in AW-01; AW-18 owns the schema and MCP integration, including
+compatibility checks for both language versions. VIS-01 owns Explore controls
+and group state; VIS-02 owns collision geometry and routing. Validate each
+branch independently and check their combined behavior before merging.
 
 ## Priority and relevance
 
 | ID | Spec | Priority | Size | Depends on | Relevance |
 | --- | --- | --- | --- | --- | --- |
 | [AW-01](AW-01-language-v02-gate.md) | Language v0.2 header and typo diagnostics | P0 | S | – | Foundation. Lets new keys arrive without changing v0.1 meaning |
-| [AW-15](AW-15-service-catalog.md) | Service catalog as data, stable IDs, resource-type services | P0 | L | – | Today `service:` accepts only 29 services. This makes every indexed Azure type valid |
+| [AW-15](AW-15-service-catalog.md) | Service catalog as data, stable IDs, resource-type services | P0 | L | – | Accepts indexed Azure resource types alongside curated profiles |
 | [AW-02](AW-02-decision-records.md) | Decision records | P0 | M | AW-01 | Core differentiator. Records *why* in the source |
 | [AW-03](AW-03-open-questions.md) | Open questions | P0 | M | AW-01 | Core differentiator. Shows what is still undecided |
 | [AW-04](AW-04-review-loop.md) | Review → question → decision loop | P0 | M | AW-02, AW-03 | Turns Review prompts into recorded outcomes |

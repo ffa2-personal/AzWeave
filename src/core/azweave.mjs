@@ -4,6 +4,13 @@ export const serviceFields=['service','identity','region','sku','redundancy']
 export const boundaryFields=['boundary','address-space','region']
 export const edgeFields=['authentication','connectivity','protocol']
 export const goals=['availability','recovery-time','recovery-point','data-residency']
+const versions=['0.1','0.2']
+export function since(version,minimum){
+  const index=versions.indexOf(minimum)
+  return index>=0&&versions.indexOf(version)>=index
+}
+const semanticFields=[...new Set([...serviceFields,...boundaryFields,...edgeFields])]
+const d2Keywords=new Set(['label','icon','shape','style','tooltip','link','near','width','height','direction','class','constraint','grid-rows','grid-columns','top','left'])
 const reservedMaps=['vars','classes','layers','steps','scenarios','style','label','source-arrowhead','target-arrowhead']
 
 // Bound both parsing and expansion (one long scope or annotation can be
@@ -14,6 +21,7 @@ const maxDepth=128,maxItems=100_000,maxSource=4*1024*1024,maxExpansion=16*1024*1
 // goes through a formatter, including quoted keys, comments and code blocks.
 function parse(text){
   const root=[],stack=[root],comments=[],lines=[0]
+  let version=versions[0]
   for(let i=0;i<text.length;i++)if(text[i]==='\n')lines.push(i+1)
   let start=0,colon=-1,arrows=[],arrayDepth=0,items=0,tokenStart=true,indexed=false
   function line(i){
@@ -62,8 +70,11 @@ function parse(text){
       comments.push([i,end])
       if(!arrayDepth&&stack.length===1&&!root.length){
         const header=text.slice(i,end).trimEnd()
-        if(/^#\s*azweave\b/i.test(header)&&!/^#\s*azweave:\s*0\.1$/i.test(header))
-          fail(i,'Unsupported AzWeave version or malformed header. Use # azweave: 0.1.')
+        if(/^#\s*azweave\b/i.test(header)){
+          version=header.match(/^#\s*azweave:\s*(\S+)$/i)?.[1]
+          if(!versions.includes(version))
+            fail(i,'Unsupported AzWeave version or malformed header. Use # azweave: 0.1 or 0.2.')
+        }
       }
       if(!arrayDepth)start=end+1
       i=end
@@ -123,7 +134,38 @@ function parse(text){
   if(arrayDepth)fail(start,'Close the array with ].')
   finish(text.length)
   if(stack.length>1)fail(stack.at(-2).at(-1).start,'Close this map with }.')
-  return {root,comments,version:'0.1',line}
+  return {root,comments,version,line}
+}
+
+// Damerau–Levenshtein, including transpositions followed by another edit.
+// Only compare keys within two characters of a known field to bound the matrix.
+function distance(a,b){
+  const rows=[Array.from({length:b.length+1},(_,j)=>j)],last=new Map()
+  for(let i=1;i<=a.length;i++){
+    const row=[i],previous=rows[i-1]
+    let match=0
+    for(let j=1;j<=b.length;j++){
+      const same=a[i-1]===b[j-1],at=last.get(b[j-1])
+      row[j]=Math.min(previous[j]+1,row[j-1]+1,previous[j-1]+(same?0:1))
+      if(at&&match)row[j]=Math.min(row[j],rows[at-1][match-1]+(i-at)+(j-match)-1)
+      if(same)match=j
+    }
+    rows.push(row)
+    last.set(a[i-1],i)
+  }
+  return rows[a.length][b.length]
+}
+
+function suggestField({key,value,children},fields){
+  if(children||!value||/^(null$|\[|\|)/.test(value)||key.length<4||d2Keywords.has(key)||key.startsWith('style.'))return
+  let best,score=3
+  for(const field of fields){
+    if(Math.abs(key.length-field.length)>=score)continue
+    const d=distance(key,field)
+    if(!d)return
+    if(d<score){best=field;score=d}
+  }
+  return best
 }
 
 function unescapeD2(raw){
@@ -262,7 +304,11 @@ export function compileAzWeave(text){
     for(const entry of entries){
       const {key}=entry
       if(!keys.includes(key)){
-        if(requirements)warn('unknown-requirement',id,entry,`Unknown requirement "${key}". Use ${goals.join(', ')}.`)
+        if(!keys.length)continue
+        const suggestion=suggestField(entry,requirements?goals:semanticFields)
+        const hint=suggestion?` Did you mean "${suggestion}"?`:''
+        if(requirements)warn('unknown-requirement',id,entry,`Unknown requirement "${key}". Use ${goals.join(', ')}.${hint}`)
+        else if(suggestion)warn('unknown-field',id,entry,`"${key}" is not an AzWeave field and will render as a D2 child.${hint}`)
         continue
       }
       const value=scalar(entry.value)
@@ -317,6 +363,7 @@ export function compileAzWeave(text){
         const {entry:known,resourceType=null,candidates,suggestion}=resolveService(fields.service)
         const icon=known?.icon??null,at=serviceKeys.at(-1)
         if(candidates?.length>1)warn('shared-resource-type',id,at,`${resourceType} is used by ${candidates.join(', ')}. Use one of these catalog IDs for an icon and review rules.`)
+        else if(candidates?.length&&!known)warn('shared-resource-type',id,at,`${resourceType} is also used by products outside the catalog. Use ${candidates[0]} if that is the intended product, for an icon and review rules.`)
         else if(known&&resourceType&&fields.service.includes('/'))warn('catalog-service',id,at,`${resourceType} is the resource type of ${known.service}; prefer service: ${known.service}.`)
         else if(known&&known.service!==fields.service)warn('alias-service',id,at,`"${fields.service}" is an alias; prefer ${known.service}.`)
         else if(!known&&!resourceType)warn('unknown-service',id,at,`Unknown service "${fields.service}". `+(suggestion?`Did you mean ${suggestion}?`:

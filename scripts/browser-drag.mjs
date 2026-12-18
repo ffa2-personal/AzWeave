@@ -1227,6 +1227,33 @@ west: { apps: Apps { c } }`
   await untouched(...plainState)
   assert.equal(await downloadText('d2'),plain)
   assert.deepEqual(talaRequests,[],'Explore must not request TALA')
+  // Reference architecture starters: each opens as a compiling .azweave file.
+  const folder=new URL('../knowledge/reference-architectures/',import.meta.url)
+  const starters=fs.readdirSync(folder).sort().map(file=>[file.slice(0,-8),fs.readFileSync(new URL(file,folder),'utf8')])
+  assert.deepEqual(await page.locator('#starter optgroup option').evaluateAll(options=>options.map(o=>o.value)),starters.map(([id])=>'reference:'+id))
+  const startFrom=async(id,title)=>{
+    await page.locator('#new').click()
+    await page.locator('#starter').selectOption('reference:'+id)
+    await page.getByLabel('Diagram name').fill(title)
+    await page.getByRole('button',{name:'Create',exact:true}).click()
+  }
+  for(const [id,text] of starters){
+    await startFrom(id,id)
+    await page.waitForFunction(n=>document.querySelector('strong').textContent===n+'.azweave',id)
+    await page.waitForSelector('#drawing [data-d2-version],#syntaxError:not([hidden])')
+    assert.equal(await page.locator('#syntaxError').isVisible(),false,await page.locator('#syntaxError').textContent())
+    await waitForReady()
+    assert.equal(fs.readFileSync(join(dir,id+'.azweave'),'utf8'),text)
+    assert.ok(await page.locator('#drawing g.node[data-id]').count()>=text.match(/^\s*service: /gm).length,id)
+    assert.match(await page.locator('#questionCount').textContent(),/^\d+$/)
+  }
+  // A starter never replaces a file that already has the chosen name.
+  const [kept,keptText]=starters[0]
+  await startFrom(starters[1][0],kept)
+  await page.locator('dialog[open] form p').filter({hasText:/\S/}).waitFor()
+  assert.equal(await page.locator('strong').textContent(),starters.at(-1)[0]+'.azweave')
+  assert.equal(fs.readFileSync(join(dir,kept+'.azweave'),'utf8'),keptText)
+  await page.locator('dialog[open] form .outline').click()
   assert.deepEqual(errors,[])
   console.log('PASS: Mermaid migration; D2 templates, references, canvas, stories and exports; AzWeave editing, model, exports, reimport and rename.')
 }finally{

@@ -20,6 +20,7 @@ import {Presentation} from 'lucide'
 import {starters,layoutOf} from '../core/d2-source.mjs'
 import {isAzWeave,nativeName,stem,sourceFormat} from '../core/formats.mjs'
 import previewStarter from '../../examples/Orders API.azweave'
+import {referenceStarters} from './reference-starters.js'
 import {readPorts} from '../core/routing.mjs'
 import {joins} from '../core/records.mjs'
 import {defaultKeymap,history,historyKeymap,undo,redo,undoDepth,redoDepth,indentWithTab} from '@codemirror/commands'
@@ -477,6 +478,11 @@ async function refresh(preferred){
   await load(names.includes(preferred)?preferred:names[0])
 }
 const dialog=$('dialog'),input=$('form input'),starter=$('#starter')
+const baselines=new Map(referenceStarters.map(reference=>['reference:'+reference.id,reference]))
+const referenceGroup=document.createElement('optgroup')
+referenceGroup.label='Reference architectures (.azweave preview)'
+for(const [value,{title}] of baselines)referenceGroup.append(new Option('AzWeave · '+title,value))
+starter.append(referenceGroup)
 function promptFor(action,n='',text,message=''){
   const deleting=action==='Delete'
   const creating=action==='Create'
@@ -494,14 +500,15 @@ function promptFor(action,n='',text,message=''){
     try{
       await flush()
       const typed=input.value.trim()
-      const format=creating?(starter.value==='azweave'?'azweave':'d2'):sourceFormat(n)
+      const reference=baselines.get(starter.value)
+      const format=creating?(starter.value==='azweave'||reference?'azweave':'d2'):sourceFormat(n)
       if(!deleting&&nativeName(typed)&&sourceFormat(typed)!==format)
         throw Error(`Use .${format} for this ${creating?'template':'diagram'}.`)
       const base=stem(typed)
       if(!deleting&&!base)throw Error('Enter a name.')
       const next=base+'.'+format
       if(text!==undefined){
-        const template=format==='azweave'?previewStarter:starters[starter.value]
+        const template=reference?.text??(format==='azweave'?previewStarter:starters[starter.value])
         await api('create',{name:next,text:creating?template:text})
       }
       else{

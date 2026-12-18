@@ -1,4 +1,4 @@
-import {runD2} from './d2-engine.mjs'
+import {inspectD2} from './d2-engine.mjs'
 import {references} from './references.mjs'
 import {readStory} from './story-source.mjs'
 import {pins} from './d2-source.mjs'
@@ -7,12 +7,17 @@ import {canvasState} from './canvas-source.mjs'
 import {d2Icon} from './azure.js'
 import {joins,targetLabel} from './records.mjs'
 
-export async function inspect(text,{expectedNodes=[],expectedEdges=[],format='d2',includeD2=false}={}){
+export const inspect=(text,options)=>inspectSource(text,options,false)
+// For callers that consume the graph and diagnostics, never its coordinates.
+export const inspectArchitecture=(text,options)=>inspectSource(text,options,true)
+
+async function inspectSource(text,{expectedNodes=[],expectedEdges=[],format='d2',includeD2=false}={},architecture){
   if(!text.trim()||/^\s*```/.test(text))throw Error('Provide raw D2 without Markdown fences.')
   const start=text.trim().replace(/^---\r?\n[\s\S]*?\r?\n---\s*/,'').replace(/^(?:%%[^\n]*\n\s*)*/,'')
   if(/^(?:flowchart(?:-elk)?|graph\s+(?:LR|RL|BT|TD|TB)|sequenceDiagram|architecture-beta|gantt)\b/i.test(start))
     throw Error('Mermaid input detected. Use convert_mermaid, then validate the returned D2.')
-  const diagram=await runD2({text,check:true,sourceFormat:format,includeD2})
+  const diagram=await inspectD2(text,format,architecture)
+  if(!includeD2)delete diagram.compiledD2
   const {shapes,edges,boards}=diagram,ids=new Set(shapes.map(n=>n.id)),edgeIds=new Set(edges.map(e=>e.id))
   const warnings=diagram.warnings||[]
   const warn=(code,id,message)=>warnings.push({code,id,message})

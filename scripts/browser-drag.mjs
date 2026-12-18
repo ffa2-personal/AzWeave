@@ -467,9 +467,19 @@ try{
   await page.waitForFunction(()=>document.querySelector('strong').textContent==='Records.azweave')
   await waitForReady()
   assert.equal(await page.locator('#drawing g.node[data-id]').count(),2)
+  // Click several tabs in the same turn, before a server response is possible.
+  // Only Model may paint. A failed review can be retried on the same source.
+  const reviewCalls=[]
+  const countReviews=r=>{if(r.url().endsWith('/api/review'))reviewCalls.push(r.postDataJSON().text)}
+  page.on('request',countReviews)
+  await page.route('**/api/review',route=>route.fulfill({status:503,body:'Review unavailable'}),{times:1})
   await page.locator('#intelligence').click()
-  await page.locator('[data-view=model]').click()
+  await page.locator('#ideaStatus.error:text-is("Review unavailable")').waitFor()
+  await page.evaluate(()=>{
+    for(const tab of ['review','questions','requirements','model'])document.querySelector(`[data-view=${tab}]`).click()
+  })
   await page.locator('#ideaList [data-decision]').first().waitFor()
+  assert.deepEqual(reviewCalls,[records,records])
   assert.deepEqual(await page.locator('#ideaList h3').allTextContents(),['Decisions · agreed (1)','Decisions · proposed (1)'])
   assert.deepEqual(await page.locator('#ideaList [data-decision]').evaluateAll(cards=>cards.map(card=>[card.dataset.decision,
     card.querySelector('b').textContent,card.querySelector('.fine')?.textContent,card.querySelector('button').textContent])),[
@@ -506,6 +516,7 @@ try{
   }
   const savedRecords=()=>fs.readFileSync(join(dir,'Records.azweave'),'utf8')
   await questionsView()
+  assert.equal(reviewCalls.length,2,'the same file can reopen Intelligence without a request')
   const access=page.locator('#ideaList [data-question=private-access]')
   assert.deepEqual(await access.locator('button').allTextContents(),['api → db','Answer','Drop','Promote to decision'])
   assert.deepEqual(await page.locator('#ideaList [data-question=sql-grants] button').allTextContents(),['db'])
@@ -520,6 +531,9 @@ try{
   await access.getByLabel('Rationale (optional)').fill('Keeps order data off the public network.')
   await access.getByRole('button',{name:'Save decision'}).click()
   await access.locator('.fine').filter({hasText:'Decision: private-access'}).waitFor()
+  page.off('request',countReviews)
+  assert.equal(reviewCalls.length,3,'the changed decision must invalidate the report')
+  assert.match(reviewCalls[2],/Reach SQL over a private endpoint/)
   assert.equal(await page.locator('#ideas').evaluate(el=>el.open),true)
   assert.deepEqual(await access.locator('button').allTextContents(),['api → db','Answer','Drop'])
   await page.locator('[data-view=model]').click()
@@ -645,7 +659,9 @@ try{
   // With a companion selected, Changes names the requirements to review again and the summary lists them.
   const reviewAgain=async()=>{
     await page.locator('#intelligence').click()
-    await page.locator('[data-view=changes]').click()
+    await page.evaluate(()=>{
+      for(const tab of ['changes','model','changes'])document.querySelector(`[data-view=${tab}]`).click()
+    })
     await page.locator('#ideaStatus:text-matches("rchitecture changes since")').waitFor()
     return page.locator('#ideaList [data-impact]').evaluateAll(cards=>cards.map(card=>[card.dataset.impact,card.querySelector('b').textContent,...Array.from(card.querySelectorAll('p'),p=>p.textContent)]))
   }
@@ -657,6 +673,9 @@ try{
   }
   await page.keyboard.press('Escape')
   assert.deepEqual(await reviewAgain(),[])
+  let comparisons=0
+  const countComparisons=r=>{if(r.url().endsWith('/api/compare'))comparisons++}
+  page.on('request',countComparisons)
   await retype(dated.replace('protocol: TDS','protocol: TDS\n  connectivity: public').replace('recovery-point: "15m"','recovery-point: "5m"'))
   assert.deepEqual(await reviewAgain(),[
     ['dependency','audit-owner','api → db, which decision sql-auth is recorded on, changed.','decision sql-auth · dependency'],
@@ -676,6 +695,8 @@ try{
   await page.locator('#ideaList [data-diagnostic]').waitFor()
   await page.locator('[data-view=changes]').click()
   await page.locator('#ideaList [data-impact=unread] b:text-is("Dated.spec.json was not read")').waitFor()
+  page.off('request',countComparisons)
+  assert.equal(comparisons,2,'share pending comparisons but refresh when the companion changes')
   assert.equal(await page.locator('#ideaList [data-change]').count(),2)
   await page.keyboard.press('Escape')
   assert.doesNotMatch(fs.readFileSync(await (await downloadFile('md')).path(),'utf8'),/\| ID \| Requirement \|/)

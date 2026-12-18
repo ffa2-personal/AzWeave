@@ -1,7 +1,7 @@
-// A local, in-memory handoff for one base view. Recompile the source and run
+// A local, in-memory handoff for one base view. Inspect the exact source and run
 // the checks here: caller-supplied models, inventories and reports are never
 // evidence for an approval. Only the public projection below leaves this module.
-import {inspect} from './inspect.mjs'
+import {inspectArchitecture} from './inspect.mjs'
 import {validateField} from './azweave.mjs'
 import {parseSpec} from './architecture-spec.mjs'
 import {prepareBaseline,approve,readBaseline,catalogChangeText} from './baseline.mjs'
@@ -129,7 +129,7 @@ export async function buildContract({source,companion,evidence,baseline,policies
   if(!['draft','approved'].includes(state))throw Error('Choose state draft or approved.')
   asOf=utcTime(asOf,'asOf')
   if(typeof source!=='string'||!source.trim())throw Error('Supply the .azweave source text.')
-  const {model,shapes,edges}=await inspect(source,{format:'azweave'}),inventory={shapes,edges}
+  const {model,shapes,edges}=await inspectArchitecture(source,{format:'azweave'}),inventory={shapes,edges}
   const parsed=parseSpec(companion,model)
   if(parsed.diagnostics.length)throw Error(`Invalid companion. Correct ${parsed.diagnostics.map(d=>d.code).join(', ')} before export.`)
   const inputs={source,model,inventory,companion,parsed,policies,evidence,evaluate:true}

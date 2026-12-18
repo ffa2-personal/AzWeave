@@ -1,4 +1,4 @@
-import {inspect} from '../core/inspect.mjs'
+import {inspectArchitecture} from '../core/inspect.mjs'
 import {profile,serviceProperty} from './services.mjs'
 
 import {checks,patterns,modelChecks,recoveryServices} from './guidance.mjs'
@@ -88,7 +88,7 @@ function compare({services,connections,requirements},shielded){
   return findings
 }
 export async function review(text,options={}){
-  const {shapes,edges,sequence,references,warnings,boards,model}=await inspect(text,options)
+  const {shapes,edges,sequence,references,warnings,boards,model}=await inspectArchitecture(text,options)
   const declarations=new Map(model?.services.map(s=>[s.id,s]))
   const nodes=shapes.map(({id,label,group,icon})=>{
     const declared=declarations.get(id)

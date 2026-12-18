@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Intelligence reuses the compiled preview and shares a review across tabs and reopens. Architecture checks run separately from drawing. For unpinned TALA diagrams, Review, Changes, summaries and handoffs can use ELK to read the graph while TALA arranges the preview.
 - AzWeave 0.2 adds owner, environment, tier, data classification, encryption, latency and throughput. Review highlights sensitive data on public connections and asks how performance targets were tested. Check existing 0.2 diagrams for children using the new field names.
 - MCP adds `prepare_customer_meeting`, `notes_to_azweave` and `whats_undecided`. Editor and MCP review questions default to the declared service or caller owner.
 - **Connect assistant** can install the local Claude Code plugin with two skills and four commands. The build also generates VS Code prompts and Codex instructions. Plugin access defaults to read-only.

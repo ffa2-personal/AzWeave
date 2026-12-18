@@ -61,6 +61,8 @@ Choose **TALA**, **ELK** or **Dagre** for automatic layout. **Edit** lets you dr
 
 ## Intelligence
 
+You can open **Intelligence** while a large TALA drawing is still loading. The tabs share one review and reopening the same unchanged diagram reuses it. A source edit starts a fresh review the next time you open Intelligence. If you pinned shapes by hand, overlap warnings may need to wait for the selected layout.
+
 **Where do the services come from?** Search **Intelligence → Services** for `Microsoft.Web/sites`. Both App Service and Azure Functions use that Azure resource type. Expand **Bicep** on either profile to see the API version and fields from Microsoft's published definitions. The [local knowledge base](knowledge/README.md) also indexes thousands of Azure resource types beyond the curated profiles. No Azure sign-in is needed.
 
 Open **Intelligence** in the library sidebar. **Review** checks the base diagram and suggests customer questions tied to real node IDs. These are discussion prompts, not a deployment assessment. **Suggestions** offers Learn links and possible connections as editable D2. **Services** searches 81 curated profiles, including Azure, Fabric, Foundry, Entra and Power Platform. Microsoft Learn articles open online. Profiles are matched by icon code, not guessed from labels.

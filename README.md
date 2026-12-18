@@ -36,6 +36,8 @@ To choose another library, set `AZWEAVE_DIR` to an absolute path before starting
 
 Choose **New diagram → AzWeave · API + SQL**. Open **Intelligence → Model** to see the service identities, authentication method and recovery targets in the [Orders API example](examples/Orders%20API.azweave). Change `recovery-point` in Code and reopen **Review** to see the updated recovery question.
 
+To start from a Microsoft baseline, choose one of the [reference architectures](knowledge/README.md#reference-architecture-starters) under **New diagram**: App Service, AKS, a Foundry chat application, a Fabric medallion lakehouse or a hub-and-spoke network. Each names its Microsoft Learn source and the date it was checked, and lists the baseline's usual open questions under **Intelligence → Questions**.
+
 ```d2
 api: "Orders API" {service: azure.app-service; identity: system-assigned}
 db: "Orders database" {service: azure.sql-database}

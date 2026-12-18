@@ -46,6 +46,8 @@ Arguments are JSON. `?` means optional. Tools returning arrays expose them as `s
 | `compile_azweave` | `text`, `expectedNodes?`, `expectedEdges?` | Portable `d2`, semantic `model` (catalog revision; each service with `catalogId` and `resourceType`), `expectationsMet`, warnings and compiled inventory |
 | `d2_reference` | `topic?` or `query?` | Topic index, exact section or up to three relevant sections, with runnable examples |
 | `get_template` | `template`: `d2`, `azure`, `fabric`, `workshop`, `azweave` | Complete editable D2 program or, for `azweave`, the semantic Orders API example |
+| `list_reference_architectures` | `{}` | [Reference architecture starters](../knowledge/README.md#reference-architecture-starters): `id`, `title`, Microsoft Learn `source` and the `checked` date for each |
+| `get_reference_architecture` | `id` from the list, such as `app-service-baseline` | The same fields plus the complete `.azweave` source as `text`. Requirements are commented placeholders and questions are open |
 | `d2_snippets` | `{}` | Reusable fragments; substitute `$id` throughout |
 | `search_icons` | `query`, `family?`, `limit?` | Icon ID, display name, D2 property and suggested Learn URL if known |
 | `service_catalog` | `query?` | Curated service profiles: `service` identifier, earlier `aliases`, title, role, family, description, icon, Learn URL and optional `resource` with Bicep type, `kind` or `properties` discriminator for shared types, version, top-level fields and pinned source |

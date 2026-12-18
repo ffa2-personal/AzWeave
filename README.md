@@ -4,6 +4,8 @@
 
 A local-first architecture studio for Microsoft solution engineers with Microsoft icons, interactive presentations and a Model Context Protocol (MCP) server. Edit plain D2 or use the [AzWeave language preview](docs/AZWEAVE.md) to capture architecture decisions. Import and export Mermaid for interoperability.
 
+**New to architecture?** Imagine telling an architect, “I want solar panels and enough battery power to keep the house running for a day.” A blueprint shows where the battery goes. The plan also needs to record how long it must last. AzWeave lets you keep both kinds of information together for a technology project. [See how AzWeave works in plain English →](docs/HOW_IT_WORKS.md)
+
 [Install](docs/INSTALL.md) · [Workshop walkthrough](docs/WORKSHOP.md) · [MCP setup](docs/MCP.md) · [Agent workflows](docs/AGENT_GUIDE.md) · [D2 field guide](docs/D2.md) · [Contribute](CONTRIBUTING.md)
 
 ![AzWeave showing the Fabric sales example, editable D2 and its rendered architecture](docs/studio.png)

@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {trace,impact,coverageText,targetKey,describe,endpoints} from '../src/core/traceability.mjs'
 import {parseSpec} from '../src/core/architecture-spec.mjs'
 import {inspect} from '../src/core/inspect.mjs'
+import {compareDesigns} from '../src/core/semantic-diff.mjs'
 import {disposeD2} from '../src/core/d2-engine.mjs'
 
 test.after(disposeD2)
@@ -283,4 +284,138 @@ test('tracing is deterministic and leaves its inputs untouched',async()=>{
   // The index survives JSON, so an old one can be kept and compared later.
   const kept=JSON.parse(JSON.stringify(first))
   assert.deepEqual(impact(kept,await read(text.replace(/^api -> db.*\n/m,''),withLinks(['audit-owner',{decision:'audit-team'}]))).requirements,['sql-private'])
+})
+
+// A comparison that carries the companion: the semantic diff feeds impact().
+const compared=(after,{before=orders,spec=companion,next}={})=>compareDesigns({text:before,format:'azweave',spec},{text:after,format:'azweave',spec:next})
+const hits=result=>result.impact.targets.map(({target,reason,requirements,message})=>[describe(target),reason,requirements,message])
+const team='decisions: {audit-team: "The operations team reviews audit logs weekly" {status: agreed; on: db}}\n'
+
+test('6. a changed field on a linked connection names its requirement; a moved node or a new label names none',async()=>{
+  // The Orders table of docs/specs/SDA.md.
+  const opened=await compared(orders.replace('private-endpoint','public'))
+  assert.deepEqual(opened.summary,['api → db: connectivity private-endpoint → public'])
+  assert.deepEqual(opened.impact.requirements,['sql-private'])
+  assert.deepEqual(hits(opened),[['connection api → db [0]','changed',['sql-private'],'api → db: connectivity private-endpoint → public.']])
+  assert.deepEqual(opened.diagnostics,[])
+  const bare=await compared(orders.replace(' {connectivity: private-endpoint}',''))
+  assert.deepEqual(hits(bare),[['connection api → db [0]','changed',['sql-private'],'api → db: connectivity removed (was private-endpoint).']])
+  const moved=await compared(orders+'# @azweave {"version":1,"positions":{"api":[40,260],"db":[420,20]}}\n')
+  assert.deepEqual([moved.summary,moved.impact],[[],{requirements:[],targets:[]}])
+  // Removing the connection is a broken reference, reported once.
+  const cut=await compared(orders.replace(/^api -> db.*\n/m,''))
+  assert.deepEqual(cut.summary,['Removed connection api → db'])
+  assert.deepEqual(cut.impact.targets.map(({target,reason,requirements,dangling})=>[target,reason,requirements,dangling]),[[sqlPath,'removed',['sql-private'],['/links/0']]])
+  // A label is not a field: the change is listed, and no requirement is named.
+  const relabelled=await compared(orders.replace('"Insert order"','"Write order"').replace('"Orders database"','"Order store"'))
+  assert.deepEqual([relabelled.summary.length,relabelled.impact],[2,{requirements:[],targets:[]}])
+  // The same connection drawn in both directions is a change to it.
+  assert.deepEqual(hits(await compared(orders.replace('api -> db','api <-> db'))),
+    [['connection api → db [0]','changed',['sql-private'],'Added connection api ↔ db (connectivity: private-endpoint); Removed connection api → db.']])
+  // Among parallel connections the diff says what changed and the index still needs confirming.
+  const select='api -> db: "Read order" {connectivity: private-endpoint}\n',second={edge:{src:'api',dst:'db',index:1}}
+  const parallel=await compared(orders+select.replace('private-endpoint','public'),{before:orders+select,spec:withLinks(['sql-private',sqlPath],['audit-owner',second])})
+  assert.deepEqual(hits(parallel).map(([name,reason,requirements])=>[name,reason,requirements]),[['connection api → db [0]','changed',['sql-private']],
+    ['connection api → db [0]','reconfirm',['sql-private']],['connection api → db [1]','changed',['audit-owner']],['connection api → db [1]','reconfirm',['audit-owner']]])
+
+  // Without a companion the result is the semantic diff alone; one companion serves both sides.
+  const sides=[orders,orders.replace('private-endpoint','public')].map(text=>({text,format:'azweave'}))
+  const plain=await compareDesigns(...sides)
+  assert.deepEqual(Object.keys(plain),['summary','changes','storyChanged','warnings'])
+  const {impact:found,diagnostics,...rest}=opened
+  assert.deepEqual(rest,plain)
+  assert.deepEqual(await compareDesigns(sides[0],{...sides[1],spec:JSON.parse(companion)}),opened)
+  assert.equal(JSON.stringify(await compared(sides[1].text,{next:companion})),JSON.stringify(opened))
+  // Nothing is compared from a companion that did not read cleanly, and a .d2 side has no model.
+  const unread=await compared(sides[1].text,{next:'{'})
+  assert.deepEqual([unread.impact,unread.diagnostics.map(({side,code,pointer})=>[side,code,pointer]),unread.summary],[null,[['after','invalid-json','']],opened.summary])
+  assert.deepEqual((await compared(sides[1].text,{spec:'Orders API.spec.json'})).diagnostics.map(d=>d.side),['before','after'])
+  await assert.rejects(compareDesigns({text:'api -> db',spec:companion},{text:'api -> db'}),/A companion is read against an \.azweave source/)
+  // Requirements can precede the design: the first drawing adds the linked connection.
+  assert.deepEqual(hits(await compareDesigns({text:'',spec:companion},sides[0])).map(([name,reason,requirements])=>[name,reason,requirements]),[['connection api → db [0]','added',['sql-private']]])
+})
+
+test('7. a changed service field, record or goal reaches the requirements linked to it',async()=>{
+  const spec=withLinks(['sql-private',sqlPath],['sql-private',{node:'db'}],['audit-owner',{decision:'audit-team'}])
+  // A node is named directly, and through the decision recorded on it.
+  const zoned=await compared((orders+team).replace('azure.sql-database}','azure.sql-database; redundancy: zone}'),{before:orders+team,spec})
+  assert.deepEqual(hits(zoned),[['decision audit-team','dependency',['audit-owner'],'db, which decision audit-team is recorded on, changed.'],
+    ['node db','changed',['sql-private'],'db: redundancy added (zone).']])
+  assert.deepEqual(zoned.impact.requirements,['audit-owner','sql-private'])
+  // A decision's wording is a change to it; its status is reported once, by impact itself.
+  const reworded=await compared(orders+team.replace('weekly','daily').replace('agreed','proposed'),{before:orders+team,spec})
+  assert.deepEqual(hits(reworded),[['decision audit-team','changed',['audit-owner'],'Decision audit-team: title "The operations team reviews audit logs weekly" → "The operations team reviews audit logs daily".'],
+    ['decision audit-team','status',['audit-owner'],'decision audit-team changed from agreed to proposed.']])
+  const asked='questions: {sql-network: "Is DNS private?" {on: "api -> db"}}\n',context=withLinks(['sql-private',sqlPath],['audit-owner',{question:'sql-network'}])
+  assert.deepEqual(hits(await compared(orders+asked.replace('{on','{owner: "Network team"; on'),{before:orders+asked,spec:context})),
+    [['question sql-network','changed',['audit-owner'],'Question sql-network: owner added ("Network team").']])
+  assert.deepEqual(hits(await compared(orders+asked.replace('{on','{status: answered; answer: "Yes."; on'),{before:orders+asked,spec:context})).map(([name,reason])=>[name,reason]),
+    [['question sql-network','status']])
+  // A goal reaches the requirements that reference it.
+  const goal='requirements: {recovery-point: "15m"}\n',referring=withLinks(['sql-private',sqlPath])
+  referring.requirements[1].goalRef='recovery-point'
+  assert.deepEqual(hits(await compared(orders+goal.replace('15m','5m'),{before:orders+goal,spec:referring})),[['goal recovery-point','changed',['audit-owner'],'Recovery point: 15m → 5m.']])
+  // A rename found by the diff words the edit; the link stays broken until someone makes it.
+  const renamed=await compared(orders.replaceAll('db','orders_db'),{spec:withLinks(['sql-private',sqlPath],['audit-owner',{node:'db'}])})
+  assert.deepEqual(renamed.summary,['Renamed db → orders_db'])
+  assert.deepEqual(renamed.impact.targets.map(({reason,suggest,dangling})=>[reason,suggest,dangling]),
+    [['removed',{edge:{src:'api',dst:'orders_db',index:0}},['/links/0']],['removed',{node:'orders_db'},['/links/1']]])
+  assert.match(renamed.impact.targets[1].message,/A rename maps it to node orders_db\. Edit the link in the companion and review it\.$/)
+  // A supplied change never repeats a target that was removed or added, and a goal needs the companions.
+  const before=await read(orders),after=await read(orders.replace(/^api -> db.*\n/m,''))
+  assert.deepEqual(reasons(impact(before,after,{changes:[{target:{edge:{src:'api',dst:'db'}}}]})),[['connection api → db [0]','removed',['sql-private']]])
+  assert.deepEqual(impact(before,before,{changes:[{target:{goal:'recovery-point'}}]}),{requirements:[],targets:[]})
+})
+
+test('8. a change in the companion itself names the requirement it touches',async()=>{
+  const edit=change=>{
+    const spec=JSON.parse(companion)
+    change(spec.requirements,spec.links,spec)
+    return spec
+  }
+  const changed=async change=>hits(await compared(orders,{next:edit(change)}))
+  assert.deepEqual(await changed(()=>{}),[])
+  assert.deepEqual(await changed(records=>{records[0].statement='Keep SQL off the public network.'}),
+    [['requirement sql-private','statement',['sql-private'],'The statement of requirement sql-private changed.']])
+  assert.deepEqual(await changed(records=>{
+    records[1].priority='recommended'
+    delete records[1].acceptance
+  }),[['requirement audit-owner','acceptance',['audit-owner'],'The acceptance of requirement audit-owner was removed.'],
+    ['requirement audit-owner','priority',['audit-owner'],'requirement audit-owner changed priority from mandatory to recommended.']])
+  assert.deepEqual(await changed(records=>{records[0].status='retired'}),[['requirement sql-private','status',['sql-private'],'requirement sql-private changed from agreed to retired.']])
+  // A field that says nothing about what is asked is left alone.
+  assert.deepEqual(await changed(records=>{records[0].owner='Security team'}),[])
+  assert.deepEqual(await changed((records,links)=>{
+    records.pop()
+    records.push({id:'one-region',statement:'Host in one region.',kind:'constraint',priority:'optional',status:'proposed'})
+    links.push({requirement:'one-region',target:{node:'db'}})
+  }),[['requirement audit-owner','removed',['audit-owner'],'requirement audit-owner is no longer in the companion.'],
+    ['requirement one-region','added',['one-region'],'requirement one-region was added to the companion.']])
+  assert.deepEqual(await changed((records,links)=>{
+    links[0]={requirement:'audit-owner',target:{node:'db'}}
+    links.push({requirement:'audit-owner',target:{node:'api'}})
+  }),[['requirement audit-owner','links',['audit-owner'],'requirement audit-owner is now linked to node db, node api.'],
+    ['requirement sql-private','links',['sql-private'],'requirement sql-private is no longer linked to connection api → db [0].']])
+  // Both at once, with a design change: every reason is listed and each requirement once.
+  const both=await compared(orders.replace('private-endpoint','public'),{next:edit((records,links)=>{
+    records[0].acceptance='The API to SQL connection declares private-endpoint or private-link.'
+    links.push({requirement:'sql-private',target:{node:'db'}})
+  })})
+  assert.deepEqual(hits(both).map(([name,reason])=>[name,reason]),[['connection api → db [0]','changed'],['requirement sql-private','acceptance'],['requirement sql-private','links']])
+  assert.deepEqual(both.impact.requirements,['sql-private'])
+  // The same function without the companions reports the design alone.
+  const index=await read(orders),specs=[companion,edit(records=>{records[0].statement='Changed.'})].map(spec=>parseSpec(spec))
+  assert.deepEqual(impact(index,index),{requirements:[],targets:[]})
+  assert.deepEqual(reasons(impact(index,index,{specs})),[['requirement sql-private','statement',['sql-private']]])
+  // A check that is added or expects something else, and another verification method, change what a requirement is held to.
+  const check={id:'sql-path',requirement:'sql-private',target:{edge:{src:'api',dst:'db',index:0}},field:'connectivity',op:'eq',expected:'private-endpoint'}
+  assert.deepEqual(await changed((records,links,spec)=>{
+    records[0].verification='model'
+    spec.checks=[check]
+  }),[['requirement sql-private','checks',['sql-private'],'The checks of requirement sql-private changed.'],
+    ['requirement sql-private','verification',['sql-private'],'requirement sql-private is now verified by model, not review.']])
+  const held=expected=>parseSpec(edit((records,links,spec)=>{spec.checks=[{...check,expected}]}))
+  assert.deepEqual(held('private').diagnostics,[])
+  assert.deepEqual(reasons(impact(index,index,{specs:[held('private-endpoint'),held('private')]})),[['requirement sql-private','checks',['sql-private']]])
+  assert.deepEqual(impact(index,index,{specs:[held('private'),held('private')]}),{requirements:[],targets:[]})
 })

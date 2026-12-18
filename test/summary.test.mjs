@@ -191,3 +191,68 @@ test('a finding tracked by a question is listed once, under Open questions',asyn
   const decided=await designSummary(fixture.replace('    rule: managed-sql\n','').replace('date: 2026-12-10','date: 2026-12-10\n    rule: managed-sql'),options)
   assert.ok(!decided.markdown.includes(tracked))
 })
+
+const requirement=(id,statement,priority,status,rest)=>({id,statement,kind:'constraint',priority,status,...rest})
+const companion={schemaVersion:1,requirements:[
+  requirement('sql-private','The Orders API must use a private endpoint for SQL.','mandatory','agreed',{acceptance:'The API to SQL connection declares private-endpoint.'}),
+  requirement('audit-owner','Assign responsibility for reviewing order audit logs.','mandatory','agreed',{acceptance:'Record an agreed decision | naming the team.'}),
+  requirement('order-loss','Lose at most the agreed window of orders.','recommended','proposed',{goalRef:'recovery-point'}),
+  requirement('one-region','Host in one region.','optional','retired')
+],links:[
+  {requirement:'sql-private',target:{edge:{src:'api',dst:'db',index:0}}},
+  {requirement:'sql-private',target:{decision:'sql-auth'}},
+  {requirement:'order-loss',target:{question:'sql-grants'}},
+  {requirement:'order-loss',target:{decision:'sql-network'}},
+  {requirement:'order-loss',target:{node:'Orders database'}}
+]}
+
+test('a companion adds its active requirements, their links and coverage, and nothing says one is met',async()=>{
+  const plain=await designSummary(fixture,options)
+  const {markdown,warnings}=await designSummary(fixture,{...options,spec:companion})
+  assert.deepEqual(warnings,[])
+  assert.deepEqual(headings(markdown),['# Orders API','## Requirements','### Goals','## Decisions','### Agreed','### Proposed','## Open questions',
+    '## Questions to discuss','## Services','## Connections','## References'])
+  assert.equal(section(markdown,'Requirements'),`Requirements
+
+| ID | Requirement | Status | Priority | Acceptance | Goal | Linked to |
+| --- | --- | --- | --- | --- | --- | --- |
+| sql-private | The Orders API must use a private endpoint for SQL. | agreed | mandatory | The API to SQL connection declares private-endpoint. |  | connection api → db [0]<br>decision sql-auth (agreed) |
+| audit-owner | Assign responsibility for reviewing order audit logs. | agreed | mandatory | Record an agreed decision \\| naming the team. |  |  |
+| order-loss | Lose at most the agreed window of orders. | proposed | recommended |  | recovery-point: 15m | question sql-grants (open, context only)<br>decision sql-network (proposed, context only)<br>node Orders database (broken link) |
+
+Traced: 1/2 (50%). Agreed mandatory requirements linked to a node, a connection or an agreed decision. A link shows where a requirement is addressed, not that the design meets it.
+
+Not traced: \`audit-owner\`
+
+Broken links:
+
+- \`/links/4/target\`: No node "Orders database" in the base diagram. Use its full dotted ID. If it was renamed, edit this link and review it; a link is never matched by label.
+
+### Goals
+
+| Goal | Target | Meaning |
+| --- | --- | --- |
+| availability | 99.9% | Fraction of time the workload should be available |
+| recovery-point | 15m | Maximum tolerable data loss measured in time (RPO) |
+
+`)
+  assert.doesNotMatch(section(markdown,'Requirements'),/one-region|\b(?:is|are) met\b|satisf|compl[iy]|verified|passe[sd]/i)
+  // Every other section is the one a summary without a companion has.
+  assert.equal(markdown.replace(section(markdown,'Requirements'),section(plain.markdown,'Requirements')),plain.markdown)
+  assert.deepEqual(await designSummary(fixture,{...options,spec:JSON.stringify(companion)}),{markdown,warnings})
+  // With nothing to count the figure is N/A, and a source without goals has no Goals table.
+  const early=await designSummary(fixture.replace(/requirements: \{[^}]+\}\n\n/,''),{...options,spec:{schemaVersion:1,requirements:[companion.requirements[3]]}})
+  assert.equal(section(early.markdown,'Requirements'),'Requirements\n\nTraced: N/A. No agreed mandatory requirement to trace yet.\n\n')
+})
+
+test('a companion with a problem is reported and left out, and a .d2 source takes none',async()=>{
+  const plain=await designSummary(fixture,options)
+  for(const spec of ['{','Orders API.spec.json',{...companion,exclusions:[]},{schemaVersion:1,requirements:[{...companion.requirements[0],priority:'urgent'}]}]){
+    const {markdown,warnings}=await designSummary(fixture,{...options,spec})
+    assert.equal(markdown,plain.markdown)
+    assert.deepEqual(warnings.map(w=>w.code),['invalid-companion'])
+    assert.match(warnings[0].message,/^The companion has 1 problem, so the summary lists no requirement from it\./)
+    assert.equal(warnings[0].diagnostics.length,1)
+  }
+  await assert.rejects(designSummary('a -> b: Call',{spec:companion}),/A companion is read against an \.azweave source/)
+})

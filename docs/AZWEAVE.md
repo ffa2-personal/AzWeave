@@ -241,7 +241,22 @@ Links are explicit. AzWeave never matches a target by label, never follows a lin
 | `duplicate-link` | The same requirement is linked to the same target twice. Remove one. |
 | `ambiguous-target` | More than one shape or record has that ID. |
 
-Assistants read the same result with the read-only MCP tool [`evaluate_architecture`](MCP.md#trace-requirements), passing the companion as inline content. It can also compare two revisions and name the requirements to review again: a linked target that was removed, parallel connections that changed order or number, a linked decision that changed status, or a change to what a linked decision is recorded `on`.
+Assistants read the same result with the read-only MCP tool [`evaluate_architecture`](MCP.md#trace-requirements), passing the companion as inline content. With a companion selected, **Export → Design summary (.md)** lists the active requirements with their links, the **Traced** figure, the requirements that are not traced and the broken links; `design_summary` does the same when given the companion.
+
+When two revisions are compared, the links also say which requirements to review again, and why. With a companion selected, **Intelligence → Changes** lists them under **Requirements to review again**. Assistants get the same list as `impact` from `evaluate_architecture` with `previous`, or from [`compare_designs`](MCP.md#say-what-changed) with the companion.
+
+| Change | Requirements to review again |
+| --- | --- |
+| A linked node, connection, decision or question is removed, or one that was missing appears | Those linked to it. The link stays broken until you edit it. A rename that the comparison recognises is suggested, never applied. |
+| A linked connection gains, loses or changes `authentication`, `connectivity` or `protocol`, or changes its arrow | Those linked to it |
+| A linked service or boundary gains, loses or changes a declared field, such as `redundancy` or `region` | Those linked to it |
+| A linked decision or question changes status or any other field | Those linked to it |
+| The node or connection that a linked decision is recorded `on` changes, is removed or is replaced | Those linked to the decision |
+| Connections between the same two shapes change order or number | Those linked to any of them, so you can confirm that each `index` still names the intended one |
+| A goal in the source changes value | Those whose `goalRef` names it |
+| In the companion, a requirement is added or removed, its `statement`, `acceptance`, `priority` or `status` changes, or one of its links is added or removed | That requirement |
+
+Moving a shape names nothing. Neither does a new label, comment, reference or story; only among several connections between the same two shapes does a label count, because it helps tell them apart. A requirement listed here needs another look. The list does not say that the design stopped meeting it.
 
 ### Checks
 

@@ -589,8 +589,13 @@ $('#formats').onclick=async e=>{
   if(format==='md'){
     link.download=title+'-summary.md'
     const now=new Date(),date=[now.getFullYear(),now.getMonth()+1,now.getDate()].map(part=>String(part).padStart(2,'0')).join('-')
-    try{blob=new Blob([(await api('summary',{text:source(),name,date})).markdown],{type:'text/markdown'})}
-    catch(error){return notify(error.message)}
+    try{
+      // A companion selected in Intelligence → Requirements adds its requirements and their links.
+      const {markdown,warnings}=await api('summary',{text:source(),name,date,spec:intelligence.companion()})
+      const unread=warnings.find(w=>w.code==='invalid-companion')
+      if(unread)notify(unread.message)
+      blob=new Blob([markdown],{type:'text/markdown'})
+    }catch(error){return notify(error.message)}
   }
   if(format==='mmd'){
     const result=await api('exportMermaid',{text:code})

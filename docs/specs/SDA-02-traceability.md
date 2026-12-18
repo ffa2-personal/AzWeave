@@ -2,6 +2,8 @@
 
 **Priority** P0 · **Size** M · **Depends on** SDA-01, AW-02, AW-03 · **Status** Done on `feature/sda-02-traceability`
 
+**Note** Summary (AW-05) and semantic diff (AW-06) integration is done on `feature/sda-02b-summary-diff`: the diff feeds change impact, and the design summary lists traced requirements.
+
 Follow the [track contract](SDA.md) and [repository spec rules](README.md#rules-for-every-spec).
 
 ## Why

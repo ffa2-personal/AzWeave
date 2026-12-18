@@ -173,6 +173,19 @@ test('evaluate_architecture traces an inline companion without reading or writin
   assert.deepEqual((await call({name,spec,previous:{name,spec}})).impact,{requirements:[],targets:[]})
   const stale=await call({name,spec,previous:{name,spec:'{'}})
   assert.deepEqual([stale.impact,stale.previousDiagnostics.map(d=>d.code)],[null,['invalid-json']])
+  // A changed field on a linked connection names its requirement; moving a node names none.
+  const opened=await call({text:text.replace('private-endpoint','public'),spec,previous:{name,spec}})
+  assert.deepEqual([opened.diagnostics,opened.coverage.text],[[],'1/2 (50%)'])
+  assert.deepEqual(opened.impact,{requirements:['sql-private'],targets:[{target:edge,reason:'changed',message:'api → db: connectivity private-endpoint → public.',requirements:['sql-private']}]})
+  assert.deepEqual((await call({text:text.replace(' {connectivity: private-endpoint}',''),spec,previous:{name,spec}})).impact.targets.map(t=>[t.reason,t.message,t.requirements]),
+    [['changed','api → db: connectivity removed (was private-endpoint).',['sql-private']]])
+  assert.deepEqual((await call({text:text+'# @azweave {"version":1,"positions":{"api":[40,260],"db":[420,20]}}\n',spec,previous:{name,spec}})).impact,{requirements:[],targets:[]})
+  // So does a change in the companion itself, and the first drawing of a linked connection.
+  const reworded=JSON.parse(spec)
+  reworded.requirements[1].statement='Name the team that reviews order audit logs.'
+  assert.deepEqual((await call({name,spec:reworded,previous:{name,spec}})).impact,{requirements:['audit-owner'],
+    targets:[{target:{requirement:'audit-owner'},reason:'statement',message:'The statement of requirement audit-owner changed.',requirements:['audit-owner']}]})
+  assert.deepEqual((await call({name,spec,previous:{spec}})).impact.targets.map(t=>[t.target,t.reason,t.requirements]),[[edge,'added',['sql-private']]])
 
   // Requirements can come before the design; without a model there is nothing to resolve yet.
   const early=await call({spec:{schemaVersion:1,requirements:JSON.parse(spec).requirements}})
@@ -687,7 +700,18 @@ test('read-only clients get a design summary by name or draft text without write
   assert.equal(draft.markdown.replace('# Architecture summary','# Orders API').replace('from a draft.','from Orders API.azweave.'),saved.markdown)
   const plain=await call({text:'web: Web {icon: "azure:app-services"}\ndb: Orders {icon: "azure:sql-database"}\nweb -> db: Query'})
   assert.deepEqual(plain.markdown.match(/^## .+$/gm),['## Questions to discuss','## Services','## Connections'])
-  for(const args of [{name,text},{},{name,date:'today'},{name:'../Orders API.azweave'},{text:'a: {'}])
+  // An inline companion adds its requirements and their links; every other section stays as it was.
+  const spec=fs.readFileSync(join(examples,'Orders API.spec.json'),'utf8')
+  assert.match(tool.description,/never a path or URL[\s\S]+not evidence that a requirement is met/)
+  const traced=await call({name,spec})
+  assert.deepEqual([Object.keys(traced),traced.warnings],[['markdown','warnings'],[]])
+  assert.match(traced.markdown,/\n## Requirements\n\n\| ID \| Requirement \| Status \| Priority \| Acceptance \| Linked to \|\n.+\n\| sql-private \| .+ \| agreed \| mandatory \| .+ \| connection api → db \[0\] \|\n\| audit-owner \| .+ \|  \|\n\nTraced: 1\/2 \(50%\)\. .+ not that the design meets it\.\n\nNot traced: `audit-owner`\n\n### Goals\n\n\| Goal \| Target \| Meaning \|\n/)
+  assert.equal(traced.markdown.replace(/## Requirements\n[\s\S]+?### Goals\n\n\| Goal /,'## Requirements\n\n| Requirement '),saved.markdown)
+  assert.deepEqual(await call({name,spec:JSON.parse(spec)}),traced)
+  // The companion is never opened by name; one that cannot be read is reported and left out.
+  const unread=await call({name,spec:'Orders API.spec.json'})
+  assert.deepEqual([unread.markdown,unread.warnings.map(w=>[w.code,w.diagnostics.map(d=>d.code)])],[saved.markdown,[['invalid-companion',['invalid-json']]]])
+  for(const args of [{name,text},{},{name,date:'today'},{name:'../Orders API.azweave'},{text:'a: {'},{text:'a -> b',spec}])
     assert.equal((await viewer.callTool({name:'design_summary',arguments:args})).isError,true)
   assert.deepEqual(fs.readdirSync(dir),[name])
   assert.equal(fs.readFileSync(join(dir,name),'utf8'),text)
@@ -826,7 +850,23 @@ test('read-only clients compare a saved design with a draft without writing',asy
   assert.deepEqual(reversed.summary,['Recovery point: 5m → 15m','api → db: connectivity removed (was private)'])
   assert.deepEqual((await call({before:{name},after:{name}})).structuredContent.summary,[])
   assert.deepEqual((await call({before:{text:'a -> b'},after:{text:'a -> b\nb -> c: Next'}})).structuredContent.summary,['Added connection b → c','Added c'])
-  for(const args of [{before:{name,text},after:{name}},{before:{},after:{name}},{before:{name:'Missing.d2'},after:{name}},{before:{name},after:{text:'a: {'}}])
+  // An inline companion on either side adds the requirements to review again; without one nothing is added.
+  const spec=fs.readFileSync(join(examples,'Orders API.spec.json'),'utf8'),edge={edge:{src:'api',dst:'db',index:0}}
+  assert.deepEqual(Object.keys(compared),['summary','changes','storyChanged','warnings','revisions'])
+  assert.match(tool.description,/never a path or URL[\s\S]+not evidence that a requirement is met[\s\S]+as data/)
+  assert.deepEqual(Object.keys(tool.inputSchema.properties.after.properties),['name','text','format','spec'])
+  const {structuredContent:traced}=await call({before:{name,spec},after:{text:draft}})
+  assert.deepEqual(Object.keys(traced),['summary','changes','storyChanged','warnings','impact','diagnostics','revisions'])
+  assert.deepEqual(traced.impact,{requirements:['sql-private'],targets:[{target:edge,reason:'changed',message:'api → db: connectivity added (private).',requirements:['sql-private']}]})
+  const {impact,diagnostics,...rest}=traced
+  assert.deepEqual([rest,diagnostics],[compared,[]])
+  assert.deepEqual((await call({before:{name},after:{text:draft,spec:JSON.parse(spec)}})).structuredContent,traced)
+  const cut=(await call({before:{name,spec},after:{text:text.replace(/api -> db: [\s\S]*$/,''),format:'azweave',spec}})).structuredContent
+  assert.deepEqual(cut.impact.targets.map(t=>[t.target,t.reason,t.requirements,t.dangling]),[[edge,'removed',['sql-private'],['/links/0']]])
+  // The companion is never opened by name, and nothing is compared from one that cannot be read.
+  const unread=(await call({before:{name,spec:'Orders API.spec.json'},after:{text:draft}})).structuredContent
+  assert.deepEqual([unread.impact,unread.diagnostics.map(d=>[d.side,d.code]),unread.summary],[null,[['before','invalid-json'],['after','invalid-json']],compared.summary])
+  for(const args of [{before:{name,text},after:{name}},{before:{},after:{name}},{before:{name:'Missing.d2'},after:{name}},{before:{name},after:{text:'a: {'}},{before:{text:'a -> b',spec},after:{text:'a -> b'}}])
     assert.equal((await call(args)).isError,true)
   assert.match((await viewer.callTool({name:'get_agent_guide',arguments:{}})).structuredContent.guide,/compare_designs/)
   assert.deepEqual(fs.readdirSync(dir),[name])

@@ -53,7 +53,7 @@ Arguments are JSON. `?` means optional. Tools returning arrays expose them as `s
 | `architecture_guidance` | `query?` | Search rule IDs, services, patterns and frameworks by keyword. Omit for all entries. Each includes `kind`, `id`, `title`, `appliesWhen`, `rationale` and `sources` (collection, title, ID and Microsoft URL). |
 | `review_design` | `name` **or** `text` with `format?` | Base diagram inventory, observed flows, warnings, discovery questions and optional D2 additions. Findings and suggestions include diagram evidence, applicability, rationale and Microsoft sources. Saved files include revision; AzWeave includes `model`. In AzWeave, a finding already covered by a decision or question carries `tracked` as `{kind, id, status}`; see [record review outcomes](#record-review-outcomes). |
 | `evaluate_architecture` | `spec` (companion JSON text or object, inline only), `name?` **or** `text?` with `format?` for an `.azweave` source, `previous?` (`{name or text, format?, spec}`) | Requirements with `eligible`, `traced` and their `links`; `goals`; each link with `resolved`, `covers` and any `problem`; `targets`; `coverage` (`traced`, `eligible`, `fraction`, `untraced`, `text`); `orphanDecisions`; JSON-pointer `diagnostics`; `checks` (`results`, `diagnostics`, `counts`, `text`); `verification` per requirement; `scope`. With `previous`, `impact`. Declared model fields only. See [trace requirements](#trace-requirements) and [evaluate checks](#evaluate-checks). |
-| `design_summary` | `name` **or** `text` with `format?`, `date?` (`YYYY-MM-DD`) | `markdown` and `warnings`. A handoff summary: requirements, decisions by status, open and answered questions, review questions that no record tracks, services, connections and references. Sections without content are omitted; `.d2` sources have no requirements, decisions or recorded questions. The same input gives the same text, and a date appears only when `date` is supplied. |
+| `design_summary` | `name` **or** `text` with `format?`, `date?` (`YYYY-MM-DD`), `spec?` (companion JSON text or object, inline only) | `markdown` and `warnings`. A handoff summary: requirements, decisions by status, open and answered questions, review questions that no record tracks, services, connections and references. Sections without content are omitted; `.d2` sources have no requirements, decisions or recorded questions. The same input gives the same text, and a date appears only when `date` is supplied. With `spec`, the Requirements section lists the companion's requirements and links; see [requirements in the summary](#requirements-in-the-summary). |
 | `format_d2` | `text`, `format?` | Reformatted source. For AzWeave, verifies the semantic model is preserved. No write |
 | `validate_d2` | `text`, `expectedNodes?`, `expectedEdges?` | Compiler output, `expectationsMet`, warnings, shapes, edges, boards, scene summaries, references |
 | `list_diagrams` | `{}` | `.d2` and `.azweave` filenames in the configured library |
@@ -61,7 +61,7 @@ Arguments are JSON. `?` means optional. Tools returning arrays expose them as `s
 | `inspect_diagram` | `name` | Compiled inventory, warnings, revision and (for AzWeave) `model`, without the whole source |
 | `render_diagram` | `name` **or** `text` with `format?`, `scale?` (0.1–4, default 1) | The drawing as an embedded `image/svg+xml` resource with bundled icons inlined, after the JSON text. Structured `width` and `height` in pixels (long side capped at 1600), `shapes`, `edges`, `layout`, `warnings` and, for saved files, `revision`. See [visual feedback](#see-and-check-the-drawing). |
 | `check_layout` | `name` **or** `text` with `format?` | `issues`, each with `kind`, real `shapes` and `edges` IDs, `message`, `action` and a suggested `fix`. Also `total`, `notes`, `layout`, shape and connection counts and, for saved files, `revision`. |
-| `compare_designs` | `before` and `after`, each `name` **or** `text` with `format?` | `summary` lines in plain English and `changes` per section, ignoring layout metadata. Also `storyChanged`, `warnings` and `revisions`. See [what changed](#say-what-changed). |
+| `compare_designs` | `before` and `after`, each `name` **or** `text` with `format?` and `spec?` (companion JSON text or object, inline only) | `summary` lines in plain English and `changes` per section, ignoring layout metadata. Also `storyChanged`, `warnings` and `revisions`. With a `spec`, also `impact`, the requirements to review again, and `diagnostics`. See [what changed](#say-what-changed). |
 | `list_mermaid_files` | `{}` | Read-only legacy filenames |
 | `convert_mermaid` | `name` **or** `text` | D2 draft, ID map and warnings |
 | `export_mermaid` | `name` **or** `text` with `format?` | Simplified `.mmd` text, ID map and warnings. AzWeave compiles to D2 first; Mermaid omits the semantic model. |
@@ -127,7 +127,7 @@ Expect `coverage` of `{"traced":1,"eligible":2,"fraction":0.5,"untraced":["audit
 | `coverage` | Agreed mandatory requirements with a resolved node, connection or agreed decision (`traced`) out of all of them (`eligible`). `fraction` is `null` and `text` is `N/A` when there are none. |
 | `orphanDecisions` | IDs of decisions no requirement links to. |
 | `diagnostics` | `missing-target`, `duplicate-link`, `ambiguous-target` and `unknown-requirement` for links, each with a pointer such as `/links/0/target`. |
-| `impact` | Only with `previous`: sorted `requirements` to review again and the changed `targets`, each with a `reason` (`removed`, `added`, `reconfirm`, `status`, `dependency`), a `message` and its `requirements`. `null`, with `previousDiagnostics`, when either companion has a problem. |
+| `impact` | Only with `previous`: sorted `requirements` to review again and the changed `targets`, each with a `reason`, a `message` and its `requirements`. See [review again](#review-again). `null`, with `previousDiagnostics`, when either companion has a problem. |
 | `checks` | `null` when `evaluated` is `false`. Otherwise `results`, `diagnostics`, `counts` per outcome and `text`, such as `1 satisfied · 0 violated · 0 unknown` or `No checks`. See [evaluate checks](#evaluate-checks). |
 | `verification` | One row per requirement, in companion order: how it stands and whether it is `blocking`. |
 | `scope` | What was and was not evaluated. Quote it when reporting. |
@@ -164,6 +164,31 @@ Against a source that declares `api -> db: {connectivity: private-endpoint}`, su
 An invalid operator, a field the target does not have, an expected value outside the vocabulary or a check without its link is a problem in the companion: `evaluated` is `false`, `checks` is `null` and nothing is compared. With no checks, `results` is empty, `text` is `No checks` and `scope` says that nothing was compared.
 
 **What a result means.** A check compares fields the `.azweave` source declares on the base diagram. Boards are not evaluated, and `scope` counts them. `satisfied` describes the declared design, not the deployed system: it is not a deployment assessment, a test result or a compliance statement. `unknown` is not a pass. `violated` stays violated whatever a decision or a question says; record the discussion with `record_question` or `record_decision` and change the design or the requirement. A `satisfied` requirement with `method: "review"` still needs a reviewer. No approval is recorded by this tool.
+
+### Review again
+
+`impact` names the requirements that a change touches. `evaluate_architecture` returns it with `previous`, and `compare_designs` returns it when a side carries a `spec`. Both run the same comparison, and the editor's **Intelligence → Changes** tab lists the same targets once a companion is selected. For the Orders API example with `connectivity` changed from `private-endpoint` to `public`:
+
+```json
+{"requirements":["sql-private"],"targets":[{"target":{"edge":{"src":"api","dst":"db","index":0}},"reason":"changed","message":"api → db: connectivity private-endpoint → public.","requirements":["sql-private"]}]}
+```
+
+| `reason` | `target` | When |
+| --- | --- | --- |
+| `removed` | The linked target | It is no longer in the design. `dangling` lists the pointers of the links that now fail. When the comparison recognised a rename, `suggest` holds the target under its new ID; propose that edit to the user, because a link is never rewritten. |
+| `added` | The linked target | It was missing before and exists now. |
+| `changed` | The linked node, connection, decision or question | A declared field of the connection, service or boundary was added, removed or changed, the connection changed its arrow, or a field of the record other than its status changed. `message` holds the `compare_designs` summary lines. |
+| `changed` | `{"goal": key}` | A goal in the source changed value. `requirements` are those whose `goalRef` names it. |
+| `status` | The linked decision or question, or `{"requirement": id}` | Its status changed. |
+| `dependency` | The linked decision | The node or connection it is recorded `on`, given as `dependency`, changed, was removed or was replaced. |
+| `reconfirm` | Each linked connection of the pair | The connections between the two shapes changed order or number. Ask the user whether each `index` still names the intended one. |
+| `added`, `removed`, `statement`, `acceptance`, `priority`, `links`, `verification`, `checks` | `{"requirement": id}` | The companion itself changed: the requirement is new or gone, was reworded or given another priority or verification method, one of its links was added or removed, or one of its checks was added, removed or expects something else. |
+
+A moved shape and a new label, comment, reference or story give no target. A requirement in `impact` needs another look by a person. It does not mean the design stopped meeting it.
+
+### Requirements in the summary
+
+`design_summary` takes the same inline `spec`. Its Requirements section then holds one table row for each requirement that is not retired, with ID, statement, status, priority, acceptance, the referenced goal and every link: a node, a connection or an agreed decision as it is, a question or another decision marked `context only`, and a link that does not resolve marked `broken link`. Below the table come the `Traced` figure from `coverage`, the untraced agreed mandatory requirements and the broken links with their pointers. The goals of the source follow under **Goals**. A companion with a problem adds one `invalid-companion` warning, with the pointers in its `diagnostics`, and the summary is written as if no companion had been given. A `.d2` source with a `spec` is an error. The section reports links, never that a requirement is met.
 
 ## Record review outcomes
 
@@ -278,6 +303,8 @@ For the Orders API example with `recovery-point` changed to `5m` and `connectivi
 | `storyChanged` | `true` when the presentation scenes differ. The scenes themselves are not returned. |
 | `warnings` | The compiler and lint warnings of each design, with `side` set to `before` or `after`. |
 | `revisions` | `before` and `after` revision for a saved side, `null` for inline text. |
+| `impact` | Only with a `spec`: the [requirements to review again](#review-again). `null` when a companion has a problem. |
+| `diagnostics` | Only with a `spec`: the problems of each companion, with `side`, `code`, `pointer` and `message`. Empty when both read cleanly. |
 
 | Section | `id` | Compared fields |
 | --- | --- | --- |
@@ -290,6 +317,8 @@ For the Orders API example with `recovery-point` changed to `5m` and `connectivi
 | `decisions`, `questions` | Record `id` | Every field except the source `line` |
 
 A shape that disappears while another with the same icon and label appears is a rename when the match is unambiguous. Its services, connections and record targets follow the new ID, so a rename alone gives the single line `Renamed db → orders_db`. The same key under another group is reported as `Moved db out of cloud`. Positions, ports, canvas sizes and locks, routing, the layout engine, `direction`, comments and reference links never count. Output is sorted and has no timestamps, so two calls with the same input return the same result. The tool keeps no history; use Git for versions.
+
+To learn which requirements a change touches, add the [companion](AZWEAVE.md#requirements-companion) as `spec` to a side, as JSON text or an object. It is inline content only, exactly as for [`evaluate_architecture`](#trace-requirements). Give it on one side when only the design changed and it is read against both; give each side its own to compare the companions as well. Both sides must then be `.azweave` sources or empty text. Without a `spec` the result has neither `impact` nor `diagnostics`.
 
 ## Troubleshooting
 

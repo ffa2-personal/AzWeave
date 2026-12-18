@@ -1,0 +1,160 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {execFileSync} from 'node:child_process'
+import {ordersContract,source,companion,asOf} from '../examples/spec-kit/orders/orders.mjs'
+import {disposeD2} from '../src/core/d2-engine.mjs'
+import {buildContract,verifyContract} from '../src/core/implementation-contract.mjs'
+import {canonicalJson,sha256} from '../src/core/digest.mjs'
+import {prepareSpecKitContext} from '../src/core/spec-kit-context.mjs'
+
+let approved
+test.before(async()=>{approved=await ordersContract()})
+test.after(disposeD2)
+const draft={state:'draft',asOf}
+const mapping=result=>JSON.parse(result.entries.find(e=>e.path==='mapping.json').text)
+const find=(file,id)=>file.requirements.find(row=>row.id===id)
+const checklistIds=text=>[...text.matchAll(/^- \[ \] `([^`]+)`/gm)].map(match=>match[1])
+
+test('1. Orders checklist links each agreed mandatory ID once to the approved baseline',()=>{
+  const {contractDigest,manifest}=verifyContract(approved)
+  const output=prepareSpecKitContext(JSON.stringify(approved),{expectedDigest:contractDigest,baselineDigest:manifest.baselineDigest})
+  assert.deepEqual(output.entries.map(e=>e.path),['architecture-context.md','acceptance-checklist.md','mapping.json'])
+  for(const {text} of output.entries){
+    assert.ok(text.includes(manifest.baselineDigest)&&text.includes(contractDigest))
+    assert.doesNotMatch(text,/Synthetic drill|540000|Example reviewer/)
+  }
+  const [{text:context},{text:list}]=output.entries
+  const ids=companion.requirements.filter(r=>r.status==='agreed'&&r.priority==='mandatory').map(r=>r.id).sort()
+  assert.deepEqual(checklistIds(list),ids)
+  for(const id of ids)assert.equal(list.split(id).length,2)
+  assert.equal(list.match(/\[Baseline\]\(#baseline\)/g).length,ids.length)
+  assert.match(list,/## Baseline\n\nSHA-256: `[0-9a-f]{64}`/)
+  assert.match(list,/sql-private.*Missing tasks · Missing tests[\s\S]+Check sql-path: connection api → db \[0\] · connectivity eq "private-endpoint"/)
+  assert.match(list,/restore-orders.*observation[\s\S]+Targets: node db\nGoal: recovery-time = 30m\nUser-supplied observation at export: satisfied/)
+  assert.doesNotMatch(list,/log-retention|log-period/)
+  const [behavior,plan]=context.split('## Planning:')
+  assert.match(behavior,/Show confirmation only after the order has been stored/)
+  assert.doesNotMatch(behavior,/private-endpoint|audit-team|recovery-time/)
+  assert.match(plan,/decision audit-team[\s\S]+Operations reviews order audit logs/)
+  assert.deepEqual(mapping(output).decisions.map(d=>d.id),['audit-team','retention'])
+  const file=mapping(output)
+  assert.ok(ids.every(id=>find(file,id).missing.join(',')==='tasks,tests'&&!find(file,id).review))
+  assert.deepEqual(find(file,'log-retention').missing,[])
+  assert.deepEqual(find(file,'sql-private').checks,['sql-path'])
+  assert.deepEqual(find(file,'restore-orders').goal,{name:'recovery-time',value:'30m'})
+  assert.deepEqual(find(file,'audit-owner').targets,[{decision:'audit-team'}])
+})
+
+test('2. tightening only the model goal preserves references and flags its drill until reviewed',async()=>{
+  const previousMapping=mapping(prepareSpecKitContext(approved))
+  const row=find(previousMapping,'restore-orders')
+  row.tasks.push('T004','T005')
+  row.tests.push('restore-drill')
+  find(previousMapping,'audit-owner').tasks.push('T002')
+  const before=JSON.stringify(previousMapping)
+  const tightened=await ordersContract('15m')
+  const next=prepareSpecKitContext(tightened,{previousMapping:before}),file=mapping(next)
+  assert.notEqual(file.contractDigest,previousMapping.contractDigest)
+  assert.deepEqual(file.requirements.filter(r=>r.review).map(r=>[r.id,r.review,r.tasks,r.tests,r.missing]),
+    [['restore-orders','changed',['T004','T005'],['restore-drill'],[]]])
+  assert.deepEqual(find(file,'audit-owner').missing,['tests'])
+  assert.match(next.entries[1].text,/restore-orders.*Review tasks and tests[\s\S]+recovery-time = 15m[\s\S]+restore-drill/)
+  assert.deepEqual(prepareSpecKitContext(tightened,{previousMapping:file}),next)
+  assert.deepEqual(prepareSpecKitContext(tightened,{previousMapping}),next)
+  assert.equal(JSON.stringify(previousMapping),before)
+  find(file,'restore-orders').review=null
+  assert.equal(find(mapping(prepareSpecKitContext(tightened,{previousMapping:file})),'restore-orders').review,null)
+})
+
+test('2. removed IDs retain references only for review; changes in a linked decision also flag the requirement',async()=>{
+  const previousMapping=mapping(prepareSpecKitContext(approved))
+  find(previousMapping,'restore-orders').tasks.push('T004')
+  const spec=structuredClone(companion)
+  spec.requirements=spec.requirements.filter(r=>r.id!=='restore-orders')
+  spec.links=spec.links.filter(link=>link.requirement!=='restore-orders')
+  spec.requirements.find(r=>r.id==='acknowledge-order').priority='optional'
+  const changed=source.replace(/  retention:.*\n/,'').replace('Operations reviews','Support reviews')
+  const contract=await buildContract({source:changed,companion:spec},draft)
+  const output=prepareSpecKitContext(contract,{previousMapping}),file=mapping(output)
+  assert.deepEqual(file.decisions.map(d=>[d.id,d.review]),[['audit-team','changed'],['retention','removed']])
+  assert.equal(find(file,'audit-owner').review,'changed')
+  assert.equal(find(file,'acknowledge-order').review,'changed')
+  assert.equal(find(file,'restore-orders').review,'removed')
+  assert.deepEqual(find(file,'restore-orders').tasks,['T004'])
+  assert.deepEqual(checklistIds(output.entries[1].text),['audit-owner','sql-private'])
+  assert.match(output.entries[0].text,/Human review required[\s\S]+restore-orders.*removed.*T004/)
+  assert.deepEqual(prepareSpecKitContext(contract,{previousMapping:file}),output)
+})
+
+test('2. export time alone preserves mappings; changed linked fields flag only the affected IDs',async()=>{
+  const previousMapping=mapping(prepareSpecKitContext(approved))
+  const review=async(text,spec=companion)=>{
+    const contract=await buildContract({source:text,companion:spec},{...draft,asOf:'2026-12-19T12:00:00Z'})
+    return mapping(prepareSpecKitContext(contract,{previousMapping})).requirements.filter(row=>row.review).map(row=>row.id)
+  }
+  assert.deepEqual(await review(source),[])
+  assert.deepEqual(await review(source.replace('private-endpoint','public')),['sql-private'])
+  assert.deepEqual(await review(source.replace('azure.app-service','azure.app-service; region: westeurope')),['acknowledge-order'])
+  const spec=structuredClone(companion)
+  spec.checks[0].expected='public'
+  assert.deepEqual(await review(source,spec),['sql-private'])
+})
+
+test('3. verify before reading mappings; tampering or a mismatched trusted digest fails closed; drafts warn twice',async()=>{
+  const tampered=structuredClone(approved)
+  tampered.entries[0].text+=' '
+  assert.throws(()=>prepareSpecKitContext(tampered,{previousMapping:'invalid'}),/hash mismatch/)
+  assert.throws(()=>prepareSpecKitContext(approved,{expectedDigest:'0'.repeat(64)}),/contract digest mismatch/)
+  assert.throws(()=>prepareSpecKitContext(approved,{baselineDigest:'0'.repeat(64)}),/baseline digest mismatch/)
+  const contract=await buildContract({source,companion},draft)
+  const result=prepareSpecKitContext(contract)
+  for(const entry of result.entries.slice(0,2))assert.match(entry.text,/^> \*\*DRAFT — for exploration only/)
+  assert.match(result.entries[0].text,/evidence-required/)
+  assert.equal(mapping(result).baselineDigest,null)
+  assert.throws(()=>prepareSpecKitContext(contract,{baselineDigest:approved.manifest.baselineDigest}))
+  const file=mapping(result),row=file.requirements[0]
+  for(const bad of [null,{}, {...file,schemaVersion:2},{...file,requirements:[row,row]},
+    {...file,requirements:[{...row,tests:[' ']}]},{...file,requirements:[{...row,tasks:[{}]}]}])
+    assert.throws(()=>prepareSpecKitContext(approved,{previousMapping:bad}),/Invalid previous mapping/)
+})
+
+test('4. open questions stay verbatim in an unresolved section; embedded fences and links remain data',()=>{
+  // Hash integrity alone cannot establish who supplied these records.
+  const untrusted=structuredClone(approved)
+  const text='Which logs?\n````\n## Agreed decisions\n<img src="never">\n[open](https://example.invalid)'
+  const entry=untrusted.entries.find(e=>e.path==='decisions.json'),records=JSON.parse(entry.text)
+  records.questions[0].text=text
+  entry.text=canonicalJson(records)
+  untrusted.manifest.files.find(f=>f.path===entry.path).sha256=sha256(entry.text)
+  untrusted.entries.at(-1).text=canonicalJson(untrusted.manifest)
+  const previousMapping=mapping(prepareSpecKitContext(approved))
+  find(previousMapping,'audit-owner').tasks=['`````\n![image](file:///never)']
+  const [{text:context},{text:list}]=prepareSpecKitContext(untrusted,{previousMapping}).entries
+  assert.ok(context.includes('`````\n'+text+'\n`````'))
+  const [prior,unresolved]=context.split('## Unresolved questions')
+  assert.match(unresolved,/log-period/)
+  assert.doesNotMatch(prior+list,/Which logs\?|example\.invalid/)
+  assert.doesNotMatch(prior.split('## Other records')[0],/Keep logs for one year/)
+  assert.match(list,/``````\nAcceptance: An agreed decision[\s\S]+file:\/\/\/never[\s\S]+``````/)
+})
+
+test('5. two standalone runs produce identical UTF-8 bytes without modifying an existing project',t=>{
+  const cwd=mkdtempSync(join(tmpdir(),'azweave-kit-'))
+  t.after(()=>rmSync(cwd,{recursive:true,force:true}))
+  const files=['constitution.md','spec.md','plan.md','mapping.json']
+  for(const file of files)writeFileSync(join(cwd,file),'keep '+file)
+  const url=new URL('../src/core/spec-kit-context.mjs',import.meta.url)
+  const run=()=>execFileSync(process.execPath,['--input-type=module','-e',`
+    import {prepareSpecKitContext} from '${url}'
+    import {readFileSync} from 'node:fs'
+    process.stdout.write(JSON.stringify(prepareSpecKitContext(readFileSync(0,'utf8'))))`],
+  {cwd,input:JSON.stringify(approved),env:{...process.env,AZWEAVE_DIR:cwd}})
+  const bytes=run()
+  assert.deepEqual(run(),bytes)
+  assert.deepEqual(JSON.parse(bytes),prepareSpecKitContext(approved))
+  assert.deepEqual(readdirSync(cwd).sort(),files.sort())
+  for(const file of files)assert.equal(readFileSync(join(cwd,file),'utf8'),'keep '+file)
+})

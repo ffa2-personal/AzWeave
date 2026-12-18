@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    {
+      "id": "acknowledge-order",
+      "statement": "Show confirmation only after the order has been stored.",
+      "kind": "functional",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "A failed insert produces no confirmation."
+    },
+    {
+      "id": "sql-private",
+      "statement": "The Orders API must use a private endpoint for SQL.",
+      "kind": "constraint",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "The API to SQL connection declares private-endpoint.",
+      "verification": "model"
+    },
+    {
+      "id": "audit-owner",
+      "statement": "Assign responsibility for reviewing order audit logs.",
+      "kind": "constraint",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "An agreed decision names the team responsible for review."
+    },
+    {
+      "id": "restore-orders",
+      "statement": "Recover stored orders within the recovery-time goal.",
+      "kind": "quality",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "A timed restore drill meets the declared goal.",
+      "verification": "observation",
+      "goalRef": "recovery-time"
+    },
+    {
+      "id": "log-retention",
+      "statement": "Define a retention period for order audit logs.",
+      "kind": "constraint",
+      "priority": "mandatory",
+      "status": "proposed"
+    }
+  ],
+  "links": [
+    {"requirement": "acknowledge-order", "target": {"node": "api"}},
+    {"requirement": "sql-private", "target": {"edge": {"src": "api", "dst": "db", "index": 0}}},
+    {"requirement": "audit-owner", "target": {"decision": "audit-team"}},
+    {"requirement": "restore-orders", "target": {"node": "db"}},
+    {"requirement": "log-retention", "target": {"question": "log-period"}}
+  ],
+  "checks": [
+    {"id": "sql-path", "requirement": "sql-private", "target": {"edge": {"src": "api", "dst": "db", "index": 0}}, "field": "connectivity", "op": "eq", "expected": "private-endpoint"}
+  ]
+}

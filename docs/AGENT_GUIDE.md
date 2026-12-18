@@ -105,7 +105,7 @@ When the companion has `checks`, the same call returns `checks.results` and `ver
 - `violated` stays violated whatever a decision or question says. Do not present an agreed decision as an exception; record the discussion with `record_question` or `record_decision` and say that the design or the requirement has to change.
 - Read `verification` for the per-requirement view. List every row with `blocking: true` by its `requirement`: a `violated` or `unknown` check on an agreed mandatory requirement, or `missing-check`, which means `"verification": "model"` without a check. `gating: false` results are for information. A `satisfied` row with `method: "review"` still needs a reviewer, and this tool records no approval.
 - If `checks.diagnostics` is not empty, a check's target does not resolve. Report it with the broken link in `diagnostics`.
-- Write a check only for a field the source can declare: `region` or `identity` on a service node, `connectivity`, `authentication` or `protocol` on a connection, with `eq` or `in` and values from the [vocabulary](AZWEAVE.md#checks). Add the link with the same requirement and target. With no checks, `checks.text` is `No checks`: say that nothing was compared.
+- Write a check only for a field the source can declare: `region` or `identity` on a service node, `connectivity`, `authentication` or `protocol` on a connection, with `eq` or `in` and values from the [vocabulary](AZWEAVE.md#checks). Add the link with the same requirement and target. When `checks.text` is `No checks`, say that no model fields were compared. Report any observations separately.
 
 ### Evaluate evidence
 

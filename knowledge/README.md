@@ -5,7 +5,7 @@ AzWeave combines a generated resource index with curated service names and desig
 | Question | Source |
 | --- | --- |
 | What resource types and API versions are published? | Microsoft's [Bicep type index](https://github.com/Azure/bicep-types-az/tree/main/generated), normalized into [azure-types.json](azure-types.json). |
-| Which Azure resource corresponds to a service? | [Reviewed mappings](azure-services.json) between AzWeave service IDs and representative resource types. |
+| Which Azure resource corresponds to a service? | The `resource` of each entry in the [service catalog](catalog.json), a reviewed mapping to a representative resource type. A `kind` distinguishes products that share a type, such as App Service and Functions. |
 | What fields does that type expose? | Selected Bicep `types.json` definitions. Each mapped schema records its upstream reference and top-level field names, including read-only fields. |
 | What should I ask about this design? | [Service profiles](../src/intelligence/services.mjs), [review rules](../src/intelligence/guidance.mjs) and [Microsoft Learn sources](../src/intelligence/guidance-sources.mjs). |
 
@@ -14,6 +14,19 @@ AzWeave combines a generated resource index with curated service names and desig
 Search **Intelligence → Services** for `Microsoft.Web/sites`. App Service and Functions share this resource type. Selecting a type alone cannot tell you which product or configuration was intended. Search `Microsoft.Compute/virtualMachines` to browse versions even without a curated service profile. Narrow the query if there are more than 20 results. Assistants can page through the full index with [`azure_resource_types`](../docs/MCP.md).
 
 The index groups resource paths case-insensitively, retaining one spelling. The latest date-only API version is shown as stable. When only suffixed versions exist, the stable value is empty. This is an inventory of published definitions, not a recommendation to use a specific version. It does not validate deployments, infer prerequisites, inspect subscriptions or check regional availability. An indexed type does not automatically become a `.azweave` service.
+
+## Add a service to the catalog
+
+Add one entry to [catalog.json](catalog.json):
+
+- `id`: `{pack}.{product}` in kebab-case, named after the product. Never reuse an ID for another product. When renaming, keep the old ID in `aliases`.
+- `icon`: an exact code from `search_icons`. The ID prefix must match the icon pack.
+- `role`: an existing role. Check every rule in `src/intelligence/guidance.mjs` that matches it.
+- `description`: one sentence ending in a period.
+- `learn` (optional): a path under `learn.microsoft.com/en-us/`. Without it, the title's default article is used.
+- `resource` (optional): `{"type": ..., "kind": ...}` for ARM services. Every entry sharing a type except one needs a `kind`.
+
+Run `npm run knowledge:sync` to fetch the schema of a newly mapped type, then `npm run check:guidance` and `npm test`. `test/knowledge.test.mjs` checks icons, roles, aliases and resource mappings.
 
 ## Refresh and review
 

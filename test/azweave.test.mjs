@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {compileAzWeave} from '../src/core/azweave.mjs'
+import {catalogRevision} from '../src/intelligence/services.mjs'
 import {runD2,disposeD2} from '../src/core/d2-engine.mjs'
 
 test('semantic maps compile to real D2 shapes and scoped edges',async t=>{
@@ -17,9 +18,10 @@ db: { service: azure.sql-database; redundancy: zone }
   assert.deepEqual(result.warnings,[])
   assert.deepEqual(result.model,{
     version:'0.1',
+    catalog:catalogRevision,
     services:[
-      {id:'cloud.api',service:'azure.app-service',icon:'azure:app-services',identity:'system-assigned',region:'westeurope',sku:'P1v3'},
-      {id:'db',service:'azure.sql-database',icon:'azure:sql-database',redundancy:'zone'}
+      {id:'cloud.api',service:'azure.app-service',icon:'azure:app-services',catalogId:'azure.app-service',identity:'system-assigned',region:'westeurope',sku:'P1v3'},
+      {id:'db',service:'azure.sql-database',icon:'azure:sql-database',catalogId:'azure.sql-database',redundancy:'zone'}
     ],
     connections:[{src:'cloud.api',dst:'db',arrow:'->',authentication:'managed-identity',connectivity:'private',protocol:'TDS'}],
     boundaries:[{id:'cloud',boundary:'vnet','address-space':'10.1.0.0/16'}],
@@ -143,7 +145,7 @@ A.api: {service: azure.sql-database; region: east}`)
   ])
   assert.deepEqual(model.requirements,{availability:'99.9%','recovery-time':'1h','recovery-point':'0'})
   assert.deepEqual(model.boundaries,[{id:'a',boundary:'subnet',region:'west','address-space':'10.0.0.0/16'}])
-  assert.deepEqual(model.services,[{id:'a.api',service:'azure.sql-database',icon:'azure:sql-database',sku:'B1',region:'east'}])
+  assert.deepEqual(model.services,[{id:'a.api',service:'azure.sql-database',icon:'azure:sql-database',catalogId:'azure.sql-database',sku:'B1',region:'east'}])
   assert.doesNotMatch(text,/app-services/)
   const {shapes}=await runD2({text,check:true})
   assert.equal(shapes.find(s=>s.id==='a.api').icon,'azure:sql-database')
@@ -154,8 +156,21 @@ A.api: {service: azure.sql-database; region: east}`)
 
 test('a boundary with a service keeps fields in their respective records',()=>{
   const {model}=compileAzWeave('g: {service: azure.app-service; sku: B1; boundary: subnet; region: west; address-space: 10.0.0.0/16}')
-  assert.deepEqual(model.services,[{id:'g',service:'azure.app-service',icon:'azure:app-services',sku:'B1',region:'west'}])
+  assert.deepEqual(model.services,[{id:'g',service:'azure.app-service',icon:'azure:app-services',catalogId:'azure.app-service',sku:'B1',region:'west'}])
   assert.deepEqual(model.boundaries,[{id:'g',boundary:'subnet',region:'west','address-space':'10.0.0.0/16'}])
+})
+
+test('earlier catalog IDs compile as aliases with the same icon and a hint',()=>{
+  const canonical=compileAzWeave('bus: {service: azure.service-bus}')
+  const alias=compileAzWeave('bus: {service: azure.azure-service-bus}')
+  assert.deepEqual(canonical.warnings,[])
+  assert.equal(alias.text,canonical.text)
+  assert.deepEqual(alias.model.services,[{id:'bus',service:'azure.azure-service-bus',icon:'azure:azure-service-bus',catalogId:'azure.service-bus'}])
+  assert.deepEqual(alias.warnings.map(w=>[w.code,w.id]),[['alias-service','bus']])
+  assert.match(alias.warnings[0].message,/^Line 1: .*prefer azure\.service-bus/)
+  const unknown=compileAzWeave('x: {service: azure.nope}')
+  assert.equal(unknown.model.services[0].catalogId,null)
+  assert.match(unknown.model.catalog,/^[\da-f]{8}$/)
 })
 
 test('version syntax is checked on the header and editor metadata passes through',()=>{

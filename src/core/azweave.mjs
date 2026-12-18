@@ -1,7 +1,4 @@
-import {services} from '../intelligence/services.mjs'
-
-const icons=new Map(services.map(({icon})=>[icon.replace(':','.'),icon]))
-icons.set('azure.app-service',icons.get('azure.app-services'))
+import {catalogEntry,catalogRevision} from '../intelligence/services.mjs'
 
 const serviceFields=['service','identity','region','sku','redundancy']
 const boundaryFields=['boundary','address-space','region']
@@ -191,7 +188,7 @@ export function compileAzWeave(text){
   if(typeof text!=='string')throw new TypeError('AzWeave source must be a string.')
   if(text.length>maxSource)throw new RangeError('AzWeave source is too large.')
   const {root,comments,version,line}=parse(text)
-  const model={version,services:[],connections:[],boundaries:[],requirements:{}}
+  const model={version,catalog:catalogRevision,services:[],connections:[],boundaries:[],requirements:{}}
   const warnings=[],edits=[]
   const serviceById=new Map(),boundaryById=new Map(),pendingIcons=new Map(),names=new Map()
   let remaining=maxExpansion,hasRequirements=false,nameCount=0
@@ -311,9 +308,11 @@ export function compileAzWeave(text){
       const fields=readFields(children,keys,id)
       const select=keys=>Object.fromEntries(Object.entries(fields).filter(([key])=>keys.includes(key)))
       if(service){
-        const icon=icons.get(fields.service)??null
-        if(!icon)warn('unknown-service',id,declarations.at(-1),`Unknown service "${fields.service}". Use a catalog ID such as azure.app-service or azure.sql-database.`)
-        merge(serviceById,{id,...select(serviceFields),icon},entry)
+        const known=catalogEntry(fields.service)
+        const icon=known?.icon??null
+        if(!known)warn('unknown-service',id,declarations.at(-1),`Unknown service "${fields.service}". Use a catalog ID such as azure.app-service or azure.sql-database.`)
+        else if(known.service!==fields.service)warn('alias-service',id,declarations.at(-1),`"${fields.service}" is an alias; prefer ${known.service}.`)
+        merge(serviceById,{id,...select(serviceFields),icon,catalogId:known?.service??null},entry)
         if(pendingIcons.has(id))replace(pendingIcons.get(id))
         pendingIcons.delete(id)
         for(const declaration of declarations.slice(0,-1))replace(declaration)

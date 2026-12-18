@@ -1,7 +1,7 @@
 import {readFile,writeFile,rename,rm} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 import {isDeepStrictEqual} from 'node:util'
-import mappings from '../knowledge/azure-services.json' with {type:'json'}
+import catalog from '../knowledge/catalog.json' with {type:'json'}
 
 const output=new URL('../knowledge/azure-types.json',import.meta.url)
 const check=process.argv.includes('--check')
@@ -31,7 +31,7 @@ const rows=[...types.values()]
 for(const row of rows)row.versions.sort().reverse()
 const schemas={}
 const loaded=new Map()
-for(const type of [...new Set(Object.values(mappings))].sort()){
+for(const type of [...new Set(catalog.services.flatMap(s=>s.resource?[s.resource.type]:[]))].sort()){
   const row=types.get(type.toLowerCase())
   const version=row?.versions.find(v=>v.length===10)
   if(!version)throw Error(`Missing stable definition for ${type}`)

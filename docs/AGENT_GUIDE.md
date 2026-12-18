@@ -6,7 +6,7 @@ Preserve the existing format when editing. Choose D2 for a diagram alone or `.az
 
 ## Research dependencies before design
 
-For Azure infrastructure, call `azure_resource_types` with e.g. `{"query":"Microsoft.Web/sites","limit":1}`. Use `service_catalog` to distinguish products sharing that type and find the pinned Bicep definition. Use only catalog `service` IDs in `.azweave`. An API version in the index does not establish availability, allowed SKUs or required dependencies. Follow the research steps below.
+For Azure infrastructure, call `azure_resource_types` with e.g. `{"query":"Microsoft.Web/sites","limit":1}`. Use `service_catalog` to distinguish products sharing that type and find the pinned Bicep definition. Use only catalog `service` IDs in `.azweave`. Prefer the canonical `service` over its `aliases`; an `alias-service` warning means an earlier ID was used. An API version in the index does not establish availability, allowed SKUs or required dependencies. Follow the research steps below.
 
 For new designs and changes to services or connections, **research before choosing a template or writing source**. For an existing diagram, inspect it first and research only the affected paths. Skip this step for purely cosmetic or syntax edits.
 

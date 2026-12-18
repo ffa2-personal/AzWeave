@@ -5,6 +5,7 @@
 - Create `.azweave` files alongside `.d2`. Describe services, boundaries, connections and workload objectives in the [language preview](docs/AZWEAVE.md).
 - Inspect the architecture model in Intelligence, review declared authentication and recovery decisions, and export JSON or compiled D2.
 - Use `azweave_reference`, `get_template` and `compile_azweave` with MCP. Restart the server and assistant after rebuilding.
+- Service IDs now come from a reviewed [catalog](knowledge/catalog.json) named after products, such as `azure.service-bus` and `azure.functions`. Earlier IDs still compile, with an `alias-service` hint. The model records each service's `catalogId` and the catalog revision. `service_catalog` and `azure_resource_types` return the new IDs.
 
 ## 1.0.0 — Initial public source
 

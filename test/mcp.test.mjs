@@ -92,7 +92,7 @@ test('local assistant can edit a diagram without overwriting concurrent changes'
   const {items:[site],nextOffset,revision:upstream}=resources.structuredContent
   assert.equal(site.stable,mapped.version)
   assert.ok(mapped.source.includes(upstream))
-  assert.deepEqual(site.services,['azure.app-service','azure.function-apps'])
+  assert.deepEqual(site.services,['azure.app-service','azure.functions'])
   assert.equal(nextOffset,1)
   const reviewed=await viewer.callTool({name:'review_design',arguments:{name}})
   assert.equal(reviewed.structuredContent.revision,inspected.revision)

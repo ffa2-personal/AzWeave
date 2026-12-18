@@ -32,13 +32,19 @@ Expect one shape, `api`, with an App Service icon and no edges. If you see `api.
 
 | Field | Meaning |
 | --- | --- |
-| `service` | Catalog identifier, for example `azure.app-service` or `azure.sql-database`. A D2 `icon` in the same map overrides the derived artwork. |
+| `service` | Catalog identifier, for example `azure.app-service` or `azure.sql-database`. See [Service catalog](#service-catalog). A D2 `icon` in the same map overrides the derived artwork. |
 | `identity` | Identity assigned to the workload, such as `system-assigned`. This does not grant access to another resource. |
 | `region` | Intended location of the resource. |
 | `sku` | Proposed service tier or size. |
 | `redundancy` | Proposed redundancy arrangement. |
 | `boundary` | What a group represents, such as a network boundary. Group membership comes from D2 nesting. |
 | `address-space` | One IPv4 CIDR range, such as `10.0.0.0/16`. |
+
+### Service catalog
+
+Service identifiers come from the reviewed [catalog](../knowledge/catalog.json). Each identifier is named after the product (`azure.service-bus`, `azure.functions`), not its icon file. Identifiers used by earlier releases, such as `azure.azure-service-bus` or `azure.function-apps`, remain valid aliases. They produce the same icon and an `alias-service` hint. Search **Intelligence → Services** or call `service_catalog` for current identifiers.
+
+In the model, `service` keeps the value you wrote and `catalogId` holds the canonical identifier (`null` for an unknown service). `model.catalog` records the catalog revision. The catalog changes independently of the language version: an update can add services, so an `unknown-service` warning can later resolve to an icon. Existing identifiers are never reassigned to another product.
 
 ### Connections
 
@@ -73,6 +79,7 @@ Compilation does not deploy resources, verify permissions or prove that a design
 | --- | --- |
 | Unsupported version or unclosed map/string | Fix the first reported syntax error and compile again. |
 | `unknown-service` | Check the catalog identifier. No icon is derived for an unknown service. |
+| `alias-service` | The identifier is an earlier alias. It still works; replace it with the suggested catalog ID when convenient. |
 | `invalid-field` | Check the scalar, percentage, duration or IPv4 range at the reported line. |
 | `duplicate-field` | Keep one value; the last occurrence in the map wins. |
 | `duplicate-id`, `duplicate-requirements` | Consolidate declarations. Fields merge and the last value for each key wins. |

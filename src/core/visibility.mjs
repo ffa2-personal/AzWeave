@@ -1,7 +1,15 @@
 // Quoted IDs can contain dots. Only an actual group ID can be an ancestor.
 export function hierarchy(nodes){
-  const groups=[...nodes.values()].filter(n=>n.group).sort((a,b)=>a.id.length-b.id.length)
-  return new Map([...nodes.keys()].map(id=>[id,groups.filter(g=>id.startsWith(g.id+'.')).map(g=>g.id)]))
+  const parents=new Map()
+  for(const id of nodes.keys()){
+    const path=[]
+    for(let dot=id.indexOf('.');dot>=0;dot=id.indexOf('.',dot+1)){
+      const prefix=id.slice(0,dot)
+      if(nodes.get(prefix)?.group)path.push(prefix)
+    }
+    parents.set(id,path)
+  }
+  return parents
 }
 
 export function visibleGraph({nodes,edges},collapsed=new Set(),included=new Set(nodes.keys())){
@@ -10,7 +18,7 @@ export function visibleGraph({nodes,edges},collapsed=new Set(),included=new Set(
     if(!nodes.has(id))continue
     const parent=ancestors.get(id).find(key=>collapsed.has(key)&&included.has(key))
     representative.set(id,parent??id)
-    if(!parent)visible.set(id,{...nodes.get(id),folded:collapsed.has(id),leaves:0,internal:[]})
+    if(!parent)visible.set(id,{...nodes.get(id),folded:!!nodes.get(id).group&&collapsed.has(id),leaves:0,internal:[]})
   }
   for(const [id,key] of representative){
     if(id!==key&&!nodes.get(id).group)visible.get(key).leaves++
@@ -37,7 +45,7 @@ export function visibleGraph({nodes,edges},collapsed=new Set(),included=new Set(
     }
     link.originals.push(e)
   }
-  return {visible,links,omitted,ancestors}
+  return {visible,links,omitted,ancestors,representative}
 }
 
 // Opaque keys keep source IDs out of the generated D2 syntax.

@@ -157,6 +157,7 @@ article{flex:1;min-height:0;display:flex}
 #exploreCanvas{flex:1;position:relative;min-height:0;overflow:auto;background:white;display:flex}
 #exploreCanvas svg{margin:auto;flex:none;display:block}
 #exploreCanvas g[role=button]{cursor:pointer}
+#exploreCanvas g[tabindex]:focus-visible{outline:3px solid #006976;outline-offset:4px}
 #exploreCanvas .located{filter:drop-shadow(0 0 5px #008bb5)}
 #exploreTools{display:flex;gap:4px;align-items:center;padding:6px 12px;overflow:auto}
 #exploreTools button{color:#075c83}

@@ -57,6 +57,26 @@ outer -> client: direct`)
   assert.equal(visibleGraph(graph).visible.size,graph.nodes.size)
 })
 
+test('folds use scoped IDs and resolve a hidden selection to the outermost visible group',async()=>{
+  const graph=await graphOf(`east: {"a.b": Apps { api; db }}
+west: {"a.b": Apps { api; db }}`, 'azweave')
+  const child='east."a.b"',leaf=child+'.api',other='west."a.b".api'
+  const before=structuredClone(graph)
+  const closed=new Set([child,'east'])
+  const outer=visibleGraph(graph,closed)
+  assert.deepEqual(outer.ancestors.get(leaf),['east',child])
+  assert.equal(outer.representative.get(leaf),'east')
+  assert.equal(outer.representative.get(other),other)
+  closed.delete('east')
+  const inner=visibleGraph(graph,closed)
+  assert.equal(inner.representative.get(leaf),child)
+  assert.equal(inner.visible.get(child).leaves,2)
+  assert.equal(inner.visible.get('west."a.b"').folded,false)
+  closed.clear()
+  assert.deepEqual([...visibleGraph(graph,closed).visible.keys()],[...graph.nodes.keys()])
+  assert.deepEqual(graph,before)
+})
+
 test('views rely on declared and catalog evidence, never bridge filtered nodes',async()=>{
   const graph=await graphOf(`zone: {boundary: vnet; api: API {service: azure.app-service; identity: system-assigned}; db: Store {service: azure.sql-database}}
 zone.api -> zone.db: Write {authentication: managed-identity; protocol: TDS}

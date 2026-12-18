@@ -103,8 +103,31 @@ export const patterns=[
     'data-agent','Delegate analytics questions','agent','A Copilot Studio agent needs answers from supported Fabric sources.',
     'A Fabric data agent can serve analytical questions. Confirm the integration prerequisites and user access to underlying data.')
 ]
+// Compare .azweave requirements with declared fields; conditions are in
+// intelligence.mjs. `match` limits a check to service roles. Braces in a
+// question are filled from the finding.
+export const modelChecks=[
+  check(undefined,'Governance','Does {id} in {region} store or replicate data covered by the {residency} residency requirement?',
+    'residency-region','Compare regions with data residency','residency regions','A data residency requirement is declared and a service is placed in a region outside that geography.',
+    'A geography is a data residency boundary. A service outside it may still be acceptable if it holds none of the covered data.'),
+  check('Storage','Governance','Where will {id} store its data and backups?',
+    'residency-unplaced','Place data stores for residency','residency regions','A data residency requirement is declared and a data store has no declared region.',
+    'Residency cannot be reviewed until each store has a location. Replicas and backups can reside in a different region from the primary.'),
+  check(['Compute','Storage'],'Reliability','Which redundancy for {id} supports the {availability} target, including its dependencies?',
+    'availability-redundancy','Match redundancy to the availability target','targets redundancy','The availability target is 99.9% or higher and a compute or storage service declares no redundancy.',
+    'A composite target depends on every component in the path. Record the redundancy each one needs, or why a single instance is enough.'),
+  check('Storage','Reliability','How will {id} meet a {rpo} recovery point: backups, geo-replication or both?',
+    'rpo-redundancy','Match data protection to the recovery point','recovery redundancy','The recovery point objective is one hour or less and a data store declares no redundancy.',
+    'A short recovery point limits how much recent data a restore may lose. Backup frequency and replication lag both count against it.'),
+  check(undefined,'Security','Which connections from {id} use its {identity} identity?',
+    'identity-unused','Trace where an identity is used','managedIdentity access','A service declares an identity but none of its outgoing connections declares authentication.',
+    'An identity grants nothing until a destination authorizes it. Declaring authentication on each call shows where it needs permissions.'),
+  check(undefined,'Security','Which managed identity does {src} use to reach {dst}?',
+    'auth-without-identity','Name the calling identity','managedIdentity access','A connection declares managed-identity authentication and its source service declares no identity.',
+    'A call can use a system-assigned or a user-assigned identity. Each has a different lifecycle and its own role assignments.')
+]
 const normalize=text=>text.toLowerCase().replace(/[-_:./]+/g,' ')
-const entries=[...checks,...patterns].map(item=>{
+const entries=[...checks,...modelChecks,...patterns].map(item=>{
   const keys=[item.from,item.to,...[item.match].flatMap(m=>m?.src?[m.src,m.dst]:m)].flat().filter(Boolean)
   const names=services.filter(s=>keys.includes(s.icon)||keys.includes(s.role)).map(s=>s.title+' '+s.icon)
   const refs=item.sources.map(s=>s.collection+' '+s.title)

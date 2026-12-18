@@ -197,6 +197,15 @@ function validate(key,value){
   }
 }
 
+// Seconds for any duration validate() accepts, otherwise null.
+export function durationSeconds(value){
+  if(typeof value!=='string'||validate('recovery-point',value))return null
+  const units={s:1,m:60,h:3600,d:86400}
+  let total=0
+  for(const [,amount,unit] of value.replace(/^PT/i,'').matchAll(/(\d+(?:\.\d+)?)\s*([a-z])/gi))total+=amount*units[unit.toLowerCase()]
+  return total
+}
+
 // D2 removes optional quotes from IDs, but quotes literal dots and other
 // structural characters. Parent references pop segments, not whole maps.
 function pathOf(scope,key){

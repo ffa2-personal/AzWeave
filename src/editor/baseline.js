@@ -4,6 +4,7 @@ import {coverageText} from '../core/traceability.mjs'
 import {checkReport,checksText} from '../intelligence/fitness.mjs'
 import {observationsText} from '../intelligence/evidence.mjs'
 import {stem} from '../core/formats.mjs'
+import {contractControls} from './implementation-contract.js'
 
 const maxBaseline=8_000_000,sample='2026-12-18T09:30:00Z'
 function download(name,text){
@@ -18,7 +19,7 @@ function download(name,text){
 // file and the companion and evidence selected under Requirements, compare it
 // with a previous baseline file, record an approval and download the record.
 // All of it is kept in memory for the open diagram. Nothing is saved or stored.
-export function setupBaseline({picker,add,card,action,message,refresh,requirements,isOpen}){
+export function setupBaseline({picker,api,add,card,action,message,refresh,requirements,isOpen,isCurrent}){
   const list=document.querySelector('#ideaList')
   let session
   function table(box,rows){
@@ -156,6 +157,8 @@ export function setupBaseline({picker,add,card,action,message,refresh,requiremen
     if(!approval)review(candidate,inputs)
     // A time that could not be read is already a blocker of the candidate.
     previous({...inputs,evaluatedAt:candidate.evaluatedAt})
+    if(companion)contractControls({api,add,card,action,field,download,isCurrent,file,
+      snapshot:{source,companion:inputs.companion,evidence:inputs.evidence,baseline:session.approved??session.previous?.text}})
   }
   picker.onchange=async()=>{
     const [chosen]=picker.files

@@ -1,6 +1,6 @@
 # SDA-08 Export a reviewed implementation contract
 
-**Priority** P1 · **Size** M · **Depends on** SDA-03, SDA-05, AW-05 · **Status** Proposed
+**Priority** P1 · **Size** M · **Depends on** SDA-03, SDA-05, AW-05 · **Status** Done on `feature/sda-08-contract`
 
 Follow the [track contract](SDA.md) and [repository spec rules](README.md#rules-for-every-spec).
 
@@ -23,6 +23,8 @@ Exclude raw source, private notes, evidence contents and local absolute paths by
 ## Files
 
 Add `src/core/implementation-contract.mjs`, `schemas/architecture-contract-v1.schema.json`, `test/implementation-contract.test.mjs`, editor export controls and `mcp.mjs` registration.
+
+**Integration.** [Editor export](../AZWEAVE.md#implementation-contract) and [MCP](../MCP.md#export-an-implementation-contract) share `await buildContract({source, companion, evidence?, baseline?, packs?}, {state, asOf, resolvePolicies?})`. The browser-safe `verifyContract` in `src/core/contract-verification.mjs` reads the downloaded JSON directly. The trusted SDA-06 adapter `resolvePolicies(parsed, packs)` must validate the supplied packs, reject invalid input and return `{parsed, identities: [{id, version, digest}], policyDigests, bindings, exclusions, effectiveChecks}`. Use the same normalized `parsed` and effective checks as the baseline evaluator. Until that adapter is connected, pack inputs are refused.
 
 ## Acceptance
 

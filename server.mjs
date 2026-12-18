@@ -49,6 +49,10 @@ const server = http.createServer(async(req,res)=>{
         const {text,sourceFormat:format,name,date,spec,evidence,asOf}=JSON.parse(body)
         result=await (await import('./src/core/summary.mjs')).designSummary(text,{format,name,date,spec,evidence,asOf})
       }
+      else if(action==='buildContract'){
+        const {snapshot,state,asOf}=JSON.parse(body)
+        result=await (await import('./src/core/implementation-contract.mjs')).buildContract(snapshot,{state,asOf})
+      }
       else if(action==='installAssistant'||action==='testAssistant'){
         if(req.headers.origin!==url)fail('Use Connect assistant in the local editor.',403)
         const options=JSON.parse(body)

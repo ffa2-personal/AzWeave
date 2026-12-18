@@ -13,6 +13,7 @@ import {parseSpec} from '../src/core/architecture-spec.mjs'
 import {checkReport} from '../src/intelligence/fitness.mjs'
 import {inspect} from '../src/core/inspect.mjs'
 import {disposeD2} from '../src/core/d2-engine.mjs'
+import {buildContract,verifyContract} from '../src/core/implementation-contract.mjs'
 
 const root=new URL('../',import.meta.url)
 const candidates=[process.env.AZWEAVE_BROWSER,
@@ -765,8 +766,42 @@ try{
     acceptances:prepareBaseline(inputs,previous).requirements.acceptance}).record)
   const reviewed=await baselineInputs(dated)
   assert.equal(firstText,signed(reviewed))
+  // Contract preview is inert, tied to an explicit export time, and separate
+  // from download. Exercise both sources of an existing approval.
+  const contractTime=page.getByLabel('Export as of (UTC)')
+  const contractDownload=page.locator('#ideaList button:text-is("Download contract")')
+  async function previewContract(state,time){
+    await contractTime.fill(time)
+    assert.equal(await contractDownload.count(),0)
+    await page.locator(`#ideaList button:text-is("Preview ${state} contract")`).click()
+    const preview=page.locator(`#ideaList [data-contract=${state}]`).locator('..')
+    await preview.waitFor()
+    assert.equal(await preview.locator('details').count(),7)
+    assert.equal(await preview.locator('a,img').count(),0)
+    const disclosures=(await preview.locator('p').allTextContents()).join(' ')
+    assert.match(disclosures,/Owner: Business owner/)
+    assert.match(disclosures,/Rationale: Removes stored database passwords/)
+    assert.doesNotMatch(await preview.textContent(),/example\.com\/notes|example\.invalid/)
+    const done=page.waitForEvent('download')
+    await contractDownload.click()
+    const downloaded=await done
+    assert.ok(downloaded.suggestedFilename().includes(`.${state}.contract-`))
+    const contract=JSON.parse(fs.readFileSync(await downloaded.path(),'utf8'))
+    assert.equal(verifyContract(contract).manifest.state,state)
+    return contract
+  }
+  const approvedContract=await previewContract('approved',approvedAt)
+  assert.deepEqual(approvedContract,await buildContract({...reviewed,baseline:first},{state:'approved',asOf:approvedAt}))
+  await contractTime.fill(evaluatedAt)
+  assert.equal(await contractDownload.count(),0)
+  await page.locator('#ideaList button:text-is("Preview approved contract")').click()
+  await page.locator('#ideaStatus:text-matches("at or after approval")').waitFor()
+  assert.equal(await contractDownload.count(),0)
   // A previous baseline is compared with the current design; a record edited after approval is refused.
   const selectBaseline=text=>page.locator('#baselineFile').setInputFiles({name:'Dated.baseline.json',mimeType:'application/json',buffer:Buffer.from(text)})
+  await selectBaseline(firstText)
+  await page.locator('#ideaList [data-previous=approved]').waitFor()
+  assert.deepEqual(await previewContract('approved',approvedAt),approvedContract)
   await selectBaseline(firstText.replace('A. Reviewer','B. Reviewer'))
   await page.locator('#ideaList [data-previous=invalid]').waitFor()
   assert.deepEqual(await blockers(),[['invalid-predecessor','previous']])
@@ -783,6 +818,7 @@ try{
   assert.deepEqual([second.supersedes,second.predecessor.baselineDigest,second.diff.summary],[JSON.parse(earlier).baselineDigest,JSON.parse(earlier).baselineDigest,since.diff.summary])
   assert.equal(secondText,signed(reviewed,earlier))
   assert.deepEqual(readBaseline(earlier).problems,[])
+  assert.equal((await previewContract('approved',approvedAt)).manifest.baselineDigest,second.baselineDigest)
   // The checks of the companion are evaluated for the candidate. This file declares no connectivity, so sql-path is unknown and blocks.
   spec.checks=[{id:'sql-auth',requirement:'sql-private',target:sqlEdge,field:'authentication',op:'eq',expected:'managed-identity'},
     {id:'sql-path',requirement:'sql-private',target:sqlEdge,field:'connectivity',op:'eq',expected:'private-endpoint'}]
@@ -832,6 +868,7 @@ try{
   assert.deepEqual([await blockers(),proven['Evidence records'],proven['Design digest']],[[],'1',drill.designDigest])
   assert.notEqual(proven['Candidate digest'],missingProof['Candidate digest'])
   assert.match(proven.Observations,/1 satisfied · 0 violated · 0 unknown · user-supplied/)
+  assert.match(verifyContract(await previewContract('draft',drill.expiresAt)).brief,/DRAFT[\s\S]+restore-time: unknown.*expired/)
   await page.locator('[data-view=requirements]').click()
   await asOfProof(evaluatedAt)
   await page.locator('[data-evidence-ref=selected]').waitFor()

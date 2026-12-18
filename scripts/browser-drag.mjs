@@ -801,6 +801,7 @@ try{
     assert.ok(downloaded.suggestedFilename().includes(`.${state}.contract-`))
     const contract=JSON.parse(fs.readFileSync(await downloaded.path(),'utf8'))
     assert.equal(verifyContract(contract).manifest.state,state)
+    assert.ok(disclosures.includes(`Contract digest: ${verifyContract(contract).contractDigest}`))
     return contract
   }
   const approvedContract=await previewContract('approved',approvedAt)

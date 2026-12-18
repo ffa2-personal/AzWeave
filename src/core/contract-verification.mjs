@@ -3,7 +3,8 @@
 import {canonicalJson,sha256,utcTime} from './digest.mjs'
 import {parseSpec} from './architecture-spec.mjs'
 import {trace,targetKey} from './traceability.mjs'
-import {outcomeCounts,outcomes} from '../intelligence/fitness.mjs'
+import {evaluateChecks,outcomeCounts,outcomes} from '../intelligence/fitness.mjs'
+import {evaluateObservations} from '../intelligence/evidence.mjs'
 
 export const contractPaths=Object.freeze(['architecture-model.json','decisions.json','implementation-brief.md','requirements.json','traceability.json','validation-report.json'])
 export const draftWarning='> **DRAFT — for exploration only. This design has no approval in this contract.**'
@@ -32,23 +33,32 @@ export function mappings({nodes,edges}){
 
 // A result must correspond to exactly one check or observation obligation.
 // The package carries no evidence, so only generation can replay observations.
-function verifyResults(spec,report,links,approved){
+function verifyResults(spec,report,model,inventory,approved){
   const requirements=new Map(spec.requirements.map(r=>[r.id,r]))
-  const checks=new Map(spec.checks.map(c=>[c.id,c]))
-  const observations=new Set(spec.requirements.filter(r=>r.verification==='observation').map(r=>r.id))
-  const linked=new Set(links.map(link=>link.requirement+'\n'+targetKey(link.target)))
+  // A rehashed package can still contradict its own model. Replay comparisons
+  // using the public fields and independently derive the observation targets.
+  const replay=evaluateChecks(spec,model,inventory)
+  if(approved)requireThat(!replay.diagnostics.length,'invalid model checks')
+  const checks=new Map(replay.results.map(c=>[c.id,c]))
+  const observations=new Map(evaluateObservations(spec,model).results.map(r=>[r.id,r]))
+  const linked=new Set(spec.links.map(link=>link.requirement+'\n'+targetKey(link.target)))
   const applicable=new Set()
   for(const result of report.results){
     const {basis,id,requirement,outcome,target,gating}=result,r=requirements.get(requirement)
     requireThat(r&&outcomes.includes(outcome)&&gating===(r.priority==='mandatory'&&r.status==='agreed'),'invalid result')
     if(basis==='model'){
       const check=checks.get(id)
-      requireThat(check&&['requirement','target','field','op','expected'].every(key=>same(check[key],result[key])),'check result mismatch')
+      requireThat(check&&['requirement','target','field','op','expected','observed','outcome'].every(key=>same(check[key],result[key])),'check result mismatch')
       if(approved)requireThat(linked.has(requirement+'\n'+targetKey(target)),'unlinked check')
       checks.delete(id)
       if(outcome!=='not-applicable')applicable.add(requirement)
     }else{
-      requireThat(basis==='observation'&&id===requirement&&observations.delete(id)&&target.goal===r.goalRef&&result.observed===null,'invalid observation')
+      const goal=observations.get(id)
+      requireThat(basis==='observation'&&id===requirement&&goal&&same(target,goal.target)&&result.observed===null&&
+        result.op===goal.op&&result.field==='recovery-time-ms'&&result.expected===goal.expected&&
+        (outcome==='not-applicable')===(r.status==='retired')&&
+        (goal.expected!==null||!['satisfied','violated'].includes(outcome)),'invalid observation')
+      observations.delete(id)
     }
     if(approved&&gating)requireThat(outcome==='satisfied','unsatisfied mandatory verification')
   }
@@ -78,9 +88,11 @@ function verifyContents({manifest,model,records,spec,traceability,report,brief})
   const parsed=parseSpec({schemaVersion:1,requirements:spec.requirements,links:traceability.links,blockingQuestions:spec.blockingQuestions},
     {requirements:model.goals,questions:records.questions})
   requireThat(!parsed.diagnostics.length&&same(parsed.requirements,spec.requirements),'invalid requirements')
-  const index=trace(parsed,{shapes:model.nodes,edges},{...records,connections:model.connections})
+  const inventory={shapes:model.nodes,edges}
+  const declared={...records,connections:model.connections,services:model.services,requirements:model.goals}
+  const index=trace(parsed,inventory,declared)
   requireThat(!index.diagnostics.length&&same(index.coverage,traceability.coverage),'invalid links or coverage')
-  const applicable=verifyResults(spec,report,index.links,approved)
+  const applicable=verifyResults({...parsed,checks:spec.checks},report,declared,inventory,approved)
   if(!approved)return requireThat(!report.acceptances.length,'draft with review acceptances')
   const answered=new Set(records.questions.filter(q=>q.status==='answered').map(q=>q.id))
   requireThat(spec.blockingQuestions.every(id=>answered.has(id)),'unanswered blocking question')

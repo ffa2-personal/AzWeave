@@ -88,6 +88,9 @@ test('1. even rehashed entries must agree on state, mappings, results and covera
     ['validation-report.json',report=>{report.results=[]}],
     ['validation-report.json',report=>{report.acceptances=[]}],
     ['validation-report.json',report=>{report.results[0].expected='public'}],
+    ['validation-report.json',report=>{report.results[0].observed='public'}],
+    ['architecture-model.json',model=>{model.connections[1].connectivity='public'}],
+    ['architecture-model.json',model=>{model.goals['recovery-time']='15m'}],
     ['traceability.json',trace=>{trace.connections[1].target.edge.index=0}],
     ['traceability.json',trace=>{trace.links[0].target={node:'missing'}}],
     ['requirements.json',spec=>{spec.blockingQuestions=['capacity']}]

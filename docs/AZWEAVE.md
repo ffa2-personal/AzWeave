@@ -188,7 +188,7 @@ In a decision or question, `invalid-field` also covers a missing or unknown deci
 
 ### Connector routing
 
-An `.azweave` drawing uses the clear connector router. After the layout engine or your manual positions place the shapes, every connection is routed at right angles around shapes, container titles and other captions, and each caption sits on its own line. Shapes never move, `# @ports` sides are kept, and layers, scenarios and steps are routed the same way. Two lines may cross on straight runs; `check_layout` counts those crossings separately from conflicts.
+An `.azweave` drawing uses the clear connector router. After the layout engine or your manual positions place the shapes, every connection is routed at right angles around shapes, container titles and other captions, and each caption sits on its own line. Shapes never move, `# @ports` sides are kept, and layers, scenarios and steps are routed the same way. Two lines may cross on straight runs; `check_layout` counts those crossings separately from conflicts. A connection with no clear path, or one on a board too large to route in full, keeps the layout engine's route and is named by `check_layout`.
 
 To keep the layout engine's own lines, add this comment on its own line, or choose **Engine lines** beside the layout menu:
 

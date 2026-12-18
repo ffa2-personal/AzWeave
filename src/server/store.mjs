@@ -6,7 +6,8 @@ import {nativeName,sourceFormat,stem} from '../core/formats.mjs'
 const configuredDir=process.env.AZWEAVE_DIR||process.env.KNOTFIN_DIR
 const root=resolve(import.meta.dirname,'../..')
 export const dir=resolve(configuredDir||join(root,'Diagrams'))
-if(!fs.existsSync(dir)){
+const readOnly=process.argv.includes('--read-only')
+if(!readOnly&&!fs.existsSync(dir)){
   if(configuredDir)fs.mkdirSync(dir,{recursive:true})
   else fs.cpSync(join(root,'examples'),dir,{recursive:true})
 }
@@ -24,6 +25,10 @@ function file(name){
   return path
 }
 export function api(action,{name,text,revision,to}={}){
+  if(readOnly){
+    if(!['list','legacy','read'].includes(action))fail('Read-only library.',403)
+    if(action!=='read'&&!fs.existsSync(dir))return []
+  }
   if(action==='list'||action==='legacy')return fs.readdirSync(dir,{withFileTypes:true})
     .filter(f=>f.isFile()&&(action==='list'?nativeName(f.name):/\.(mmd|mermaid)$/i.test(f.name)))
     .map(f=>f.name).sort((a,b)=>a.localeCompare(b))

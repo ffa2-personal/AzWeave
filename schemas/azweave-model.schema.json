@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "azweave://schemas/model",
+  "title": "AzWeave compiled semantic model",
+  "type": "object",
+  "required": ["version", "catalog", "services", "boundaries", "connections", "requirements"],
+  "properties": {
+    "version": {"type": "string", "enum": ["0.1", "0.2"]},
+    "catalog": {"type": "string", "description": "Revision of the local service catalog."},
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "service", "icon", "catalogId", "resourceType"],
+        "properties": {
+          "id": {"type": "string"},
+          "service": {"type": "string"},
+          "icon": {"type": ["string", "null"]},
+          "catalogId": {"type": ["string", "null"]},
+          "resourceType": {"type": ["string", "null"]},
+          "identity": {"type": "string"},
+          "region": {"type": "string"},
+          "sku": {"type": "string"},
+          "redundancy": {"type": "string"}
+        }
+      }
+    },
+    "boundaries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "boundary"],
+        "properties": {
+          "id": {"type": "string"},
+          "boundary": {"type": "string"},
+          "address-space": {"type": "string"},
+          "region": {"type": "string"}
+        }
+      }
+    },
+    "connections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["src", "dst", "arrow"],
+        "properties": {
+          "src": {"type": "string"},
+          "dst": {"type": "string"},
+          "arrow": {"type": "string"},
+          "authentication": {"type": "string"},
+          "connectivity": {"type": "string"},
+          "protocol": {"type": "string"}
+        }
+      }
+    },
+    "requirements": {
+      "type": "object",
+      "properties": {
+        "availability": {"type": "string"},
+        "recovery-time": {"type": "string"},
+        "recovery-point": {"type": "string"},
+        "data-residency": {"type": "string"}
+      }
+    }
+  }
+}

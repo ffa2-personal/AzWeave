@@ -1305,6 +1305,25 @@ west: { apps: Apps { c } }`
   const mover=id(7),lineOf=()=>routedSvg().evaluate(svg=>svg.d2.edges.map(e=>[e.id,e.src,e.dst,e.group.querySelector('path.connection').getAttribute('d')]))
   const still=await lineOf()
   await page.locator('#editMode').click()
+  // D2 draws lines that leave a box from one point as a single shape and
+  // hides each line under it. With every end in its own place that no longer
+  // happens here, so the test builds what D2 emits for two of the mover's lines.
+  assert.equal(await routedSvg().evaluate(svg=>svg.querySelectorAll('.shared-shaft').length),0)
+  await routedSvg().evaluate((svg,mover)=>{
+    const groups=svg.d2.edges.filter(e=>e.src===mover||e.dst===mover).slice(0,2).map(e=>e.group)
+    const make=name=>document.createElementNS('http://www.w3.org/2000/svg',name)
+    const wrap=make('g'),shaft=make('g')
+    wrap.setAttribute('mask','url(#none)')
+    shaft.setAttribute('class','shared-shaft connection')
+    groups[0].before(wrap)
+    wrap.append(shaft,...groups)
+    for(const group of groups){
+      const line=group.querySelector('path.connection'),copy=line.cloneNode()
+      copy.removeAttribute('class')
+      shaft.append(copy)
+      line.setAttribute('stroke-opacity','0')
+    }
+  },mover)
   const grip=await page.locator(`#drawing [data-id="${mover}"]`).boundingBox()
   await page.evaluate(()=>window.addEventListener('pointerdown',e=>window.dragPointer=e.pointerId,{capture:true,once:true}))
   await page.mouse.move(grip.x+grip.width/2,grip.y+grip.height/2)
@@ -1322,6 +1341,9 @@ west: { apps: Apps { c } }`
   },[grip.x+grip.width/2,grip.y+grip.height/2])
   console.log(`Routed.azweave: 20 warm drag moves, p95 feedback ${dragMs} ms`)
   const during=await lineOf()
+  // The lines that were hidden under the shaft are the ones that move, so they are shown and the shaft is not.
+  assert.deepEqual(await routedSvg().evaluate(svg=>[svg.querySelector('.shared-shaft').getAttribute('display'),
+    svg.querySelectorAll('.shared-shaft ~ g > path.connection').length,svg.querySelectorAll('path.connection[stroke-opacity="0"]').length]),['none',2,0])
   for(const [i,[edge,src,dst,d]] of during.entries()){
     if(src===mover||dst===mover)assert.notEqual(d,still[i][3],`${edge} did not follow the box`)
     else assert.equal(d,still[i][3],`${edge} moved with another box`)

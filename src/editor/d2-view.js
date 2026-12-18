@@ -2,7 +2,7 @@ import DOMPurify from 'dompurify'
 import {d2Icon} from '../core/azure.js'
 import {append,layoutOf,pin,pins,setRouting,snippets,unique,unpin} from '../core/d2-source.mjs'
 import {route} from '../core/routing.mjs'
-import {routeConnectors} from '../core/connector-router.mjs'
+import {rerouted} from '../core/connector-router.mjs'
 import {serviceProperty} from '../intelligence/services.mjs'
 import {layoutSignature} from '../core/layout-options.mjs'
 import {isolateHistory} from '@codemirror/commands'
@@ -74,13 +74,33 @@ export function d2Positions(svg){
 export function d2Connectors(svg,ids){
   const {nodes,edges,routing}=svg.d2
   const updates=[],restores=[]
+  // D2 draws lines that leave a box together as one shape and hides each
+  // line under it. Once one of them moves, each is shown as its own again.
+  const shafts=new Set()
+  const apart=line=>{
+    const shaft=line.closest('g[mask]')?.querySelector(':scope > .shared-shaft')
+    if(!shaft||shafts.has(shaft))return
+    shafts.add(shaft)
+    const hidden=[...shaft.parentElement.querySelectorAll(':scope > g > path.connection[stroke-opacity="0"]')]
+    updates.unshift(()=>{
+      if(shaft.getAttribute('display')==='none')return
+      shaft.setAttribute('display','none')
+      for(const path of hidden)path.removeAttribute('stroke-opacity')
+    })
+    restores.push(()=>{
+      shaft.removeAttribute('display')
+      for(const path of hidden)path.setAttribute('stroke-opacity','0')
+    })
+  }
   // With the clear router, the lines attached to a moving box are routed
   // again around the paths every other line keeps. Release routes them all.
   const attached=new Map(),routed=new Map((routing?.edges||[]).map(e=>[e.id,e]))
   for(const {src,dst,group,id} of routing?.boxes.length?edges:[]){
     const line=group?.querySelector('path.connection'),known=routed.get(id)
-    if((!ids.has(src)&&!ids.has(dst))||!line||!known)continue
+    // A connector the router left alone moves as it did before the router.
+    if((!ids.has(src)&&!ids.has(dst))||!line||!known?.route)continue
     const labels=known.box?[...group.querySelectorAll(':scope > text,:scope > rect,:scope > g')]:[]
+    apart(line)
     attached.set(id,{line,labels,initial:labels.map(el=>el.getAttribute('transform')||''),box:known.box})
     for(const el of [line,...labels])for(const key of el===line?['mask','d']:['transform']){
       const value=el.getAttribute(key)
@@ -88,8 +108,7 @@ export function d2Connectors(svg,ids){
     }
   }
   if(attached.size)updates.push((dx,dy)=>{
-    const boxes=routing.boxes.map(b=>ids.has(b.id)?{...b,x:b.x+dx,y:b.y+dy}:b)
-    const {routes}=routeConnectors({boxes,walls:routing.walls,edges:routing.edges,ports:svg.ports},{only:new Set(attached.keys())})
+    const routes=rerouted(routing,ids,dx,dy,svg.ports,new Set(attached.keys()))
     for(const [id,{line,labels,initial,box}] of attached){
       const found=routes.get(id)
       if(!found)continue
@@ -106,6 +125,7 @@ export function d2Connectors(svg,ids){
     if(!group||!nodes.has(src)||!nodes.has(dst))continue
     const line=group.querySelector('path.connection')
     if(!line)continue
+    apart(line)
     const labels=[...group.querySelectorAll(':scope > text,:scope > rect,:scope > g')]
     const initial=labels.map(el=>el.getAttribute('transform')||'')
     for(const el of [line,...labels])for(const key of el===line?['mask','d','transform']:['transform']){

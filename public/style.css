@@ -54,6 +54,10 @@ strong{font-size:17px;letter-spacing:-.4px;font-weight:630}
 #ideaStatus.error{color:#aa203e}
 #ideaList>div{border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:10px}
 #ideaList b{color:#075c83}
+#ideaList dl{display:grid;grid-template-columns:minmax(100px,1fr) 2fr;gap:6px 14px;margin:10px 0 0}
+#ideaList dt{color:var(--muted)}
+#ideaList dd,#ideaList code{font:12px/1.6 Mono;margin:0}
+#ideaList code{display:block;color:#075c83}
 #ideaList p{margin:6px 0;white-space:pre-wrap}
 #ideaList a{color:var(--accent);margin-right:12px}
 #ideaList button{display:inline-flex;margin-top:6px;background:var(--soft);color:var(--accent)}
@@ -130,12 +134,50 @@ article{flex:1;min-height:0;display:flex}
 #source:has(#tree[hidden]) #codeTab,#source:has(#tree:not([hidden])) #treeTab{color:var(--accent);background:var(--selected)}
 #source:has(#tree:not([hidden])) :is(#editor,footer,#undo,#redo,#copy){display:none}
 #tree{overflow:auto;flex:1;padding:12px;scrollbar-width:thin}
+#tree input{position:sticky;top:0;z-index:1;background:white;width:100%;margin-bottom:10px}
+#compareLayouts{width:min(1160px,96vw);max-height:94dvh;overflow:auto}
+#exploreBtn{color:#006976;background:#e6f7f4}
+#explorer{width:96vw;height:94dvh;max-width:none;max-height:none;padding:0;color:#173650}
+#explorer[open],#exploreMain{display:flex;flex-direction:column}
+#explorer .panelHead{margin:0;padding:12px 16px;border-bottom:1px solid var(--line);justify-content:start;overflow:auto;flex:none}
+#exploreTitle{font-size:18px;padding-right:10px}
+#perspective,#findComponent{font:13px Inter;background:white;color:#124b68;padding:8px;border-radius:7px;border:1px solid #cad9e6}
+#closeExplore,#saveViewSvg{margin-left:auto}
+#exploreBody{display:flex;flex:1;min-height:0}
+#exploreSide{width:clamp(175px,24vw,340px);overflow:auto;padding:12px;border-right:1px solid var(--line);font-size:13px}
+#exploreList{margin:10px 0}
+#exploreList>div{display:flex;align-items:center}
+#explorer #exploreSide button{white-space:normal;overflow-wrap:anywhere;text-align:left;justify-content:start}
+#exploreSide button:last-child{flex:1}
+#exploreSide button[aria-expanded]{background:#e5f3f5;color:#016775;width:24px;height:24px;justify-content:center}
+#exploreSide summary{padding:10px 2px;font-weight:600;border-top:1px solid var(--line);cursor:pointer}
+#exploreSide p{margin:4px 0 12px;overflow-wrap:anywhere;font-size:12px;color:#526479}
+#exploreMain{min-width:0;flex:1;background:#f7fafc}
+#exploreInfo{padding:10px 16px;font-size:13px;color:#425b71;line-height:1.5}
+#exploreCanvas{flex:1;position:relative;min-height:0;overflow:auto;background:white;display:flex}
+#exploreCanvas svg{margin:auto;flex:none;display:block}
+#exploreCanvas g[role=button]{cursor:pointer}
+#exploreCanvas .located{filter:drop-shadow(0 0 5px #008bb5)}
+#exploreTools{display:flex;gap:4px;align-items:center;padding:6px 12px;overflow:auto}
+#exploreTools button{color:#075c83}
+#exploreTools button:disabled{opacity:.4}
+@media(max-width:650px){#exploreBody{flex-direction:column}#exploreSide{width:100%;height:28%;border-bottom:1px solid var(--line)}}
+#compareStatus{color:#375068;font-size:14px}
+#layoutCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px}
+#layoutCards>div{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:13px}
+#layoutCards img{width:100%;height:150px;object-fit:contain;background:#f8fafc}
+#layoutCards span{color:#53657b}
+#layoutCards button{justify-content:center;background:#edf5fb;color:#075c83}
+#layoutCards .bestFit{border-color:#088279;background:#f4fcfa}
+#layoutCards .bestFit button{background:#007369;color:white}
 #tree details{margin-bottom:6px}
 #tree summary{display:flex;align-items:center;list-style:none;gap:3px}
 #tree summary:before{content:'›';cursor:pointer;color:#787d93;font-size:20px;display:grid;place-items:center;width:21px;flex:none}
 #tree details[open]>summary:before{transform:rotate(90deg)}
 #tree button{white-space:normal;text-align:left;justify-content:start;font-weight:450;line-height:1.5;flex:1;padding:7px 9px;overflow-wrap:anywhere}
 #tree summary button{font-weight:630}
+#tree summary .foldPreview{flex:none;justify-content:center;color:#006976;background:#e6f7f4;width:24px;height:24px}
+#exploreSide summary{overflow-wrap:anywhere}
 #tree .branch{padding-left:10px;border-left:1px solid #dcddeb;margin-left:10px}
 #tree .leaf{display:flex;width:100%;color:#565e73;font-size:12px}
 #tree .leaf:before{content:'';flex:none;width:10px;height:8px;border-radius:3px;background:var(--swatch);border:1px solid #787d9355}

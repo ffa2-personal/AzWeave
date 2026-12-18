@@ -1,0 +1,40 @@
+# Microsoft architecture knowledge base
+
+AzWeave combines a generated resource index with curated service names and design guidance. The editor and MCP read the same local files. No Azure credentials, CLI installation or subscription are required.
+
+| Question | Source |
+| --- | --- |
+| What resource types and API versions are published? | Microsoft's [Bicep type index](https://github.com/Azure/bicep-types-az/tree/main/generated), normalized into [azure-types.json](azure-types.json). |
+| Which Azure resource corresponds to a service? | The `resource` of each entry in the [service catalog](catalog.json), a reviewed mapping to a representative resource type. A `kind` distinguishes products that share a type, such as App Service and Functions. |
+| What fields does that type expose? | Selected Bicep `types.json` definitions. Each mapped schema records its upstream reference and top-level field names, including read-only fields. |
+| What should I ask about this design? | [Service profiles](../src/intelligence/services.mjs), [review rules](../src/intelligence/guidance.mjs) and [Microsoft Learn sources](../src/intelligence/guidance-sources.mjs). |
+
+## Try it
+
+Search **Intelligence → Services** for `Microsoft.Web/sites`. App Service and Functions share this resource type. Selecting a type alone cannot tell you which product or configuration was intended. Search `Microsoft.Compute/virtualMachines` to browse versions even without a curated service profile. Narrow the query if there are more than 20 results. Assistants can page through the full index with [`azure_resource_types`](../docs/MCP.md).
+
+The index groups resource paths case-insensitively, retaining one spelling. The latest date-only API version is shown as stable. When only suffixed versions exist, the stable value is empty. This is an inventory of published definitions, not a recommendation to use a specific version. It does not validate deployments, infer prerequisites, inspect subscriptions or check regional availability. Any indexed type can be written as a `.azweave` service, such as `service: Microsoft.Cache/redis`, but only a catalog profile adds an icon, role and review questions.
+
+## Add a service to the catalog
+
+Add one entry to [catalog.json](catalog.json):
+
+- `id`: `{pack}.{product}` in kebab-case, named after the product. Never reuse an ID for another product. When renaming, keep the old ID in `aliases`.
+- `icon`: an exact code from `search_icons`. The ID prefix must match the icon pack.
+- `role`: an existing role. Check every rule in `src/intelligence/guidance.mjs` that matches it.
+- `description`: one sentence ending in a period.
+- `learn` (optional): a path under `learn.microsoft.com/en-us/`. Without it, the title's default article is used.
+- `resource` (optional): `{"type": ..., "kind": ...}` for ARM services. Every entry sharing a type except one needs a `kind`.
+
+Run `npm run knowledge:sync` to fetch the schema of a newly mapped type, then `npm run check:guidance` and `npm test`. `test/knowledge.test.mjs` checks icons, roles, aliases and resource mappings.
+
+## Refresh and review
+
+The [weekly workflow](../.github/workflows/knowledge.yml) runs Mondays at 06:23 UTC on the default branch and can be started manually. It reports added, changed and removed types, mapped schema changes and broken Learn links. It does not publish changes or ingest article text. A live link does not establish that the guidance is current.
+
+1. Run `npm run knowledge:check` to compare the snapshot with Microsoft's current `main` without writing files. The script resolves one commit before fetching the index and all mapped definitions. A changed upstream commit alone does not trigger a failure. When data changes, the workflow uses `--candidate` to attach a proposed snapshot to the failed run for 14 days.
+2. Run `npm run knowledge:sync` to regenerate the snapshot. For reproduction, set `AZWEAVE_BICEP_REVISION` to the full upstream SHA from the check or snapshot first. `indexSha256` records the original index digest.
+3. Review `git diff -- knowledge/`. Check deleted versions, changed fields and shared types against the pinned definitions. Maintain service mappings separately from upstream changes. Read relevant Microsoft documentation before changing advice.
+4. Run `npm run build`, `npm run check:guidance`, `npm test` and `npm run test:browser`. Submit the reviewed changes together. Restart the editor and MCP clients after updating.
+
+Resource metadata is derived from Microsoft Bicep Types for Azure under the [MIT license](../THIRD_PARTY_NOTICES.md). The generated snapshot contains no diagrams, account data or subscription inventory.

@@ -27,12 +27,17 @@ const server = http.createServer(async(req,res)=>{
       const action=req.url.slice(5)
       let result={}
       if(action==='folder')open(dir)
-      else if(action==='d2')result=await (await import('./src/core/d2-engine.mjs')).runD2(JSON.parse(body))
+      else if(action==='d2')result=await (await import('./src/server/preview.mjs')).preview(JSON.parse(body))
+      // A slow optional comparison must not occupy the editor's compiler queue.
+      else if(action==='compareLayout')result=await (await import('./src/core/d2-engine.mjs?comparison')).runD2(JSON.parse(body))
       else if(action==='convertMermaid')result=await (await import('./src/core/interchange.mjs')).convertMermaid(JSON.parse(body).text)
       else if(action==='exportMermaid')result=await (await import('./src/core/interchange.mjs')).exportMermaid(JSON.parse(body).text)
       else if(action==='setup')result=setupInfo(dir)
-      else if(action==='review')result=await (await import('./src/intelligence/intelligence.mjs')).review(JSON.parse(body).text)
-      else if(action==='checkDraft')result=await (await import('./src/core/inspect.mjs')).inspect(JSON.parse(body).text)
+      else if(action==='review'||action==='checkDraft'){
+        const {text,sourceFormat:format}=JSON.parse(body)
+        result=action==='review'?await (await import('./src/intelligence/intelligence.mjs')).review(text,{format}):
+          await (await import('./src/core/inspect.mjs')).inspect(text,{format})
+      }
       else if(action==='installAssistant'||action==='testAssistant'){
         if(req.headers.origin!==url)fail('Use Connect assistant in the local editor.',403)
         const options=JSON.parse(body)

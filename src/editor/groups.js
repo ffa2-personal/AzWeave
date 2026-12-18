@@ -1,4 +1,5 @@
 import {append,pin,unique} from '../core/d2-source.mjs'
+import {serviceProperty} from '../intelligence/services.mjs'
 import {groupTitle,groupIcon,groupKey} from '../core/group-source.mjs'
 import {canvasState,setCanvasState} from '../core/canvas-source.mjs'
 
@@ -143,7 +144,7 @@ export function setupGroups({view,source,positions,selection,commit,api,openIcon
       const [x,y]=p?[Math.round(p.x),Math.round(p.y)]:room(id)
       pos[full]=[x-32,y-32]
       const label=JSON.stringify(item.title)
-      commit(pin(append(code,`${full}: ${label} {shape: image; icon: "${item.code}"; width: 64; height: 64}`),pos),full)
+      commit(pin(append(code,`${full}: ${label} {shape: image; ${serviceProperty(item.code,view().d2.model)}; width: 64; height: 64}`),pos),full)
       notify(`Added ${item.title} to ${group(id)?.title||id}`)
     }catch(e){notify(e.message)}
   }

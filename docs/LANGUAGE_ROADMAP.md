@@ -1,0 +1,154 @@
+# AzWeave language roadmap
+
+How the `.azweave` language should evolve from the [v0.1 preview](AZWEAVE.md) to a stable 1.0. Feature work for the editor and MCP is in [specs/](specs/README.md). This document covers only the language: syntax, meaning, compatibility and how changes are made.
+
+## Design principles
+
+These decide what belongs in the language. A proposal that breaks one needs a strong reason.
+
+1. **A superset of D2.** Every `.azweave` file compiles to plain D2. AzWeave adds no new drawing syntax.
+2. **Meaning, not appearance.** Semantic fields describe the architecture. They change rendering only by deriving icons. Labels, grouping and style stay in D2.
+3. **Every field has a consumer.** A field is added only when Review, an export (summary, diff, Bicep, pricing) or the MCP model uses it. Fields nothing reads are better left as comments.
+4. **Record facts, not guesses.** Fields are optional. An unknown fact is left out, and assumptions go in comments or `questions`.
+5. **Questions, not verdicts.** The language records intent. Tools ask whether the intent is met; they never claim that it is.
+6. **Deterministic.** The same source always produces the same model, diagnostics and exports.
+7. **Old files keep their meaning.** A file that compiles under one version compiles the same way under every later toolchain. New keywords require a new header version.
+
+## The service catalog is a separate track
+
+The language defines *how* to declare a service. The catalog defines *which* services exist. They're versioned separately:
+
+- **Language versions** (header `# azweave: 0.x`) change syntax and meaning, and require an explicit upgrade.
+- **Catalog updates** add services and aliases at any time, with no header change. A catalog update can turn an `unknown-service` warning into an icon and a profile. That's the one intended exception to principle 7. The model records the catalog revision.
+
+| Step | What changes | Spec |
+| --- | --- | --- |
+| Catalog as data | `knowledge/catalog.json` with product-based IDs (`azure.service-bus`, not `azure.azure-service-bus`) and aliases for every current ID | AW-15a |
+| Resource-type services | `service: Microsoft.Cache/redis` is valid for any type in the local Bicep index, with or without a curated profile | AW-15b |
+| Curated coverage | Wave A: hosting, edge, networking and databases (~25 services). Wave B: Fabric items, analytics, AI, Power Platform. Wave C: security, governance, resilience | AW-16 |
+
+Coverage today: 29 curated profiles, of which 17 have a resource mapping. Every other service gets `unknown-service`, which is the main practical limit of v0.1.
+
+## Versions at a glance
+
+| Version | Theme | Status | Adds |
+| --- | --- | --- | --- |
+| 0.1 | Describe the design | Shipped (preview) | Services, boundaries, connection properties, four requirements |
+| 0.2 | Record the conversation | Next | Decisions, questions, a shared reference syntax, more fields, controlled vocabularies, typo diagnostics, model JSON Schema |
+| 0.3 | Reuse and variants | Planned | Semantic classes, environments, alternatives through D2 boards, versioned catalog IDs |
+| 0.4 | Checkable intent | Exploratory | User-written expectations checked against the model |
+| 1.0 | Stable | Goal | Formal grammar, conformance suite, compatibility promise, deprecation policy, migration tool |
+
+## 0.1: Describe the design (shipped)
+
+Services (`service`, `identity`, `region`, `sku`, `redundancy`), boundaries (`boundary`, `address-space`, `region`), connection fields (`authentication`, `connectivity`, `protocol`) and `requirements` (`availability`, `recovery-time`, `recovery-point`, `data-residency`).
+
+Known limitations, carried into later versions:
+
+- Fields are active only inside a map that has `service`, `boundary` or an arrow. Elsewhere they silently render as D2 children.
+- Values are free text, so `managed-identity`, `ManagedIdentity` and `MSI` all count as different values.
+- Classes, wildcards, indexed overrides and boards affect the drawing but not the model.
+- Catalog IDs aren't versioned.
+
+## 0.2: Record the conversation
+
+**Goal:** a file can hold what was decided and what's still open, not just what was drawn.
+
+| Feature | Detail | Spec |
+| --- | --- | --- |
+| Version header gate | `# azweave: 0.2` enables the new keywords. No header means 0.1 | AW-01 |
+| Typo diagnostics | `unknown-field` with "Did you mean…", in every version | AW-01 |
+| `decisions` | Top-level map: status, target, owner, date, rationale, rule, supersedes | AW-02 |
+| `questions` | Top-level map: status, target, owner, due, answer, rule, decision | AW-03 |
+| Shared reference syntax | One way to point at the architecture, used by every field that needs a target (see below) | AW-02 |
+| More fields | `owner`, `environment`, `tier`, `data`, `encryption`, `latency`, `throughput` | AW-08 |
+| Controlled vocabularies | Recommended values for `identity`, `authentication`, `connectivity`, `redundancy`, `data` (see below) | New |
+| Model JSON Schema | `schemas/model-0.2.json`, published with every model export | New |
+
+### Reference syntax
+
+Defined once and reused by `on:` and any later field that needs a target:
+
+| Form | Meaning |
+| --- | --- |
+| `api` | A node, by its full dotted ID |
+| `"api -> db"` | The directed connection from `api` to `db`. If there are several, it refers to all of them |
+| `"api -> db"[1]` | The second `api -> db` connection, using D2's index (reserved for 0.3) |
+| *(omitted)* | The whole diagram |
+
+Targets are checked against the rendered D2 topology, not the source text, so they stay correct when IDs are scoped or nested.
+
+### Controlled vocabularies
+
+Free text stays legal, but the compiler recognizes these values and normalizes common spellings, with a hint diagnostic:
+
+| Field | Recognized values |
+| --- | --- |
+| `identity` | `system-assigned`, `user-assigned`, `none` |
+| `authentication` | `managed-identity`, `entra-id`, `key`, `sas`, `certificate`, `connection-string`, `anonymous` |
+| `connectivity` | `private` (unspecified private path, used in existing examples), `private-endpoint`, `service-endpoint`, `vnet-integration`, `public`, `peering`, `vpn`, `expressroute` |
+| `redundancy` | `none`, `local`, `zone`, `geo`, `geo-zone` |
+| `data` | `public`, `internal`, `confidential`, `restricted` |
+
+Review rules and exports match only recognized values, so a rule never misreads free text.
+
+**Exit criteria for 0.2:** AW-01, AW-02, AW-03 and AW-08 merged; the JSON Schema validates every example; a v0.1 regression suite passes byte for byte.
+
+## 0.3: Reuse and variants
+
+**Goal:** large designs stay short, and one file can describe environments or alternatives.
+
+| Feature | Detail |
+| --- | --- |
+| Semantic classes | Semantic fields allowed in D2 `classes`, e.g. `classes: {web: {service: azure.app-service; identity: system-assigned}}`. A node with `class: web` inherits them. Fields on the node override the class |
+| Board-aware model | Each D2 layer or scenario produces its own model, so `scenarios: {container-apps: {...}}` describes an alternative. The base model plus a per-board diff is exported. This lets AW-11 work within a single file |
+| Environments | A top-level `environments: {dev: {...}; prod: {...}}` that overrides `sku`, `redundancy` and `region` per environment, without duplicating topology. Exports take an environment argument |
+| Versioned catalog IDs | `azure.app-service@2` is allowed when a profile changes meaning. Stable IDs and aliases arrive earlier, through AW-15 |
+| Wildcards | `*.identity: system-assigned` expands into the model like D2 does, or produces a clear `unsupported-scope` diagnostic, never a silent gap |
+
+**Open question:** environments versus boards. Boards are native D2 and render, but they're designed for visual variants. A dedicated `environments` map is clearer for non-visual overrides like SKU. **Recommendation:** use `environments` for non-visual overrides and boards for topology alternatives. Prototype both on the Orders API before committing.
+
+## 0.4: Checkable intent (exploratory)
+
+**Goal:** authors can state expectations that tools check against the model, while still producing questions rather than verdicts.
+
+```d2
+# azweave: 0.4
+expect: {
+  sql-private: "Database is reached privately" {
+    on: "* -> db"
+    connectivity: private-endpoint
+  }
+  all-identities: "Every compute service has an identity" {
+    on: "role:Compute"
+    identity: "!none"
+  }
+}
+```
+
+- Each expectation selects targets (reference syntax plus `role:` and `service:` selectors) and lists the field values it expects.
+- Unmet expectations appear in Review as findings that link to the expectation.
+- Open: whether expectations belong in the file or in a shared policy file used across designs (customer standards). Cross-file reuse needs a file import story, which D2.js doesn't support in AzWeave today.
+
+Ship this only if 0.2 and 0.3 usage shows SEs actually write recurring rules by hand.
+
+## 1.0: Stable
+
+**Goal:** others can build on the language with confidence.
+
+- **Formal grammar.** An EBNF description of the semantic layer in `docs/AZWEAVE.md`, as a delta over D2's grammar. The hand-written parser in `src/core/azweave.mjs` is tested against it.
+- **Conformance suite.** `test/conformance/` contains source → expected model, compiled D2 and diagnostics fixtures for every version. Other tools can run it.
+- **Compatibility promise.** Within 1.x, no field changes meaning, no valid file becomes invalid, and new fields are optional. Breaking changes require 2.0.
+- **Deprecation policy.** A deprecated field keeps working for at least one minor version and produces a `deprecated-field` warning with its replacement.
+- **Migration tool.** `migrate_azweave` (MCP, read-only preview) and an editor command rewrite a file to the newest version, showing the semantic diff (AW-06) before saving.
+- **Editor support.** Completion and hover for fields, recognized values, catalog IDs and reference targets, using the schema.
+- **Required header.** Every 1.0 file starts with `# azweave: 1.0`.
+
+## How the language changes
+
+1. **Proposal.** Open an issue or a short doc under `docs/language/` that states the problem, an example, which consumer uses the field (principle 3), the compatibility impact and the diagnostics.
+2. **Prototype.** Implement behind the next unreleased header version, with at least one synthetic example and tests.
+3. **Validate.** Use it in a real or realistic workshop. Check that Review or an export uses it.
+4. **Release.** Update `docs/AZWEAVE.md`, the JSON Schema, the conformance fixtures, `docs/AGENT_GUIDE.md` and `CHANGELOG.md`.
+
+Things deliberately kept out of the language: deployment detail better expressed in Bicep, cost data, styling, and anything that requires network access to compile.

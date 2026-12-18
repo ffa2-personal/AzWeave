@@ -6,14 +6,14 @@ import {readPorts} from './routing.mjs'
 import {canvasState} from './canvas-source.mjs'
 import {d2Icon} from './azure.js'
 
-export async function inspect(text,{expectedNodes=[],expectedEdges=[]}={}){
+export async function inspect(text,{expectedNodes=[],expectedEdges=[],format='d2',includeD2=false}={}){
   if(!text.trim()||/^\s*```/.test(text))throw Error('Provide raw D2 without Markdown fences.')
   const start=text.trim().replace(/^---\r?\n[\s\S]*?\r?\n---\s*/,'').replace(/^(?:%%[^\n]*\n\s*)*/,'')
   if(/^(?:flowchart(?:-elk)?|graph\s+(?:LR|RL|BT|TD|TB)|sequenceDiagram|architecture-beta|gantt)\b/i.test(start))
     throw Error('Mermaid input detected. Use convert_mermaid, then validate the returned D2.')
-  const diagram=await runD2({text,check:true})
+  const diagram=await runD2({text,check:true,sourceFormat:format,includeD2})
   const {shapes,edges,boards}=diagram,ids=new Set(shapes.map(n=>n.id)),edgeIds=new Set(edges.map(e=>e.id))
-  const warnings=[]
+  const warnings=diagram.warnings||[]
   const warn=(code,id,message)=>warnings.push({code,id,message})
   for(const id of expectedNodes)if(!ids.has(id))warn('missing_expected_node',id,'Expected shape not found. Check the scope and dotted path.')
   for(const {src,dst} of expectedEdges){

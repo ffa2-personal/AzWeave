@@ -4,6 +4,8 @@ import {EditorState} from '@codemirror/state'
 import {foldService,foldGutter,foldKeymap} from '@codemirror/language'
 import {Blocks,X,Sparkles} from 'lucide'
 import {setupIntelligence} from './intelligence.js'
+import {setupExplorer} from './explorer.js'
+import {copyGeometry} from './diagram-checks.js'
 import {Plug,Link,Trash2,LayoutTemplate,Map as MapIcon} from 'lucide'
 import {setupMinimap} from './canvas-tools.js'
 import {attachLinks,setupPanels} from './panels.js'
@@ -15,7 +17,9 @@ import {viewer} from './viewer.js'
 import {setupStory} from './story.js'
 import {readStory} from '../core/story-source.mjs'
 import {Presentation} from 'lucide'
-import {starters,isD2Name,layoutOf} from '../core/d2-source.mjs'
+import {starters,layoutOf} from '../core/d2-source.mjs'
+import {isAzWeave,nativeName,stem,sourceFormat} from '../core/formats.mjs'
+import previewStarter from '../../examples/Orders API.azweave'
 import {readPorts} from '../core/routing.mjs'
 import {defaultKeymap,history,historyKeymap,undo,redo,indentWithTab} from '@codemirror/commands'
 
@@ -31,6 +35,7 @@ function notify(message){
   toastTimer=setTimeout(()=>$('output').hidden=true,4500)
 }
 async function api(action,data={}){
+  if(['d2','compareLayout','review','checkDraft'].includes(action))data={sourceFormat:sourceFormat(name),...data}
   const r=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
   if(!r.ok) throw Error(await r.text())
   return r.json()
@@ -73,7 +78,16 @@ function state(doc){
     })]})
 }
 const editor=new EditorView({parent:$('#editor'),state:state('')})
-const d2=setupD2(editor,api,notify)
+const d2=setupD2(editor,api,notify,()=>{auto=true;focused=null})
+const explorer=setupExplorer({api,notify,applyGeometry(xml){
+  const from=new DOMParser().parseFromString(xml,'image/svg+xml')
+  const clean=new DOMParser().parseFromString(rendered,'image/svg+xml')
+  copyGeometry(from,clean)
+  copyGeometry(from,drawing.firstElementChild)
+  rendered=new XMLSerializer().serializeToString(clean)
+  minimap.render(rendered)
+}})
+$('#exploreBtn').onclick=()=>explorer.open()
 const iconLibrary=setupAzure(editor,d2.icon,(...args)=>visual.insertGroup(...args))
 setupPanels(editor,api)
 setupIntelligence({editor,api,source,current:()=>name})
@@ -178,10 +192,15 @@ function outline(svg){
   const tree=$('#tree')
   tree.replaceChildren()
   const clusters=[...svg.querySelectorAll('g.cluster')].reverse()
-  select.hidden=$('#treeTab').hidden=!clusters.length
-  const previous=focused?.title
+  select.hidden=!clusters.length
+  $('#treeTab').hidden=!svg.d2.nodes.size
+  const previous=focused?.element.dataset.id
   focused=null
-  if(!clusters.length){$('#codeTab').click();return}
+  const search=document.createElement('input')
+  search.type='search'
+  search.placeholder='Find a group, service or ID'
+  search.setAttribute('aria-label','Search outline')
+  tree.append(search)
   const items=[]
   const palette=[['#f2f0ff','#8671d5'],['#eaf6ff','#508cc4'],['#edfaf5','#489a82'],['#fff5e7','#c48a47']]
   for(const [index,group] of clusters.entries()){
@@ -195,26 +214,35 @@ function outline(svg){
       rect.setAttribute('rx',12)
     }
     if(label)label.querySelectorAll('text,tspan').forEach(t=>t.style.fontWeight='bold')
-    const title=label?.textContent.trim()||group.id
+    const title=group.d2Shape?.label?.replaceAll('\n',' ')||label?.textContent.trim()||group.dataset.id
     select.add(new Option(title,String(index)))
     items.push({element:group,title,group:true,id:String(index)})
   }
   const groups=items.slice()
   for(const node of svg.querySelectorAll('g.node')){
     const label=node.querySelector('.nodeLabel p,.nodeLabel,.label .row')||node.querySelector('.label')
-    const title=label?.innerText?.split('\n')[0]||label?.textContent.trim()||node.textContent.trim()||node.dataset.id||node.id
+    const title=node.d2Shape?.label?.replaceAll('\n',' ')||label?.innerText?.split('\n')[0]||label?.textContent.trim()||node.textContent.trim()||node.dataset.id||node.id
     items.push({element:node,title})
   }
-  // Use the rendered bounds so chained edges and implicit nodes work too.
+  // D2 IDs preserve membership even when a layout overlaps unrelated groups.
   for(const item of items){
-    item.rect=item.element.getBoundingClientRect()
     item.button=document.createElement('button')
+    item.button.title=item.element.dataset.id
     item.button.textContent=item.title
     item.button.onclick=e=>{e.preventDefault();focusItem(item)}
     if(item.group){
       item.row=document.createElement('details')
       item.row.innerHTML='<summary></summary><div class="branch"></div>'
       item.row.firstChild.append(item.button)
+      if(!svg.d2.sequence){
+        const fold=document.createElement('button')
+        fold.textContent='−'
+        fold.title=`Collapse ${item.title} in Explore`
+        fold.setAttribute('aria-label',fold.title)
+        fold.className='foldPreview'
+        fold.onclick=e=>{e.preventDefault();explorer.open(item.element.dataset.id)}
+        item.row.firstChild.append(fold)
+      }
       item.row.open=true
     }else{
       item.row=item.button
@@ -223,13 +251,23 @@ function outline(svg){
       if(shape)item.row.style.setProperty('--swatch',getComputedStyle(shape).fill)
     }
   }
-  const area=g=>g.rect.width*g.rect.height
+  const byDepth=groups.sort((a,b)=>b.element.dataset.id.length-a.element.dataset.id.length)
   for(const item of items){
-    const r=item.rect
-    item.parent=groups.filter(g=>area(g)>area(item)&&g.rect.left<=r.left+1&&g.rect.right>=r.right-1&&g.rect.top<=r.top+1&&g.rect.bottom>=r.bottom-1)
-      .sort((a,b)=>area(a)-area(b))[0]
+    item.parent=byDepth.find(g=>item.element.dataset.id.startsWith(g.element.dataset.id+'.'))
     const branch=item.parent?.row.lastChild||tree
     branch.append(item.row)
+  }
+  search.oninput=()=>{
+    const query=search.value.trim().toLowerCase()
+    for(const item of items)item.row.hidden=true
+    for(const item of items){
+      const shape=item.element.d2Shape
+      if(!`${item.title} ${shape.id} ${shape.icon||''}`.toLowerCase().includes(query))continue
+      for(let row=item;row;row=row.parent){
+        row.row.hidden=false
+        if(row.group&&query)row.row.open=true
+      }
+    }
   }
   select.onchange=()=>{
     if(select.value==='')return fit()
@@ -237,7 +275,7 @@ function outline(svg){
     focusItem(item)
     item.button.scrollIntoView({block:'nearest'})
   }
-  const match=items.find(i=>i.title===previous)
+  const match=items.find(i=>i.element.dataset.id===previous)
   if(match)focusItem(match)
 }
 function schedule(reset=false){
@@ -246,6 +284,7 @@ function schedule(reset=false){
   const id=++sequence
   clearTimeout(renderTimer)
   rendered=null
+  explorer.update(name,null,null)
   $('#storyBtn').disabled=true
   $('[data-format=story]').hidden=true
   if(reset){
@@ -263,6 +302,7 @@ function schedule(reset=false){
     const code=source()
     try{
       if(!code.trim()) {visual.exit();$('#editMode').hidden=true;focused=null;drawing.replaceChildren();$('#treeTab').hidden=$('#groups').hidden=true;$('pre').hidden=true;showLayoutInfo(null);return}
+      if(!drawing.firstElementChild)showLayoutInfo(null,null,[`Rendering ${layoutOf(code).toUpperCase()} preview…`])
       const result=await d2.render(code)
       while(id===sequence&&visual.busy)await new Promise(requestAnimationFrame)
       if(id!==sequence)return
@@ -281,6 +321,7 @@ function schedule(reset=false){
       attachLinks(svg,code)
       $('pre').hidden=true
       rendered=new XMLSerializer().serializeToString(svg)
+      explorer.update(name,svg,rendered)
       $('#storyBtn').disabled=false
       try{$('[data-format=story]').hidden=!readStory(code).length}catch{}
       minimap.render(rendered)
@@ -379,6 +420,10 @@ async function load(n){
   position(editor.state)
   localStorage.setItem('last',name)
   $('strong').textContent=name
+  $('#language').textContent=isAzWeave(name)?'AzWeave · Preview':'D2'
+  $('#semanticSnippets').hidden=!isAzWeave(name)
+  $('[data-format=azweave]').hidden=$('[data-format=json]').hidden=!isAzWeave(name)
+  $('[data-format=d2]').textContent=isAzWeave(name)?'Compiled D2 (.d2)':'D2 source (.d2)'
   $('#rename').hidden=$('#status').hidden=$('article').hidden=!name
   $('#export').disabled=!name
   $('#azure').disabled=!name
@@ -404,7 +449,7 @@ function promptFor(action,n='',text,message=''){
   starter.value='d2'
   $('h2').textContent=action+' diagram'+(deleting?'?':'')
   input.hidden=input.disabled=deleting
-  input.value=n.replace(/\.d2$/i,'')
+  input.value=stem(n)
   $('form p').textContent=deleting?`Permanently delete “${n}” from disk?`:message
   const submit=$('form .primary')
   submit.textContent=action
@@ -413,10 +458,16 @@ function promptFor(action,n='',text,message=''){
     submit.disabled=true
     try{
       await flush()
-      const next=input.value.trim().replace(/\.(d2|mmd|mermaid)$/i,'')+'.d2'
-      if(!deleting&&next==='.d2')throw Error('Enter a name.')
+      const typed=input.value.trim()
+      const format=creating?(starter.value==='azweave'?'azweave':'d2'):sourceFormat(n)
+      if(!deleting&&nativeName(typed)&&sourceFormat(typed)!==format)
+        throw Error(`Use .${format} for this ${creating?'template':'diagram'}.`)
+      const base=stem(typed)
+      if(!deleting&&!base)throw Error('Enter a name.')
+      const next=base+'.'+format
       if(text!==undefined){
-        await api('create',{name:next,text:creating?starters[starter.value]:text})
+        const template=format==='azweave'?previewStarter:starters[starter.value]
+        await api('create',{name:next,text:creating?template:text})
       }
       else{
         const rev=n===name?revision:(await api('read',{name:n})).revision
@@ -435,18 +486,19 @@ $('form .outline').onclick=()=>dialog.close()
 $('#new').onclick=$('#empty button').onclick=()=>promptFor('Create','Untitled','')
 $('#rename').onclick=()=>promptFor('Rename',name)
 $('#edit').onclick=()=>promptFor('Rename',target)
-$('#duplicate').onclick=async()=>promptFor('Duplicate',target.replace(/\.d2$/i,'')+' copy.d2',target===name?source():(await api('read',{name:target})).text)
+$('#duplicate').onclick=async()=>promptFor('Duplicate',`${stem(target)} copy.${sourceFormat(target)}`,target===name?source():(await api('read',{name:target})).text)
 $('#delete').onclick=()=>promptFor('Delete',target)
 $('#import').onclick=()=>$('#file').click()
 async function importDiagram(filename,text){
-  const fence=text.trim().match(/^```(mermaid|d2)\s+([\s\S]*?)\s*```$/i)
+  const fence=text.trim().match(/^```(mermaid|d2|azweave)\s+([\s\S]*?)\s*```$/i)
   const convert=fence?fence[1].toLowerCase()==='mermaid':/\.(mmd|mermaid)$/i.test(filename)||
-    !isD2Name(filename)&&/^\s*(flowchart|graph|architecture-beta|sequenceDiagram|gantt)\b/m.test(text)
+    !nativeName(filename)&&/^\s*(flowchart|graph|architecture-beta|sequenceDiagram|gantt)\b/m.test(text)
   const content=fence?.[2]??text
   const result=convert?await api('convertMermaid',{text:content}):{text:content}
   const base=filename.replace(/\.[^.]+$/,'')
-  let next=base+'.d2'
-  for(let i=2;names.some(n=>n.toLowerCase()===next.toLowerCase());i++)next=base+' '+i+'.d2'
+  const suffix=!convert&&(fence?fence[1].toLowerCase()==='azweave':isAzWeave(filename))?'.azweave':'.d2'
+  let next=base+suffix
+  for(let i=2;names.some(n=>n.toLowerCase()===next.toLowerCase());i++)next=base+' '+i+suffix
   $('#legacyDialog').close()
   promptFor('Import',next,result.text,convert?['Converted to D2. Original preserved.',...result.warnings].join(' '):'')
 }
@@ -488,25 +540,30 @@ $('#export').onclick=()=>$('#formats').hidden=!$('#formats').hidden
 $('#formats').onclick=async e=>{
   const format=e.target.dataset.format
   if(!format)return
-  if(!['d2','portable'].includes(format)&&!rendered)return notify('Wait for a valid preview before exporting.')
+  const semantic=isAzWeave(name)
+  if(!rendered&&format!==sourceFormat(name)&&!(format==='portable'&&!semantic))return notify('Wait for a valid preview before exporting.')
   const link=document.createElement('a')
-  link.download=name.replace(/\.d2$/i,'')+'.'+format
-  let blob=format==='d2'?new Blob([source()],{type:'text/plain'}):new Blob([rendered],{type:'image/svg+xml'})
+  const title=stem(name),projection=drawing.firstElementChild?.d2
+  const code=semantic?projection?.compiledD2:source()
+  link.download=title+'.'+format
+  let blob=new Blob([rendered],{type:'image/svg+xml'})
+  if(format==='d2'||format==='azweave')blob=new Blob([format==='azweave'?source():code],{type:'text/plain'})
+  if(format==='json')blob=new Blob([JSON.stringify(projection.model,null,2)+'\n'],{type:'application/json'})
   if(format==='mmd'){
-    const result=await api('exportMermaid',{text:source()})
+    const result=await api('exportMermaid',{text:code})
+    if(semantic)result.warnings.unshift('Mermaid omits the AzWeave semantic model.')
     blob=new Blob([result.text],{type:'text/plain'})
     notify(result.warnings.join(' '))
   }
-  if(format==='html')blob=new Blob([viewer(name.replace(/\.d2$/i,''),source(),rendered)],{type:'text/html'})
+  if(format==='html')blob=new Blob([viewer(title,source(),rendered)],{type:'text/html'})
   if(format==='story'){
-    const title=name.replace(/\.d2$/i,'')
     link.download=title+' - Presentation.html'
     try{blob=new Blob([viewer(title,source(),rendered,storySlides())],{type:'text/html'})}
     catch(error){return notify(error.message)}
   }
   if(format==='portable'){
-    link.download=name.replace(/\.d2$/i,'')+' portable.d2'
-    blob=new Blob([portableD2(source())],{type:'text/plain'})
+    link.download=title+' portable.d2'
+    blob=new Blob([portableD2(code)],{type:'text/plain'})
   }
   if(format==='png'){
     const image=new Image()

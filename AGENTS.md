@@ -1,6 +1,6 @@
 # AzWeave
 
-For architecture work, read [the agent guide](docs/AGENT_GUIDE.md) and [D2 field guide](docs/D2.md), or call `get_agent_guide` and `d2_reference` on the AzWeave MCP server. Use the compiler and check actual shape and edge IDs before saving. D2 is the only native format. Keep original Mermaid files read-only.
+For architecture work, read [the agent guide](docs/AGENT_GUIDE.md) and [D2 field guide](docs/D2.md), or call `get_agent_guide` and `d2_reference` on the AzWeave MCP server. Preserve `.d2` and [`.azweave`](docs/AZWEAVE.md) source formats. Use `validate_d2` or `compile_azweave` respectively and check actual shape and edge IDs before saving. Keep original Mermaid files read-only.
 
 Before designing or changing service dependencies, follow [dependency research](docs/AGENT_GUIDE.md#research-dependencies-before-design). Check current Microsoft documentation when available, distinguish required dependencies from options, and validate the diagram against the resulting map.
 

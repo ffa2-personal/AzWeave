@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AzWeave · D2 architecture studio</title>
+<title>AzWeave · Architecture studio</title>
 <link rel="stylesheet" href="style.css">
 <link rel="icon" href="logo.svg">
 <body>
@@ -24,13 +24,15 @@
     <span id="status"><i data-lucide="circle-check"></i><span>Saved locally</span></span>
     <button id="refs" class="outline" aria-label="References" title="References"><i data-lucide="link"></i><span>References</span><b>0</b></button>
     <button id="azure" class="outline" title="Microsoft icons"><i data-lucide="blocks"></i>Microsoft icons</button>
-    <button id="import" title="Import D2 or convert Mermaid to D2" class="outline"><i data-lucide="upload"></i>Import</button>
-    <input hidden type="file" id="file" accept=".d2,.mmd,.mermaid,.txt">
+    <button id="import" title="Import AzWeave or D2, or convert Mermaid" class="outline"><i data-lucide="upload"></i>Import</button>
+    <input hidden type="file" id="file" accept=".azweave,.d2,.mmd,.mermaid,.txt">
     <button id="export" class="primary"><i data-lucide="download"></i>Export<i data-lucide="chevron-down"></i></button>
     <div class="menu" id="formats" hidden>
       <button data-format="html">Offline viewer (.html)</button>
       <button data-format="story" hidden>Presentation (.html)</button>
       <button data-format="png">PNG image</button><button data-format="svg">SVG image</button><button data-format="mmd">Mermaid (.mmd)</button>
+      <button data-format="azweave" hidden>AzWeave source (.azweave)</button>
+      <button data-format="json" hidden>Architecture model (.json)</button>
       <button data-format="d2">D2 source (.d2)</button>
       <button data-format="portable">D2 with embedded icons</button>
     </div>
@@ -51,13 +53,13 @@
         <button id="copy" title="Copy code"><i data-lucide="copy"></i></button>
       </div>
       <div id="d2Tools">
-        <select id="d2Layout" aria-label="D2 layout"><option value="tala">TALA</option><option value="elk">ELK</option><option value="dagre">Dagre</option></select>
+        <select id="d2Layout" aria-label="D2 layout"><option value="tala">TALA</option><option value="elk">ELK</option><option value="dagre">Dagre</option><option value="compare">Compare layouts…</option></select>
         <select id="d2Insert" aria-label="Insert D2 snippet"><option value="">+ Insert snippet</option></select>
         <button id="d2Format" title="Format D2 source">Format</button>
       </div>
       <div id="tree" hidden></div>
       <div id="editor"></div>
-      <footer><span>D2</span><span id="position"></span></footer>
+      <footer><span id="language">D2</span><span id="position"></span></footer>
     </section>
     <div id="split"></div>
     <section id="preview">
@@ -115,6 +117,7 @@
         </div>
         <pre id="syntaxError" hidden></pre>
         <div id="zoom">
+          <button id="exploreBtn" hidden title="Explore groups, views and connections"><i data-lucide="blocks"></i>Explore</button>
           <button id="minus" title="Zoom out"><i data-lucide="minus"></i></button>
           <button id="percent" title="Actual size">100%</button>
           <button id="plus" title="Zoom in"><i data-lucide="plus"></i></button>
@@ -129,12 +132,48 @@
 <div class="menu" hidden id="actions"><button id="edit">Rename</button><button id="duplicate">Duplicate</button><button id="delete">Delete</button></div>
 <dialog><form><h2></h2><select id="starter" aria-label="Diagram template" hidden>
   <option value="d2" selected>D2 · Simple diagram (default)</option>
+  <option value="azweave">AzWeave · API + SQL (.azweave preview)</option>
   <option value="fabric">D2 · Fabric analytics</option>
   <option value="azure">D2 · Azure application</option>
   <option value="workshop">D2 · Customer workshop</option>
 </select><input required maxlength="140" aria-label="Diagram name"><p></p>
   <div><button type="button" class="outline">Cancel</button><button class="primary">Create</button></div>
 </form></dialog>
+<dialog id="explorer" aria-labelledby="exploreTitle">
+  <div class="panelHead">
+    <h2 id="exploreTitle">Explore</h2>
+    <select id="perspective" aria-label="Architecture view">
+      <option value="full">Full</option><option value="executive">Executive</option>
+      <option value="logical">Logical</option><option value="network">Network</option>
+      <option value="security">Security</option>
+    </select>
+    <button id="foldAll">Collapse all</button><button id="unfoldAll">Expand all</button>
+    <button id="resetView">Reset view</button>
+    <button id="closeExplore" title="Close explorer" data-close><i data-lucide="x"></i></button>
+  </div>
+  <div id="exploreBody">
+    <div id="exploreSide">
+      <input type="search" id="findComponent" aria-label="Find component" placeholder="Find a component or ID">
+      <div id="exploreList"></div>
+      <details id="flowDetails"><summary>Connections</summary><div></div></details>
+      <details id="geometryDetails"><summary>Check layout</summary><div></div></details>
+    </div>
+    <div id="exploreMain">
+      <div id="exploreInfo" role="status"></div>
+      <div id="exploreCanvas"></div>
+      <div id="exploreTools">
+        <button id="exploreMinus" aria-label="Explore zoom out">−</button><button id="exploreFit">Fit</button><button id="explorePlus" aria-label="Explore zoom in">+</button>
+        <button id="saveViewSvg">Export view SVG</button><button id="saveViewPng">PNG</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+<dialog id="compareLayouts" aria-labelledby="compareTitle">
+  <div class="panelHead"><h2 id="compareTitle">Compare layouts</h2><button type="button" title="Close" data-close><i data-lucide="x"></i></button></div>
+  <p id="compareStatus" role="status"></p>
+  <div id="layoutCards"></div>
+  <p class="fine">Ranked by scale at fit on a 16:9 screen. Applying updates the layout, wraps long captions, and resets manual positions. Undo restores the previous source.</p>
+</dialog>
 <dialog id="legacyDialog" class="panel">
   <div class="panelHead"><h2>Convert Mermaid to D2</h2><button title="Close" data-close><i data-lucide="x"></i></button></div>
   <p>Choose a local file to import as a new D2 diagram. Your original stays on disk.</p>
@@ -253,7 +292,7 @@
 </dialog>
 <dialog id="setup" class="panel" aria-labelledby="setupHeading">
   <div class="panelHead"><h2 id="setupHeading">Connect an assistant</h2><button title="Close" data-close><i data-lucide="x"></i></button></div>
-  <p>Give your assistant the D2 guide, compiler and Microsoft icon library.</p>
+  <p>Give your assistant the AzWeave and D2 guides, compilers and Microsoft icon library.</p>
   <select id="client" aria-label="Assistant configuration">
     <option value="vscode">GitHub Copilot · VS Code</option>
     <option value="codex">Codex</option>
@@ -289,7 +328,7 @@
   </div>
   <div id="setupTry">
     <b>Try in your assistant</b>
-    <p id="setupPrompt">Use AzWeave’s d2_reference to look up containers. Draft a D2 diagram with an API and database inside Azure. Validate the connections and show me the result.</p>
+    <p id="setupPrompt">Use AzWeave’s azweave_reference and get_template with template "azweave". Compile the example with compile_azweave. Explain the authentication and recovery targets, then validate the compiled D2 with validate_d2. Do not save changes.</p>
     <button id="copyPrompt" class="outline">Copy prompt</button>
   </div>
   <p class="fine">Your assistant may send diagram content to its provider when using these tools.</p>
@@ -298,6 +337,7 @@
   <div class="panelHead"><h2 id="ideasTitle">Architecture intelligence</h2><button title="Close" data-close><i data-lucide="x"></i></button></div>
   <div id="ideaTabs">
     <button data-view="review">Review</button><button data-view="suggest">Suggestions</button>
+    <button data-view="model" hidden>Model</button>
     <button data-view="catalog">Services</button>
     <button data-view="guidance">Guidance</button>
   </div>

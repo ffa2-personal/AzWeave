@@ -1,0 +1,114 @@
+# AzWeave language preview v0.1
+
+Use `.azweave` to keep architecture decisions and requirements beside the diagram they describe. Start with [D2 keys, labels, maps and arrows](D2.md#basics--keys-labels-maps-and-comments). Add fields to the object or connection they describe. The compiler derives service icons and renders the diagram through D2. Keep the `.azweave` source for editing; a picture alone cannot preserve the decisions.
+
+## First compile
+
+In the editor, choose **New diagram → AzWeave · API + SQL**. The file extension selects the compiler. Use **Intelligence → Services** to browse catalog IDs and add services. Open **Intelligence → Model** to check the declarations and **Review** for questions about those decisions. Change the values in Code and reopen Intelligence to refresh the report.
+
+**Export → AzWeave source** saves the editable file. **Architecture model** saves JSON for analysis, without visual layout. **Compiled D2** uses AzWeave catalog IDs; choose portable D2 to embed the icons. Neither D2 export nor Mermaid retains all semantic properties. Back up the `.azweave` file itself.
+
+Call `azweave_reference` or read `azweave://docs/azweave` for the language reference. Try this MCP input with `compile_azweave`:
+
+```json
+{
+  "text": "# azweave: 0.1\napi: \"Orders API\" {\n  service: azure.app-service\n}"
+}
+```
+
+Expect one shape, `api`, with an App Service icon and no edges. If you see `api.service` as a child, check that you used the AzWeave compiler. Plain D2 can interpret an unfamiliar property as another shape.
+
+## Source rules
+
+- Use the `.azweave` extension. The optional first line `# azweave: 0.1` identifies this preview for readers. It is distinct from `# @azweave` editor position metadata.
+- Declare a node as `key: "Label" { ... }` and a directed connection as `source -> destination: "Action" { ... }`. Use stable keys and full dotted paths outside containers. A label change should not change an ID.
+- Separate fields with newlines or semicolons. Use the exact lowercase keys below, once per map. Use nonempty scalar values and quote text containing spaces or punctuation. Omit unknown facts. Use comments for assumptions and questions.
+- Put fields directly in the declaration map. Keep semantic declarations out of D2 classes, variables, boards and indexed edge overrides. Use a separate `->` statement for each call so the caller and destination are unambiguous.
+- Keep labels, grouping and styling in D2. Avoid semantic field names as diagram IDs. When adapting D2, check for collisions such as a child named `region` and rename it and its references before adding fields.
+
+### Nodes and containers
+
+`service` activates `identity`, `region`, `sku` and `redundancy` in the same map. `boundary` activates `address-space` and `region`. Without the corresponding declaration, these keys can become ordinary D2 children. A boundary does not assign its region to its members.
+
+| Field | Meaning |
+| --- | --- |
+| `service` | Catalog identifier, for example `azure.app-service` or `azure.sql-database`. See [Service catalog](#service-catalog). A D2 `icon` in the same map overrides the derived artwork. |
+| `identity` | Identity assigned to the workload, such as `system-assigned`. This does not grant access to another resource. |
+| `region` | Intended location of the resource. |
+| `sku` | Proposed service tier or size. |
+| `redundancy` | Proposed redundancy arrangement. |
+| `boundary` | What a group represents, such as a network boundary. Group membership comes from D2 nesting. |
+| `address-space` | One IPv4 CIDR range, such as `10.0.0.0/16`. |
+
+### Service catalog
+
+Service identifiers come from the reviewed [catalog](../knowledge/catalog.json). Each identifier is named after the product (`azure.service-bus`, `azure.functions`), not its icon file. Identifiers used by earlier releases, such as `azure.azure-service-bus` or `azure.function-apps`, remain valid aliases. They produce the same icon and an `alias-service` hint. Search **Intelligence → Services** or call `service_catalog` for current identifiers.
+
+For a service without a profile, use its Azure resource type from the local Bicep index, matched case-insensitively:
+
+```d2
+cache: "Session cache" {service: Microsoft.Cache/redis; sku: Standard}
+```
+
+The service is recorded in the model, but no icon or role-based review rules are derived. Add a D2 `icon` in the same map for artwork. If exactly one profile uses the type, it behaves like that catalog ID and a `catalog-service` hint suggests the ID. If several profiles share the type, such as App Service and Functions on `Microsoft.Web/sites`, no profile is chosen and `shared-resource-type` lists the candidates. Use `azure_resource_types` to find a type.
+
+In the model, `service` keeps the value you wrote, `catalogId` holds the canonical identifier and `resourceType` the indexed Azure resource type. Either is `null` when unknown. `model.catalog` records the catalog revision. The catalog changes independently of the language version: an update can add services, so an `unknown-service` warning can later resolve to an icon. Existing identifiers are never reassigned to another product.
+
+### Connections
+
+The model records each segment of a chain separately. `arrow` keeps the source operator. For `a <- b`, `src` is `b` and `dst` is `a`. For `--` (undirected) and `<->` (bidirectional), the endpoints stay in written order. Prefer one directed edge per operation when authentication or protocol differs by direction.
+
+| Field | Question answered |
+| --- | --- |
+| `authentication` | How does the caller authenticate to this destination? |
+| `connectivity` | Which network access path is intended? |
+| `protocol` | Which protocol carries the operation, such as `TDS` for SQL? |
+
+The edge label describes the operation. For example, `Insert order` explains why the database is needed; `protocol: TDS` describes how the request travels. Keep the authentication method on the connection even when the caller has an `identity`.
+
+### Requirements
+
+Use one top-level `requirements: { ... }` map. Record only the objectives under discussion. Give availability as a percentage from 0 to 100. For durations use `0`, a number with a unit (`s`, `m`, `h`, `d`) or a form such as `PT1H`. Include the scope and measurement window in comments where needed.
+
+| Key | Meaning | Example target |
+| --- | --- | --- |
+| `availability` | Fraction of time the workload should be available | `"99.9%"` |
+| `recovery-time` | Maximum time to restore service after disruption (RTO) | `"1h"` |
+| `recovery-point` | Maximum tolerable data loss measured in time (RPO) | `"15m"` |
+| `data-residency` | Where the specified data may be stored | `"EU"` |
+
+Compilation does not deploy resources, verify permissions or prove that a design meets these objectives. A chosen region alone does not establish where replicas or backups reside.
+
+## Check the result
+
+`compile_azweave` returns the D2 drawing in `d2` and a `model` containing `version`, `services`, `boundaries`, `connections` and `requirements`. Match service and boundary `id` values to shape paths and connection `src` and `dst` to the intended endpoints. Check `shapes`, `edges` and `warnings` too: a misspelled key can survive as ordinary D2.
+
+| Diagnostic | Action |
+| --- | --- |
+| Unsupported version or unclosed map/string | Fix the first reported syntax error and compile again. |
+| `unknown-service` | Check the catalog identifier or resource type; a close indexed type is suggested. No icon is derived for an unknown service. |
+| `catalog-service` | The resource type has a profile. Use the suggested catalog ID for its icon and review rules. |
+| `shared-resource-type` | Several profiles share the type. Pick the intended product's catalog ID. |
+| `alias-service` | The identifier is an earlier alias. It still works; replace it with the suggested catalog ID when convenient. |
+| `invalid-field` | Check the scalar, percentage, duration or IPv4 range at the reported line. |
+| `duplicate-field` | Keep one value; the last occurrence in the map wins. |
+| `duplicate-id`, `duplicate-requirements` | Consolidate declarations. Fields merge and the last value for each key wins. |
+| `unknown-requirement` | Use one of the four keys above. Other keys are omitted from the model. |
+
+## Compatibility and scope
+
+Version 0.1 describes explicit base-view maps. Wildcards, indexed overrides and D2 boards can affect the rendered diagram without generating corresponding model records. Use the compiled shape and edge inventory for rendered topology. For future breaking changes, use a new header version and migrate an explicit copy; unknown versions are rejected.
+
+## Workshop: Orders API
+
+**Synthetic brief:** Return success only after the order is stored. Start at the API; the client is outside this exercise.
+
+| Dependency | Decision and evidence |
+| --- | --- |
+| `api` → `db` | Required by the brief: insert the order synchronously. The app must be able to resolve and reach the SQL endpoint. Network access is undecided. |
+| App identity → database user | Conditional on the proposed managed identity. Verify Microsoft Entra configuration, a database principal for the app and the permissions needed for the insert. See [Microsoft Learn: Access Azure databases with managed identity](https://learn.microsoft.com/en-us/azure/app-service/tutorial-connect-msi-azure-database). This is an access prerequisite, not another hop in the order flow. |
+
+1. Pass the complete contents of [Orders API.azweave](../examples/Orders%20API.azweave) as `text` to `compile_azweave`. Include `"expectedNodes":["api","db"]` and `"expectedEdges":[{"src":"api","dst":"db"}]`. Check `expectationsMet`, then verify exactly two shapes and one connection, `(api -> db)[0]`, labeled `Insert order`. Neither the requirements nor the identity should appear as shapes.
+2. Ask: “If writes stop at noon, must we resume by 13:00? Could we lose orders accepted after 11:45?” These are separate decisions. If losing acknowledged orders is unacceptable, revisit the proposed `15m` recovery point and ask how recovery will be tested.
+3. Edit the agreed target in the source and compile again. The IDs and flow should stay the same. Record unresolved network and access decisions in comments.
+4. To save a new copy, call `create_diagram` with `name: "Orders API.azweave"` and the complete source as `text`. For an existing copy, use `read_diagram` first and pass its `revision` with `name` and the complete edited `text` to `update_diagram`. Call `inspect_diagram` with the saved name and check the same topology. In read-only sessions, return the draft instead.

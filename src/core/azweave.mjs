@@ -1,0 +1,363 @@
+import {resolveService,catalogRevision} from '../intelligence/services.mjs'
+
+export const serviceFields=['service','identity','region','sku','redundancy']
+export const boundaryFields=['boundary','address-space','region']
+export const edgeFields=['authentication','connectivity','protocol']
+export const goals=['availability','recovery-time','recovery-point','data-residency']
+const reservedMaps=['vars','classes','layers','steps','scenarios','style','label','source-arrowhead','target-arrowhead']
+
+// Bound both parsing and expansion (one long scope or annotation can be
+// repeated across thousands of short edges in the serialized model).
+const maxDepth=128,maxItems=100_000,maxSource=4*1024*1024,maxExpansion=16*1024*1024
+
+// Read only structural punctuation. Keep source offsets so ordinary D2 never
+// goes through a formatter, including quoted keys, comments and code blocks.
+function parse(text){
+  const root=[],stack=[root],comments=[],lines=[0]
+  for(let i=0;i<text.length;i++)if(text[i]==='\n')lines.push(i+1)
+  let start=0,colon=-1,arrows=[],arrayDepth=0,items=0,tokenStart=true,indexed=false
+  function line(i){
+    let lo=0,hi=lines.length
+    while(lo<hi){
+      const mid=(lo+hi)>>>1
+      if(lines[mid]<=i)lo=mid+1
+      else hi=mid
+    }
+    return lo
+  }
+  function fail(i,message){
+    throw new SyntaxError(`Line ${line(i)}: ${message}`)
+  }
+  function finish(end){
+    const key=text.slice(start,colon<0?end:colon).trim()
+    const entry={start,end,key,keyEnd:colon<0?end:colon,arrows,indexed,value:colon<0?null:text.slice(colon+1,end).trim()}
+    if(key&&++items>maxItems)fail(start,'Too many AzWeave entries.')
+    if(key)stack.at(-1).push(entry)
+    colon=-1
+    arrows=[]
+    indexed=false
+    tokenStart=true
+    start=end+1
+    return entry
+  }
+  for(let i=0;i<text.length;i++){
+    const c=text[i]
+    if(/\s/.test(c)&&c!=='\n')continue
+    const first=tokenStart
+    tokenStart=false
+    if(c==='\\'){i++;continue}
+    if(first&&text.startsWith('"""',i)){
+      const close=text.indexOf('"""',i+3)
+      if(close<0)fail(i,'Close the block comment with """.')
+      if(!arrayDepth)finish(i)
+      if(++items>maxItems)fail(i,'Too many AzWeave entries.')
+      comments.push([i,close+3])
+      i=close+2
+      if(!arrayDepth)start=i+1
+    }else if(c==='#'){
+      if(!arrayDepth)finish(i)
+      const nl=text.indexOf('\n',i)
+      const end=nl<0?text.length:nl
+      if(++items>maxItems)fail(i,'Too many AzWeave entries.')
+      comments.push([i,end])
+      if(!arrayDepth&&stack.length===1&&!root.length){
+        const header=text.slice(i,end).trimEnd()
+        if(/^#\s*azweave\b/i.test(header)&&!/^#\s*azweave:\s*0\.1$/i.test(header))
+          fail(i,'Unsupported AzWeave version or malformed header. Use # azweave: 0.1.')
+      }
+      if(!arrayDepth)start=end+1
+      i=end
+      tokenStart=true
+    }else if((c==='"'||c==="'")&&first){
+      const at=i
+      while(++i<text.length){
+        if(c==='"'&&text[i]==='\\'){i++;continue}
+        if(text[i]===c){
+          if(c==="'"&&text[i+1]===c){i++;continue}
+          break
+        }
+      }
+      if(i>=text.length)fail(at,`Close the ${c} string.`)
+    }else if(c==='|'&&colon>=0&&first){
+      const [,fence,tag]=text.slice(i).match(/^\|([^\s\p{L}\p{Nd}_]*)(\S*)/u)
+      const terminator=fence+'|'
+      const close=text.indexOf(terminator,i+1+fence.length+tag.length)
+      if(close<0)fail(i,`Close the block string with ${terminator}.`)
+      i=close+fence.length-1
+    }else if(c==='$'&&text[i+1]==='{'){
+      const close=text.indexOf('}',i+2)
+      if(close<0)fail(i,'Close the variable reference with }.')
+      i=close
+    }else if(c==='['&&colon>=0&&first){
+      if(++arrayDepth>maxDepth)fail(i,'Array nesting is too deep.')
+      tokenStart=true
+    }else if(c===']'&&arrayDepth)arrayDepth--
+    else if(arrayDepth)tokenStart=c===';'||c==='\n'||c===':'
+    else if(c===':'&&colon<0){colon=i;tokenStart=true}
+    else if(c==='.'&&colon<0)tokenStart=true
+    else if(c==='('&&colon<0&&first)indexed=true
+    else if(c==='\n'||c===';')finish(i)
+    else if(c==='{'){
+      const entry=finish(i)
+      if(!entry.key)fail(i,'Give this map a D2 key.')
+      if(stack.length>maxDepth)fail(i,'Map nesting is too deep.')
+      entry.children=[]
+      entry.open=i
+      stack.push(entry.children)
+    }else if(c==='}'){
+      finish(i)
+      if(stack.length===1)fail(i,'Unexpected closing brace.')
+      stack.pop()
+      stack.at(-1).at(-1).end=i+1
+    }else if(colon<0&&(c==='-'||c==='<')){
+      const arrow=text.slice(i).match(/^(?:<-*>?|-+>|--+)/)?.[0]
+      if(arrow){
+        if(++items>maxItems)fail(i,'Too many AzWeave connections.')
+        const left=arrow.startsWith('<'),right=arrow.endsWith('>')
+        arrows.push([i,i+arrow.length,left?(right?'<->':'<-'):(right?'->':'--')])
+        tokenStart=true
+        i+=arrow.length-1
+      }
+    }
+  }
+  if(arrayDepth)fail(start,'Close the array with ].')
+  finish(text.length)
+  if(stack.length>1)fail(stack.at(-2).at(-1).start,'Close this map with }.')
+  return {root,comments,version:'0.1',line}
+}
+
+function unescapeD2(raw){
+  return raw.replace(/\\(\r?\n[ \t]*|.)/g,(_,c)=>{
+    if(c.includes('\n'))return ''
+    return c==='n'?'\n':c==='t'?'\t':c==='r'?'\r':c
+  })
+}
+
+function scalar(raw){
+  if(!raw)return ''
+  if(raw.startsWith('"'))return unescapeD2(raw.slice(1,-1))
+  if(raw.startsWith("'"))return raw.slice(1,-1).replaceAll("''","'")
+  return raw
+}
+
+function validate(key,value){
+  if(!value.trim()||/^(null$|\[|\|)/.test(value))return 'provide a non-empty scalar value'
+  if(key==='availability'&&(!/^\d+(?:\.\d+)?%?$/.test(value)||parseFloat(value)>100))
+    return 'use a percentage from 0 to 100, e.g. 99.95%'
+  if(key==='recovery-time'||key==='recovery-point'){
+    if(!/^(?:0|(?:\d+(?:\.\d+)?\s*(?:s|m|h|d|seconds?|minutes?|hours?|days?)\s*)+|PT(?:\d+[HMS])+)$/i.test(value))
+      return 'use a duration such as 15m, 4h or PT1H'
+  }
+  if(key==='address-space'){
+    const match=value.match(/^(\d{1,3}(?:\.\d{1,3}){3})\/(\d{1,2})$/)
+    if(!match||match[1].split('.').some(n=>Number(n)>255)||Number(match[2])>32)
+      return 'use an IPv4 CIDR such as 10.0.0.0/16'
+  }
+}
+
+// D2 removes optional quotes from IDs, but quotes literal dots and other
+// structural characters. Parent references pop segments, not whole maps.
+function pathOf(scope,key){
+  const path=scope.slice()
+  let start=0,quote='',relative=true,first=true
+  for(let i=0;i<=key.length;i++){
+    const c=key[i]
+    if(c==='\\'&&quote!=="'"){first=false;i++;continue}
+    if(quote){
+      if(c===quote){
+        if(c==="'"&&key[i+1]===c)i++
+        else quote=''
+      }
+    }else if(first&&(c==='"'||c==="'")){quote=c;first=false}
+    else if(c==='.'||i===key.length){
+      const raw=key.slice(start,i).trim()
+      start=i+1
+      first=true
+      if(relative&&raw==='_'&&c==='.'){path.pop();continue}
+      relative=false
+      const name=/^["']/.test(raw)?scalar(raw):unescapeD2(raw)
+      const quoted=/[.#:;()[\]{}<>|*@&\\'"\n]|--|-$|^\s|\s$/.test(name)
+      if(name.includes('"')&&!name.includes('\n'))path.push(`'${name.replaceAll("'","''")}'`)
+      else path.push(quoted?JSON.stringify(name):name)
+      if(path.length>maxDepth)throw new SyntaxError('AzWeave path nesting is too deep.')
+    }else if(!/\s/.test(c))first=false
+  }
+  return path
+}
+
+export function compileAzWeave(text){
+  if(typeof text!=='string')throw new TypeError('AzWeave source must be a string.')
+  if(text.length>maxSource)throw new RangeError('AzWeave source is too large.')
+  const {root,comments,version,line}=parse(text)
+  const model={version,catalog:catalogRevision,services:[],connections:[],boundaries:[],requirements:{}}
+  const warnings=[],edits=[]
+  // Source locations of semantic maps, for structured edits (azweave-edit.mjs).
+  const declarations={maps:[],edges:[],requirements:[]}
+  const serviceById=new Map(),boundaryById=new Map(),pendingIcons=new Map(),names=new Map()
+  let remaining=maxExpansion,hasRequirements=false,nameCount=0
+  function charge(size){
+    remaining-=size
+    if(remaining<0)throw new RangeError('Expanded AzWeave model is too large.')
+  }
+  function resolve(scope,key){
+    const path=pathOf(scope,key)
+    charge(path.reduce((size,part)=>size+part.length+1,0))
+    // Like D2, retain the first spelling of each key within its parent.
+    let siblings=names
+    for(let i=0;i<path.length;i++){
+      const folded=path[i].toLowerCase()
+      if(!siblings.has(folded)){
+        if(++nameCount>maxItems)throw new RangeError('Too many AzWeave path segments.')
+        siblings.set(folded,{name:path[i],children:new Map()})
+      }
+      const node=siblings.get(folded)
+      path[i]=node.name
+      siblings=node.children
+    }
+    return path
+  }
+  function warn(code,id,entry,message){
+    charge(id.length+message.length)
+    warnings.push({code,id,message:`Line ${line(entry.start)}: ${message}`})
+  }
+  function replace(entry,replacement=''){
+    let {start,end}=entry
+    while(start<end&&/\s/.test(text[start]))start++
+    if(!replacement&&text[end]===';')end++
+    // Preserve comments and line numbers even inside a removed requirements map.
+    function change(until){
+      for(const match of text.slice(start,until).matchAll(/[^\r\n]+/g)){
+        const at=start+match.index
+        if(edits.length>=maxItems)throw new RangeError('Too many AzWeave source edits.')
+        edits.push({start:at,end:at+match[0].length,replacement})
+        replacement=''
+      }
+    }
+    if(entry.children){
+      let commentIndex=0,hi=comments.length
+      while(commentIndex<hi){
+        const mid=(commentIndex+hi)>>>1
+        if(comments[mid][0]<start)commentIndex=mid+1
+        else hi=mid
+      }
+      while(commentIndex<comments.length){
+        const [from,to]=comments[commentIndex]
+        if(from>=end)break
+        commentIndex++
+        change(from)
+        start=to
+      }
+    }
+    change(end)
+  }
+  function merge(index,record,entry){
+    const previous=index.get(record.id)
+    if(previous){
+      warn('duplicate-id',record.id,entry,`Repeated declaration of "${record.id}"; later fields override earlier values.`)
+      Object.assign(previous,record)
+    }else index.set(record.id,record)
+  }
+  function readFields(entries,keys,id,requirements=false){
+    const fields={}
+    for(const entry of entries){
+      const {key}=entry
+      if(!keys.includes(key)){
+        if(requirements)warn('unknown-requirement',id,entry,`Unknown requirement "${key}". Use ${goals.join(', ')}.`)
+        continue
+      }
+      const value=scalar(entry.value)
+      const issue=entry.children?'use a scalar instead of a map':validate(key,value)
+      if(issue)warn('invalid-field',id,entry,`${key}: ${issue}.`)
+      if(Object.hasOwn(fields,key))warn('duplicate-field',id,entry,`Keep only one ${key}; the last value wins.`)
+      fields[key]=value
+      if(!requirements&&key!=='service')replace(entry)
+    }
+    return fields
+  }
+  function walk(entries,scope){
+    for(const entry of entries){
+      const {key,children=[],arrows}=entry
+      if(!scope.length&&key==='requirements'&&entry.children){
+        if(hasRequirements)warn('duplicate-requirements',key,entry,'Use one requirements map; later fields override earlier values.')
+        hasRequirements=true
+        declarations.requirements.push(entry)
+        Object.assign(model.requirements,readFields(children,goals,key,true))
+        replace(entry)
+        continue
+      }
+      if(reservedMaps.includes(key)||entry.indexed)continue
+      if(arrows.length){
+        let from=entry.start
+        const endpoints=arrows.map(([at,after])=>{
+          const name=text.slice(from,at).trim()
+          from=after
+          return resolve(scope,name).join('.')
+        })
+        endpoints.push(resolve(scope,text.slice(from,entry.keyEnd).trim()).join('.'))
+        declarations.edges.push({endpoints,arrows:arrows.map(([,,arrow])=>arrow),entry})
+        const fields=readFields(children,edgeFields,key)
+        charge(arrows.length*Object.values(fields).reduce((size,value)=>size+value.length,0))
+        for(const [i,[,,arrow]] of arrows.entries()){
+          const [src,dst]=arrow==='<-'?[endpoints[i+1],endpoints[i]]:[endpoints[i],endpoints[i+1]]
+          model.connections.push({src,dst,arrow,...fields})
+        }
+        continue
+      }
+      const path=resolve(scope,key)
+      if(!children.length)continue
+      const id=path.join('.')
+      declarations.maps.push({id,entry})
+      const serviceKeys=children.filter(child=>child.key==='service')
+      const service=serviceKeys.some(child=>!child.children&&child.value!==null)
+      const boundary=children.some(child=>child.key==='boundary'&&!child.children&&child.value!==null)
+      const keys=[...(service?serviceFields:[]),...(boundary?boundaryFields:[])]
+      const fields=readFields(children,keys,id)
+      const select=keys=>Object.fromEntries(Object.entries(fields).filter(([key])=>keys.includes(key)))
+      if(service){
+        const {entry:known,resourceType=null,candidates,suggestion}=resolveService(fields.service)
+        const icon=known?.icon??null,at=serviceKeys.at(-1)
+        if(candidates?.length>1)warn('shared-resource-type',id,at,`${resourceType} is used by ${candidates.join(', ')}. Use one of these catalog IDs for an icon and review rules.`)
+        else if(known&&resourceType&&fields.service.includes('/'))warn('catalog-service',id,at,`${resourceType} is the resource type of ${known.service}; prefer service: ${known.service}.`)
+        else if(known&&known.service!==fields.service)warn('alias-service',id,at,`"${fields.service}" is an alias; prefer ${known.service}.`)
+        else if(!known&&!resourceType)warn('unknown-service',id,at,`Unknown service "${fields.service}". `+(suggestion?`Did you mean ${suggestion}?`:
+          `Use a catalog ID such as azure.app-service, or an Azure resource type such as Microsoft.Cache/redis.`))
+        merge(serviceById,{id,...select(serviceFields),icon,catalogId:known?.service??null,resourceType},entry)
+        if(pendingIcons.has(id))replace(pendingIcons.get(id))
+        pendingIcons.delete(id)
+        for(const declaration of serviceKeys.slice(0,-1))replace(declaration)
+        if(icon&&!children.some(child=>child.key==='icon'))pendingIcons.set(id,serviceKeys.at(-1))
+        else replace(serviceKeys.at(-1))
+      }
+      if(boundary)merge(boundaryById,{id,...select(boundaryFields)},entry)
+      walk(children.filter(child=>!keys.includes(child.key)),path)
+    }
+  }
+  walk(root,[])
+  model.services=Array.from(serviceById.values())
+  model.boundaries=Array.from(boundaryById.values())
+  for(const [id,entry] of pendingIcons)replace(entry,`icon: "${serviceById.get(id).icon}"`)
+  let output='',cursor=0
+  for(const edit of edits.sort((a,b)=>a.start-b.start)){
+    output+=text.slice(cursor,edit.start)
+    edit.offset=output.length
+    output+=edit.replacement
+    cursor=edit.end
+  }
+  output+=text.slice(cursor)
+  // UTF-16 offsets, like String.slice. Prefer the surviving token on the
+  // right of a deletion; generated tokens point at their source declaration.
+  function mapOffset(offset){
+    if(!Number.isInteger(offset)||offset<0||offset>output.length)throw new RangeError('Invalid compiled offset.')
+    let lo=0,hi=edits.length
+    while(lo<hi){
+      const mid=Math.floor((lo+hi)/2)
+      if(edits[mid].offset<=offset)lo=mid+1
+      else hi=mid
+    }
+    if(!lo)return offset
+    const edit=edits[lo-1]
+    const delta=offset-edit.offset-edit.replacement.length
+    return delta<0?edit.start:edit.end+delta
+  }
+  return {text:output,model,warnings,mapOffset,declarations}
+}

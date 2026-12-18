@@ -35,7 +35,7 @@ npm.cmd start
 AZWEAVE_DIR="$HOME/AzWeave diagrams" AZWEAVE_PORT=3789 npm start
 ```
 
-These settings apply to this launch environment. Point the [MCP client](MCP.md) at the same absolute library path, or use a dedicated folder to limit what an assistant can access. **Open local folder** shows the active library. Back up `.d2` files and any original `.mmd` or `.mermaid` files directly. Browser exports use the browser's download location.
+These settings apply to this launch environment. Point the [MCP client](MCP.md) at the same absolute library path, or use a dedicated folder to limit what an assistant can access. **Open local folder** shows the active library. Back up `.d2`, `.azweave` and any original `.mmd` or `.mermaid` files directly. Browser exports use the browser's download location.
 
 ## Connectivity and icon archives
 

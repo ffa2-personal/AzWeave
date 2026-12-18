@@ -2,7 +2,9 @@
 
 **Architecture as code. Woven together.**
 
-A local-first D2 architecture studio for Microsoft solution engineers with Microsoft icons, interactive presentations and a Model Context Protocol (MCP) server. Editable diagrams are plain `.d2` files. Import and export Mermaid for interoperability.
+A local-first architecture studio for Microsoft solution engineers with Microsoft icons, interactive presentations and a Model Context Protocol (MCP) server. Edit plain D2 or use the [AzWeave language preview](docs/AZWEAVE.md) to capture architecture decisions. Import and export Mermaid for interoperability.
+
+**New to architecture?** Imagine telling an architect, “I want solar panels and enough battery power to keep the house running for a day.” A blueprint shows where the battery goes. The plan also needs to record how long it must last. AzWeave lets you keep both kinds of information together for a technology project. [See how AzWeave works in plain English →](docs/HOW_IT_WORKS.md)
 
 [Install](docs/INSTALL.md) · [Workshop walkthrough](docs/WORKSHOP.md) · [MCP setup](docs/MCP.md) · [Agent workflows](docs/AGENT_GUIDE.md) · [D2 field guide](docs/D2.md) · [Contribute](CONTRIBUTING.md)
 
@@ -28,7 +30,19 @@ To choose another library, set `AZWEAVE_DIR` to an absolute path before starting
 
 ## D2 for customer workshops
 
-**New diagram** creates D2. Choose a simple, Azure, Fabric or workshop template. AzWeave reopens your last D2 diagram and shows [Fabric sales intelligence](examples/Fabric%20sales%20intelligence.d2) on first launch with the default library.
+**New diagram** defaults to D2. Choose a simple, Azure, Fabric or workshop template. AzWeave reopens your last diagram and shows [Fabric sales intelligence](examples/Fabric%20sales%20intelligence.d2) on first launch with the default library.
+
+### Try the `.azweave` preview
+
+Choose **New diagram → AzWeave · API + SQL**. Open **Intelligence → Model** to see the service identities, authentication method and recovery targets in the [Orders API example](examples/Orders%20API.azweave). Change `recovery-point` in Code and reopen **Review** to see the updated recovery question.
+
+```d2
+api: "Orders API" {service: azure.app-service; identity: system-assigned}
+db: "Orders database" {service: azure.sql-database}
+api -> db: "Insert order" {authentication: managed-identity; protocol: TDS}
+```
+
+Keep `.azweave` as the editable source. Export JSON for analysis, compiled D2 for the diagram, or portable D2 with embedded icons. Existing `.d2` files keep their original meaning. See the [language specification and workshop](docs/AZWEAVE.md).
 
 **Insert snippet** appends an editable example with a unique key. Choose Markdown, comparison tables, SQL schemas, SQL, Python, KQL, Bicep, a sequence diagram, or architecture components. **Format** runs D2’s formatter. D2 runs locally through the [D2.js](https://d2lang.com/tour/d2js/) WebAssembly package (`@d2lang/d2` 0.4.0, MPL-2.0).
 
@@ -44,6 +58,8 @@ note: |md
 Choose **TALA**, **ELK** or **Dagre** for automatic layout. **Edit** lets you drag individual nodes, connect them with the + handle, add nodes and change simple labels and icons. D2 manual edits pin positions in `# @azweave` comments and use orthogonal connectors for moved nodes. **Auto layout** or a layout change clears the pins. Edit rich text, tables, sequence diagrams, quoted keys and deletions in Code. D2 uses `# @ref` for documentation links, with dotted IDs for nested nodes. Native D2 `link` properties are also supported. The renderer works with single-file diagrams; it does not load sibling files.
 
 ## Intelligence
+
+**Where do the services come from?** Search **Intelligence → Services** for `Microsoft.Web/sites`. Both App Service and Azure Functions use that Azure resource type. Expand **Bicep** on either profile to see the API version and fields from Microsoft's published definitions. The [local knowledge base](knowledge/README.md) also indexes thousands of Azure resource types beyond the curated profiles. No Azure sign-in is needed.
 
 Open **Intelligence** in the library sidebar. **Review** checks the base diagram and suggests customer questions tied to real node IDs. These are discussion prompts, not a deployment assessment. **Suggestions** offers Learn links and possible connections as editable D2. **Services** searches 29 curated profiles, including Azure, Fabric, Foundry, Entra and Power Platform. Microsoft Learn articles open online. Profiles are matched by icon code, not guessed from labels.
 
@@ -77,6 +93,28 @@ Flowcharts support nodes, nested groups, labeled connections, common shapes, loc
 **Export → Mermaid (.mmd)** generates a simplified flowchart or sequence from the base diagram. Flowchart icons become labels with optional `%% @icon` comments for reimport. Rich blocks become plain labels; styling, layout, stories, notes and other boards are excluded. Use SVG or HTML for a faithful view.
 
 ## D2 canvas tools
+
+**Explore** opens a read-only copy of the current base diagram. Use **Collapse all** to see the system boundaries, then expand one group or search for a component. **Connections** lists the original calls behind a bundled line. The **−** control beside a group in Outline opens Explore with that group folded.
+
+| View | What you see |
+| --- | --- |
+| Full | The original layout when all groups are expanded |
+| Executive | Top-level groups folded into summary cards alongside ungrouped components |
+| Logical | Components and direct flows with simplified styling |
+| Network | Recognized network services, declared network boundaries and endpoints of connections with protocol or connectivity details |
+| Security | Identity and security services, declared identities and endpoints of authenticated calls |
+
+Hover over a component in the list for its ID and inclusion reason. Use search to include additional components. Plain D2 has less evidence than `.azweave`, so check the filtered results before sharing. **Reset view** restores the selected preset. **Full** restores the original drawing. Changing the view never edits the file.
+
+**Check layout** flags crossings, shared routes and crowded captions. **Improve connectors** tries moving captions and adding short detours on straight lines. It measures curves approximately and keeps their shape. Inspect the result and use **Restore routes** to discard the changes.
+
+Use **Export view SVG** or **PNG** inside Explore to share the current view. In **Full** with every group expanded, **Apply to preview** also updates the main drawing and its SVG, PNG and offline HTML exports. To undo this, reopen **Full → Check layout → Restore original preview**. Editing the source or reloading also resets these adjustments.
+
+**Slow previews:** If TALA is busy or takes more than 2.5 seconds, the editor shows an ELK preview with a notice. Your saved layout stays unchanged. Visual exports use the displayed preview.
+
+**Large diagrams:** select **Compare layouts…** in the layout menu above Code. It previews ELK and Dagre in two directions, wrapping long plain captions. TALA is included automatically for small diagrams and available separately for larger ones. The first alternative gives the largest fit on a 16:9 screen. Check crossings and labels before applying. Close to keep your original, or use Undo after applying. Applying resets manual positions. Locked diagrams, sequences and boards are excluded.
+
+Use **Outline** to search labels, dotted IDs or icon codes and click a result to zoom to it. **Fit** returns to the whole design.
 
 Click **Edit** in Preview. Use **Toggle full preview** for more room.
 

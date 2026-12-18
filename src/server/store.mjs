@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import {join,resolve} from 'node:path'
 import {createHash,randomUUID} from 'node:crypto'
+import {nativeName,sourceFormat,stem} from '../core/formats.mjs'
 
 const configuredDir=process.env.AZWEAVE_DIR||process.env.KNOTFIN_DIR
 const root=resolve(import.meta.dirname,'../..')
@@ -15,7 +16,8 @@ function file(name){
   if(typeof name!=='string'||!name.trim()||name!==name.trim()||
     /[<>:"/\\|?*\x00-\x1f]|[.]$|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name))
     fail('Choose a valid file name without a path.')
-  if(!/\.(d2|mmd|mermaid)$/i.test(name))fail('Include a .d2 filename.')
+  if(!nativeName(name)&&!/\.(mmd|mermaid)$/i.test(name))fail('Include a .d2 or .azweave filename.')
+  if(!stem(name).trim())fail('Enter a diagram name before the extension.')
   const path=join(dir,name)
   const stat=fs.lstatSync(path,{throwIfNoEntry:false})
   if(stat&&!stat.isFile())fail('Invalid file.')
@@ -23,14 +25,14 @@ function file(name){
 }
 export function api(action,{name,text,revision,to}={}){
   if(action==='list'||action==='legacy')return fs.readdirSync(dir,{withFileTypes:true})
-    .filter(f=>f.isFile()&&(action==='list'?/\.d2$/i:/\.(mmd|mermaid)$/i).test(f.name))
+    .filter(f=>f.isFile()&&(action==='list'?nativeName(f.name):/\.(mmd|mermaid)$/i.test(f.name)))
     .map(f=>f.name).sort((a,b)=>a.localeCompare(b))
   const path=file(name)
   if(action==='read'){
     const current=fs.readFileSync(path,'utf8')
     return {text:current,revision:version(current)}
   }
-  if(!/\.d2$/i.test(name))fail('Mermaid originals are read-only. Convert to a new .d2 file.')
+  if(!nativeName(name))fail('Mermaid originals are read-only. Convert to a new .d2 file.')
   // Serialize the revision check and replacement across editor and MCP processes.
   const lock=join(dir,'.knotfin-write.lock')
   try{fs.mkdirSync(lock)}catch(e){
@@ -56,8 +58,8 @@ export function api(action,{name,text,revision,to}={}){
       return {revision:version(text)}
     }
     if(action==='rename'){
-      if(/\.d2$/i.test(name)!==/\.d2$/i.test(to))fail('Keep the original diagram format.')
       const dest=file(to)
+      if(!nativeName(to)||sourceFormat(name)!==sourceFormat(to))fail('Keep the original diagram format.')
       if(fs.existsSync(dest)&&(process.platform!=='win32'||path.toLowerCase()!==dest.toLowerCase()))fail('Name already in use.')
       fs.renameSync(path,dest)
     }else if(action==='delete')fs.unlinkSync(path)

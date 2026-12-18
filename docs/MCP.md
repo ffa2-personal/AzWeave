@@ -52,7 +52,7 @@ Arguments are JSON. `?` means optional. Tools returning arrays expose them as `s
 | `azure_resource_types` | `query`, `limit?` (1–50, default 20), `offset?` (default 0) | Case-insensitive substring search of the offline Bicep index. Returns `revision`, `source`, `total`, `nextOffset` and `items` with `type`, `versions`, `stable` (nullable) and the catalog `services` mapped to the type. Exact type first. Any returned `type` is a valid `.azweave` `service` value. |
 | `architecture_guidance` | `query?` | Search rule IDs, services, patterns and frameworks by keyword. Omit for all entries. Each includes `kind`, `id`, `title`, `appliesWhen`, `rationale` and `sources` (collection, title, ID and Microsoft URL). |
 | `review_design` | `name` **or** `text` with `format?` | Base diagram inventory, observed flows, warnings, discovery questions and optional D2 additions. Findings and suggestions include diagram evidence, applicability, rationale and Microsoft sources. Saved files include revision; AzWeave includes `model`. In AzWeave, a finding already covered by a decision or question carries `tracked` as `{kind, id, status}`; see [record review outcomes](#record-review-outcomes). |
-| `evaluate_architecture` | `spec` (companion JSON text or object, inline only), `name?` **or** `text?` with `format?` for an `.azweave` source, `previous?` (`{name or text, format?, spec}`) | Requirements with `eligible`, `traced` and their `links`; `goals`; each link with `resolved`, `covers` and any `problem`; `targets`; `coverage` (`traced`, `eligible`, `fraction`, `untraced`, `text`); `orphanDecisions`; JSON-pointer `diagnostics`; `scope`. With `previous`, `impact`. Traceability only. See [trace requirements](#trace-requirements). |
+| `evaluate_architecture` | `spec` (companion JSON text or object, inline only), `name?` **or** `text?` with `format?` for an `.azweave` source, `previous?` (`{name or text, format?, spec}`) | Requirements with `eligible`, `traced` and their `links`; `goals`; each link with `resolved`, `covers` and any `problem`; `targets`; `coverage` (`traced`, `eligible`, `fraction`, `untraced`, `text`); `orphanDecisions`; JSON-pointer `diagnostics`; `checks` (`results`, `diagnostics`, `counts`, `text`); `verification` per requirement; `scope`. With `previous`, `impact`. Declared model fields only. See [trace requirements](#trace-requirements) and [evaluate checks](#evaluate-checks). |
 | `design_summary` | `name` **or** `text` with `format?`, `date?` (`YYYY-MM-DD`) | `markdown` and `warnings`. A handoff summary: requirements, decisions by status, open and answered questions, review questions that no record tracks, services, connections and references. Sections without content are omitted; `.d2` sources have no requirements, decisions or recorded questions. The same input gives the same text, and a date appears only when `date` is supplied. |
 | `format_d2` | `text`, `format?` | Reformatted source. For AzWeave, verifies the semantic model is preserved. No write |
 | `validate_d2` | `text`, `expectedNodes?`, `expectedEdges?` | Compiler output, `expectationsMet`, warnings, shapes, edges, boards, scene summaries, references |
@@ -97,7 +97,7 @@ Saved files always use their extension. For inline `review_design`, `design_summ
 
 ## Trace requirements
 
-`evaluate_architecture` reads a [requirements companion](AZWEAVE.md#requirements-companion) against an `.azweave` architecture and reports which requirements are linked to the design. It is read-only, works in `--read-only` sessions, runs offline and gives the same output for the same inputs. The editor's **Intelligence → Requirements** tab shows the same result.
+`evaluate_architecture` reads a [requirements companion](AZWEAVE.md#requirements-companion) against an `.azweave` architecture, reports which requirements are linked to the design and [evaluates its checks](#evaluate-checks). It is read-only, works in `--read-only` sessions, runs offline and gives the same output for the same inputs. The editor's **Intelligence → Requirements** tab shows the same result.
 
 Pass the companion as `spec`, either the JSON text of `<stem>.spec.json` or the parsed object. **The companion is inline content only.** The server never reads it from a path, a URL or the library, and resolves nothing named inside it; a filename passed as `spec` is reported as `invalid-json`. Ask the user for the content, or read the file with the client's own file tools. Pass the architecture as a saved `name` or as inline `text` with `"format":"azweave"`. A `.d2` source is an error because it has no model. Omit both to list requirements before a design exists.
 
@@ -128,9 +128,42 @@ Expect `coverage` of `{"traced":1,"eligible":2,"fraction":0.5,"untraced":["audit
 | `orphanDecisions` | IDs of decisions no requirement links to. |
 | `diagnostics` | `missing-target`, `duplicate-link`, `ambiguous-target` and `unknown-requirement` for links, each with a pointer such as `/links/0/target`. |
 | `impact` | Only with `previous`: sorted `requirements` to review again and the changed `targets`, each with a `reason` (`removed`, `added`, `reconfirm`, `status`, `dependency`), a `message` and its `requirements`. `null`, with `previousDiagnostics`, when either companion has a problem. |
-| `scope` | What was evaluated, in one sentence. Quote it when reporting. |
+| `checks` | `null` when `evaluated` is `false`. Otherwise `results`, `diagnostics`, `counts` per outcome and `text`, such as `1 satisfied · 0 violated · 0 unknown` or `No checks`. See [evaluate checks](#evaluate-checks). |
+| `verification` | One row per requirement, in companion order: how it stands and whether it is `blocking`. |
+| `scope` | What was and was not evaluated. Quote it when reporting. |
 
-The result establishes **traceability only**. A resolved link says where a requirement is addressed. It is not evidence that the design meets the requirement, no checks are evaluated yet, and a question or a decision that is not agreed adds no coverage. Targets resolve by exact ID, never by label, and the reverse direction of a connection never matches. After a rename the link is reported as `missing-target`; propose the edited link to the user instead of assuming it.
+A resolved link establishes **traceability only**. It says where a requirement is addressed. It is not evidence that the design meets the requirement, and a question or a decision that is not agreed adds no coverage. Targets resolve by exact ID, never by label, and the reverse direction of a connection never matches. After a rename the link is reported as `missing-target`; propose the edited link to the user instead of assuming it.
+
+### Evaluate checks
+
+A companion can also hold [checks](AZWEAVE.md#checks): comparisons of one declared field of a node or a connection with an expected value. The same call evaluates them, and **Intelligence → Requirements** shows the same results. Add to the companion above:
+
+```json
+"checks": [{"id": "sql-path", "requirement": "sql-private", "target": {"edge": {"src": "api", "dst": "db", "index": 0}}, "field": "connectivity", "op": "eq", "expected": "private-endpoint"}]
+```
+
+Against a source that declares `api -> db: {connectivity: private-endpoint}`, such as the example `Orders API private.azweave`, `checks.results` is:
+
+```json
+[{"id": "sql-path", "requirement": "sql-private", "basis": "model", "outcome": "satisfied", "gating": true,
+  "target": {"edge": {"src": "api", "dst": "db", "index": 0}}, "field": "connectivity", "op": "eq", "expected": "private-endpoint",
+  "observed": "private-endpoint", "pointer": "/connections/0/connectivity", "reason": null}]
+```
+
+| Field | Meaning |
+| --- | --- |
+| `checks.results` | One result per check, sorted by `id`. Every key is always present; a missing value is `null`. |
+| `outcome` | `satisfied`, `violated`, `unknown` or `not-applicable`. `unknown` means the model could not answer: the field is not declared, its value is not in the [vocabulary](AZWEAVE.md#checks), the target is gone, the node is not a declared service, or the drawn connections cannot be paired with the declared ones. `not-applicable` means the requirement is retired. |
+| `gating` | `true` when the requirement is agreed and mandatory. Other checks are evaluated for information. |
+| `expected`, `observed` | The value or values the check accepts and the value the source declares, or `null`. |
+| `pointer` | Where the value is in `model`, such as `/connections/0/connectivity` or `/services/1/region`. When the field is not declared it names the record that lacks it, such as `/connections/0`. `null` when no record was read. |
+| `reason` | A sentence for every outcome except `satisfied`, where it is `null`. |
+| `checks.diagnostics` | Structural errors, each with a pointer into the companion: `missing-target` or `ambiguous-target` at `/checks/0/target` when the target does not resolve. That check is `unknown` and its link is in `diagnostics` too. |
+| `verification` | `requirement`, `method` (`review` or `model`), `gating`, `status`, `blocking`, `checks` (IDs) and `reason`. `status` is `satisfied`, `violated`, `unknown`, `missing-check` (a `model` requirement without a check), `not-checked` (a `review` requirement without one) or `not-applicable` (retired). `blocking` is `true` for an agreed mandatory requirement that is `violated`, `unknown` or `missing-check`. |
+
+An invalid operator, a field the target does not have, an expected value outside the vocabulary or a check without its link is a problem in the companion: `evaluated` is `false`, `checks` is `null` and nothing is compared. With no checks, `results` is empty, `text` is `No checks` and `scope` says that nothing was compared.
+
+**What a result means.** A check compares fields the `.azweave` source declares on the base diagram. Boards are not evaluated, and `scope` counts them. `satisfied` describes the declared design, not the deployed system: it is not a deployment assessment, a test result or a compliance statement. `unknown` is not a pass. `violated` stays violated whatever a decision or a question says; record the discussion with `record_question` or `record_decision` and change the design or the requirement. A `satisfied` requirement with `method: "review"` still needs a reviewer. No approval is recorded by this tool.
 
 ## Record review outcomes
 

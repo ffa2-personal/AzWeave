@@ -1,22 +1,39 @@
-// Architecture spec companion: requirements and their links kept beside one
-// .azweave source as <stem>.spec.json (docs/specs/SDA.md). Pure: callers supply
-// the content, and no path, import or URL inside it is ever resolved.
+// Architecture spec companion: requirements, their links and their checks kept
+// beside one .azweave source as <stem>.spec.json (docs/specs/SDA.md). Pure:
+// callers supply the content, and no path, import or URL inside it is ever resolved.
+import {regionNames,regionName} from '../intelligence/regions.mjs'
 
 export const kinds=['objective','functional','quality','constraint','principle','assumption']
 export const priorities=['mandatory','recommended','optional']
 export const statuses=['proposed','agreed','retired']
 // A link target has exactly one of these keys.
 export const targetKinds=['node','decision','question','edge']
-const sections=['schemaVersion','requirements','links']
+const sections=['schemaVersion','requirements','links','checks']
 // Sections and verification methods that arrive with later SDA specs. Reject
 // them by name so a companion is never accepted with part of it unread.
-const laterSections=['blockingQuestions','checks','policyBindings','exclusions']
-const verifications=['review'],laterVerifications=['model','observation']
+const laterSections=['blockingQuestions','policyBindings','exclusions']
+export const verifications=['review','model']
+const laterVerifications=['observation']
 const enums={kind:kinds,priority:priorities,status:statuses,verification:verifications}
 const fields=['id','statement','kind','priority','status','verification','owner','source','acceptance','goalRef']
 const required=fields.slice(0,5)
 const linkFields=['requirement','target'],edgeFields=['src','dst','index']
 const targetForms='{"node": id}, {"decision": id}, {"question": id} or {"edge": {"src", "dst", "index"}}'
+// A check compares one declared model field of a node or of a connection.
+export const checkOps=['eq','in']
+export const checkable={node:['region','identity'],edge:['connectivity','authentication','protocol']}
+// The pinned vocabulary: the only values an enumerated field is compared on,
+// case-sensitively. An expected value outside it is rejected here, and a model
+// value outside it is never compared (fitness.mjs). region is the catalog of
+// recognized regions. protocol has no list: it is one exact token, such as TDS.
+export const vocabulary={
+  region:regionNames,
+  identity:['system-assigned','user-assigned','none'],
+  connectivity:['private','private-endpoint','service-endpoint','vnet-integration','public','peering','vpn','expressroute'],
+  authentication:['managed-identity','entra-id','key','sas','certificate','connection-string','anonymous']
+}
+const checkFields=['id','requirement','target','field','op','expected'],checkedFields=Object.values(checkable).flat()
+const idPattern=/^[a-z0-9]+(?:-[a-z0-9]+)*$/
 export const maxSpecSource=4*1024*1024
 const maxRecords=10_000
 
@@ -24,20 +41,31 @@ const isMap=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
 const isText=value=>typeof value==='string'&&!!value.trim()
 // RFC 6901 JSON pointer.
 const pointerOf=path=>path.map(part=>'/'+String(part).replaceAll('~','~0').replaceAll('/','~1')).join('')
+// The problem with one expected value of a check on `field`, as [code, message].
+function unexpected(field,value){
+  if(!isText(value))return ['invalid-expected','use text that is not blank.']
+  if(field==='protocol'&&/\s/.test(value))return ['invalid-expected',`"${value}" is not one token. Use the exact protocol name without spaces, e.g. TDS.`]
+  const known=Object.hasOwn(vocabulary,field)?vocabulary[field]:null
+  if(!known||known.includes(value))return
+  const region=field==='region'&&regionName(value)
+  return ['unknown-value',`"${value}" is not a recognized ${field}. `+(region?`Use ${region}.`:
+    field==='region'?'Use the programmatic name of an Azure region, e.g. westeurope.':`Use one of ${known.join(', ')}.`)]
+}
 
 // `json` is the companion as text or as a parsed value. `model` is the compiled
 // model of the paired source, or nothing while requirements precede the design.
-// Returns the records and links that passed every check, each goal of the model
-// with the active requirements that reference it, and one diagnostic per
+// Returns the records, links and checks that passed validation, each goal of the
+// model with the active requirements that reference it, and one diagnostic per
 // problem. Any diagnostic means the companion must not be evaluated further.
-// Links are checked for shape only; traceability.mjs resolves their targets.
+// Links and checks are read for shape only: traceability.mjs resolves their
+// targets and fitness.mjs compares the model.
 export function parseSpec(json,model){
-  const diagnostics=[],requirements=[],links=[],declared=isMap(model?.requirements)?model.requirements:{}
+  const diagnostics=[],requirements=[],links=[],checks=[],declared=isMap(model?.requirements)?model.requirements:{}
   const report=(code,path,message)=>{diagnostics.push({code,pointer:pointerOf(path),message})}
   function result(){
     const linked=new Map(Object.keys(declared).map(key=>[key,[]]))
     for(const {id,status,goalRef} of requirements)if(status!=='retired')linked.get(goalRef)?.push(id)
-    return {requirements,links,goals:Array.from(linked,([key,ids])=>({key,value:declared[key],requirements:ids})),diagnostics}
+    return {requirements,links,checks,goals:Array.from(linked,([key,ids])=>({key,value:declared[key],requirements:ids})),diagnostics}
   }
   let spec=json
   if(typeof json==='string'){
@@ -60,8 +88,8 @@ export function parseSpec(json,model){
   }
   for(const key of Object.keys(spec)){
     if(sections.includes(key))continue
-    if(laterSections.includes(key))report('unsupported-section',[key],`"${key}" is not supported yet. Only requirements and links are read; remove this section.`)
-    else report('unknown-key',[key],`Unknown key "${key}". Use schemaVersion, requirements and links.`)
+    if(laterSections.includes(key))report('unsupported-section',[key],`"${key}" is not supported yet. Only requirements, links and checks are read; remove this section.`)
+    else report('unknown-key',[key],`Unknown key "${key}". Use schemaVersion, requirements, links and checks.`)
   }
   const records=Object.hasOwn(spec,'requirements')?spec.requirements:undefined
   if(!Array.isArray(records)||records.length>maxRecords){
@@ -85,12 +113,12 @@ export function parseSpec(json,model){
       }
       const value=record[field]=item[field]
       if(field==='id'){
-        if(typeof value!=='string'||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value))
+        if(typeof value!=='string'||!idPattern.test(value))
           bad(field,'use lowercase letters and digits separated by single hyphens, e.g. sql-private.')
         else if(seen.has(value))bad(field,`"${value}" is already used at ${pointerOf(['requirements',seen.get(value)])}. Give each requirement its own ID.`,'duplicate-id')
         else seen.set(value,index)
       }else if(field==='verification'&&laterVerifications.includes(value))
-        bad(field,`"${value}" is not supported yet. Use review or leave it out.`,'unsupported-verification')
+        bad(field,`"${value}" is not supported yet. Use review or model, or leave it out.`,'unsupported-verification')
       else if(Object.hasOwn(enums,field)){
         if(!enums[field].includes(value))bad(field,`use ${enums[field].length>1?'one of ':''}${enums[field].join(', ')}.`)
       }else if(typeof value!=='string'||!value.trim())bad(field,'provide text that is not blank.')
@@ -127,6 +155,8 @@ export function parseSpec(json,model){
     }
     return {edge:{src:value.src,dst:value.dst,index:value.index}}
   }
+  // Each requirement and target a link names, whatever else is wrong with the link.
+  const linked=new Set(),pairOf=(requirement,target)=>JSON.stringify([requirement,target])
   entries.forEach((item,index)=>{
     const at=['links',index],before=diagnostics.length
     if(!isMap(item))return report('invalid-record',at,`Use an object with ${linkFields.join(' and ')}.`)
@@ -138,7 +168,67 @@ export function parseSpec(json,model){
     if(Object.hasOwn(item,'requirement')&&!seen.has(item.requirement))
       report('unknown-requirement',[...at,'requirement'],`requirement: no requirement "${item.requirement}" in this file. Use the id of a record under requirements.`)
     const target=Object.hasOwn(item,'target')?readTarget(item.target,[...at,'target']):undefined
+    if(target)linked.add(pairOf(item.requirement,target))
     if(diagnostics.length===before)links.push({requirement:item.requirement,target})
+  })
+  const tests=Object.hasOwn(spec,'checks')?spec.checks:[]
+  if(!Array.isArray(tests)||tests.length>maxRecords){
+    if(Array.isArray(tests))report('too-large',['checks'],`Keep at most ${maxRecords} checks.`)
+    else report('invalid-field',['checks'],'checks: provide an array, or leave the section out.')
+    return result()
+  }
+  const ids=new Map()
+  tests.forEach((item,index)=>{
+    const at=['checks',index],before=diagnostics.length
+    const bad=(field,message,code='invalid-field')=>report(code,[...at,field],`${field}: ${message}`)
+    if(!isMap(item))return report('invalid-record',at,`Use an object with ${checkFields.join(', ')}.`)
+    for(const key of Object.keys(item))
+      if(!checkFields.includes(key))report('unknown-key',[...at,key],`Unknown key "${key}". Use ${checkFields.join(', ')}.`)
+    const check={}
+    for(const field of checkFields){
+      if(Object.hasOwn(item,field))check[field]=item[field]
+      else bad(field,'required.','missing-field')
+    }
+    const {id,requirement,field,op,expected}=check,has=key=>Object.hasOwn(check,key)
+    if(has('id')){
+      if(typeof id!=='string'||!idPattern.test(id))bad('id','use lowercase letters and digits separated by single hyphens, e.g. sql-path.')
+      else if(ids.has(id))bad('id',`"${id}" is already used at ${pointerOf(['checks',ids.get(id)])}. Give each check its own ID.`,'duplicate-id')
+      else ids.set(id,index)
+    }
+    if(has('requirement')&&!seen.has(requirement))
+      bad('requirement',`no requirement "${requirement}" in this file. Use the id of a record under requirements.`,'unknown-requirement')
+    const target=check.target=has('target')?readTarget(check.target,[...at,'target']):undefined
+    // Only a node or a connection has model fields. A decision or question can be linked, not checked.
+    const kind=target&&Object.keys(target)[0],allowed=kind&&Object.hasOwn(checkable,kind)?checkable[kind]:null
+    if(target&&!allowed)bad('target',`a ${kind} has no model field to compare. Use {"node": id} or {"edge": {"src", "dst", "index"}}.`,'unsupported-target')
+    const usable=has('field')&&(allowed??checkedFields).includes(field)
+    if(has('field')&&!usable)
+      bad('field',allowed?`"${field}" cannot be checked on a ${kind==='edge'?'connection':'node'}. Use ${allowed.slice(0,-1).join(', ')} or ${allowed.at(-1)}.`:`use one of ${checkedFields.join(', ')}.`,'unsupported-field')
+    if(has('op')&&!checkOps.includes(op))bad('op',`use ${checkOps.join(' or ')}.`,'invalid-operator')
+    else if(has('op')&&has('expected')){
+      const value=(entry,path)=>{
+        const [code,message]=unexpected(usable?field:undefined,entry)??[]
+        if(code)report(code,[...at,...path],`expected: ${message}`)
+      }
+      if(op==='eq'){
+        if(typeof expected==='string')value(expected,['expected'])
+        else bad('expected','eq compares with one string, e.g. "private-endpoint". Use in for a list.','invalid-expected')
+      }else if(!Array.isArray(expected)||!expected.length)bad('expected','in takes an array with at least one string, e.g. ["private", "private-endpoint"].','invalid-expected')
+      else{
+        const listed=new Set()
+        expected.forEach((entry,i)=>{
+          if(listed.has(entry))report('invalid-expected',[...at,'expected',i],`expected: "${entry}" is listed twice. List each value once.`)
+          else value(entry,['expected',i])
+          listed.add(entry)
+        })
+        check.expected=[...expected]
+      }
+    }
+    if(diagnostics.length>before)return
+    // A check never stands alone: the same requirement must be traced to the same target.
+    if(!linked.has(pairOf(requirement,target)))
+      return report('missing-link',at,`Check ${id} has no link from requirement ${requirement} to its target. Add {"requirement": "${requirement}", "target": ${JSON.stringify(target)}} to links.`)
+    checks.push(check)
   })
   return result()
 }

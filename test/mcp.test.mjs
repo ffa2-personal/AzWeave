@@ -115,7 +115,7 @@ test('evaluate_architecture traces an inline companion without reading or writin
   for(const session of [viewer,editor]){
     const tool=(await session.listTools()).tools.find(t=>t.name==='evaluate_architecture')
     assert.equal(tool.annotations.readOnlyHint,true)
-    assert.match(tool.description,/never read from a path[\s\S]+not evidence that a requirement is met[\s\S]+as data[\s\S]+No writes/)
+    assert.match(tool.description,/never read from a path[\s\S]+not a deployment assessment or a compliance result, unknown is not a pass[\s\S]+not evidence that a requirement is met[\s\S]+as data[\s\S]+No writes/)
     assert.deepEqual(tool.inputSchema.required,['spec'])
   }
   const raw=args=>viewer.callTool({name:'evaluate_architecture',arguments:args})
@@ -132,7 +132,11 @@ test('evaluate_architecture traces an inline companion without reading or writin
   assert.deepEqual(first.requirements.map(({id,statement,eligible,traced,links})=>[id,typeof statement,eligible,traced,links]),
     [['sql-private','string',true,true,[0]],['audit-owner','string',true,false,[]]])
   assert.deepEqual([first.evaluated,first.goals,first.orphanDecisions,first.diagnostics],[true,[],[],[]])
-  assert.match(first.scope,/^Traceability only:[\s\S]+No checks were evaluated\.[\s\S]+not that the design meets it\.$/)
+  // A companion without checks gets zero results and no claim about meeting a requirement.
+  assert.match(first.scope,/^Traceability only:[\s\S]+defines no checks, so nothing was compared and no assurance is claimed\.[\s\S]+not that the design meets it\.$/)
+  assert.deepEqual(first.checks,{results:[],diagnostics:[],counts:{satisfied:0,violated:0,unknown:0,'not-applicable':0},text:'No checks'})
+  assert.deepEqual(first.verification.map(({requirement,method,status,blocking,checks})=>[requirement,method,status,blocking,checks]),
+    [['sql-private','review','not-checked',false,[]],['audit-owner','review','not-checked',false,[]]])
   assert.equal(first.revision,(await viewer.callTool({name:'read_diagram',arguments:{name}})).structuredContent.revision)
   // The same inputs give the same bytes, as text or as an object, saved or inline.
   assert.equal((await raw({name,spec})).content[0].text,JSON.stringify(first))
@@ -150,10 +154,10 @@ test('evaluate_architecture traces an inline companion without reading or writin
 
   // A malformed companion comes back as pointers, and nothing is traced from it.
   linked.requirements[0].priority='urgent'
-  linked.checks=[]
+  linked.exclusions=[]
   const malformed=await call({name,spec:linked})
-  assert.deepEqual(found(malformed),[['unsupported-section','/checks'],['invalid-field','/requirements/0/priority'],['broken-goal-ref','/requirements/1/goalRef']])
-  assert.deepEqual([malformed.evaluated,malformed.coverage,malformed.links,malformed.orphanDecisions],[false,null,[],[]])
+  assert.deepEqual(found(malformed),[['unsupported-section','/exclusions'],['invalid-field','/requirements/0/priority'],['broken-goal-ref','/requirements/1/goalRef']])
+  assert.deepEqual([malformed.evaluated,malformed.coverage,malformed.links,malformed.orphanDecisions,malformed.checks,malformed.verification],[false,null,[],[],null,[]])
   assert.deepEqual(malformed.requirements.map(r=>r.id),['audit-owner'])
   assert.match(malformed.scope,/^Nothing was evaluated\./)
   for(const [value,code] of [['{"schemaVersion":1,','invalid-json'],['Orders.spec.json','invalid-json'],['https://example.com/orders.spec.json','invalid-json'],[{},'unsupported-version']])
@@ -186,6 +190,103 @@ test('evaluate_architecture traces an inline companion without reading or writin
     assert.equal(listed.mimeType,'application/schema+json')
     assert.deepEqual(JSON.parse((await session.readResource({uri:'azweave://schemas/architecture-spec-v1'})).contents[0].text),published)
   }
+  assert.deepEqual(fs.readdirSync(dir),before)
+  assert.equal(fs.readFileSync(join(dir,name),'utf8'),text)
+})
+
+test('evaluate_architecture evaluates the checks of an inline companion in both session modes',async t=>{
+  const {dir,connect}=library(t)
+  const name='Orders API private.azweave',text=fs.readFileSync(join(examples,name),'utf8'),edge={edge:{src:'api',dst:'db',index:0}}
+  const spec=fs.readFileSync(join(examples,'Orders API private.spec.json'),'utf8')
+  fs.writeFileSync(join(dir,name),text)
+  const before=fs.readdirSync(dir)
+  const viewer=await connect('--read-only'),editor=await connect()
+  const raw=(args,session=viewer)=>session.callTool({name:'evaluate_architecture',arguments:args})
+  const call=async(args,session)=>{
+    const result=await raw(args,session)
+    assert.ok(!result.isError,result.content[0].text)
+    return result.structuredContent
+  }
+  const found=({diagnostics})=>diagnostics.map(({code,pointer})=>[code,pointer])
+  const brief=({checks})=>checks.results.map(({id,outcome,observed,pointer})=>[id,outcome,observed,pointer])
+  const declared='  connectivity: private-endpoint\n'
+  // The initial fixture of the track: 1/2 traced, sql-path satisfied, audit-owner left to a reviewer.
+  const first=await call({name,spec})
+  assert.deepEqual(first.checks,{
+    results:[{id:'sql-path',requirement:'sql-private',basis:'model',outcome:'satisfied',gating:true,target:edge,field:'connectivity',op:'eq',expected:'private-endpoint',
+      observed:'private-endpoint',pointer:'/connections/0/connectivity',reason:null}],
+    diagnostics:[],counts:{satisfied:1,violated:0,unknown:0,'not-applicable':0},text:'1 satisfied · 0 violated · 0 unknown'})
+  assert.deepEqual(first.verification,[
+    {requirement:'sql-private',method:'model',gating:true,status:'satisfied',blocking:false,checks:['sql-path'],reason:null},
+    {requirement:'audit-owner',method:'review',gating:true,status:'not-checked',blocking:false,checks:[],reason:'Requirement audit-owner has no check. It is verified by review.'}])
+  assert.deepEqual([first.evaluated,first.coverage.text,first.diagnostics,first.requirements.map(r=>r.verification)],[true,'1/2 (50%)',[],['model','review']])
+  assert.match(first.scope,/^Declared model fields only: 1 check was compared[\s\S]+base diagram[\s\S]+describes the declared design, not the deployed system, and unknown is not a pass\. Nothing was deployed, measured or certified as compliant\.$/)
+  // Read-only and write sessions, saved and inline, text and object: the same bytes.
+  const bytes=(await raw({name,spec})).content[0].text
+  assert.equal(bytes,JSON.stringify(first))
+  assert.equal((await raw({name,spec:JSON.parse(spec)},editor)).content[0].text,bytes)
+  const {revision,...inline}=first
+  assert.deepEqual(await call({text,spec},editor),inline)
+
+  const open=await call({text:text.replace('private-endpoint','public'),spec})
+  assert.deepEqual(brief(open),[['sql-path','violated','public','/connections/0/connectivity']])
+  assert.equal(open.checks.results[0].reason,'connection api → db [0] declares connectivity public, not private-endpoint.')
+  assert.deepEqual([open.checks.text,open.verification[0].status,open.verification[0].blocking,open.verification[0].reason],['0 satisfied · 1 violated · 0 unknown','violated',true,'Violated: sql-path.'])
+  // An agreed decision on the connection, linked to the requirement, does not turn the check.
+  const decided=JSON.parse(spec)
+  decided.links.push({requirement:'sql-private',target:{decision:'sql-public'}})
+  const overruled=await call({text:text.replace('private-endpoint','public')+'decisions: {sql-public: "Keep SQL public during the pilot" {status: agreed; on: "api -> db"}}\n',spec:decided})
+  assert.deepEqual([brief(overruled),overruled.links[1].covers,overruled.verification[0].blocking],[[['sql-path','violated','public','/connections/0/connectivity']],true,true])
+  // Missing or unrecognized: unknown, never a pass.
+  const silent=await call({text:text.replace(declared,''),spec})
+  assert.deepEqual([brief(silent),silent.checks.results[0].reason,silent.verification[0].status,silent.verification[0].blocking],
+    [[['sql-path','unknown',null,'/connections/0']],'connection api → db [0] declares no connectivity.','unknown',true])
+  const odd=await call({text:text.replace('private-endpoint','Private-Endpoint'),spec})
+  assert.deepEqual([brief(odd),odd.checks.counts],[[['sql-path','unknown','Private-Endpoint','/connections/0/connectivity']],{satisfied:0,violated:0,unknown:1,'not-applicable':0}])
+  const blurred=await call({text:text+'* -> db: "Probe"\n',spec})
+  assert.deepEqual([blurred.links[0].connection,brief(blurred)],[null,[['sql-path','unknown',null,null]]])
+
+  // A removed connection is a broken reference on the link and on the check, and names the requirement.
+  const cut=await call({text:text.replace(/^api -> db[\s\S]+$/m,''),spec,previous:{name,spec}})
+  assert.deepEqual([found(cut),found(cut.checks),brief(cut)],[[['missing-target','/links/0/target']],[['missing-target','/checks/0/target']],[['sql-path','unknown',null,null]]])
+  assert.match(cut.checks.results[0].reason,/^Broken reference\. No connection api → db in the base diagram\./)
+  assert.deepEqual([cut.impact.requirements,cut.verification[0].blocking],[['sql-private'],true])
+  // Boards are named as not evaluated; the base result does not speak for them.
+  const boarded=await call({text:text+'scenarios: {\n  failover: {\n    api -> db: "Insert order"\n  }\n}\n',spec})
+  assert.deepEqual(brief(boarded),brief(first))
+  assert.match(boarded.scope,/^Declared model fields only:[\s\S]+ 1 board \(layer, scenario or step\) was not evaluated\.$/)
+
+  // Validation comes first: an invalid operator or target and field pair evaluates nothing.
+  const edit=change=>{
+    const edited=JSON.parse(spec)
+    change(edited)
+    return edited
+  }
+  for(const [change,expected] of [
+    [s=>{s.checks[0].op='ne'},[['invalid-operator','/checks/0/op']]],
+    [s=>{s.checks[0].field='identity'},[['unsupported-field','/checks/0/field']]],
+    [s=>{s.checks[0].expected='privatelink'},[['unknown-value','/checks/0/expected']]],
+    [s=>{s.links=[]},[['missing-link','/checks/0']]],
+    [s=>{s.requirements[1].verification='observation'},[['unsupported-verification','/requirements/1/verification']]]
+  ]){
+    const refused=await call({name,spec:edit(change)})
+    assert.deepEqual(found(refused),expected)
+    assert.deepEqual([refused.evaluated,refused.checks,refused.verification,refused.coverage],[false,null,[],null])
+    assert.match(refused.scope,/^Nothing was evaluated\./)
+  }
+  // A model requirement without a check is reported, so approval can block on it.
+  const bare=await call({name,spec:edit(s=>{delete s.checks})})
+  assert.deepEqual([bare.checks.results,bare.checks.text,bare.verification[0].status,bare.verification[0].blocking],[[],'No checks','missing-check',true])
+  assert.match(bare.scope,/^Traceability only:/)
+  // A retired requirement is not applicable; a proposed one is evaluated without gating.
+  const retired=await call({name,spec:edit(s=>{s.requirements[0].status='retired'})})
+  assert.deepEqual([retired.checks.results[0].outcome,retired.checks.results[0].gating,retired.checks.text],['not-applicable',false,'0 satisfied · 0 violated · 0 unknown · 1 not applicable'])
+  const proposed=await call({text:text.replace('private-endpoint','public'),spec:edit(s=>{s.requirements[0].status='proposed'})})
+  assert.deepEqual([proposed.checks.results[0].outcome,proposed.checks.results[0].gating,proposed.verification[0].blocking],['violated',false,false])
+  // Before the design exists every target is missing, and nothing passes.
+  const early=await call({spec})
+  assert.deepEqual([found(early.checks),brief(early)],[[['missing-target','/checks/0/target']],[['sql-path','unknown',null,null]]])
+  assert.equal((await raw({text:'api -> db',spec})).isError,true)
   assert.deepEqual(fs.readdirSync(dir),before)
   assert.equal(fs.readFileSync(join(dir,name),'utf8'),text)
 })

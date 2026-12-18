@@ -601,6 +601,46 @@ try{
   assert.equal(await page.locator('#ideaList [data-coverage],#ideaList [data-link],#ideaList [data-orphans]').count(),0)
   assert.deepEqual(await page.locator('#ideaList [data-requirement]').evaluateAll(cards=>cards.map(card=>card.dataset.requirement)),['audit-owner','order-loss','one-region'])
   assert.match(await page.locator('#ideaList [data-requirement=order-loss]').textContent(),/Goal availability is not declared in this file\./)
+  assert.equal(await page.locator('#ideaList [data-checks],#ideaList [data-check]').count(),0)
+  // Checks compare declared model fields under their requirement. This file declares no connectivity, so sql-path is unknown, never a pass.
+  const checked=JSON.parse(fs.readFileSync(new URL('../examples/Orders API private.spec.json',import.meta.url),'utf8')),sqlEdge=checked.links[0].target
+  checked.requirements.push({id:'sql-keys',statement:'Allow keys for SQL during the pilot.',kind:'assumption',priority:'optional',status:'proposed'},
+    {id:'api-region',statement:'Host the API in the EU.',kind:'constraint',priority:'mandatory',status:'agreed',acceptance:'The API declares an EU region.',verification:'model'})
+  checked.links.push({requirement:'sql-keys',target:sqlEdge})
+  checked.checks.push({id:'sql-auth',requirement:'sql-private',target:sqlEdge,field:'authentication',op:'eq',expected:'managed-identity'},
+    {id:'sql-key',requirement:'sql-keys',target:sqlEdge,field:'authentication',op:'in',expected:['key','sas']})
+  await selectSpec(checked)
+  await page.locator('#ideaList [data-checks]').waitFor()
+  assert.equal(await page.locator('#ideaStatus').textContent(),'Requirements: 4 · Agreed: 3 · Proposed: 1 · Retired: 0')
+  assert.deepEqual(await page.locator('#ideaList [data-checks]').evaluate(card=>[card.dataset.checks,card.querySelector('b').textContent,...Array.from(card.querySelectorAll('p'),p=>p.textContent).slice(1)]),
+    ['3','Checks: 1 satisfied · 1 violated · 1 unknown','Not verified: sql-private, api-region'])
+  assert.match(await page.locator('#ideaList [data-checks] p').first().textContent(),/^Declared model fields only: 3 checks were compared[\s\S]+not the deployed system, and unknown is not a pass\. Nothing was deployed, measured or certified as compliant\.$/)
+  const checkLines=id=>page.locator(`#ideaList [data-requirement=${id}] [data-check],#ideaList [data-requirement=${id}] [data-check]+.fine`).evaluateAll(lines=>lines.map(line=>[line.dataset.check,line.textContent]))
+  assert.deepEqual(await checkLines('sql-private'),[
+    ['satisfied','Check sql-auth: satisfied · expected authentication managed-identity · observed managed-identity'],
+    ['unknown','Check sql-path: unknown · expected connectivity private-endpoint · observed no value'],
+    [undefined,'connection api → db [0] declares no connectivity.']])
+  assert.deepEqual(await checkLines('sql-keys'),[
+    ['violated','Check sql-key: violated · expected authentication one of key, sas · observed managed-identity · for information'],
+    [undefined,'connection api → db [0] declares authentication managed-identity, not one of key, sas.']])
+  assert.deepEqual(await checkLines('api-region'),[['missing-check','Requirement api-region is verified by model and has no check. Add at least one check that names it.']])
+  assert.deepEqual(await checkLines('audit-owner'),[])
+  assert.deepEqual(await coverage(),['1/3','Traced: 1/3 (33%)','Not traced: audit-owner, api-region'])
+  assert.equal(await page.locator('#ideaList [data-diagnostic]').count(),0)
+  // A check whose connection is not there is a broken reference beside its link, and it does not pass.
+  checked.checks[0].target={edge:{...sqlEdge.edge,index:1}}
+  checked.links.push({requirement:'sql-private',target:checked.checks[0].target})
+  await selectSpec(checked)
+  await page.locator('#ideaList [data-diagnostic]').first().waitFor()
+  assert.deepEqual(await page.locator('#ideaList [data-diagnostic]').evaluateAll(cards=>cards.map(card=>[card.dataset.diagnostic,card.querySelector('b').textContent])),
+    [['missing-target','/links/2/target'],['missing-target','/checks/0/target']])
+  assert.deepEqual((await checkLines('sql-private')).map(([state])=>state),['satisfied','unknown',undefined])
+  assert.match((await checkLines('sql-private'))[2][1],/^Broken reference\. api → db has 1 connection, so there is no index 1\./)
+  // An invalid operator is a problem in the file: nothing is evaluated from it.
+  checked.checks[0].op='ne'
+  await selectSpec(checked)
+  await page.locator('#ideaList [data-diagnostic=invalid-operator]').waitFor()
+  assert.equal(await page.locator('#ideaList [data-checks],#ideaList [data-check],#ideaList [data-coverage]').count(),0)
   await page.keyboard.press('Escape')
   assert.equal(fs.readFileSync(join(dir,'Dated.azweave'),'utf8'),dated)
   assert.deepEqual(fs.readdirSync(dir,{recursive:true}).filter(name=>/spec\.json$/i.test(name)),[])

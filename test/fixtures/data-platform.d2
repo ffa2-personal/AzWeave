@@ -1,0 +1,33 @@
+direction: right
+sources: "Source systems" { erp: ERP; crm: CRM; iot: "IoT devices"; files: "Partner files" }
+ingest: Ingestion { factory: Data Factory; hubs: Event Hubs; stream: Stream Analytics }
+lake: Lakehouse { bronze: Bronze; silver: Silver; gold: Gold }
+serve: Serving { warehouse: Warehouse; model: "Semantic model"; api: "Data API" }
+consume: Consumers { reports: "Power BI reports"; apps: "Line of business apps"; science: "Data science notebooks" }
+govern: Governance { purview: Purview; vault: Key Vault; monitor: Monitor }
+sources.erp -> ingest.factory: Nightly extract
+sources.crm -> ingest.factory: Change feed
+sources.files -> ingest.factory: SFTP drop
+sources.iot -> ingest.hubs: Telemetry
+ingest.hubs -> ingest.stream: Events
+ingest.stream -> lake.bronze: Raw events
+ingest.factory -> lake.bronze: Land
+lake.bronze -> lake.silver: Clean
+lake.silver -> lake.gold: Aggregate
+lake.gold -> serve.warehouse: Load
+serve.warehouse -> serve.model: Import
+serve.model -> consume.reports: Query
+lake.gold -> serve.api: Serve
+serve.api -> consume.apps: REST
+lake.silver -> consume.science: Explore
+ingest.stream -> serve.api: Hot path
+govern.purview -> lake.bronze: Scan
+govern.purview -> lake.gold: Scan
+govern.purview -> serve.warehouse: Scan
+ingest.factory -> govern.vault: Secrets
+serve.api -> govern.vault: Secrets
+ingest.factory -> govern.monitor: Logs
+ingest.stream -> govern.monitor: Logs
+serve.api -> govern.monitor: Logs
+consume.science -> lake.gold: Publish features
+consume.apps -> sources.crm: Write back

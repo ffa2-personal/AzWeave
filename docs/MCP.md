@@ -48,6 +48,8 @@ Every `spec` argument below also accepts a sibling `policies?` argument: an arra
 | `compile_azweave` | `text`, `expectedNodes?`, `expectedEdges?` | Portable `d2`, semantic `model` (catalog revision; each service with `catalogId` and `resourceType`), `expectationsMet`, warnings and compiled inventory |
 | `d2_reference` | `topic?` or `query?` | Topic index, exact section or up to three relevant sections, with runnable examples |
 | `get_template` | `template`: `d2`, `azure`, `fabric`, `workshop`, `azweave` | Complete editable D2 program or, for `azweave`, the semantic Orders API example |
+| `list_reference_architectures` | `{}` | [Reference architecture starters](../knowledge/README.md#reference-architecture-starters): `id`, `title`, Microsoft Learn `source` and the `checked` date for each |
+| `get_reference_architecture` | `id` from the list, such as `app-service-baseline` | The same fields plus the complete `.azweave` source as `text`. Requirements are commented placeholders and questions are open |
 | `d2_snippets` | `{}` | Reusable fragments; substitute `$id` throughout |
 | `search_icons` | `query`, `family?`, `limit?` | Icon ID, display name, D2 property and suggested Learn URL if known |
 | `service_catalog` | `query?` | Curated service profiles: `service` identifier, earlier `aliases`, title, role, family, description, icon, Learn URL and optional `resource` with Bicep type, `kind` or `properties` discriminator for shared types, version, top-level fields and pinned source |
@@ -62,7 +64,7 @@ Every `spec` argument below also accepts a sibling `policies?` argument: an arra
 | `read_diagram` | `name` | Exact source including notes, references, revision |
 | `inspect_diagram` | `name` | Compiled inventory, warnings, revision and (for AzWeave) `model`, without the whole source |
 | `render_diagram` | `name` **or** `text` with `format?`, `scale?` (0.1–4, default 1) | The drawing as an embedded `image/svg+xml` resource with bundled icons inlined, after the JSON text. Structured `width` and `height` in pixels (long side capped at 1600), `shapes`, `edges`, `layout`, `warnings` and, for saved files, `revision`. See [visual feedback](#see-and-check-the-drawing). |
-| `check_layout` | `name` **or** `text` with `format?` | `issues`, each with `kind`, real `shapes` and `edges` IDs, `message`, `action` and a suggested `fix`. Also `total`, `notes`, `layout`, shape and connection counts and, for saved files, `revision`. |
+| `check_layout` | `name` **or** `text` with `format?` | `issues`, each with `kind`, real `shapes` and `edges` IDs, `message`, `action` and a suggested `fix`. Also `total`, `crossings` and `crossingTotal` (information, no fix), `routing` and `unrouted` when the clear router drew the file, `notes`, `layout`, shape and connection counts and, for saved files, `revision`. |
 | `compare_designs` | `before` and `after`, each `name` **or** `text` with `format?` and `spec?` (companion JSON text or object, inline only) | `summary` lines in plain English and `changes` per section, ignoring layout metadata. Also `storyChanged`, `warnings` and `revisions`. With a `spec`, also `impact`, the requirements to review again, and `diagnostics`. See [what changed](#say-what-changed). |
 | `prepare_baseline` | `name` **or** `text` with `format?` for an `.azweave` source, `spec?`, `evidence?`, `evaluatedAt?` (UTC), `submit?`, `previous?` (approved record); all inline | A review candidate: `state` (`draft` or `in-review`), `scope`, `candidateDigest`, `designDigest`, `sourceDigests`, `versions`, `evidenceDigests`, `requirements`, `coverage`, the `report` envelope of checks and observations, `questions`, every blocker as `{code, id, message}`, `predecessor`, `diff` and the normalized `design`. For saved files, `revision`. See [review and baseline a revision](#review-and-baseline-a-revision). |
 | `verify_baseline` | `baseline` (record, inline), `name` **or** `text` with `format?`, `spec?`, `evidence?` with `asOf?` (UTC, required with `evidence`), `others?` (further records) | `valid` with `problems`, `state` (`approved` or `superseded`), `baselineDigest`, `reviewer`, `approvedAt`, `designMatches`, `sourceMatches`, `companionMatches`, `diff`, `impact`, `brokenReferences`, `diagnostics` and, with `asOf`, `evidence` (`asOf`, `expired`, `results`, `diagnostics`). The record is never changed. |
@@ -457,17 +459,23 @@ Call `check_layout` with:
 {"text":"# @layout elk\ndirection: down\nclient: Client\nazure: Azure {\n  api: API\n  db: Azure SQL\n  api -> db: Query\n}\nclient -> azure.api: HTTPS"}
 ```
 
-Expect one `label-crossed` issue with `shapes: ["azure"]`, `edges: ["(client -> azure.api)[0]"]` and `action: "direction"`: the connector enters the container through its title. Change the second line to `direction: right` as the `fix` suggests and check again. `issues` is empty.
+Expect one `label-crossed` issue with `shapes: ["azure"]`, `edges: ["(client -> azure.api)[0]"]` and `action: "direction"`: the connector enters the container through its title. Change the second line to `direction: right` as the `fix` suggests and check again. `issues` is empty. Adding a `# @routing clear` line instead also clears it, without changing the direction.
 
 | `kind` | Meaning | Usual `action` |
 | --- | --- | --- |
 | `label-crossed` | A connector runs over a label. `edges[0]` is the connector; the label belongs to the listed shape or to `edges[1]`. A connector's own caption is not reported while D2 masks the line beneath it. | `direction`, `shorten-label` |
 | `edge-through-node` | A connector passes through a shape it does not connect. | `group` |
 | `overlap` | Two labels, a caption and a shape, or two shapes overlap. | `shorten-label`, `near` |
-| `edge-crossing` | Two connectors cross. Some graphs cannot avoid this. | `group` |
+| `crossing-on-bend` | Two connectors cross where one of them turns, so the eye can follow the wrong line. | `routing`, `direction` |
 | `shared-route` | Two connectors run along the same line for more than 30 units. | `direction` |
 | `oversized-container` | A container leaves more than 240 units empty across an axis and its contents span under half of it. | `resize`, `shorten-label` |
 | `tiny-icon` | A shape's icon covers under a tenth of its box or is smaller than 24 units. | `resize`, `shorten-label` |
+
+Two connectors crossing on straight runs are not a conflict. They are returned in `crossings`, each with `kind: "edge-crossing"`, the two `edges` and a `message` but no `action` or `fix`, and counted in `crossingTotal`. `total` counts `issues` only.
+
+Both tools use the base board's share of the file's routing budget, so its routes match Preview for the same layout. They skip routing and rendering layers, scenarios and steps. `render_diagram` reports the number skipped in `warnings`; `check_layout` reports it in `notes`. Inspect child boards in the editor.
+
+When Clear lines is active (`.azweave` unless it says `# @routing engine`, `.d2` with `# @routing clear`), `check_layout` returns `routing: "clear"` and `unrouted`. These IDs identify connections that kept their original routes because no path or attachment point was available, or a routing limit was reached. Check `notes` for the reason, quicker searches, reduced clearances, potential shared lines and captions that did not fit. Connections to tables, classes and sequence members are listed separately. A `.d2` file with line conflicts and no routing choice gets a suggestion to add `# @routing clear`.
 
 When the shapes involved have manual positions, `action` is `unpin` and the fix names the IDs to remove from the `# @azweave` positions line. Apply one fix with `update_diagram`, `set_field` or `rename_node`, then check again. Positions come from the compiled layout and the rendered SVG. Label boxes outside connector captions are estimated from text length, so confirm a borderline report in the image. Only the base board is checked, sequence diagrams are skipped, and at most 100 issues are returned.
 

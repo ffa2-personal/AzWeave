@@ -1,7 +1,7 @@
 import {inspect} from '../core/inspect.mjs'
 import {profile,serviceProperty} from './services.mjs'
 
-import {checks,patterns,modelChecks} from './guidance.mjs'
+import {checks,patterns,modelChecks,recoveryServices} from './guidance.mjs'
 import {geographyOf,residencyCode} from './regions.mjs'
 import {durationSeconds} from '../core/azweave.mjs'
 import {trackedBy} from '../core/records.mjs'
@@ -43,9 +43,10 @@ function evaluate(nodes,flows,sequence){
 }
 // Compare declared requirements with declared fields. An invalid target or an
 // unknown region or residency value yields no finding.
-function compare({services,connections,requirements}){
+function compare({services,connections,requirements},shielded){
   const {availability,'recovery-point':rpo,'data-residency':residency}=requirements
   const geography=residencyCode(residency),seconds=durationSeconds(rpo)
+  const recovery=['recovery-time','recovery-point'].filter(key=>durationSeconds(requirements[key])!==null).map(key=>`${key} ${requirements[key]}`).join(', ')
   const percent=/^\d+(?:\.\d+)?%?$/.test(availability)?parseFloat(availability):NaN
   const identities=new Map(services.map(s=>[s.id,s.identity]))
   const calls=(c,id)=>c.arrow!=='--'&&(c.src===id||(c.arrow==='<->'&&c.dst===id))
@@ -54,7 +55,8 @@ function compare({services,connections,requirements}){
     'residency-unplaced':s=>geography&&!s.region&&`Declared: data-residency ${residency}, no region.`,
     'availability-redundancy':s=>percent>=99.9&&percent<=100&&!s.redundancy&&`Declared: availability ${availability}, no redundancy.`,
     'rpo-redundancy':s=>seconds!==null&&seconds<=3600&&!s.redundancy&&`Declared: recovery-point ${rpo}, no redundancy.`,
-    'identity-unused':s=>s.identity&&!connections.some(c=>c.authentication&&calls(c,s.id))&&`Declared: identity ${s.identity}, no outgoing authentication.`
+    'identity-unused':s=>s.identity&&!connections.some(c=>c.authentication&&calls(c,s.id))&&`Declared: identity ${s.identity}, no outgoing authentication.`,
+    'backup-target':()=>recovery&&!shielded&&`Declared: ${recovery}, no backup or recovery service shown.`
   }
   const findings=[]
   for(const {match,...rule} of modelChecks){
@@ -101,7 +103,7 @@ export async function review(text,options={}){
         f.question='When was recovery tested against these targets?'
       }
     }
-    findings.push(...compare(model))
+    findings.push(...compare(model,nodes.some(n=>recoveryServices.includes(n.service?.icon))))
     // Findings a decision or question already covers stay listed, marked for dimming or filtering.
     for(const f of findings){
       const tracked=trackedBy(f,model)

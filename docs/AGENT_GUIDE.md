@@ -27,6 +27,15 @@ Use `get_template` with `{"template":"azweave"}` for a complete working starter.
 3. Use `list_diagrams`, `read_diagram`, `create_diagram`, `update_diagram` and `inspect_diagram` with the exact `.azweave` filename as applicable. Recompile after every change and inspect after saving. Preserve the semantic fields even if their values are not visible in the drawing.
 4. For one value, use `set_field` instead of resending the file. For example, `{"name":"Orders API.azweave","revision":"<from inspect_diagram>","field":"recovery-point","value":"5m"}` changes a requirement, and adding `"edge":{"src":"api","dst":"db"}` with `"field":"connectivity"` sets a connection field. Pass `null` to remove a field. Set `service` before identity, region, SKU or redundancy. If a connection is part of a chain such as `a -> b -> c`, split it in the source first.
 
+### Start from a reference architecture
+
+When the brief matches a common Microsoft baseline, call `list_reference_architectures` and then `get_reference_architecture` with an `id` such as `app-service-baseline`, `aks-baseline`, `foundry-chat-baseline`, `fabric-medallion-lakehouse` or `hub-spoke-network`. Both tools are read-only. The result has `title`, `source`, `checked` and the complete `.azweave` source in `text`.
+
+- A starter is AzWeave's reading of the `source` page on the `checked` date, not the page itself. Read the current page before relying on it, cite it, and say so if it has changed.
+- The opening comments separate what the baseline requires from what the starter leaves out. Remove what the brief does not need and add only dependencies you have researched.
+- Requirements are commented placeholders. Uncomment a target only when the user states a value. Keep the open `questions`, drop those that do not apply with `status: dropped`, and record no decision the customer has not made.
+- Compile the adapted text with `compile_azweave`, run `review_design` and `check_layout`, then save it under a new name with `create_diagram`. The starters themselves cannot be changed through MCP.
+
 ### Record decisions
 
 In a `# azweave: 0.2` file, record each design choice the customer made or must make in the top-level `decisions` map instead of a comment. See [Decisions](AZWEAVE.md#decisions) for the fields.
@@ -185,7 +194,7 @@ Call `validate_d2` with that object. Inspect `expectationsMet`, `warnings`, `sha
 | --- | --- |
 | Explain or review | `list_diagrams` → `inspect_diagram` → `review_design`. Read full source only if necessary. Cite actual IDs. |
 | Trace and check requirements | `inspect_diagram` for IDs → `evaluate_architecture` with the companion inline as `spec` → report `coverage`, broken links, each check's outcome, `blocking` requirements and `scope`. See [trace requirements](#trace-requirements) |
-| New architecture | Research dependencies → `get_template` or `d2_snippets` → `search_icons` → `validate_d2` → `review_design` → `check_layout` → `create_diagram` → `inspect_diagram` |
+| New architecture | Research dependencies → `get_template`, `get_reference_architecture` or `d2_snippets` → `search_icons` → `validate_d2` → `review_design` → `check_layout` → `create_diagram` → `inspect_diagram` |
 | Edit | `read_diagram` → research affected dependencies → minimal change → `validate_d2` → `review_design` for topology changes → `update_diagram` with the revision you read → `inspect_diagram` |
 | Small edit | `inspect_diagram` for IDs and revision → `set_field` (`.azweave` values) or `rename_node` (any format) → use the returned `revision` for the next edit. Never rename by find-and-replace in `update_diagram`; metadata, scopes and stories would be missed |
 | Record a review outcome | `review_design` → for a finding without `tracked`: `record_question`, then `record_decision` when it is settled (`.azweave`, write sessions). See [turn review findings into records](#turn-review-findings-into-records) |
@@ -210,13 +219,21 @@ Each issue has a `kind`, the actual `shapes` and `edges` IDs, a `message`, an `a
 | `label-crossed` | Change the root `direction` so connectors enter a container from the side, or shorten the label. Move a title with `label.near: top-left`. |
 | `edge-through-node` | Put the connector's endpoints in one container, or declare the shape in the way after them. |
 | `overlap` | Shorten the label. Remove a `near` or fixed size that stacks two shapes. |
-| `edge-crossing`, `shared-route` | Group related shapes or change `direction`. Accept a crossing the graph cannot avoid and say so. |
+| `shared-route`, `crossing-on-bend` | In a `.d2` file, add a `# @routing clear` line. Otherwise group related shapes or change `direction`. |
 | `oversized-container` | Remove the explicit `width` and `height` or the `# @canvas` size, or shorten the title. |
 | `tiny-icon` | Remove the explicit size, shorten the label, or use `shape: image` for a standalone icon with its label beneath. |
 
+**Crossings are not conflicts.** Two connections crossing on straight runs stay readable, and many architectures cannot be drawn without one. `check_layout` returns them in `crossings` with `kind: "edge-crossing"` and no `action` or `fix`, and counts them in `crossingTotal`; `total` and `issues` leave them out. Do not edit a diagram to remove one. A crossing that falls on a bend (`crossing-on-bend`) or under a caption (`label-crossed`) is still an issue.
+
+**Connector routing.** `.azweave` files use Clear lines unless the source says `# @routing engine`. If `check_layout` reports lines through shapes or labels in a `.d2` file, adding `# @routing clear` is usually the smallest fix. It keeps the boxes in place. Preserve the author's `# @routing` choice and never add a second one.
+
+`render_diagram` and `check_layout` cover the base drawing. Look for the number of skipped boards in `warnings` and `notes` respectively. Preview also routes layers, scenarios and steps; inspect them in the editor. All boards share a limit of 3,000,000 search steps. The base drawing gets the same share in MCP and Preview.
+
+With `routing: "clear"`, inspect `unrouted` and `notes` even when `issues` is empty. These connections are still visible. If no path fits, move or unpin a shape. If there is no free attachment point, try a wider rectangle or move the label: line ends need 12 units of separation and some outlines accept very few ends. If the routing limit was reached, consider smaller files. Notes also flag quicker searches, reduced clearances, potential shared lines and captions that did not fit. Connections to tables, classes or sequence members are listed separately and need no routing fix.
+
 If the shapes have manual positions the action is `unpin`: remove only the named IDs from the `# @azweave` positions line. Fix **one** issue at a time through `update_diagram`, `set_field` or `rename_node` so revisions and review still apply, then call `check_layout` again. If a change adds issues, undo it and try the alternative in `fix`. Stop when `issues` is empty or after three rounds, and report what remains. Never delete a shape, connection or label's meaning to clear an issue. The `polish_diagram` prompt runs this loop for a saved file.
 
-For example, with `# @layout elk` and `direction: down`, `client -> azure.api: HTTPS` enters the `azure` container through its title. `check_layout` reports `label-crossed` for `azure` and `(client -> azure.api)[0]`; `direction: right` clears it. Label boxes other than connector captions are estimates, so treat a borderline report as a prompt to look at the render. Only the base board is checked and sequence diagrams are skipped.
+For example, with `# @layout elk` and `direction: down`, `client -> azure.api: HTTPS` enters the `azure` container through its title. `check_layout` reports `label-crossed` for `azure` and `(client -> azure.api)[0]`; `direction: right` clears it, and so does a `# @routing clear` line. Label boxes other than connector captions are estimates, so treat a borderline report as a prompt to look at the render. Only the base board is checked and sequence diagrams are skipped.
 
 ## Say what changed
 
@@ -286,7 +303,7 @@ In MCP clients with resources, list diagrams and use the returned URI, such as `
 
 - Use exact filenames, including `.d2` or `.azweave`, never paths. `create_diagram` refuses existing files. `update_diagram` replaces the **entire** document. Use the new `revision` returned by a successful write for the next edit.
 - On conflict, read again, compare against the original, reapply only the intended edits to the latest text, validate, then retry. Stop and ask if the edits conflict semantically. Never retry an old body with a new hash.
-- Preserve unrelated styles, comments and metadata: `# @layout`, `# @azweave` (positions), `# @ports`, `# @canvas` (locks and sizes), `# @ref`, `# @story`. Prefer changing display labels over renaming keys. Recheck references, ports, board keys and scene targets after structural changes.
+- Preserve unrelated styles, comments and metadata: `# @layout`, `# @routing`, `# @azweave` (positions), `# @ports`, `# @canvas` (locks and sizes), `# @ref`, `# @story`. Prefer changing display labels over renaming keys. Recheck references, ports, board keys and scene targets after structural changes.
 - `validate_d2` and `inspect_diagram` report `warnings` with a code, ID and message. Resolve `unknown_icon` via `search_icons`, missing targets with the real dotted ID, and stale layout metadata by repairing only affected entries. An overlap is a bounding-box hint. Do not reset unrelated manual positions.
 - Error results have `isError: true`. Read the message and fix the input. A failed compile does not change disk. Successful results are JSON in text and `structuredContent`; array results are wrapped as `items` in structured output.
 

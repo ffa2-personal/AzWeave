@@ -159,6 +159,28 @@ test('availability and recovery point targets ask about undeclared redundancy',a
   assert.deepEqual(await sql('PT30M','; redundancy: geo'),[])
   for(const rpo of ['4h','PT1H1S','soon'])assert.deepEqual(await sql(rpo),[],rpo)
 })
+test('recovery targets ask what protects each data store when no vault is shown',async()=>{
+  const protection=async(requirements,extra='')=>(await review(`requirements: {${requirements}}
+db: {service: azure.sql-database; redundancy: geo}
+files: {service: azure.storage-account}
+web: {service: azure.app-service}
+web -> db
+${extra}`,{format:'azweave'})).findings.filter(f=>f.id==='backup-target')
+  const found=await protection('recovery-time: 4h; recovery-point: 15m')
+  assert.deepEqual(found.map(f=>[f.ids,f.pillar]),[[['db'],'Reliability'],[['files'],'Reliability']])
+  assert.equal(found[0].question,'Which service protects db, and how often are restores tested?')
+  assert.equal(found[0].evidence,'Declared: recovery-time 4h, recovery-point 15m, no backup or recovery service shown.')
+  assert.deepEqual(found[0].sources.map(s=>s.url),['https://learn.microsoft.com/en-us/azure/well-architected/reliability/disaster-recovery','https://learn.microsoft.com/en-us/azure/backup/backup-overview'])
+  assert.equal((await protection('recovery-time: 4h'))[0].evidence,'Declared: recovery-time 4h, no backup or recovery service shown.')
+  assert.equal((await protection('recovery-point: soon; recovery-time: PT1H')).length,2)
+  // Near misses: a vault is shown, or no usable recovery target is declared.
+  for(const vault of ['vault: {service: azure.recovery-services-vault}','vault: {service: azure.backup-vault}','vault: {service: Microsoft.RecoveryServices/vaults}','vault: {icon: "azure:backup-vault"}'])
+    assert.deepEqual(await protection('recovery-time: 4h; recovery-point: 15m',vault),[],vault)
+  assert.equal((await protection('recovery-point: 15m','ops: {service: azure.automation-account}')).length,2)
+  for(const requirements of ['availability: 99.99%; data-residency: EU','recovery-time: soon','recovery-point: 15'])
+    assert.deepEqual(await protection(requirements),[],requirements)
+  assert.ok(guidance('backup').some(r=>r.id==='backup-target'))
+})
 test('durations convert every accepted form and reject the rest',()=>{
   for(const [value,seconds] of [['0',0],['30s',30],['15m',900],['4h',14400],['2d',172800],['1h 30m',5400],['1h30m',5400],['1.5h',5400],
     ['45 seconds',45],['1 minute',60],['2 hours',7200],['1 day',86400],['PT30M',1800],['pt1h',3600],['PT1H30M15S',5415]])
@@ -195,8 +217,8 @@ files -> db: {authentication: managed-identity}`
   assert.ok(drawn.nodes.some(n=>n.id==='db.region')&&drawn.nodes.some(n=>n.id==='db'&&n.service.role==='Storage'))
   assert.deepEqual(drawn.findings.filter(f=>modelIds.includes(f.id)),[])
   assert.deepEqual(await declared(text,'d2'),[])
-  assert.deepEqual(modelChecks.map(r=>r.id),modelIds)
-  for(const id of modelIds){
+  assert.deepEqual(modelChecks.map(r=>r.id),[...modelIds,'backup-target'])
+  for(const id of [...modelIds,'backup-target']){
     const [rule]=guidance(id)
     assert.equal(rule.id,id)
     assert.ok(rule.question&&rule.pillar&&rule.sources.every(s=>sources[s.id]===s))

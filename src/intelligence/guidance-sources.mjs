@@ -37,7 +37,8 @@ const articles={
   residency:['Azure reliability','Azure regions and data residency','azure/reliability/regions-overview'],
   targets:['Well-Architected','Reliability targets','azure/well-architected/reliability/metrics'],
   redundancy:['Well-Architected','Redundancy','azure/well-architected/reliability/redundancy'],
-  managedIdentity:['Service documentation','Managed identities for Azure resources','entra/identity/managed-identities-azure-resources/overview']
+  managedIdentity:['Service documentation','Managed identities for Azure resources','entra/identity/managed-identities-azure-resources/overview'],
+  backup:['Service documentation','Azure Backup','azure/backup/backup-overview']
 }
 export const sources=Object.fromEntries(Object.entries(articles).map(([id,[collection,title,path]])=>
   [id,{id,collection,title,url:'https://learn.microsoft.com/en-us/'+path}]))

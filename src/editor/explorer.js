@@ -2,6 +2,7 @@ import {visibleGraph,projectionSource,hierarchy} from '../core/visibility.mjs'
 import {selectView} from '../core/architecture-views.mjs'
 import {buildD2} from './d2-view.js'
 import {checkDrawing,copyGeometry} from './diagram-checks.js'
+import {isConflict} from '../core/collisions.mjs'
 
 const $=selector=>document.querySelector(selector)
 function add(parent,tag,text){
@@ -121,9 +122,25 @@ export function setupExplorer({api,notify,applyGeometry}){
     await document.fonts.ready
     if(current!==svg||!dialog.open||!$('#geometryDetails').open)return
     checks.replaceChildren()
-    const before=checkDrawing(svg)
-    const issues=improve?checkDrawing(svg,true):before
-    add(checks,'p',`${improve?before.length+' → ':''}${issues.length} potential conflicts · curves are sampled.`)
+    const found=checkDrawing(svg),before=found.filter(isConflict)
+    const after=improve?checkDrawing(svg,true):found,issues=after.filter(isConflict)
+    // Lines crossing on straight runs are counted apart: they need no fix.
+    const crossings=after.length-issues.length
+    add(checks,'p',`${improve?before.length+' → ':''}${issues.length} potential conflicts · ${crossings} crossing${crossings===1?'':'s'} · curves are sampled.`)
+    // A fallback can be perfectly readable. List it separately from conflicts.
+    const routing=svg.d2.routing
+    if(routing?.unrouted.length){
+      const groups=new Map(svg.d2.edges.map(e=>[e.id,e.group]))
+      add(checks,'p','These connections kept their original routes:')
+      for(const id of routing.unrouted){
+        const reason=routing.reasons?.[id]?.reason
+        const why=reason==='budget'?'Routing limit reached':reason==='places'?'No free attachment point':'No clear path'
+        button(checks,`${why}: ${id}`,()=>focus(groups.get(id)))
+      }
+    }
+    if(clean.original)for(const {title,unrouted} of graph.boards.values()){
+      if(unrouted?.length)add(checks,'p',`Original routes on board “${title}”: ${unrouted.join(', ')}`)
+    }
     if(improve){
       // Copy geometry only. Keep interaction state and hidden data out of exports.
       const xml=new DOMParser().parseFromString(clean.xml,'image/svg+xml')
@@ -144,7 +161,8 @@ export function setupExplorer({api,notify,applyGeometry}){
       applied=null
       render()
     })
-    else if(issues.length)button(checks,'Improve connectors',()=>diagnose(true))
+    // The clear router already owns every path; a detour has nothing to add.
+    else if(issues.length&&!graph.routing)button(checks,'Improve connectors',()=>diagnose(true))
     for(const issue of issues){
       const label=issue.ids.map(id=>svg.d2.nodes.get(id)?.label||svg.d2.edges.find(e=>e.id===id)?.label||id)
       button(checks,`${issue.kind}: ${label.join(' / ')}`,()=>{
@@ -182,10 +200,12 @@ export function setupExplorer({api,notify,applyGeometry}){
       const originalView=view.value==='full'&&!collapsed.size
       let result,byKey
       if(originalView){
-        result={svg:applied||original,shapes:[...graph.nodes.values()],edges:graph.edges,warnings:[]}
+        result={svg:applied||original,shapes:[...graph.nodes.values()],edges:graph.edges,routing:graph.routing,warnings:[]}
         byKey=graph.nodes
       }else{
         const source=projectionSource(projection)
+        // A folded view is drawn the way the full one is.
+        if(graph.routing)source.text+='\n# @routing clear'
         byKey=source.byKey
         result=cache.get(source.text)
         if(!result){

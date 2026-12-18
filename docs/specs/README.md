@@ -8,18 +8,20 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 
 | Track | Done | In progress | Next up |
 | --- | --- | --- | --- |
-| Group navigation | Nested folding, search, keyboard focus; source, revision, undo history and graph IDs checked per interaction; no TALA requests | VIS-01 · `feature/vis-01-groups` · document the reference machine; compare the Explore canvas after Expand all; test the Edit/Story round trip | VIS-03 acceptance after VIS-02 |
-| Connector routing | Diagnostics and detours on straight spans between curves | VIS-02 · `feature/vis-02-routing` · fully curved and arc (`A`, relative) paths; self-loops; re-check neighbors after drag; client → API → database fixture at two zooms; determinism, PNG export and Improve timing on the shared fixture | Share collision checks with AW-19 |
-| Service catalog | AW-15a, AW-15b, AW-16 wave A (24 of 25 profiles); shared resource types need an explicit catalog ID | Private DNS zone needs a distinct icon | Wave B |
-| Language | AW-01 · header and typo diagnostics | – | AW-02 and AW-03 |
-| MCP and plugin | AW-17, AW-18 including model schema | – | AW-19 after VIS-02 |
+| Group navigation | Nested folding, search, keyboard focus; source, revision, undo history and graph IDs checked per interaction; no TALA requests | VIS-03 · `feature/vis-03-views`. VIS-01 leftovers ride along: document the reference machine; compare the Explore canvas after Expand all; test the Edit/Story round trip | – |
+| Connector routing | Diagnostics and detours on straight spans between curves | VIS-02 · `feature/vis-02-acceptance` · fully curved and arc (`A`, relative) paths; self-loops; re-check neighbors after drag; client → API → database fixture at two zooms; determinism, PNG export and Improve timing on the shared fixture | Share collision checks with AW-19 |
+| Service catalog | AW-15a, AW-15b, AW-16 wave A (24 of 25 profiles); shared resource types need an explicit catalog ID | AW-16 wave B · `feature/aw-16b-coverage`. Private DNS zone still needs a distinct icon | Wave C |
+| Language | AW-01 · header and typo diagnostics | AW-02, then AW-03 · `feature/aw-02-03-records` | AW-04 |
+| Review | – | AW-07 · `feature/aw-07-requirement-checks` | – |
+| MCP and plugin | AW-17, AW-18 including model schema | AW-19 · `feature/aw-19-visual-feedback` | AW-09 |
 
-Sprint 1 integration: `integration/sprint-1`, based on `main` at `bee80a7`.
-The board reflects the integration branch. Keep the compiler and version
-diagnostics in AW-01; AW-18 owns the schema and MCP integration, including
-compatibility checks for both language versions. VIS-01 owns Explore controls
-and group state; VIS-02 owns collision geometry and routing. Validate each
-branch independently and check their combined behavior before merging.
+Sprint 2 starts from `main` at `0ea15e7`. AW-02 and AW-03 run in sequence on
+one branch because they share `readRecords`; that branch also extends the
+model schema. AW-07 only adds the `durationSeconds` export to the compiler.
+VIS-02 owns `collisions.mjs`, `diagram-checks.js` and routing and keeps the
+exported signatures stable; AW-19 consumes them through its own Node adapter.
+VIS-03 owns `architecture-views.mjs` and the view parts of Explore. Validate
+each branch independently and check their combined behavior before merging.
 
 ## Priority and relevance
 

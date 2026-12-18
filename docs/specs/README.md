@@ -18,6 +18,7 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 | Language | AW-01, AW-02 decision records, AW-03 open questions | ? | AW-04. `rename_node` and `set_field` do not rewrite a record's `on` |
 | Review | AW-07 requirement checks | ? | AW-05, AW-06 |
 | MCP and plugin | AW-17, AW-18, AW-19 `render_diagram` (SVG) and `check_layout` | ? | AW-09. PNG rendering still needs the editor |
+| Spec-driven Architecture | ? | [SDA-01](SDA-01-requirements.md) requirements companion on `feature/sda-01-requirements` | SDA-02, alongside AW-04 |
 
 Sprint 2 was integrated on `integration/sprint-2` from `main` at `0ea15e7`.
 Claim Sprint 3 work here before starting.

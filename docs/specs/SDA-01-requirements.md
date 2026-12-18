@@ -1,6 +1,6 @@
 # SDA-01 Capture architecture requirements
 
-**Priority** P0 · **Size** M · **Depends on** AW-01, AW-02, AW-03 · **Status** Proposed
+**Priority** P0 · **Size** M · **Depends on** AW-01, AW-02, AW-03 · **Status** In progress on `feature/sda-01-requirements`
 
 Follow the [track contract](SDA.md) and [repository spec rules](README.md#rules-for-every-spec).
 

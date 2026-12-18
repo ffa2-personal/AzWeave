@@ -217,6 +217,21 @@
         "type"
       ]
     },
+    "Microsoft.Databricks/workspaces": {
+      "version": "2026-01-01",
+      "ref": "databricks/microsoft.databricks/2026-01-01/types.json#/157",
+      "fields": [
+        "apiVersion",
+        "id",
+        "location",
+        "name",
+        "properties",
+        "sku",
+        "systemData",
+        "tags",
+        "type"
+      ]
+    },
     "Microsoft.DocumentDB/databaseAccounts": {
       "version": "2026-07-15",
       "ref": "_tsp/cosmos-db/microsoft.documentdb/2026-07-15/types.json#/207",
@@ -293,6 +308,24 @@
         "type"
       ]
     },
+    "Microsoft.Kusto/clusters": {
+      "version": "2025-02-14",
+      "ref": "azure-kusto/microsoft.kusto/2025-02-14/types.json#/187",
+      "fields": [
+        "apiVersion",
+        "etag",
+        "id",
+        "identity",
+        "location",
+        "name",
+        "properties",
+        "sku",
+        "systemData",
+        "tags",
+        "type",
+        "zones"
+      ]
+    },
     "Microsoft.Logic/workflows": {
       "version": "2019-05-01",
       "ref": "logic/microsoft.logic/2019-05-01/types.json#/82",
@@ -303,6 +336,23 @@
         "location",
         "name",
         "properties",
+        "tags",
+        "type"
+      ]
+    },
+    "Microsoft.MachineLearningServices/workspaces": {
+      "version": "2026-09-01",
+      "ref": "machinelearningservices/microsoft.machinelearningservices/2026-09-01/types.json#/172",
+      "fields": [
+        "apiVersion",
+        "id",
+        "identity",
+        "kind",
+        "location",
+        "name",
+        "properties",
+        "sku",
+        "systemData",
         "tags",
         "type"
       ]
@@ -605,6 +655,20 @@
         "tags",
         "type",
         "zones"
+      ]
+    },
+    "Microsoft.StreamAnalytics/streamingjobs": {
+      "version": "2020-03-01",
+      "ref": "streamanalytics/microsoft.streamanalytics/2020-03-01/types.json#/218",
+      "fields": [
+        "apiVersion",
+        "id",
+        "identity",
+        "location",
+        "name",
+        "properties",
+        "tags",
+        "type"
       ]
     },
     "Microsoft.Web/sites": {

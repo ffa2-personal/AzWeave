@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import {spawnSync} from 'node:child_process'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {Client} from '@modelcontextprotocol/sdk/client/index.js'
@@ -358,6 +359,21 @@ test('inline policy packs: MCP checks, conflicts, exclusions, summary, approval 
   const approval={...args,evaluatedAt,reviewer:'Reviewer',approvedAt:evaluatedAt,candidateDigest:candidate.candidateDigest,acceptances:[]}
   const {record}=await call('approve_baseline',approval,editor)
   assert.deepEqual(record.report,evaluated.report)
+  // A CI run against the MCP approval must share both its semantic identity
+  // and its ordered results, even when the companion is now read from disk.
+  const cwd=fs.mkdtempSync(join(tmpdir(),'azweave-ci-'))
+  t.after(()=>fs.rmSync(cwd,{recursive:true,force:true}))
+  fs.writeFileSync(join(cwd,'orders.azweave'),text)
+  fs.writeFileSync(join(cwd,'spec.json'),JSON.stringify(spec))
+  fs.writeFileSync(join(cwd,'approved.json'),JSON.stringify(record))
+  const cli=spawnSync(process.execPath,[join(import.meta.dirname,'..','bin','azweave.mjs'),
+    'check','orders.azweave','--spec','spec.json','--policy',join(examples,'policies','orders.json'),
+    '--baseline','approved.json','--strict','--format','json'],{cwd,env:{...process.env,AZWEAVE_DIR:dir},encoding:'utf8',timeout:30000})
+  assert.equal(cli.status,0,cli.stderr)
+  const ci=JSON.parse(cli.stdout)
+  assert.deepEqual([ci.designDigest,ci.readiness,ci.impact.requirements],[record.designDigest,evaluated.readiness,[]])
+  const ordered=report=>report.results.map(({basis,id,outcome})=>[basis,id,outcome])
+  assert.deepEqual(ordered(ci),ordered(evaluated.report))
   const contract=await call('build_contract',{...args,baseline:record,state:'approved',asOf:evaluatedAt})
   const handoff=verifyContract(contract)
   assert.equal(handoff.manifest.designDigest,evaluated.report.designDigest)

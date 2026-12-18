@@ -1,6 +1,6 @@
 # SDA-07 Run architecture checks in CI
 
-**Priority** P1 · **Size** M · **Depends on** SDA-04, SDA-05 · **Status** Proposed
+**Priority** P1 · **Size** M · **Depends on** SDA-04, SDA-05 · **Status** Done on `feature/sda-07-cli-ci`
 
 Follow the [track contract](SDA.md) and [repository spec rules](README.md#rules-for-every-spec).
 

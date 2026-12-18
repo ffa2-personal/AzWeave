@@ -10,6 +10,7 @@ import {parseSpec,maxSpecSource} from '../core/architecture-spec.mjs'
 import {trace,coverageText,describe} from '../core/traceability.mjs'
 import {verificationSummary,checksText,fitnessScope} from '../intelligence/fitness.mjs'
 import {architectureReport,observationsText,observationScope,maxEvidenceSource} from '../intelligence/evidence.mjs'
+import {reviewReadiness} from '../intelligence/readiness.mjs'
 import {utcTime} from '../core/digest.mjs'
 import {setupBaseline} from './baseline.js'
 
@@ -277,6 +278,17 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     if(!diagnostics.length)message(`Requirements: ${requirements.length} · Agreed: ${count('agreed')} · Proposed: ${count('proposed')} · Retired: ${count('retired')}`)
     else if(index)message(`${diagnostics.length} broken ${diagnostics.length>1?'links':'link'} in ${loaded.name}. Correct the link or the diagram, then select the file again.`,true)
     else message(`${diagnostics.length} ${diagnostics.length>1?'problems':'problem'} in ${loaded.name}. Correct the file, then select it again.`,true)
+    const readiness=reviewReadiness({spec,model,index,report:evaluation?.report,
+      diagnostics:proof.name&&!proof.asOf?[{input:'evidence',code:'as-of-required'}]:[]})
+    const ci=card(`Review readiness: ${readiness.status}`,`CI exit codes · Default: ${readiness.defaultExitCode} · Strict: ${readiness.strictExitCode}. Approval requires a separate review.`)
+    ci.dataset.readiness=readiness.status
+    for(const {input,code} of readiness.diagnostics)add(ci,'p',`${input}: ${code}`)
+    for(const {id,code} of readiness.blockers)add(ci,'p',`${id}: ${code}`)
+    if(evaluation?.report.results.length){
+      const details=add(ci,'details','')
+      add(details,'summary','CI results in report order')
+      for(const {basis,id,outcome} of evaluation.report.results)add(details,'p',`${basis} ${id}: ${outcome}`)
+    }
     for(const d of [...diagnostics,...fitness?.diagnostics??[]])card(d.pointer||loaded.name,d.message).dataset.diagnostic=d.code
     const observing=requirements.some(r=>r.verification==='observation')
     if(index&&(observing||proof.name))observe(proof,evaluation.designDigest)

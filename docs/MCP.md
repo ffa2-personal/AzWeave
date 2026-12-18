@@ -134,10 +134,13 @@ Expect `coverage` of `{"traced":1,"eligible":2,"fraction":0.5,"untraced":["audit
 | `checks` | `null` when `evaluated` is `false`. Otherwise `results`, `diagnostics`, `counts` per outcome and `text`, such as `1 satisfied · 0 violated · 0 unknown` or `No checks`. See [evaluate checks](#evaluate-checks). |
 | `observations` | `null` when `evaluated` is `false`. Otherwise one result per requirement verified by observation, with the evidence `diagnostics`. See [evaluate evidence](#evaluate-evidence). |
 | `verification` | One row per requirement, in companion order: how it stands and whether it is `blocking`. |
+| `readiness` | `status` (`ready` for review, `incomplete` or `invalid`), `blockers`, `diagnostics`, `defaultExitCode` and `strictExitCode`. Same decisions as **Intelligence → Requirements** and the [CI command](ARCHITECTURE_CI.md#interpret-the-result). |
 | `report` | The check and observation results in one envelope, as `azweave://schemas/architecture-report-v1` describes it. |
 | `scope` | What was and was not evaluated. Quote it when reporting. |
 
 A resolved link establishes **traceability only**. It says where a requirement is addressed. It is not evidence that the design meets the requirement, and a question or a decision that is not agreed adds no coverage. Targets resolve by exact ID, never by label, and the reverse direction of a connection never matches. After a rename the link is reported as `missing-target`; propose the edited link to the user instead of assuming it.
+
+Read `readiness` separately from `evaluated`. A companion can be evaluated while a broken reference or invalid evidence gives both CI decisions 2. Omitting the source still lists requirements, with `source-required` for CI. An agreed mandatory violation gives both decisions 1. An unknown mandatory result can leave `defaultExitCode: 0` with `strictExitCode: 1` and `status: "incomplete"`. Neither decision grants approval. For impact against an approved record, use `verify_baseline`.
 
 ### Evaluate checks
 

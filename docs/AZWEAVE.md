@@ -311,6 +311,8 @@ A check reads only what the `.azweave` source declares on the base diagram: the 
 
 **Intelligence → Requirements** shows a **Checks** line such as `1 satisfied · 0 violated · 0 unknown` with the requirements that are not verified, and lists each check under its requirement with its outcome, the expected and observed values and the reason. Assistants read the same results from [`evaluate_architecture`](MCP.md#evaluate-checks).
 
+**Review readiness** shows the blockers and the default and strict exit codes of the [local CI command](ARCHITECTURE_CI.md). Expand **CI results in report order** to compare IDs and outcomes. A default exit of 0 can still leave review incomplete. Approval is a separate step in **Baseline**.
+
 | Diagnostic | Action |
 | --- | --- |
 | `invalid-operator` | Use `eq` or `in`. |

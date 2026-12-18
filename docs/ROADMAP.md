@@ -20,6 +20,8 @@ The [SDA delivery plan](specs/SDA.md) builds on AW-04 through AW-07. The first m
 
 **Available:** Intelligence and `evaluate_architecture` read a [requirements companion](AZWEAVE.md#requirements-companion), resolve [links](AZWEAVE.md#links), report coverage and run [checks](AZWEAVE.md#checks) on declared fields. [Baselines](AZWEAVE.md#baselines) record reviewer acceptance. [Evidence](AZWEAVE.md#evidence) adds recovery-time measurements supplied by the user and checks their freshness against a specific design.
 
+The [architecture check command](ARCHITECTURE_CI.md) runs locally and in CI. The editor, MCP and CLI share review readiness and default and strict exit codes.
+
 ## Current focus: navigating large architectures
 
 | Spec | Workshop outcome |

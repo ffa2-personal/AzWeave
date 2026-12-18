@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    {
+      "id": "sql-access",
+      "statement": "The Orders API uses its managed identity to access SQL.",
+      "kind": "constraint",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "The API declares a system-assigned identity and its SQL connection declares managed identity authentication.",
+      "verification": "model"
+    }
+  ],
+  "links": [
+    {"requirement": "sql-access", "target": {"node": "api"}},
+    {"requirement": "sql-access", "target": {"edge": {"src": "api", "dst": "db", "index": 0}}}
+  ],
+  "checks": [
+    {
+      "id": "sql-auth",
+      "requirement": "sql-access",
+      "target": {"edge": {"src": "api", "dst": "db", "index": 0}},
+      "field": "authentication",
+      "op": "eq",
+      "expected": "managed-identity"
+    },
+    {
+      "id": "api-identity",
+      "requirement": "sql-access",
+      "target": {"node": "api"},
+      "field": "identity",
+      "op": "eq",
+      "expected": "system-assigned"
+    }
+  ]
+}

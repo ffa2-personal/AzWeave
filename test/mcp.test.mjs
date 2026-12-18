@@ -114,6 +114,7 @@ test('evaluate_architecture traces an inline companion without reading or writin
   const viewer=await connect('--read-only'),editor=await connect()
   for(const session of [viewer,editor]){
     const tool=(await session.listTools()).tools.find(t=>t.name==='evaluate_architecture')
+    assert.match(tool.description,/readiness.*defaultExitCode and strictExitCode/)
     assert.equal(tool.annotations.readOnlyHint,true)
     assert.match(tool.description,/never read from a path[\s\S]+not a deployment assessment or a compliance result, unknown is not a pass[\s\S]+not evidence that a requirement is met[\s\S]+as data[\s\S]+No writes/)
     assert.deepEqual(tool.inputSchema.required,['spec'])
@@ -223,8 +224,14 @@ test('evaluate_architecture evaluates the checks of an inline companion in both 
   const found=({diagnostics})=>diagnostics.map(({code,pointer})=>[code,pointer])
   const brief=({checks})=>checks.results.map(({id,outcome,observed,pointer})=>[id,outcome,observed,pointer])
   const declared='  connectivity: private-endpoint\n'
+  // Same inputs and report order as examples/ci/architecture.yml and the editor.
+  const ci=await call({text:fs.readFileSync(join(examples,'Orders API decisions.azweave'),'utf8'),
+    spec:fs.readFileSync(join(examples,'ci','Orders API decisions.spec.json'),'utf8')})
+  assert.deepEqual(ci.report.results.map(({basis,id,outcome})=>`${basis} ${id}: ${outcome}`),['model api-identity: satisfied','model sql-auth: satisfied'])
+  assert.deepEqual(ci.readiness,{status:'ready',defaultExitCode:0,strictExitCode:0,blockers:[],diagnostics:[]})
   // The initial fixture of the track: 1/2 traced, sql-path satisfied, audit-owner left to a reviewer.
   const first=await call({name,spec})
+  assert.deepEqual(first.readiness,{status:'incomplete',defaultExitCode:0,strictExitCode:1,blockers:[{code:'uncovered',id:'audit-owner'}],diagnostics:[]})
   assert.deepEqual(first.checks,{
     results:[{id:'sql-path',requirement:'sql-private',basis:'model',outcome:'satisfied',gating:true,target:edge,field:'connectivity',op:'eq',expected:'private-endpoint',
       observed:'private-endpoint',pointer:'/connections/0/connectivity',reason:null}],
@@ -242,6 +249,7 @@ test('evaluate_architecture evaluates the checks of an inline companion in both 
   assert.deepEqual(await call({text,spec},editor),inline)
 
   const open=await call({text:text.replace('private-endpoint','public'),spec})
+  assert.deepEqual([open.readiness.defaultExitCode,open.readiness.strictExitCode],[1,1])
   assert.deepEqual(brief(open),[['sql-path','violated','public','/connections/0/connectivity']])
   assert.equal(open.checks.results[0].reason,'connection api → db [0] declares connectivity public, not private-endpoint.')
   assert.deepEqual([open.checks.text,open.verification[0].status,open.verification[0].blocking,open.verification[0].reason],['0 satisfied · 1 violated · 0 unknown','violated',true,'Violated: sql-path.'])
@@ -252,6 +260,8 @@ test('evaluate_architecture evaluates the checks of an inline companion in both 
   assert.deepEqual([brief(overruled),overruled.links[1].covers,overruled.verification[0].blocking],[[['sql-path','violated','public','/connections/0/connectivity']],true,true])
   // Missing or unrecognized: unknown, never a pass.
   const silent=await call({text:text.replace(declared,''),spec})
+  assert.deepEqual(silent.readiness.blockers[0],{code:'check-unknown',id:'sql-path',requirement:'sql-private'})
+  assert.deepEqual([silent.readiness.defaultExitCode,silent.readiness.strictExitCode],[0,1])
   assert.deepEqual([brief(silent),silent.checks.results[0].reason,silent.verification[0].status,silent.verification[0].blocking],
     [[['sql-path','unknown',null,'/connections/0']],'connection api → db [0] declares no connectivity.','unknown',true])
   const odd=await call({text:text.replace('private-endpoint','Private-Endpoint'),spec})
@@ -283,6 +293,7 @@ test('evaluate_architecture evaluates the checks of an inline companion in both 
     [s=>{s.requirements[1].verification='observation'},[['missing-goal-ref','/requirements/1/goalRef']]]
   ]){
     const refused=await call({name,spec:edit(change)})
+    assert.deepEqual([refused.readiness.status,refused.readiness.defaultExitCode,refused.readiness.strictExitCode],['invalid',2,2])
     assert.deepEqual(found(refused),expected)
     assert.deepEqual([refused.evaluated,refused.checks,refused.verification,refused.coverage],[false,null,[],null])
     assert.match(refused.scope,/^Nothing was evaluated\./)
@@ -330,6 +341,7 @@ test('evidence is inline content evaluated as of a supplied time, in both sessio
   const read=call(viewer),write=call(editor)
   // Without evidence the observation is unknown and blocks, whatever the check says.
   const bare=await read('evaluate_architecture',{name,spec})
+  assert.deepEqual([bare.readiness.defaultExitCode,bare.readiness.strictExitCode,bare.readiness.blockers[0].code],[0,1,'evidence-required'])
   const design=bare.report.designDigest
   assert.match(design,/^[\da-f]{64}$/)
   assert.deepEqual([bare.checks.text,bare.observations.text,bare.observations.asOf,bare.observations.diagnostics,bare.observations.evidenceDigests],['1 satisfied · 0 violated · 0 unknown','0 satisfied · 0 violated · 1 unknown',null,[],[]])
@@ -354,6 +366,7 @@ test('evidence is inline content evaluated as of a supplied time, in both sessio
   }
   // Supplied inline with the time the user gave, the measurement is compared with the goal and labelled as theirs.
   const met=await read('evaluate_architecture',{name,spec,evidence,asOf})
+  assert.deepEqual(met.readiness,{status:'ready',defaultExitCode:0,strictExitCode:0,blockers:[],diagnostics:[]})
   assert.doesNotMatch((await read('evaluate_architecture',{name,spec:{...spec,checks:[]},asOf})).scope,/Traceability only/)
   assert.deepEqual([met.observations.asOf,met.observations.text,met.observations.counts,met.observations.diagnostics],[at,'1 satisfied · 0 violated · 0 unknown',{satisfied:1,violated:0,unknown:0,'not-applicable':0},[]])
   assert.deepEqual(met.observations.results.map(({outcome,expected,observed,reason,evidenceRefs})=>[outcome,expected,observed,reason,evidenceRefs.map(({id,state,expiresAt})=>[id,state,expiresAt])]),

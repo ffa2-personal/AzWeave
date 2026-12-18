@@ -186,6 +186,18 @@ The model lists each question as `{id, text, status, on, owner, due, answer, rul
 
 In a decision or question, `invalid-field` also covers a missing or unknown decision `status`, an unknown question `status` (the question stays `open`), a `date` or `due` that is not `YYYY-MM-DD`, an `on` that is not one node or one `->` connection, and an ID with other characters. `unknown-field` reports keys that are not fields of the record; they are ignored. Invalid values are omitted from the model.
 
+### Connector routing
+
+An `.azweave` drawing uses the clear connector router. After the layout engine or your manual positions place the shapes, every connection is routed at right angles around shapes, container titles and other captions, and each caption sits on its own line. Shapes never move, `# @ports` sides are kept, and layers, scenarios and steps are routed the same way. Two lines may cross on straight runs; `check_layout` counts those crossings separately from conflicts.
+
+To keep the layout engine's own lines, add this comment on its own line, or choose **Engine lines** beside the layout menu:
+
+```azweave
+# @routing engine
+```
+
+The router changes the drawing only. The model, IDs and compiled D2 are the same either way.
+
 ## Compatibility and scope
 
 Versions 0.1 and 0.2 describe explicit base-view maps. Wildcards, indexed overrides and D2 boards can affect the rendered diagram without generating corresponding model records. Use the compiled shape and edge inventory for rendered topology. For future breaking changes, use a new header version and migrate an explicit copy; unknown versions are rejected.

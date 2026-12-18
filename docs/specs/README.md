@@ -94,6 +94,11 @@ the next animation frame. *Settled* is the time until the export buttons are
 enabled again and one more frame has been drawn. Both are the 19th of 20
 sorted samples. The `Improve connectors` line is a single run, from the click
 until the improved routes are shown, with the conflict counts before and after.
+The `Routed.azweave` lines use the same fixture with the clear connector router
+([VIS-04](VIS-04-clear-connector-router.md)): the median of five preview
+requests with the engine's lines and with clear lines, whose difference is
+what routing adds, and the 19th of 20 sorted drag moves from the pointer event
+to the next animation frame.
 
 There is no shared reference machine. Record the processor, memory, operating
 system, browser version and Node.js version beside any numbers you report,

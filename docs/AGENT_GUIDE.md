@@ -113,13 +113,17 @@ Each issue has a `kind`, the actual `shapes` and `edges` IDs, a `message`, an `a
 | `label-crossed` | Change the root `direction` so connectors enter a container from the side, or shorten the label. Move a title with `label.near: top-left`. |
 | `edge-through-node` | Put the connector's endpoints in one container, or declare the shape in the way after them. |
 | `overlap` | Shorten the label. Remove a `near` or fixed size that stacks two shapes. |
-| `edge-crossing`, `shared-route` | Group related shapes or change `direction`. Accept a crossing the graph cannot avoid and say so. |
+| `shared-route`, `crossing-on-bend` | In a `.d2` file, add a `# @routing clear` line. Otherwise group related shapes or change `direction`. |
 | `oversized-container` | Remove the explicit `width` and `height` or the `# @canvas` size, or shorten the title. |
 | `tiny-icon` | Remove the explicit size, shorten the label, or use `shape: image` for a standalone icon with its label beneath. |
 
+**Crossings are not conflicts.** Two connections crossing on straight runs stay readable, and many architectures cannot be drawn without one. `check_layout` returns them in `crossings` with `kind: "edge-crossing"` and no `action` or `fix`, and counts them in `crossingTotal`; `total` and `issues` leave them out. Do not edit a diagram to remove one. A crossing that falls on a bend (`crossing-on-bend`) or under a caption (`label-crossed`) is still an issue.
+
+**Connector routing.** `.azweave` files are drawn by the clear connector router: every connection runs at right angles around shapes, container titles and other captions, and shapes never move. It is off only when the source says `# @routing engine`. A `.d2` file uses it only with a `# @routing clear` line; when `check_layout` reports lines through shapes or labels in a `.d2` file, adding that line is usually the smallest fix, and a note in `notes` says so. The result then carries `routing: "clear"` and `unrouted`: connections with no clear path, which are drawn as without the router and named in `notes`. Give those room by moving or unpinning a shape. Never remove a `# @routing` line the author wrote.
+
 If the shapes have manual positions the action is `unpin`: remove only the named IDs from the `# @azweave` positions line. Fix **one** issue at a time through `update_diagram`, `set_field` or `rename_node` so revisions and review still apply, then call `check_layout` again. If a change adds issues, undo it and try the alternative in `fix`. Stop when `issues` is empty or after three rounds, and report what remains. Never delete a shape, connection or label's meaning to clear an issue. The `polish_diagram` prompt runs this loop for a saved file.
 
-For example, with `# @layout elk` and `direction: down`, `client -> azure.api: HTTPS` enters the `azure` container through its title. `check_layout` reports `label-crossed` for `azure` and `(client -> azure.api)[0]`; `direction: right` clears it. Label boxes other than connector captions are estimates, so treat a borderline report as a prompt to look at the render. Only the base board is checked and sequence diagrams are skipped.
+For example, with `# @layout elk` and `direction: down`, `client -> azure.api: HTTPS` enters the `azure` container through its title. `check_layout` reports `label-crossed` for `azure` and `(client -> azure.api)[0]`; `direction: right` clears it, and so does a `# @routing clear` line. Label boxes other than connector captions are estimates, so treat a borderline report as a prompt to look at the render. Only the base board is checked and sequence diagrams are skipped.
 
 ## Design intelligence
 
@@ -170,7 +174,7 @@ In MCP clients with resources, list diagrams and use the returned URI, such as `
 
 - Use exact filenames, including `.d2` or `.azweave`, never paths. `create_diagram` refuses existing files. `update_diagram` replaces the **entire** document. Use the new `revision` returned by a successful write for the next edit.
 - On conflict, read again, compare against the original, reapply only the intended edits to the latest text, validate, then retry. Stop and ask if the edits conflict semantically. Never retry an old body with a new hash.
-- Preserve unrelated styles, comments and metadata: `# @layout`, `# @azweave` (positions), `# @ports`, `# @canvas` (locks and sizes), `# @ref`, `# @story`. Prefer changing display labels over renaming keys. Recheck references, ports, board keys and scene targets after structural changes.
+- Preserve unrelated styles, comments and metadata: `# @layout`, `# @routing`, `# @azweave` (positions), `# @ports`, `# @canvas` (locks and sizes), `# @ref`, `# @story`. Prefer changing display labels over renaming keys. Recheck references, ports, board keys and scene targets after structural changes.
 - `validate_d2` and `inspect_diagram` report `warnings` with a code, ID and message. Resolve `unknown_icon` via `search_icons`, missing targets with the real dotted ID, and stale layout metadata by repairing only affected entries. An overlap is a bounding-box hint. Do not reset unrelated manual positions.
 - Error results have `isError: true`. Read the message and fix the input. A failed compile does not change disk. Successful results are JSON in text and `structuredContent`; array results are wrapped as `items` in structured output.
 

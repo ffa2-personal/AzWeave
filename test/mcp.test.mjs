@@ -140,6 +140,16 @@ test('AzWeave drafts and saved files retain semantics across MCP operations',asy
   const compiled=await read('compile_azweave',{text,...expected})
   assert.equal(compiled.expectationsMet,true)
   assert.equal(compiled.model.services.length,2)
+  assert.deepEqual(compiled.model.services.map(s=>[s.catalogId,s.resourceType]),[['azure.app-service','Microsoft.Web/sites'],['azure.sql-database','Microsoft.Sql/servers/databases']])
+  const typed=await read('compile_azweave',{text:'cache: {service: Microsoft.Cache/redis}\nbus: {service: azure.azure-service-bus}'})
+  assert.deepEqual(typed.model.services.map(s=>[s.catalogId,s.resourceType]),[[null,'Microsoft.Cache/Redis'],['azure.service-bus','Microsoft.ServiceBus/namespaces']])
+  assert.ok(typed.warnings.some(w=>w.code==='alias-service'))
+  const [bus]=(await read('service_catalog',{query:'azure.azure-service-bus'})).items
+  assert.equal(bus.service,'azure.service-bus')
+  assert.deepEqual(bus.aliases,['azure.azure-service-bus'])
+  const tools=(await viewer.listTools()).tools
+  assert.match(tools.find(t=>t.name==='azure_resource_types').description,/valid \.azweave service value/)
+  assert.match(viewer.getInstructions(),/azure_resource_types type when no profile exists/)
   assert.equal(compiled.model.connections[0].authentication,'managed-identity')
   assert.doesNotMatch(compiled.d2,/authentication:|service:|boundary:/)
   const portable=await read('validate_d2',{text:compiled.d2,...expected})

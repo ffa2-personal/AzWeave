@@ -20,7 +20,7 @@ For new designs and changes to services or connections, **research before choosi
 
 ## Draft and check an AzWeave preview file
 
-Use `get_template` with `{"template":"azweave"}` for a complete working starter. `service_catalog` returns the `service` identifiers for supported profiles.
+Use `get_template` with `{"template":"azweave"}` for a complete working starter. `service_catalog` returns the `service` identifiers for supported profiles. For other Azure services, use the exact `type` from `azure_resource_types`; it compiles without an icon or role-based review.
 
 1. Call `azweave_reference`. Start with `# azweave: 0.1` (optional) and ordinary D2 maps. Use `service: azure.app-service` or `service: azure.sql-database` to derive the icon. Keep `identity` on the workload and `authentication`, `connectivity` and `protocol` on the connection. Record proposed objectives in `requirements`. See the [Orders API workshop](AZWEAVE.md#workshop-orders-api).
 2. Call `compile_azweave` with the complete source as `text` plus `expectedNodes` and `expectedEdges` from the dependency map. Check `expectationsMet`, `warnings`, `model`, `shapes` and `edges`. Call `review_design` with the original `text` and `"format":"azweave"` to include the declared objectives. Apply corrections to the editable `.azweave` source.

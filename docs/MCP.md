@@ -43,13 +43,13 @@ Arguments are JSON. `?` means optional. Tools returning arrays expose them as `s
 | --- | --- | --- |
 | `get_agent_guide` | `{}` | Session permissions, workflow guide and D2 topic index |
 | `azweave_reference` | `{}` | Complete [AzWeave language guide](AZWEAVE.md) as `markdown` |
-| `compile_azweave` | `text`, `expectedNodes?`, `expectedEdges?` | Portable `d2`, semantic `model`, `expectationsMet`, warnings and compiled inventory |
+| `compile_azweave` | `text`, `expectedNodes?`, `expectedEdges?` | Portable `d2`, semantic `model` (catalog revision; each service with `catalogId` and `resourceType`), `expectationsMet`, warnings and compiled inventory |
 | `d2_reference` | `topic?` or `query?` | Topic index, exact section or up to three relevant sections, with runnable examples |
 | `get_template` | `template`: `d2`, `azure`, `fabric`, `workshop`, `azweave` | Complete editable D2 program or, for `azweave`, the semantic Orders API example |
 | `d2_snippets` | `{}` | Reusable fragments; substitute `$id` throughout |
 | `search_icons` | `query`, `family?`, `limit?` | Icon ID, display name, D2 property and suggested Learn URL if known |
 | `service_catalog` | `query?` | Curated service profiles: `service` identifier, earlier `aliases`, title, role, family, description, icon, Learn URL and optional `resource` with Bicep type, `kind` for shared types, version, top-level fields and pinned source |
-| `azure_resource_types` | `query`, `limit?` (1–50, default 20), `offset?` (default 0) | Case-insensitive substring search of the offline Bicep index. Returns `revision`, `source`, `total`, `nextOffset` and `items` with `type`, `versions`, `stable` (nullable) and mapped `services`. Exact type first. |
+| `azure_resource_types` | `query`, `limit?` (1–50, default 20), `offset?` (default 0) | Case-insensitive substring search of the offline Bicep index. Returns `revision`, `source`, `total`, `nextOffset` and `items` with `type`, `versions`, `stable` (nullable) and the catalog `services` mapped to the type. Exact type first. Any returned `type` is a valid `.azweave` `service` value. |
 | `architecture_guidance` | `query?` | Search rule IDs, services, patterns and frameworks by keyword. Omit for all entries. Each includes `kind`, `id`, `title`, `appliesWhen`, `rationale` and `sources` (collection, title, ID and Microsoft URL). |
 | `review_design` | `name` **or** `text` with `format?` | Base diagram inventory, observed flows, warnings, discovery questions and optional D2 additions. Findings and suggestions include diagram evidence, applicability, rationale and Microsoft sources. Saved files include revision; AzWeave includes `model`. |
 | `format_d2` | `text`, `format?` | Reformatted source. For AzWeave, verifies the semantic model is preserved. No write |
@@ -82,7 +82,7 @@ Call `compile_azweave` with:
 }
 ```
 
-Check `expectationsMet`, `warnings` and the actual shape and edge IDs. The `model` records the services, subscription boundary and connection authentication. The `d2` result uses catalog icon IDs; use the editor's portable D2 export to embed artwork. To keep semantic fields editable, send the **original** `text` to `review_design` with `"format":"azweave"` and save that source as `Orders.azweave` with `create_diagram`.
+Check `expectationsMet`, `warnings` and the actual shape and edge IDs. The `model` records the services, subscription boundary and connection authentication. Each service has a canonical `catalogId` and its Azure `resourceType`. For a service without a profile, write its type from `azure_resource_types`, such as `service: Microsoft.Cache/redis`. The `d2` result uses catalog icon IDs; use the editor's portable D2 export to embed artwork. To keep semantic fields editable, send the **original** `text` to `review_design` with `"format":"azweave"` and save that source as `Orders.azweave` with `create_diagram`.
 
 Saved files always use their extension. For inline `review_design`, `format_d2` and `export_mermaid`, specify `"format":"azweave"` or `"format":"d2"`. If omitted, a leading `# azweave:` header selects AzWeave; otherwise the default is D2.
 

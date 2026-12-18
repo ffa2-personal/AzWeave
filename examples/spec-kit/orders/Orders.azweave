@@ -1,0 +1,12 @@
+# azweave: 0.2
+requirements: {recovery-time: 30m}
+api: "Orders API" {service: azure.app-service}
+db: "Orders database" {service: azure.sql-database}
+api -> db: "Insert order" {connectivity: private-endpoint}
+decisions: {
+  audit-team: "Operations reviews order audit logs" {on: db; status: agreed}
+  retention: "Keep logs for one year" {on: db; status: proposed}
+}
+questions: {
+  log-period: "How long should order audit logs be kept?" {on: db; owner: Operations}
+}

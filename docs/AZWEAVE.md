@@ -502,9 +502,13 @@ Assistants use the MCP tools [`prepare_baseline`, `verify_baseline` and `approve
 1. Open an `.azweave` design. In **Intelligence → Requirements**, select its companion and any evidence bundle.
 2. In **Baseline**, approve a reviewed candidate or select an existing approved record as the previous baseline. Skip this step for a draft.
 3. Under **Implementation contract**, enter the UTC export time or choose **Use current export time**. Select **Preview draft contract** for exploration or **Preview approved contract** for handoff. An approved preview requires the reviewed inputs and current mandatory evidence at export. Changing the export time clears the preview.
-4. Check owner names, decision rationale, unresolved items and the contents of each file. Select **Download contract** to keep the [complete JSON package](MCP.md#export-an-implementation-contract). Share the full **Contract digest** from the preview over a trusted channel so recipients can verify the package. AzWeave keeps no copy.
+4. Check owner names, decision rationale, unresolved items and the contents of each file. Select **Download contract** to keep the [complete JSON package](MCP.md#export-an-implementation-contract). Share the full **Contract SHA-256** from the preview over a trusted channel so recipients can verify the package. AzWeave keeps no copy.
 
 The brief covers the base diagram. The package excludes raw source, comments, story notes, reference metadata and raw evidence. Text containing recognizable local paths or links is withheld; remove such paths from identifiers before export. Review free text for sensitive information. Hashes detect changes but cannot verify who approved a design or whether it was deployed.
+
+### GitHub Spec Kit
+
+Under **Intelligence → Baseline → GitHub Spec Kit**, select a contract and optionally a previous `mapping.json`. Preview the architecture context, acceptance checklist and proposed mapping before downloading them. A changed or removed requirement keeps its task and test references for review. Drafts are for exploration only. See the [planning prompt and worked Orders example](SPEC_KIT.md).
 
 ### Compare implementation
 

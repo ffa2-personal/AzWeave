@@ -16,6 +16,7 @@ import ordersPolicy from '../examples/policies/orders.json' with {type:'json'}
 import {inspect} from '../src/core/inspect.mjs'
 import {disposeD2} from '../src/core/d2-engine.mjs'
 import {buildContract,verifyContract} from '../src/core/implementation-contract.mjs'
+import {prepareSpecKitContext} from '../src/core/spec-kit-context.mjs'
 
 const root=new URL('../',import.meta.url)
 const candidates=[process.env.AZWEAVE_BROWSER,
@@ -803,7 +804,7 @@ try{
     assert.ok(downloaded.suggestedFilename().includes(`.${state}.contract-`))
     const contract=JSON.parse(fs.readFileSync(await downloaded.path(),'utf8'))
     assert.equal(verifyContract(contract).manifest.state,state)
-    assert.ok(disclosures.includes(`Contract digest: ${verifyContract(contract).contractDigest}`))
+    assert.equal(await preview.locator('code').textContent(),`Contract SHA-256: ${verifyContract(contract).contractDigest}`)
     return contract
   }
   const approvedContract=await previewContract('approved',approvedAt)
@@ -885,7 +886,8 @@ try{
   assert.deepEqual([await blockers(),proven['Evidence records'],proven['Design digest']],[[],'1',drill.designDigest])
   assert.notEqual(proven['Candidate digest'],missingProof['Candidate digest'])
   assert.match(proven.Observations,/1 satisfied · 0 violated · 0 unknown · user-supplied/)
-  assert.match(verifyContract(await previewContract('draft',drill.expiresAt)).brief,/DRAFT[\s\S]+restore-time: unknown.*expired/)
+  const draftContract=await previewContract('draft',drill.expiresAt)
+  assert.match(verifyContract(draftContract).brief,/DRAFT[\s\S]+restore-time: unknown.*expired/)
   await page.locator('[data-view=requirements]').click()
   await asOfProof(evaluatedAt)
   await page.locator('[data-evidence-ref=selected]').waitFor()
@@ -1055,6 +1057,54 @@ try{
     assert.deepEqual(fs.readdirSync(dir,{recursive:true}),files)
     assert.equal(fs.readFileSync(join(dir,'Workshop.azweave'),'utf8'),before)
   }
+  // Import an unrelated local contract without a companion. File contents
+  // stay in the browser and every download is exactly the previewed text.
+  await baselineView('draft')
+  const kit=page.locator('#ideaList b:text-is("GitHub Spec Kit")').locator('..')
+  const pickKit=(label,value)=>kit.getByLabel(label).setInputFiles({name:'input.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))})
+  const importKit=value=>pickKit('Implementation contract JSON',value)
+  const previewKit=()=>kit.getByText('Preview Spec Kit context',{exact:true}).click()
+  const beforeKit=fs.readdirSync(dir,{recursive:true})
+  const expectedKit=prepareSpecKitContext(approvedContract)
+  const previousMapping=JSON.parse(expectedKit.entries.at(-1).text)
+  previousMapping.requirements[0].tasks.push('<img src="never">','[task](https://example.invalid)')
+  await importKit(approvedContract)
+  await pickKit('Previous mapping.json',previousMapping)
+  const pinKit=kit.getByLabel('Expected contract SHA-256')
+  await pinKit.fill(expectedKit.contractDigest)
+  await kit.getByLabel('Expected baseline SHA-256').fill(first.baselineDigest)
+  await previewKit()
+  await kit.locator('[data-spec-kit=approved]').waitFor()
+  assert.deepEqual(await kit.locator('code').allTextContents(),[`Contract SHA-256: ${expectedKit.contractDigest}`,`Baseline SHA-256: ${first.baselineDigest}`])
+  assert.equal(await kit.locator('a,img').count(),0)
+  const mapped=prepareSpecKitContext(approvedContract,{previousMapping})
+  assert.deepEqual(await kit.locator('pre').allTextContents(),mapped.entries.map(e=>e.text))
+  for(const {path,text} of mapped.entries){
+    const done=page.waitForEvent('download')
+    await kit.getByText('Download '+path,{exact:true}).click()
+    const downloaded=await done
+    assert.equal(downloaded.suggestedFilename(),path)
+    assert.equal(fs.readFileSync(await downloaded.path(),'utf8'),text)
+  }
+  await pinKit.fill('0'.repeat(64))
+  assert.equal(await kit.locator('pre').count(),0)
+  await previewKit()
+  await kit.getByRole('alert').filter({hasText:'contract digest mismatch'}).waitFor()
+  await pinKit.fill('')
+  await kit.getByLabel('Expected baseline SHA-256').fill('')
+  await kit.getByText('Clear previous mapping',{exact:true}).click()
+  await importKit(draftContract)
+  await previewKit()
+  await kit.locator('[data-spec-kit=draft]').waitFor()
+  assert.deepEqual(await kit.locator('pre').allTextContents(),prepareSpecKitContext(draftContract).entries.map(e=>e.text))
+  const badKit=structuredClone(approvedContract)
+  badKit.entries[0].text+=' '
+  await importKit(badKit)
+  assert.equal(await kit.locator('pre').count(),0)
+  await previewKit()
+  await kit.getByRole('alert').filter({hasText:'hash mismatch'}).waitFor()
+  assert.equal(await kit.getByText(/^Download /).count(),0)
+  assert.deepEqual(fs.readdirSync(dir,{recursive:true}),beforeKit)
   await page.keyboard.press('Escape')
   // Changes compares the buffer with the text the file had when it was opened.
   const changeLines=async()=>{

@@ -69,7 +69,9 @@ For an `.azweave` file, **Requirements** lists customer requirements from a [com
 
 For a recovery-time requirement verified by observation, select an [evidence file](docs/AZWEAVE.md#evidence) and enter a UTC time in **Requirements**. AzWeave compares the user-supplied measurement with the goal for that design. **Baseline** lists blockers and lets a named reviewer [approve and export the revision](docs/AZWEAVE.md#baselines). Assistants can use `evaluate_architecture`, `prepare_baseline` and `verify_baseline`; `approve_baseline` requires a write session and explicit user approval.
 
-Run the same [checks in CI](docs/ARCHITECTURE_CI.md) with `node bin/azweave.mjs check Orders.azweave --spec Orders.spec.json --strict`. For engineering handoff, preview and download an [implementation contract](docs/AZWEAVE.md#implementation-contract) under **Baseline** or use `build_contract` over MCP.
+Run the same [checks in CI](docs/ARCHITECTURE_CI.md) with `node bin/azweave.mjs check Orders.azweave --spec Orders.spec.json --strict`. Add `--policy FILE` for each [pinned policy pack](docs/AZWEAVE.md#policy-packs).
+
+For engineering handoff, use **Baseline** to preview and download an [implementation contract](docs/AZWEAVE.md#implementation-contract), prepare [GitHub Spec Kit context](docs/SPEC_KIT.md), or [compare an approved design with an offline snapshot](docs/AZWEAVE.md#compare-implementation). Assistants can use `build_contract`, `prepare_spec_kit_context` and `compare_implementation` in read-only sessions.
 
 **Changes** lists what changed in the architecture since you opened the file, such as `Recovery point: 15m → 5m` or `api → db: connectivity added (private)`. Moving shapes and other layout edits are left out. With a companion selected in Requirements, it also lists the [requirements to review again](docs/AZWEAVE.md#links) and why, for example after a linked connection changes `connectivity`. Assistants get the same summary from `compare_designs`.
 

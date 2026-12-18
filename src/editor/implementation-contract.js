@@ -28,7 +28,7 @@ export function contractControls({api,add,card,action,field,download,isCurrent,f
     if(!current())return
     const {manifest,records,spec,brief,contractDigest}=verifyContract(result)
     add(preview,'b',`${state.toUpperCase()} · ${manifest.asOf}`).dataset.contract=state
-    add(preview,'p',`Contract digest: ${contractDigest}`)
+    add(preview,'code',`Contract SHA-256: ${contractDigest}`)
     for(const {id,owner,rationale} of [...spec.requirements,...records.decisions,...records.questions]){
       if(owner||rationale)add(preview,'p',`${id}${owner?` · Owner: ${owner}`:''}${rationale?` · Rationale: ${rationale}`:''}`)
     }

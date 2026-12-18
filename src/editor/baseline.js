@@ -5,12 +5,13 @@ import {observationsText} from '../intelligence/evidence.mjs'
 import {stem} from '../core/formats.mjs'
 import {contractControls} from './implementation-contract.js'
 import {implementationDiffControls} from './implementation-diff.js'
+import {specKitControls} from './spec-kit.js'
 
 const maxBaseline=8_000_000,sample='2026-12-18T09:30:00Z'
 function download(name,text){
   const link=document.createElement('a')
   link.download=name
-  link.href=URL.createObjectURL(new Blob([text],{type:'application/json'}))
+  link.href=URL.createObjectURL(new Blob([text],{type:name.endsWith('.md')?'text/markdown;charset=utf-8':'application/json'}))
   link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),30000)
 }
@@ -163,6 +164,7 @@ export function setupBaseline({picker,api,add,card,action,message,refresh,requir
     previous({...inputs,evaluatedAt:candidate.evaluatedAt})
     if(companion)contractControls({api,add,card,action,field,download,isCurrent,file,
       snapshot:{source,companion:inputs.companion,policies,evidence:inputs.evidence,baseline:session.approved??session.previous?.text}})
+    specKitControls({add,card,action,field,download,isCurrent})
     implementationDiffControls({add,card,action,field,isCurrent})
   }
   picker.onchange=async()=>{

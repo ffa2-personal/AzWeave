@@ -1,6 +1,6 @@
 # SDA-09 Pass architecture constraints to GitHub Spec Kit
 
-**Priority** P2 · **Size** M · **Depends on** SDA-08 · **Status** Proposed
+**Priority** P2 · **Size** M · **Depends on** SDA-08 · **Status** Done on `feature/sda-09-spec-kit`
 
 Follow the [track contract](SDA.md) and [repository spec rules](README.md#rules-for-every-spec).
 
@@ -21,6 +21,8 @@ Provide a documented prompt for a developer to supply the context at planning ti
 ## Files
 
 Add `src/core/spec-kit-context.mjs`, `test/spec-kit-context.test.mjs`, `docs/SPEC_KIT.md` and `examples/spec-kit/orders/`. Coordinate optional discovery with AW-21.
+
+**Integration.** [Editor, local interface and Orders example](../SPEC_KIT.md) and the [read-only MCP tool](../MCP.md#prepare-github-spec-kit-context) share `prepareSpecKitContext(contract, {previousMapping?, expectedDigest?, baselineDigest?})`.
 
 ## Acceptance
 

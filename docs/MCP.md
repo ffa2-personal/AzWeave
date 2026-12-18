@@ -68,6 +68,7 @@ Every `spec` argument below also accepts a sibling `policies?` argument: an arra
 | `verify_baseline` | `baseline` (record, inline), `name` **or** `text` with `format?`, `spec?`, `evidence?` with `asOf?` (UTC, required with `evidence`), `others?` (further records) | `valid` with `problems`, `state` (`approved` or `superseded`), `baselineDigest`, `reviewer`, `approvedAt`, `designMatches`, `sourceMatches`, `companionMatches`, `diff`, `impact`, `brokenReferences`, `diagnostics` and, with `asOf`, `evidence` (`asOf`, `expired`, `results`, `diagnostics`). The record is never changed. |
 | `build_contract` | Inline `.azweave` `text`, `spec`, `state` (`draft` or `approved`), `asOf` (UTC), `evidence?`, `baseline?` | `manifest`, `entries` (`{path, text}` in order). See [export an implementation contract](#export-an-implementation-contract). |
 | `compare_implementation` | `contract`, `snapshot` (inline JSON text or objects), `baselineDigest`, `environment`, `asOf` (UTC), `maxAgeMs`, `expectedDigest?` | [Compare implementation](#compare-implementation): one source kind, scope, freshness, sorted field results, linked records and extras. |
+| `prepare_spec_kit_context` | Inline `contract`, `previousMapping?` (JSON text or object), `expectedDigest?`, `baselineDigest?` | `state`, `contractDigest`, `baselineDigest`, `entries` (`{path, text}` in order). See [prepare GitHub Spec Kit context](#prepare-github-spec-kit-context). |
 | `list_mermaid_files` | `{}` | Read-only legacy filenames |
 | `convert_mermaid` | `name` **or** `text` | D2 draft, ID map and warnings |
 | `export_mermaid` | `name` **or** `text` with `format?` | Simplified `.mmd` text, ID map and warnings. AzWeave compiles to D2 first; Mermaid omits the semantic model. |
@@ -361,6 +362,12 @@ Supply the expected environment and baseline digest independently. The tool chec
 - `missing`: an unambiguous expected resource is absent from a fresh inventory explicitly marked complete for this scope. Unmapped inventory entries appear separately in `extras` without a verdict.
 
 **Try it locally.** Review [orders.azweave](../examples/drift/orders.azweave) with [orders.spec.json](../examples/drift/orders.spec.json) and export an approved contract after explicit approval. In **Intelligence → Baseline → Compare implementation**, select that contract and the [IaC snapshot](../examples/drift/orders.iac.json), then repeat with the [observation](../examples/drift/orders.observed.json). Use the example settings above with an export at or before `asOf`. The template matches; the observation reports `westeurope` → `eastus` and `system-assigned` → `none`. Select a linked ID to read its contract record. The open diagram and companion are independent of this comparison. Changing an input clears the displayed report.
+
+## Prepare GitHub Spec Kit context
+
+`prepare_spec_kit_context` is read-only in both session modes. Supply the complete `build_contract` result as `contract` and optionally an earlier `mapping.json` as `previousMapping`. Both take inline JSON strings or objects. No paths or URLs are resolved. The optional `expectedDigest` pins the contract manifest and `baselineDigest` pins an approved baseline. Use independently trusted lowercase SHA-256 hex strings. Verification runs first; a mismatch returns an error without files.
+
+The three UTF-8 entries are `architecture-context.md`, `acceptance-checklist.md` and `mapping.json`. Drafts carry a warning in both Markdown files. A prior mapping preserves task and test references, with changes and removals marked for review. No file is written, no project is opened and no agent runs. See the [Orders example and planning prompt](SPEC_KIT.md).
 
 ## Record review outcomes
 

@@ -9,6 +9,7 @@ import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js'
 import {ResourceListChangedNotificationSchema,ResourceUpdatedNotificationSchema} from '@modelcontextprotocol/sdk/types.js'
 import {compileAzWeave} from '../src/core/azweave.mjs'
 import {verifyContract} from '../src/core/contract-verification.mjs'
+import {prepareSpecKitContext} from '../src/core/spec-kit-context.mjs'
 import schema from '../schemas/azweave-model.schema.json' with {type:'json'}
 import policySchema from '../schemas/architecture-policy-v1.schema.json' with {type:'json'}
 import ordersPolicy from '../examples/policies/orders.json' with {type:'json'}
@@ -386,6 +387,17 @@ test('inline policy packs: MCP checks, conflicts, exclusions, summary, approval 
   const region=drift.items.find(item=>item.target.node==='api'&&item.field==='region')
   // A connection constraint must not become a service-region obligation.
   assert.deepEqual([region.status,region.requirements],['different',[]])
+  const kit=await call('prepare_spec_kit_context',{contract,expectedDigest:handoff.contractDigest,baselineDigest:record.baselineDigest})
+  assert.match(kit.entries[0].text,/Applied policies[\s\S]+Separate scope\./)
+  const previousMapping=JSON.parse(kit.entries.at(-1).text)
+  previousMapping.requirements[0].tasks.push('T001')
+  previousMapping.requirements[0].tests.push('network-check')
+  const revised={...ordersPolicy,version:'1.0.1'}
+  const revisedSpec={...spec,policyBindings:[binding(revised)],exclusions:[{...spec.exclusions[0],...pin(revised)}]}
+  const draft=await call('build_contract',{text,spec:revisedSpec,policies:[revised],state:'draft',asOf:evaluatedAt})
+  const updated=await call('prepare_spec_kit_context',{contract:draft,previousMapping})
+  const [mapped]=JSON.parse(updated.entries.at(-1).text).requirements
+  assert.deepEqual([mapped.id,mapped.review,mapped.tasks,mapped.tests],['private','changed',['T001'],['network-check']])
   assert.equal((await call('verify_baseline',{...args,baseline:record})).designMatches,true)
   for(const [policies,code] of [[[],'missing-pack'],[['orders.json'],'invalid-json'],[['https://example.invalid/a'],'invalid-json'],[[{...ordersPolicy,source:'Changed'}],'digest-mismatch']]){
     const invalid=await call('evaluate_architecture',{...args,policies})
@@ -541,6 +553,24 @@ test('evidence is inline content evaluated as of a supplied time, in both sessio
   await refused(viewer,'build_contract',{...contractArgs,text:undefined,name})
   const exploratory=await read('build_contract',{text,spec,state:'draft',asOf})
   assert.match(verifyContract(exploratory).brief,/DRAFT[\s\S]+evidence-required/)
+  const kit='prepare_spec_kit_context',initial=prepareSpecKitContext(contract)
+  const previousMapping=JSON.parse(initial.entries.find(e=>e.path==='mapping.json').text)
+  previousMapping.requirements[0].tasks.push('T001')
+  const pins={expectedDigest:initial.contractDigest,baselineDigest:baseline.baselineDigest}
+  const tampered=structuredClone(contract)
+  tampered.entries[0].text+=' '
+  for(const session of [viewer,editor]){
+    const run=call(session)
+    assert.deepEqual(await run(kit,{contract}),initial)
+    assert.deepEqual(await run(kit,{contract:JSON.stringify(contract),previousMapping:JSON.stringify(previousMapping),...pins}),
+      prepareSpecKitContext(contract,{previousMapping}))
+    assert.deepEqual(await run(kit,{contract:exploratory,previousMapping}),prepareSpecKitContext(exploratory,{previousMapping}))
+    assert.match(await refused(session,kit,{contract:tampered}),/hash mismatch/)
+    assert.match(await refused(session,kit,{contract,expectedDigest:'0'.repeat(64)}),/contract digest mismatch/)
+    assert.match(await refused(session,kit,{contract,baselineDigest:'0'.repeat(64)}),/baseline digest mismatch/)
+    await refused(session,kit,{contract:join(dir,name)})
+    await refused(session,kit,{contract,previousMapping:'https://example.invalid/mapping.json'})
+  }
   // Tool contracts: evidence is optional inline content on the read-only tools and on approval, and there is no tool to store it.
   const readable=(await viewer.listTools()).tools,writable=(await editor.listTools()).tools
   assert.ok(readable.every(tool=>tool.annotations.readOnlyHint))
@@ -553,6 +583,9 @@ test('evidence is inline content evaluated as of a supplied time, in both sessio
     for(const id of ['evaluate_architecture','design_summary','verify_baseline'])assert.ok(Object.hasOwn(described(id).inputSchema.properties,'asOf')&&!described(id).inputSchema.required?.includes('asOf'),id)
     assert.deepEqual(described('evaluate_architecture').inputSchema.required,['spec'])
     assert.deepEqual(described('build_contract').inputSchema.required,['text','spec','state','asOf'])
+    assert.deepEqual(described(kit).inputSchema.required,['contract'])
+    assert.equal(described(kit).annotations.readOnlyHint,true)
+    assert.equal(described(kit).annotations.openWorldHint,false)
     assert.match(described('evaluate_architecture').inputSchema.properties.evidence.description,/Never a path or URL, and nothing named inside it is opened\. User-supplied measurements; never write one yourself\./)
     assert.match(described('evaluate_architecture').description,/user-supplied measurement for one design digest: AzWeave did not take, fetch or attest it, a reference in it is never opened, and expired, tied or mismatched evidence is unknown\. Never invent a measurement or a time\.[\s\S]+No writes/)
     assert.match(described('design_summary').description,/labelled user-supplied: AzWeave did not take, fetch or attest the measurement, and unknown is not a pass\.[\s\S]+No writes/)

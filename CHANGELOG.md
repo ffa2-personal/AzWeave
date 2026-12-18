@@ -2,6 +2,8 @@
 
 ## 1.1.0-preview.1 — AzWeave language v0.1
 
+- Prepare [GitHub Spec Kit planning files](docs/SPEC_KIT.md) from a verified contract in Baseline or with the read-only `prepare_spec_kit_context` tool. Preview the architecture context, checklist and task and test mapping. Changed or removed IDs keep their existing references for human review.
+
 - Compare an approved contract with one [offline implementation snapshot](docs/AZWEAVE.md#compare-implementation) at a time in Baseline or via `compare_implementation`. Review changes to region and system-assigned identity alongside linked requirements and decisions. Declared infrastructure and observed inventories produce separate reports.
 
 - Apply local [policy packs](docs/AZWEAVE.md#policy-packs) in Requirements, MCP and the CLI. Pin each pack by version and SHA-256. Every rule needs a binding or a documented exclusion. Conflicting constraints block approval and fail CI. Baseline comparisons and implementation contracts include pinned revisions and exclusions.

@@ -3,7 +3,7 @@ import {join} from 'node:path'
 import {createHash} from 'node:crypto'
 import {Worker} from 'node:worker_threads'
 import {layoutOf} from '../core/d2-source.mjs'
-import {runD2} from '../core/d2-engine.mjs'
+import {runD2,rememberPreview} from '../core/d2-engine.mjs'
 
 // A layout depends on the source and on the code that compiles it. Sizes and
 // times of the local sources stand in for a build number, so a stored layout
@@ -78,7 +78,10 @@ function arrange(key,request,budget,folder){
       }else current.unref()
       if(message?.error)reject(Error(message.error))
       else{
-        if(message?.result)remember(key,message.result,folder)
+        if(message?.result){
+          rememberPreview(request,message.result)
+          remember(key,message.result,folder)
+        }
         resolve(message?.result??null)
       }
     }
@@ -99,8 +102,12 @@ function arrange(key,request,budget,folder){
 // ELK preview marked `pending` while TALA carries on for up to `budget`; the
 // same request with `wait` then resolves once TALA has finished or given up.
 export async function preview(request,{timeout=2500,budget=180000,cache}={}){
-  if(typeof request.text!=='string'||request.format||request.move||request.check||request.compare||
-    layoutOf(request.text)!=='tala')return runD2(request)
+  if(typeof request.text!=='string'||request.format||request.move||request.check||request.compare)return runD2(request)
+  if(layoutOf(request.text)!=='tala'){
+    const result=await runD2(request)
+    rememberPreview(request,result)
+    return result
+  }
   const {wait,...source}=request
   const key=keyOf(source)
   const stored=recall(key,cache)
@@ -111,6 +118,7 @@ export async function preview(request,{timeout=2500,budget=180000,cache}={}){
   clearTimeout(timer)
   if(result)return structuredClone(result)
   const fallback=await runD2({...source,previewLayout:'elk'})
+  rememberPreview(source,fallback)
   fallback.warnings??=[]
   if(result===undefined){
     fallback.pending=true

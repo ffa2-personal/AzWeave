@@ -1,4 +1,4 @@
-import {inspect} from './inspect.mjs'
+import {inspectArchitecture} from './inspect.mjs'
 import {readStory} from './story-source.mjs'
 import {serviceFields,boundaryFields,edgeFields} from './azweave.mjs'
 import {targetLabel} from './records.mjs'
@@ -40,7 +40,7 @@ async function design({text,format}={},side){
   if(typeof text!=='string')throw Error(`Supply the ${side} design as text.`)
   if(!text.trim())return {shapes:[],edges:[],warnings:[],scenes:[]}
   format??=/^\s*#\s*azweave:/i.test(text)?'azweave':'d2'
-  try{return {...await inspect(text,{format}),scenes:readStory(text),format}}
+  try{return {...await inspectArchitecture(text,{format}),scenes:readStory(text),format}}
   catch(e){throw Error(`Could not compile the ${side} design. ${e.message}`)}
 }
 

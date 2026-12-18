@@ -9,27 +9,77 @@ import {mapTarget,targetEdits} from './azweave-records.mjs'
 import {connectionPairs} from './traceability.mjs'
 import {layoutOptions} from './layout-options.mjs'
 
-let engine,queue=Promise.resolve()
-export async function disposeD2(){
-  await queue
-  await engine?.dispose()
-  engine=undefined
+// Each D2 instance has its own WASM worker. A check (or the two sides of a
+// comparison) must never sit in front of the next editor render.
+function compiler(){
+  let engine,queue=Promise.resolve()
+  return {
+    run(request){
+      const job=queue.then(()=>compile(engine??=new D2(),request))
+      queue=job.then(()=>{},()=>{})
+      return job
+    },
+    async dispose(){
+      await queue
+      await engine?.dispose()
+      engine=undefined
+    }
+  }
 }
-export function runD2(request){
-  const job=queue.then(()=>compile(request))
-  queue=job.catch(()=>{})
-  return job
+const drawing=compiler(),checking=compiler()
+export const runD2=drawing.run
+export async function disposeD2(){
+  await Promise.all([drawing.dispose(),checking.dispose()])
+  inventories.length=0
+}
+
+// Keep just the two sides of a comparison, keyed by exact source and language.
+// Only compiler output is shared. Expectations, links, review and evidence are
+// evaluated afresh, and each consumer can safely annotate its own copy.
+const inventories=[]
+function remember(text,sourceFormat,layout,job){
+  const entry={text,sourceFormat,layout,job}
+  inventories.unshift(entry)
+  if(inventories.length>2)inventories.pop()
+  job.catch(()=>{
+    const i=inventories.indexOf(entry)
+    if(i>=0)inventories.splice(i,1)
+  })
+}
+
+// Called with a freshly rendered preview, before adding transient notices.
+// Disk previews and client-provided objects are never inputs to a review.
+export function rememberPreview({text,sourceFormat='d2'},result){
+  const {layout,shapes,edges,sequence,direction,boardIndex:boards,model,warnings,compiledD2}=result
+  const inventory={layout,shapes,edges,sequence,direction,boards}
+  if(model)Object.assign(inventory,{model,warnings,compiledD2})
+  remember(text,sourceFormat,layout,Promise.resolve(structuredClone(inventory)))
+}
+
+export async function inspectD2(text,sourceFormat,architecture){
+  const layout=layoutOf(text)
+  // An unpinned semantic review only consumes topology. Manual overlap hints
+  // and tools returning actual positions require the selected engine.
+  const fast=architecture&&layout==='tala'&&!Object.keys(pins(text)).length
+  const hit=inventories.find(item=>item.text===text&&item.sourceFormat===sourceFormat&&
+    (item.layout===layout||fast&&item.layout==='elk'))
+  if(hit)return structuredClone(await hit.job)
+  const request={text,sourceFormat,check:true,includeD2:true}
+  // Some D2 constructs are layout-specific. Let the selected compiler decide
+  // if the fast layout cannot handle them.
+  const job=fast?checking.run({...request,previewLayout:'elk'}).catch(()=>checking.run(request)):checking.run(request)
+  remember(text,sourceFormat,fast?'elk':layout,job)
+  return structuredClone(await job)
 }
 // baseOnly: the caller shows the base board alone, so no other board is routed or drawn.
 // routingBudget: the router's search steps for the whole file.
-async function compile({text,format=false,check=false,move,sourceFormat='d2',includeD2=false,compare=false,previewLayout,baseOnly=false,routingBudget=fileBudget}){
+async function compile(engine,{text,format=false,check=false,move,sourceFormat='d2',includeD2=false,compare=false,previewLayout,baseOnly=false,routingBudget=fileBudget}){
   if(typeof text!=='string')throw Error('D2 source is required.')
   const semantic=sourceFormat==='azweave'
   const compiled=semantic?compileAzWeave(text):null
   const d2=compiled?.text??text
   const extra=semantic?{model:compiled.model,warnings:compiled.warnings}:{}
   if(semantic&&(!check||includeD2))extra.compiledD2=d2
-  engine??=new D2()
   try{
     if(format){
       const result=await engine.format(text)
@@ -137,8 +187,9 @@ async function compile({text,format=false,check=false,move,sourceFormat='d2',inc
       if(canvasState(text).locks.size)throw Error('Unlock fixed nodes before comparing automatic layouts.')
       extra.comparison=layoutOptions(text,graph.ast,diagram,graph.root.attributes?.direction?.value||'down')
     }
-    if(check)return {...extra,layout,shapes,edges,direction:graph.root.attributes?.direction?.value||'down',sequence,
-      boards:['layers','scenarios','steps'].flatMap(kind=>(diagram[kind]||[]).map(b=>({kind,name:b.name})))}
+    const direction=graph.root.attributes?.direction?.value||'down'
+    const boardIndex=['layers','scenarios','steps'].flatMap(kind=>(diagram[kind]||[]).map(b=>({kind,name:b.name})))
+    if(check)return {...extra,layout,shapes,edges,direction,sequence,boards:boardIndex}
     const boards=[]
     // A scenario or step starts from its parent's shapes and connectors, so
     // a fixed side still names the same connector there. A layer starts
@@ -164,7 +215,7 @@ async function compile({text,format=false,check=false,move,sourceFormat='d2',inc
     if(!baseOnly)await collect(diagram,[],ports,base)
     else if(count)extra.skippedBoards=count
     const fragments=d2Fragments(text,graph.ast,shapes)
-    return {...extra,layout,shapes,edges,boards,sequence,fragments,svg:await engine.render(diagram,renderOptions)}
+    return {...extra,layout,shapes,edges,boards,boardIndex,direction,sequence,fragments,svg:await engine.render(diagram,renderOptions)}
   }catch(error){
     let message=error.message
     try{message=JSON.parse(message).map(e=>e.errmsg).join('\n')}catch{}

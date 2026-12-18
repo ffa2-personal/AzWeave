@@ -524,10 +524,13 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     message('Comparing with the opened file…')
     const format=sourceFormat(file),loaded=companion?.file===file?companion:null
     // The selected companion is read against both texts, so the result names the requirements to review again.
-    if(changes?.companion!==loaded||changes?.selection!==selection)changes=null
-    const data=changes?.data??await api('compare',{before:{text:opened,format,spec:loaded?.text,policies:policies()},after:{text:original,format}})
+    if(!changes||changes.companion!==loaded||changes.selection!==selection||changes.opened!==opened){
+      const pending=api('compare',{before:{text:opened,format,spec:loaded?.text,policies:policies()},after:{text:original,format}})
+      changes={pending,companion:loaded,selection,opened}
+      pending.catch(()=>{if(changes?.pending===pending)changes=null})
+    }
+    const data=await changes.pending
     if(token!==version)return
-    changes={data,companion:loaded,selection}
     message(data.summary.length?`Architecture changes since this file was opened: ${data.summary.length}`:none)
     for(const line of data.summary)card(line).dataset.change=''
     if(!loaded)return
@@ -569,23 +572,31 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
       if(!original.trim())return message('Open or create a diagram to see reviews and suggestions.')
       if(view==='changes')return await showChanges(token)
       message('Checking the diagram locally…')
-      const data=report??await api('review',{text:original})
+      // Switching tabs or reopening the dialog can happen before a review
+      // finishes. Only the active tab draws the shared result. A failed request
+      // can be retried and must never clear a newer source's review.
+      if(!report){
+        const pending=api('review',{text:original})
+        report=pending
+        pending.catch(()=>{if(report===pending)report=null})
+      }
+      const data=await report
       if(token!==version)return
-      report=data
       showReview(data,view)
     }catch(e){if(token===version)message(e.message,true)}
   }
   for(const tab of document.querySelectorAll('#ideaTabs button'))tab.onclick=()=>show(tab.dataset.view)
-  dialog.onclose=()=>{version++}
+  dialog.onclose=()=>{if(!dialog.open)version++}
   $('#intelligence').onclick=()=>{
-    original=source()
+    const text=source()
+    if(file!==current()||original!==text)report=changes=null
+    original=text
     file=current()
     $('[data-view=model]').hidden=$('[data-view=questions]').hidden=$('[data-view=requirements]').hidden=!isAzWeave(file)
     $('[data-view=baseline]').hidden=!isAzWeave(file)
     if(companion?.file!==file)companion=null
     if(evidence?.file!==file)evidence=null
     if(selection?.file!==file)selection=null
-    report=changes=null
     opened=baseline()
     lookup.value=search.value=''
     dialog.showModal()

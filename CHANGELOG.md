@@ -6,11 +6,15 @@
 
 - AW-36 adds visible Markdown and code labels in Studio and MCP for `.d2` and `.azweave`, with a live preview, language selection and revision-checked MCP edits.
 
-- AW-23A adds blank and mortgage intake flowcharts in Studio, with a shape palette, labelled branches, connector editing, retry loops and advisory process checks. Swimlanes remain planned for AW-23B.
+- AW-23A adds blank and mortgage intake flowcharts in Studio, with a shape palette, labelled branches, connector editing, retry loops and advisory process checks. AW-23B adds swimlane ownership, confirmed moves and matching SVG and PNG exports for flat flowcharts.
+
+- AW-22 adds ordered sequence editing, request and reply styles, and guarded alternatives. Single-level Mermaid login branches survive conversion.
+
+- Studio uses shared control styles, higher contrast, visible keyboard focus and responsive layouts. Dialogs, icon selection, split resizing and diagram editing have [keyboard workflows](README.md#keyboard-and-display-options).
 
 - Wave 1 (AW-34, AW-35 and AW-10) adds the [Orders proposal and guided Studio workshop](docs/WORKSHOP.md#guided-orders-workshop), read-only MCP `propose_design` and [two source-backed dependency checks](docs/MCP.md#dependency-coverage) for SQL and Key Vault identity declarations. Drafts, questions and review findings remain separate from approval.
 
-- Updated the [roadmap](docs/ROADMAP.md) and [engineering backlog](docs/specs/README.md#planned-work) with five delivery waves, pilot criteria and 16 planned items. Wave 2A prioritizes flowcharts and swimlanes (AW-23), followed by sequence editing (AW-22). Architecture decisions move to Wave 2B.
+- Updated the [roadmap](docs/ROADMAP.md) and [engineering backlog](docs/specs/README.md#planned-work) with five delivery waves, pilot criteria and visual editing milestones. Wave 2A covers flowcharts, swimlanes and sequence editing. Architecture decisions move to Wave 2B.
 
 - Studio is the only editor and opens with Home, Design, Explore, Review, Requirements, Handoff and Present. Older layout preferences and URL fragments now open Studio.
 - Try **Orders platform** for a workshop with linked questions, decisions, requirements and five presentation scenes. An `.azweave` scene with `openQuestions: true` includes the current open questions in the presentation and its HTML export. The editor and MCP `set_story` support this option.

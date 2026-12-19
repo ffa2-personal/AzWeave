@@ -674,6 +674,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
   // Count from the model of the current preview; nothing is stored.
   return {open,show,selectCompanion,attachCompanion(name,text){companion={file:current(),name,text}},questions(model){
     const badge=$('#questionCount'),open=model?.questions?.filter(q=>q.status==='open').length||0
+    badge.parentElement.setAttribute('aria-label',open?`Review ${open} open questions`:'Review')
     badge.hidden=!open
     badge.textContent=open
     badge.title=`Open questions: ${open}`

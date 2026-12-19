@@ -27,8 +27,11 @@ test('unsupported and malformed Mermaid input does not create a partial diagram'
 })
 test('sequence and architecture inputs preserve messages and groups',async()=>{
   const sequence=await convertMermaid(readFileSync(new URL('../examples/User login.mmd',import.meta.url),'utf8'))
-  assert.match(sequence.warnings.join(' '),/flattened/)
-  assert.match((await exportMermaid(sequence.text)).text,/App->>Server: Verify credentials/)
+  assert.doesNotMatch(sequence.warnings.join(' '),/flattened/)
+  assert.equal(sequence.text.match(/shape: edge-group/g)?.length,2)
+  const round=await exportMermaid(sequence.text)
+  assert.match(round.text,/App->>Server: Verify credentials\s+alt Valid credentials\s+Server-->>App: Session created\s+App-->>User: Show dashboard\s+else Invalid credentials\s+Server-->>App: Access denied\s+App-->>User: Try again\s+end/)
+  assert.equal((await convertMermaid(round.text)).text,sequence.text)
   const arch=await convertMermaid('architecture-beta\ngroup cloud(cloud)[Cloud]\nservice db(database)[SQL] in cloud\nservice app(server)[App]\napp:R --> L:db')
   assert.equal((await inspect(arch.text)).edges[0].dst,'cloud.db')
 })

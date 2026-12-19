@@ -159,7 +159,11 @@ export function setupInspector({source,api,current,editor,visual,notify,openView
       tool(entity,'Edit label',()=>editLabel(n,{dialog,api,source,current,commit}),'Pencil')
     const tabs=add(body,'div','inspectorTabs')
     for(const [key,label] of [['properties','Properties'],['connections',edge?'Endpoints':'Connections']]){
-      const btn=button(tabs,label,()=>{tab=key;draw()})
+      const btn=button(tabs,label,()=>{
+        tab=key
+        draw()
+        body.querySelector('.inspectorTabs [aria-pressed=true]')?.focus()
+      })
       btn.setAttribute('aria-pressed',String(tab===key))
       if(key==='connections')add(btn,'b','counter',related.length)
     }

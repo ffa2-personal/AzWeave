@@ -115,8 +115,8 @@ Tools that evaluate or compare a `spec` also accept a sibling `policies?` argume
 | `compare_implementation` | `contract`, `snapshot` (inline JSON text or objects), `baselineDigest`, `environment`, `asOf` (UTC), `maxAgeMs`, `expectedDigest?` | [Compare implementation](#compare-implementation): one source kind, scope, freshness, sorted field results, linked records and extras. |
 | `prepare_spec_kit_context` | Inline `contract`, `previousMapping?` (JSON text or object), `expectedDigest?`, `baselineDigest?` | `state`, `contractDigest`, `baselineDigest`, `entries` (`{path, text}` in order). See [prepare GitHub Spec Kit context](#prepare-github-spec-kit-context). |
 | `list_mermaid_files` | `{}` | Read-only legacy filenames |
-| `convert_mermaid` | `name` **or** `text` | D2 draft, ID map and warnings |
-| `export_mermaid` | `name` **or** `text` with `format?` | Simplified `.mmd` text, ID map and warnings. AzWeave compiles to D2 first; Mermaid omits the semantic model. |
+| `convert_mermaid` | `name` **or** `text` | D2 draft, ID map and warnings. Single-level sequence alternatives preserve guards and order. Inspect warnings for unsupported blocks. |
+| `export_mermaid` | `name` **or** `text` with `format?` | Simplified `.mmd` text, ID map and warnings. Supported sequences keep guards but lose alternative titles. Flowcharts lose lane ownership and explicit Start and End roles. AzWeave compiles to D2 first; Mermaid omits the semantic model. |
 
 | Write tool | Arguments | Contract |
 | --- | --- | --- |

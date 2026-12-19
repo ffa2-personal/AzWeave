@@ -18,6 +18,8 @@ export function editLabel(node,{dialog,api,source,current,commit}){
   content.maxLength=32768
   const hint=add(form,'small','','')
   const preview=add(form,'div','labelPreview')
+  preview.tabIndex=0
+  preview.setAttribute('role','region')
   preview.setAttribute('aria-label','Label preview')
   const error=add(form,'div','error')
   error.setAttribute('role','alert')

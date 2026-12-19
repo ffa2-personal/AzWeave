@@ -1,0 +1,8 @@
+.flowMembership,.flowLane{border:1px solid var(--control-border);border-radius:8px;padding:10px;background:var(--soft);color:var(--ink);overflow-wrap:anywhere}
+.flowMembership{display:flex;align-items:center;gap:6px}
+.flowMembership button{flex-shrink:0;padding-inline:8px;font-size:12px}
+.flowLane .flowActions{margin-top:8px}
+.flowLane[data-direction=right] .flowActions button:nth-child(-n+2) svg{transform:rotate(90deg)}
+.flowLane button{flex:1;min-height:34px}
+.flowHandoff{padding:8px;border-left:3px solid var(--accent);background:var(--soft);color:var(--ink)}
+@media(forced-colors:active){.flowLane,.flowMembership{border-color:CanvasText}}

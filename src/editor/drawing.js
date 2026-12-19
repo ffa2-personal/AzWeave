@@ -33,6 +33,7 @@ export function buildDrawing(result,icon){
   const root=fragment?.firstElementChild
   if(root?.localName!=='svg'||root.namespaceURI!==svgNamespace||root.nextElementSibling)throw Error('Invalid D2 SVG output.')
   for(const image of root.querySelectorAll('image:not([href])'))image.remove()
+  for(const image of root.querySelectorAll('image[aria-label]'))image.setAttribute('role','img')
   for(const link of root.querySelectorAll('a')){
     const url=webLink(link.getAttribute('href')||link.getAttribute('xlink:href'))
     link.removeAttribute('xlink:href')

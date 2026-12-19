@@ -113,6 +113,17 @@ test('a group can be an endpoint, from outside and from one of its own children'
   sound({boxes:[box('a',0,100),box('b',500,100),box('g.x',220,160,80,30)],edges:[{id:'e',src:'a',dst:'b'}]},pass.routes)
 })
 
+test('a connector clears a group title when rendered glyphs overhang its D2 width',()=>{
+  const boxes=[box('g',-5,125,110,250,{group:true}),box('a',0,0,80,60,{round:true}),
+    box('b',0,300,80,60,{round:true,parent:'g'})]
+  const walls=[{id:'g',x:0,y:130,width:34,height:26}]
+  const edges=[{id:'e',src:'a',dst:'b'}]
+  const {routes,unrouted}=routeConnectors({boxes,walls,edges})
+  assert.deepEqual(unrouted,[])
+  // Chrome rendered a 40-unit group label almost three units wider in Explore.
+  assert.deepEqual(conflicts({boxes,edges,walls:[{...walls[0],width:37}]},routes),[])
+})
+
 test('a round shape takes lines at the middle of a side, and close boxes join directly',()=>{
   const input={boxes:[box('oval',0,0,100,60,{round:true}),box('b',300,-40),box('c',300,80),box('near',0,74,100,40)],
     edges:[{id:'1',src:'oval',dst:'b'},{id:'2',src:'oval',dst:'c'},{id:'3',src:'near',dst:'oval'}]}

@@ -1,6 +1,6 @@
 # AW-23 Visual flowchart designer
 
-**A implemented locally · B planned** · **Wave** 2A · **Priority** P0 · **Size** M per milestone · **Dependencies** Existing D2 graph editor. B follows A. Independent of [AW-22](AW-22-visual-sequences.md).
+**A and B implemented locally** · **Wave** 2A · **Priority** P0 · **Size** M per milestone · **Dependencies** Existing D2 graph editor. B follows A. Independent of [AW-22](AW-22-visual-sequences.md).
 
 ## Why
 
@@ -27,7 +27,9 @@ In a mortgage workshop, a seller should be able to ask “Who handles an incompl
 
 Extend the graph editor and local D2 renderer. Keep D2 as the only editable source. Use ordinary shapes, groups and labelled edges. Record distinctions D2 shapes alone cannot express (Start versus End, lane identity and order) in documented, versioned AzWeave comments following existing metadata conventions. Missing metadata leaves generic ovals and groups. Offer explicit role assignment. Run process checks only in the flowchart context.
 
-Before B, prove lane ordering, alignment and header clearance in both directions with the bundled renderer and SVG/PNG exports. Use the same layout for canvas and export. Disable unsupported layout combinations with an explanation. Never show lane ownership solely as an editor overlay.
+The [lane layout](../../src/core/swimlanes.mjs) keeps membership in the version 1 `# @flowchart` comment. Its ordered `lanes` array stores objects such as `{"id":"lane_1","name":"Intake","steps":["complete","request"]}`. Steps retain their existing D2 keys. Cross-lane moves change only this comment. Unassigned is a derived lane. The shared renderer places every shape below or to the right of the lane headers, routes the connections and includes lane frames in SVG and PNG exports.
+
+Use a single flat D2 flowchart, with direction down or right. Lane layout takes precedence over manual pin positions until all lanes are removed. Existing D2 groups, nested boards and sequences keep their own layouts. The editor disables incompatible controls in lane mode and blocks moves with unresolved dependencies.
 
 Use stable keys independent of display labels and resolve edge occurrences against the current revision. Patch affected spans only. When reparenting changes a qualified D2 ID, update every affected endpoint, pin and resolvable reference atomically. Block the move and identify the dependency if any reference cannot be safely rewritten. Preserve unrelated source, styling and comments.
 
@@ -43,6 +45,8 @@ Every operation must work by keyboard without dragging. Show focus, announce the
 ## Acceptance
 
 The [browser walkthrough](../../scripts/browser-flowchart.mjs) covers A1–A6. The [compiler tests](../../test/flowchart.test.mjs) also check implicit endpoints, reversed arrows, pinned shapes, invalid metadata and unsafe edits. Process editing targets simple top-level steps and individual directed connectors. Use Code for scoped IDs, edge chains and annotations that the visual editor cannot preserve.
+
+The [swimlane walkthrough](../../scripts/browser-lanes.mjs) checks B1–B3, including dragging, keyboard entry, undo, lane order, SVG headers and PNG pixels in both directions. [Swimlane tests](../../test/swimlanes.test.mjs) verify header clearance, preserved dependencies and rejected moves.
 
 | ID | Test | Expected result |
 | --- | --- | --- |

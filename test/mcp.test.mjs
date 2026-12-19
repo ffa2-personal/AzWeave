@@ -1074,6 +1074,22 @@ test('local assistant can edit a diagram without overwriting concurrent changes'
   assert.equal((await call('validate_d2',{text:'A: {'})).isError,true)
 })
 
+test('read-only Mermaid login conversion preserves both guarded paths without changing the library',async t=>{
+  const {dir,connect}=library(t),client=await connect('--read-only')
+  const name='User login.mmd',source=fs.readFileSync(new URL('../examples/User login.mmd',import.meta.url),'utf8')
+  fs.writeFileSync(join(dir,name),source)
+  const result=await client.callTool({name:'convert_mermaid',arguments:{name}})
+  assert.ok(!result.isError,result.content[0].text)
+  const {text,warnings}=result.structuredContent
+  assert.doesNotMatch(warnings.join(' '),/flattened/)
+  assert.equal(text.match(/shape: edge-group/g)?.length,2)
+  assert.match(text,/Sign in.*Verify credentials.*Valid credentials.*Session created.*Show dashboard.*Invalid credentials.*Access denied.*Try again/s)
+  const validated=await client.callTool({name:'validate_d2',arguments:{text}})
+  assert.ok(!validated.isError,validated.content[0].text)
+  assert.deepEqual(fs.readdirSync(dir),[name])
+  assert.equal(fs.readFileSync(join(dir,name),'utf8'),source)
+})
+
 test('AzWeave drafts and saved files retain semantics across MCP operations',async t=>{
   const {dir,connect}=library(t)
   const viewer=await connect('--read-only')

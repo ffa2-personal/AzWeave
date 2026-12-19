@@ -20,6 +20,9 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
   const source=()=>editor.state.doc.toString()
   const actions=$('#nodeActions')
   let clipboard=null,pasteCount=0,locks=new Set()
+  const inLanes=()=>!!svg?.querySelector('[data-lane]')
+  const laneNotice='Swimlanes arrange steps automatically. Use Move to lane or remove all lanes to resume manual layout.'
+  const laneTools=[$('#groupBtn'),$('#d2Layout'),$('#d2Routing'),$('#d2Insert'),$('#snapMode')].map(el=>[el,el.title])
   const locked=()=>[...selection].some(id=>locks.has(id))
   const positionsNow=()=>d2Positions(svg)
   function commitPositions(code,positions){
@@ -30,6 +33,7 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     if(!editMode||drag||link||source()!==renderedCode)return
     const code=source(),d2=!!svg.d2,positions=positionsNow()
     if(!selection.size&&action!=='paste')return
+    if(inLanes()&&action==='lock')return notify(laneNotice)
     try{
       if(action==='lock'){
         const state=canvasState(code),unlock=locked()
@@ -57,7 +61,8 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
       const next=pasteNodes(code,positions,clip,offset)
       selection=new Set(next.ids)
       selected=next.ids.at(-1)
-      commitPositions(next.code,positions)
+      if(inLanes())replace(next.code,true)
+      else commitPositions(next.code,positions)
     }catch(e){notify(e.message)}
   }
   actions.onchange=()=>{
@@ -77,7 +82,7 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
       return
     }
     const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]
-    if(!dir||!selection.size)return
+    if(!dir||!selection.size||inLanes())return
     e.preventDefault()
     if(locked())return notify('Unlock the selection in Actions to move it.')
     const code=source()
@@ -100,7 +105,7 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
   }
   const replace=(next,reset=false)=>{
     if(next===source())return
-    if(!reset&&svg?.d2)next=pin(next,d2Positions(svg))
+    if(!reset&&svg?.d2&&!inLanes())next=pin(next,d2Positions(svg))
     editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:next},annotations:isolateHistory.of('full')})
   }
   const canEdit=()=>{
@@ -122,14 +127,16 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     for(const opt of actions.options)if(opt.value)opt.disabled=opt.value==='paste'?clipboard?.d2!==!!svg?.d2:!selected
     actions.querySelector('[value="lock"]').textContent=locked()?'Unlock position':'Lock position'
     actions.options[0].textContent=locked()?'Locked':'Actions'
-    arranger.disabled=locked()
+    const lanes=inLanes()
+    actions.querySelector('[value="lock"]').disabled=lanes||!selected
+    arranger.disabled=lanes||locked()
     $('#selectionCount').hidden=selection.size<2
     $('#selectionCount').textContent=`${selection.size} selected`
     arranger.hidden=selection.size<2
     for(const option of arranger.querySelectorAll('option[value$="3"]'))option.disabled=selection.size<3
     hint.hidden=!!selected
-    $('#resetLayoutBtn').hidden=!/^# @azweave /m.test(source())
-    hint.textContent='Shift+click or Shift+drag to select. Click an arrow to adjust.'
+    $('#resetLayoutBtn').hidden=lanes||!/^# @azweave /m.test(source())
+    hint.textContent=lanes?laneNotice:'Shift+click or Shift+drag to select. Click an arrow to adjust.'
     if(selected){
       const node=nodeEl(selected)
       labelInput.disabled=$('#nodeIconBtn').disabled=!!svg?.d2&&node?.dataset.editable!=='true'
@@ -256,7 +263,7 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     const next=append(code,line)
     selection=new Set([id])
     selected=id
-    replace(pin(next,positions),true)
+    replace(inLanes()?next:pin(next,positions),true)
   })
   function exit(){
     editMode=false
@@ -275,13 +282,19 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
   function beforeRender(code){
     anchor=null
     if(!editMode||!svg?.isConnected)return
-    if(Object.keys(pins(code)).length){
+    if(!inLanes()&&Object.keys(pins(code)).length){
       holdViewport()
       anchor=new DOMPoint(0,0).matrixTransform(svg.d2.world.getScreenCTM())
     }else refit()
   }
   function afterRender(svgEl,code){
     svg=svgEl
+    const lanes=inLanes()
+    for(const [control,title] of laneTools){
+      control.disabled=lanes
+      control.title=lanes?laneNotice:title
+    }
+    if(lanes)$('#d2Routing').value='clear'
     locks=canvasState(code).locks
     for(const id of locks)nodeEl(id)?.classList.add('position-locked')
     renderedCode=code
@@ -319,7 +332,7 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
       return
     }
     if(!selection.has(id))select(id)
-    if(locked())return notify('Unlock the selection in Actions to move it.')
+    if(!inLanes()&&locked())return notify('Unlock the selection in Actions to move it.')
     const moving=[...selection].map(key=>{
       const el=nodeEl(key)
       return {el,original:el.getAttribute('transform'),m:transformOf(el)||{e:0,f:0}}
@@ -367,6 +380,11 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
       const moved=down.moved&&!down.cancelled
       cleanup()
       if(!moved)return select(id)
+      if(inLanes()){
+        restore()
+        getCanvas().dispatchEvent(new CustomEvent('move-to-lane',{detail:{id,clientX:ev.clientX,clientY:ev.clientY}}))
+        return
+      }
       try{
         const positions=d2Positions(svg)
         for(const {el} of moving){
@@ -504,7 +522,8 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
         px+=34;py+=28
       }
       positions[id]=[px,py]
-      const next=pin(append(code,`${id}: New node`),positions)
+      const added=append(code,`${id}: New node`)
+      const next=inLanes()?added:pin(added,positions)
       selected=id
       selection=new Set([id])
       replace(next,true)

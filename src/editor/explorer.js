@@ -36,27 +36,40 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
   function updateOutline(action){
     studioOutline?.({graph,projection,selected,nodeElements,edgeElements,action})
   }
+  // Follow changes in the available drawing area until a person zooms or
+  // locates an item. A return to Full should also respect this choice.
+  let autoFit=true
+  new ResizeObserver(()=>{
+    if(autoFit&&dialog.open&&canvas.clientWidth&&canvas.clientHeight)fit()
+  }).observe(canvas)
   function setScale(value){
     if(!svg)return
     const {width,height}=svg.viewBox.baseVal
     scale=Math.min(6,Math.max(.005,value))
     svg.setAttribute('width',width*scale)
     svg.setAttribute('height',height*scale)
-    if(studioOutline)$('#exploreFit').textContent=Math.round(scale*100)+'%'
+    if(studioOutline){
+      const percentage=Math.round(scale*100)+'%'
+      $('#exploreFit').textContent=percentage
+      $('#exploreFit').setAttribute('aria-label',percentage+' · Fit view')
+    }
   }
   function fit(){
     if(!svg)return
     const {width,height}=svg.viewBox.baseVal
+    autoFit=true
     setScale(Math.min(1.4,(canvas.clientWidth-10)/width,(canvas.clientHeight-10)/height))
   }
   function zoom(factor){
     if(!svg)return
+    autoFit=false
     const x=canvas.scrollLeft+canvas.clientWidth/2,y=canvas.scrollTop+canvas.clientHeight/2
     setScale(scale*factor)
     canvas.scrollTo(x*factor-canvas.clientWidth/2,y*factor-canvas.clientHeight/2)
   }
   function focus(el){
     if(!svg||!el)return
+    autoFit=false
     svg.querySelectorAll('.located').forEach(group=>group.classList.remove('located'))
     el.classList.add('located')
     const r=el.getBoundingClientRect()
@@ -181,7 +194,7 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
     }
   }
   function rememberCamera(){
-    if(svg&&clean?.original)fullCamera={scale,x:canvas.scrollLeft,y:canvas.scrollTop}
+    if(svg&&clean?.original)fullCamera={autoFit,scale,x:canvas.scrollLeft,y:canvas.scrollTop}
   }
   async function render(target,origin){
     const request=++token
@@ -260,7 +273,10 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
         if(!node)continue
         nodeElements.set(node.id,el)
         el.setAttribute('tabindex',node.group?'0':'-1')
-        el.setAttribute('aria-label',accessibleName(node))
+        // Studio service cards show both the name and a service subtitle.
+        const subtitle=el.matches('.serviceCard')&&el.querySelector(':scope > text + text')
+        if(subtitle)subtitle.before(' ')
+        el.setAttribute('aria-label',subtitle?title(node)+' '+subtitle.textContent+' ('+node.id+')':accessibleName(node))
         if(!node.group&&!studioOutline)continue
         el.setAttribute('tabindex','0')
         el.setAttribute('role','button')
@@ -277,7 +293,8 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
       }
       canvas.append(svg)
       updateOutline('render')
-      if(originalView&&fullCamera){
+      if(originalView&&fullCamera&&!fullCamera.autoFit){
+        autoFit=false
         setScale(fullCamera.scale)
         canvas.scrollTo(fullCamera.x,fullCamera.y)
       }else fit()

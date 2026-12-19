@@ -81,7 +81,7 @@ note: |md
 |
 ```
 
-Choose **TALA**, **ELK** or **Dagre** in Code for automatic layout. On the canvas, drag nodes, connect them with a handle, add nodes and change simple labels and icons. D2 manual edits pin positions in `# @azweave` comments and use orthogonal connectors for moved nodes. **Auto layout** or a layout change clears the pins. Edit rich text, tables, sequence diagrams, quoted keys and deletions in Code. D2 uses `# @ref` for documentation links, with dotted IDs for nested nodes. Native D2 `link` properties are also supported. The renderer works with single-file diagrams; it does not load sibling files.
+Choose **TALA**, **ELK** or **Dagre** in Code for automatic layout. On the canvas, drag nodes, connect them with a handle, add nodes and change simple labels and icons. D2 manual edits pin positions in `# @azweave` comments and use orthogonal connectors for moved nodes. **Auto layout** or a layout change clears the pins. Use Code for tables, quoted keys, nested sequence groups and complex source edits. D2 uses `# @ref` for documentation links, with dotted IDs for nested nodes. Native D2 `link` properties are also supported. The renderer works with single-file diagrams; it does not load sibling files.
 
 ## Intelligence
 
@@ -128,7 +128,7 @@ Open **Present → Edit story**. Try the five-scene [Fabric sales intelligence](
 
 In **Home**, **Import** a `.mmd` or `.mermaid` file, or use **Convert Mermaid files** for originals already in `Diagrams/`. Review conversion warnings and choose a new D2 filename. The originals stay on disk and are read-only in AzWeave. There is no bulk conversion on startup.
 
-Flowcharts support nodes, nested groups, labeled connections, common shapes, local icon codes, references and approximate legacy pins. Architecture diagrams simplify ports. Sequence branches become ordered messages; Gantt imports as a text schedule. Unsupported diagram types return an error. Review the result before sharing.
+Flowcharts support nodes, nested groups, labeled connections, common shapes, local icon codes, references and approximate legacy pins. Architecture diagrams simplify ports. Single-level sequence alternatives keep their guards and message order. Check warnings for nested or unsupported constructs before creating a D2 copy. Gantt imports as a text schedule. Unsupported diagram types return an error. Review the result before sharing.
 
 **Export → Mermaid (.mmd)** generates a simplified flowchart or sequence from the base diagram. Flowchart icons become labels with optional `%% @icon` comments for reimport. Rich blocks become plain labels; styling, layout, stories, notes and other boards are excluded. Use SVG or HTML for a faithful view.
 
@@ -141,6 +141,24 @@ In **Home → New diagram**, choose **Flowchart · Blank** or [**Flowchart · Mo
 - Double-click a step to rename it. Use **Selected item** to pick a specific connector, edit its endpoints, reverse it or insert a step. Inserting a step keeps the condition on the first connector.
 - If someone changes the file while you edit, choose **Save a copy** to save your draft under a new name and keep the other version intact.
 - Select a process finding to inspect the affected item. You can save an incomplete draft. Use Code for grouped steps, chained arrows and annotated connections that cannot be edited safely.
+
+### Show handoffs with swimlanes
+
+Open **Flowchart · Mortgage intake**. Choose **Add lane** for Applicant, Intake and Underwriting. Select Submit, choose **Move to lane**, and assign it to Applicant. Move Review to Underwriting. The preview lists the affected connectors before you confirm. Dragging a step into another lane opens the same confirmation.
+
+**Manage lanes** changes names and order. Removing a populated lane requires a destination for its steps. The diagram uses automatic placement while lanes exist and keeps manual pins for later. SVG and PNG include the ownership headers. Keep the D2 file for editable lane membership. Lanes work with flat graphs running down or right.
+
+## Draw a sequence
+
+In **Home → New diagram**, choose **Sequence · Blank** and name the first participant, or start with **Sequence · User login (both outcomes)**. Select a participant in the inspector to rename it or move its lifeline. **Add message** lets you choose the endpoints, insertion point and request or reply style. Moving a participant preserves the order of messages.
+
+To show a choice, select the first message, use **Wrap in alternative** and select the last message in that path. Enter the name and guard. Use **Add branch** for another outcome. The [Mermaid login example](examples/User%20login.mmd) shows a success path and a failure path. For older flattened conversions, reimport the original or group the paths manually.
+
+## Keyboard and display options
+
+Open **Shortcuts** for key commands. In Code, press **Escape** then **Tab** to leave the editor. In Split, use the arrow keys on the separator to resize the panes. **Settings** lets you disable single-key shortcuts. Use **Selected item** in a flowchart or the sequence inspector to edit without dragging. On a narrow screen, **Toggle inspector** switches between the drawing and its controls.
+
+See the [Studio interface guide](docs/STUDIO_UI.md) for shared interaction patterns and checks.
 
 ## Edit a node label
 

@@ -19,6 +19,7 @@ import {viewer} from './viewer.js'
 import {readStory} from '../core/story-source.mjs'
 import {setupStory} from './story.js'
 import {Presentation} from 'lucide'
+import {blankSequence,loginSuccess,loginSequence,parseSequence,verifySequence} from '../core/sequence.mjs'
 import {blankFlow,mortgageFlow} from '../core/flowchart.mjs'
 import {starters,layoutOf,routingOf} from '../core/d2-source.mjs'
 import {isAzWeave,nativeName,stem,sourceFormat} from '../core/formats.mjs'
@@ -86,6 +87,7 @@ function historyButtons(state){
 }
 function state(doc){
   return EditorState.create({doc,extensions:[history(),lineNumbers(),highlight,EditorView.lineWrapping,
+    EditorView.contentAttributes.of({'aria-label':'Diagram source','aria-description':'Press Escape then Tab to leave the editor.',tabindex:'0'}),
     groups,foldGutter(),keymap.of([indentWithTab,...defaultKeymap,...historyKeymap,...foldKeymap]),
     // Chromium can split one multiline insertText into several DOM mutations
     // across CodeMirror's viewport gap. Apply the original input as one edit.
@@ -258,7 +260,10 @@ function fit(){
   $('#tree .chosen')?.classList.remove('chosen')
   auto=true
   x=y=0
-  scale=Math.max(.01,Math.min(1.35,(canvas.clientWidth-10)/w,(canvas.clientHeight-80)/h))||1
+  // Lane frames extend to the edges of the SVG. Reserve space on both
+  // sides of the centre line so the floating controls never cover headers.
+  const clearance=drawing.querySelector('[data-lane]')?136:80
+  scale=Math.max(.01,Math.min(1.35,(canvas.clientWidth-10)/w,(canvas.clientHeight-clearance)/h))||1
   transform()
 }
 let focused=null,outlined=[]
@@ -266,8 +271,14 @@ new ResizeObserver(()=>{
   if(focused)focusItem(focused)
   else if(auto && w)fit()
 }).observe(canvas)
-$('#codeTab').onclick=()=>{$('#tree').hidden=true;editor.requestMeasure()}
-$('#treeTab').onclick=()=>$('#tree').hidden=false
+function sourceTab(outline){
+  $('#tree').hidden=!outline
+  $('#codeTab').setAttribute('aria-pressed',String(!outline))
+  $('#treeTab').setAttribute('aria-pressed',String(outline))
+  if(!outline)editor.requestMeasure()
+}
+$('#codeTab').onclick=()=>sourceTab(false)
+$('#treeTab').onclick=()=>sourceTab(true)
 function focusItem(item){
   const rect=item.element.getBoundingClientRect()
   const bounds=drawing.firstElementChild.getBoundingClientRect()
@@ -486,11 +497,24 @@ canvas.onpointerdown=e=>{
   canvas.onpointermove=m=>{auto=false;focused=null;x+=m.movementX;y+=m.movementY;transform()}
   canvas.onlostpointercapture=()=>canvas.onpointermove=null
 }
+function resizeSource(percent){
+  const width=Math.max(20,Math.min(80,percent))
+  $('#source').style.width=width+'%'
+  $('#split').setAttribute('aria-valuenow',String(Math.round(width)))
+}
+$('#split').onkeydown=e=>{
+  const current=100*$('#source').offsetWidth/$('article').clientWidth
+  const width={ArrowLeft:current-5,ArrowRight:current+5,Home:20,End:80}[e.key]
+  if(width==null)return
+  e.preventDefault()
+  e.stopPropagation()
+  resizeSource(width)
+}
 $('#split').onpointerdown=e=>{
   const split=e.currentTarget
   split.setPointerCapture(e.pointerId)
   const rect=$('article').getBoundingClientRect()
-  split.onpointermove=m=>$('#source').style.width=Math.max(20,Math.min(80,100*(m.clientX-rect.left)/rect.width))+'%'
+  split.onpointermove=m=>resizeSource(100*(m.clientX-rect.left)/rect.width)
   split.onlostpointercapture=()=>split.onpointermove=null
 }
 $('#copy').onclick=async()=>{await navigator.clipboard.writeText(source());notify('Code copied')}
@@ -539,7 +563,11 @@ async function refresh(preferred){
   await load(names.includes(preferred)?preferred:names[0])
 }
 const dialog=$('dialog'),input=$('form input'),starter=$('#starter')
-const templates={...starters,blankFlow,mortgageFlow,commerce:commerceStarter,azweave:previewStarter,platform:platformStarter}
+const firstActor=$('#firstActor')
+starter.addEventListener('change',()=>{
+  firstActor.hidden=firstActor.disabled=starter.value!=='blankSequence'
+})
+const templates={...starters,loginSequence,loginSuccess,blankFlow,mortgageFlow,commerce:commerceStarter,azweave:previewStarter,platform:platformStarter}
 const baselines=new Map(referenceStarters.map(reference=>['reference:'+reference.id,reference]))
 const referenceGroup=document.createElement('optgroup')
 referenceGroup.label='Reference architectures (.azweave preview)'
@@ -550,6 +578,8 @@ function promptFor(action,n='',text,message=''){
   const creating=action==='Create',copying=action==='Save a copy'
   starter.hidden=!creating
   starter.value='d2'
+  firstActor.value=''
+  firstActor.hidden=firstActor.disabled=true
   dialog.querySelector('h2').textContent=action+' diagram'+(deleting?'?':'')
   input.hidden=input.disabled=deleting
   input.value=stem(n)
@@ -580,7 +610,11 @@ function promptFor(action,n='',text,message=''){
         })
       }
       if(text!==undefined){
-        const template=reference?.text??templates[starter.value]
+        const template=starter.value==='blankSequence'?blankSequence(firstActor.value):reference?.text??templates[starter.value]
+        if(creating&&['blankSequence','loginSuccess','loginSequence'].includes(starter.value)){
+          verifySequence(parseSequence(template),await api('d2',{text:template,sourceFormat:'d2'}))
+          if(!dialog.open)return
+        }
         const created=await api('create',{name:next,text:creating?template:text})
         if(copying){
           // Only a successful exclusive create releases the conflict. Never
@@ -645,12 +679,28 @@ $('#file').onchange=async e=>{
   e.target.value=''
   await importDiagram(file.name,await file.text())
 }
-function closeMenus(){document.querySelectorAll('.menu').forEach(m=>m.hidden=true)}
+let optionsTrigger
+function closeMenus(returnFocus=false){
+  document.querySelectorAll('.menu').forEach(m=>m.hidden=true)
+  optionsTrigger?.setAttribute('aria-expanded','false')
+  if(returnFocus)optionsTrigger?.focus()
+  optionsTrigger=null
+}
+$('#actions').addEventListener('focusout',e=>{
+  if(!e.currentTarget.contains(e.relatedTarget))closeMenus()
+})
+$('#actions').onkeydown=e=>{
+  if(e.key==='Escape'){e.preventDefault();closeMenus(true);return}
+  const items=[...e.currentTarget.querySelectorAll('button')]
+  const i=items.indexOf(e.target)
+  const next={ArrowDown:(i+1)%items.length,ArrowUp:(i+items.length-1)%items.length,Home:0,End:items.length-1}[e.key]
+  if(next!=null){e.preventDefault();items[next].focus()}
+}
 document.addEventListener('click',e=>{
-  if(!e.target.closest('[data-options]'))closeMenus()
+  if(!e.target.closest('[data-options]'))closeMenus(!!e.target.closest('#actions'))
 },true)
 document.onkeydown=e=>{
-  if(visual.active&&!$('#designArea')?.inert&&!document.querySelector('dialog[open]')&&(e.ctrlKey||e.metaKey)&&!e.target.closest('input,textarea,[contenteditable=true],dialog')&&/^[zy]$/i.test(e.key)){
+  if((visual.active||drawing.firstElementChild?.d2?.sequence)&&!$('#designArea')?.inert&&!document.querySelector('dialog[open]')&&(e.ctrlKey||e.metaKey)&&!e.target.closest('input,textarea,[contenteditable=true],dialog')&&/^[zy]$/i.test(e.key)){
     e.preventDefault()
     if(!visual.busy)(e.shiftKey||e.key.toLowerCase()==='y'?redo:undo)(editor)
   }
@@ -668,8 +718,9 @@ async function exportDiagram(format){
   if(format==='d2'||format==='azweave')blob=new Blob([format==='azweave'?source():code],{type:'text/plain'})
   if(format==='json')blob=new Blob([JSON.stringify(projection.model,null,2)+'\n'],{type:'application/json'})
   if(format==='mmd'){
-    if(/^# @flowchart /m.test(code)&&!confirm('Mermaid loses explicit Start and End roles. Keep the D2 source to preserve them. Export anyway?'))return
+    if(/^# @flowchart /m.test(code)&&!confirm('Mermaid loses explicit Start and End roles and swimlane ownership. Keep the D2 source to preserve them. Export anyway?'))return
     const result=await api('exportMermaid',{text:code})
+    if(projection?.sequence&&!confirm(result.warnings.join('\n')+'\nExport a Mermaid copy?'))return
     if(semantic)result.warnings.unshift('Mermaid omits the AzWeave semantic model.')
     blob=new Blob([result.text],{type:'text/plain'})
     notify(result.warnings.join(' '))
@@ -741,12 +792,16 @@ window.addEventListener('focus',syncLibrary)
 setInterval(syncLibrary,5000)
 const studio=setupStudio({
   hasStory(){try{return !!rendered&&readStory(source()).length>0}catch{return false}},
-  exportDiagram,connectAssistant,explorer,editor,visual,intelligence,source,notify,load,api,iconize,schedule,storySlides,locate,conflicted:()=>conflict,
+  exportDiagram,connectAssistant,explorer,editor,visual,intelligence,source,notify,load,api,iconize,schedule,storySlides,locate,focusItem,conflicted:()=>conflict,
   current:()=>name,options(n,button){
+    closeMenus()
     target=n
+    optionsTrigger=button
+    button.setAttribute('aria-expanded','true')
     const rect=button.getBoundingClientRect()
     $('#actions').style.top=Math.min(innerHeight-135,rect.bottom)+'px'
     $('#actions').style.left=Math.min(innerWidth-165,rect.left)+'px'
     $('#actions').hidden=false
+    $('#edit').focus()
   }})
 refresh(localStorage.getItem('last')||'Orders platform.azweave')

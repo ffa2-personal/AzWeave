@@ -342,12 +342,28 @@ export async function checkStudio(browser,base,dir){
     await go('home')
     await page.keyboard.press('ArrowLeft')
     assert.equal(await loc('#status.busy').count(),0)
-    for(const width of [1070,820,390]){
+    // A fitted view should refit on resize. Manual zoom must not reset.
+    await go('explore')
+    await page.waitForSelector('#exploreCanvas svg')
+    await click('#exploreFit')
+    await page.setViewportSize({width:390,height:780})
+    await page.waitForFunction(()=>{
+      const box=document.querySelector('#exploreCanvas'),svg=box.querySelector('svg')
+      return svg&&svg.getBoundingClientRect().width<=box.clientWidth+1
+    })
+    await click('#explorePlus')
+    const zoomed=await loc('#exploreCanvas svg').first().getAttribute('width')
+    await page.setViewportSize({width:820,height:780})
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+    assert.equal(await loc('#exploreCanvas svg').first().getAttribute('width'),zoomed)
+    await click('#exploreFit')
+    await go('home')
+    for(const width of [1280,1070,820,320,390]){
       await page.setViewportSize({width,height:780})
       for(const name of ['home','design','review','requirements','handoff','explore','present']){
         await go(name)
         if(['review','requirements','handoff'].includes(name))await page.waitForSelector('#ideaList>div, .workSummary .surface')
-        const overflow=await page.evaluate(()=>[...document.querySelectorAll('#studioTop,#modebar,dialog[open],#homePage,#rail')].filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>el.id))
+        const overflow=await page.evaluate(()=>[...document.querySelectorAll('#studioTop,#modebar,dialog[open],#homePage,#rail,.reviewTools,#inspector,#sceneControls')].filter(el=>el.checkVisibility({visibilityProperty:true})&&el.scrollWidth>el.clientWidth+2).map(el=>el.id||el.className))
         assert.deepEqual(overflow,[],`${width}px, ${name}: ${overflow}`)
       }
     }

@@ -10,7 +10,7 @@ export function setupOutline({icon,description,inspect,selected=()=>null}){
   function show(visible){
     side.hidden=!visible
     toggle.setAttribute('aria-pressed',String(visible))
-    if($('#explorer').open)fit()
+    // The canvas observer refits only when the user is still in Fit mode.
   }
   const narrow=matchMedia('(max-width:800px)')
   narrow.addEventListener('change',()=>show(!narrow.matches))

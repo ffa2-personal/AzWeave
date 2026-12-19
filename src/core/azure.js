@@ -110,6 +110,27 @@ export function setupPalette(canvas,drop){
 export function setupAzure(editor,insertD2,insertGroup){
   let preferredTarget=''
   const modal=$('#library'),search=$('#azSearch'),category=$('#azCategory'),target=$('#azTarget'),grid=$('#azGrid')
+  // Keep the whole collection to one Tab stop, even with hundreds of icons.
+  grid.setAttribute('role','group')
+  grid.setAttribute('aria-label','Icons. Use arrow keys to browse, Home and End to jump, Enter to choose.')
+  function activeIcon(item){
+    const previous=grid.querySelector('button[tabindex="0"]')
+    if(previous)previous.tabIndex=-1
+    item.tabIndex=0
+  }
+  grid.addEventListener('focusin',e=>{
+    if(e.target.matches('button'))activeIcon(e.target)
+  })
+  grid.onkeydown=e=>{
+    if(!e.target.matches('button'))return
+    const columns=getComputedStyle(grid).gridTemplateColumns.split(' ').length
+    const index=Array.prototype.indexOf.call(grid.children,e.target)
+    const last=grid.children.length-1
+    const next={ArrowLeft:index-1,ArrowRight:index+1,ArrowUp:index-columns,ArrowDown:Math.min(last,index+columns),Home:0,End:last}[e.key]
+    if(next==null)return
+    e.preventDefault()
+    grid.children[next]?.focus()
+  }
   const source=()=>editor.state.doc.toString()
   const categories=new Set(azure.flatMap(item=>item.categories))
   for(const c of [...categories].sort())category.add(new Option(c,c))
@@ -138,6 +159,7 @@ export function setupAzure(editor,insertD2,insertGroup){
     for(const item of results){
       const button=document.createElement('button')
       button.title=item.code
+      button.tabIndex=grid.childElementCount?-1:0
       const img=new Image()
       img.alt=''
       img.loading='lazy'

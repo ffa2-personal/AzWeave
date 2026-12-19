@@ -21,6 +21,9 @@ import {inspect} from '../src/core/inspect.mjs'
 import {disposeD2} from '../src/core/d2-engine.mjs'
 import {buildContract,verifyContract} from '../src/core/implementation-contract.mjs'
 import {prepareSpecKitContext} from '../src/core/spec-kit-context.mjs'
+import {checkAccessibility} from './browser-accessibility.mjs'
+import {checkSequence} from './browser-sequence.mjs'
+import {checkSwimlanes} from './browser-lanes.mjs'
 import {checkFlowchart} from './browser-flowchart.mjs'
 import {checkStudio} from './browser-studio.mjs'
 import {checkConflict} from './browser-conflict.mjs'
@@ -56,6 +59,9 @@ try{
   await checkOperations(browser,base,dir)
   await checkLabels(browser,base,dir)
   await checkFlowchart(browser,base,dir)
+  await checkSwimlanes(browser,base,dir)
+  await checkSequence(browser,base,dir)
+  await checkAccessibility(browser,base,dir)
   await checkStudio(browser,base,dir)
   await checkConflict(browser,base,dir)
   const page=await browser.newPage({viewport:{width:1440,height:1000},deviceScaleFactor:1.25})

@@ -3,6 +3,8 @@ import {House,PenTool,Compass,ClipboardCheck,ListChecks,PackageCheck,Keyboard,Se
   PanelLeftClose,FolderClosed,ChevronRight,Play,PanelRight,LayoutGrid,Columns2,MousePointer2,Hand,Waypoints} from 'lucide'
 import {isAzWeave,stem,sourceFormat} from '../core/formats.mjs'
 import {append,pin,pins} from '../core/d2-source.mjs'
+import {parseSequence} from '../core/sequence.mjs'
+import {setupSequence} from './sequence.js'
 import {setupFlowchart} from './flowchart.js'
 import {setupInspector,styleCards} from './studio-inspector.js'
 import {buildD2} from './d2-view.js'
@@ -31,7 +33,8 @@ export function setupStudio(app){
   const hint=add(canvas,'div','connectionHint')
   hint.hidden=true
   $('#floatBar').append($('#undo'),$('#redo'))
-  for(const btn of all('#workspaces button[title]'))btn.setAttribute('aria-label',btn.title)
+  for(const btn of all('#workspaces button[title]:not(#folder)'))btn.setAttribute('aria-label',btn.title)
+  hint.setAttribute('role','status')
   const editStory=button($('#storyTop'),'Edit story',()=>{
     const show=story.classList.toggle('editingStory')
     editStory.setAttribute('aria-pressed',String(show))
@@ -59,6 +62,7 @@ export function setupStudio(app){
   const review=setupReview(helpers)
   const inspector=setupInspector({...helpers,ask:review.ask})
   const flow=setupFlowchart(helpers)
+  const sequence=setupSequence(helpers)
   const outline=setupOutline({
     icon:d2Icon,selected:()=>inspector.selected,
     description:(graph,node)=>catalogEntry(graph.model?.services.find(s=>s.id===node.id)?.catalogId)?.description,
@@ -248,10 +252,16 @@ export function setupStudio(app){
   // Home shows a bounded set of local thumbnails. Use the isolated comparison
   // renderer so previews never cancel a pending TALA layout for the open file.
   let galleryVersion=0
-  function remember(n,graph,xml){
+  function sequenceCounts(code){
+    try{
+      const {actors,messages}=parseSequence(code)
+      return actors.length+' participant'+(actors.length===1?'':'s')+' · '+messages.length+' message'+(messages.length===1?'':'s')
+    }catch{return 'Sequence diagram'}
+  }
+  function remember(n,graph,xml,code){
     const count=[...graph.nodes.values()].filter(n=>!n.group).length
     const questions=graph.model?.questions?.filter(q=>q.status==='open').length
-    const info=`${count} nodes`+(questions!=null?' · '+questions+' open questions':'')
+    const info=graph.sequence?sequenceCounts(code):`${count} nodes`+(questions!=null?' · '+questions+' open questions':'')
     previews.delete(n)
     if(xml.length<2_000_000)previews.set(n,{info,url:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml)})
     if(previews.size>12)previews.delete(previews.keys().next().value)
@@ -267,7 +277,7 @@ export function setupStudio(app){
         if(!visible())return
         const root=buildD2(result)
         if(preference('cards'))styleCards(root)
-        remember(n,root.d2,new XMLSerializer().serializeToString(root))
+        remember(n,root.d2,new XMLSerializer().serializeToString(root),text)
         const preview=previews.get(n)
         if(!preview)continue
         const img=new Image()
@@ -304,6 +314,8 @@ export function setupStudio(app){
       add(caption,'small','',[isAzWeave(n)?'AzWeave':'D2',preview?.info].filter(Boolean).join(' · '))
       const menu=tool(card,'Diagram options for '+n,()=>options(n,menu),'Ellipsis')
       menu.dataset.options=''
+      menu.setAttribute('aria-controls','actions')
+      menu.setAttribute('aria-expanded','false')
     }
     if(!gallery.children.length)add(gallery,'p','',query?'No matches.':'Create or import your first diagram.')
     if(pending.length)thumbnails(version,pending)
@@ -369,13 +381,14 @@ export function setupStudio(app){
   }
   function settings(){
     const panel=dialog('Settings')
-    for(const [key,label] of [['grid','Show canvas grid'],['flags','Mark services with open questions'],['cards','Use Studio service cards for AzWeave diagrams']]){
+    for(const [key,label] of [['shortcuts','Enable single-key shortcuts'],['grid','Show canvas grid'],['flags','Mark services with open questions'],['cards','Use Studio service cards for AzWeave diagrams']]){
       const row=add(panel,'label','checkRow'),input=add(row,'input')
       input.type='checkbox'
       input.checked=preference(key)
       row.append(label)
       input.onchange=()=>{
         localStorage.setItem('studio.'+key,input.checked?'on':'off')
+        if(key==='shortcuts')return flow.shortcuts(input.checked)
         if(key==='grid')body.classList.toggle('noGrid',!input.checked)
         else if(key==='flags')questionFlags()
         else if(current()&&active==='design'&&!ideas.open)app.schedule()
@@ -387,14 +400,22 @@ export function setupStudio(app){
   }
   function shortcuts(){
     const panel=dialog('Keyboard shortcuts')
+    add(panel,'small','','In Code, press Escape then Tab to leave the editor. Disable single-key shortcuts in Settings.')
     for(const [label,key] of [['Quick find','Ctrl K'],['Select and move','V'],['Pan','H'],['Connect services','C'],['Fit diagram','F'],['Undo / redo','Ctrl Z / Ctrl Y'],['Open connection points','Alt + click line'],['Previous / next scene','← / →'],['Close or cancel','Esc']]){
       const row=add(panel,'div','shortcut',label)
       add(row,'kbd','',key)
     }
   }
   const actions={
-    rail:()=>localStorage.setItem('studio.rail',body.classList.toggle('folded')?'folded':'open'),
-    inspector:()=>showPanel($('#inspector').hidden),
+    rail(){
+      const folded=body.classList.toggle('folded')
+      localStorage.setItem('studio.rail',folded?'folded':'open')
+      $(folded?'#openRail':'#rail [data-action=rail]').focus()
+    },
+    inspector(){
+      showPanel($('#inspector').hidden)
+      if($('#inspector').hidden)$('[data-action=inspector]').focus()
+    },
     fit:()=>$('#fit').click(),
     tools:()=>tools($('#designTools').hidden),
     outline:()=>{mode('split');$('#treeTab').click()},
@@ -422,6 +443,7 @@ export function setupStudio(app){
       else if(narrow.matches)showPanel(false)
     }
     if(e.ctrlKey||e.metaKey||e.altKey||active!=='design'||ideas.open||body.dataset.mode==='code')return
+    if(!preference('shortcuts'))return
     const key=e.key.toLowerCase(),tool={v:'select',h:'pan',c:'connect'}[key]
     if(tool)setTool(tool)
     if(key==='f')$('#fit').click()
@@ -450,6 +472,7 @@ export function setupStudio(app){
       $('#upgradeLanguage').hidden=true
       workshop.invalidate(reset)
       flow.invalidate(reset)
+      sequence.invalidate(reset)
       svg=null;inspector.reset(reset)
       $('#presentNow').disabled=true
       if(reset){toolMode='select';from=null;pendingService=null;legend.textContent='';hint.hidden=true}
@@ -467,12 +490,13 @@ export function setupStudio(app){
       const {nodes,edges}=svg.d2
       $('#presentNow').disabled=false
       const count=[...nodes.values()].filter(n=>!n.group).length
-      legend.textContent=`${count} nodes  ·  ${edges.length} connections`
-      remember(current(),svg.d2,xml)
+      legend.textContent=svg.d2.sequence?sequenceCounts(code):`${count} nodes  ·  ${edges.length} connections`
+      remember(current(),svg.d2,xml,code)
       if(active==='home')list(names,current())
       if(visual.canEdit()&&!visual.active&&toolMode!=='pan')setTool('select')
       inspector.render(svg,code)
       flow.render(svg.d2,code)
+      sequence.render(svg,code)
       questionFlags()
       if(pendingService){
         setTool('select')

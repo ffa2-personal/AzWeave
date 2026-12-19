@@ -1,3 +1,4 @@
+import {validateLanes,editLanes} from './swimlanes.mjs'
 import {append,pins,pin,unique} from './d2-source.mjs'
 
 export const kinds={Start:'oval',Process:'rectangle',Decision:'diamond',Document:'document',End:'oval'}
@@ -8,13 +9,18 @@ export const mortgageFlow=blankFlow.replace('"roles":{}','"roles":{"begin":"Star
   'request: "Request documents" {shape: document}\nreview: "Review"\nfinish: "End" {shape: oval}\n'+
   'begin -> submit\nsubmit -> complete\ncomplete -> review: "Yes"\ncomplete -> request: "No"\nrequest -> submit\nreview -> finish\n'
 
+export function flowLanes(text){
+  const match=text.match(header)
+  return match?validateLanes(JSON.parse(match[1]).lanes??[]):[]
+}
 export function flowRoles(text){
   const match=text.match(header)
   if(!match)return null
-  const {version,roles,...unknown}=JSON.parse(match[1])
+  const {version,roles,lanes=[],...unknown}=JSON.parse(match[1])
   if(version!==1||Object.keys(unknown).length||!roles||Array.isArray(roles)||typeof roles!=='object'||
     Object.values(roles).some(v=>v!=='Start'&&v!=='End')||text.match(/^# @flowchart /gm).length!==1)
     throw Error('Check the flowchart metadata in Code.')
+  validateLanes(lanes)
   return new Map(Object.entries(roles))
 }
 export function role(node,roles){
@@ -101,7 +107,9 @@ export function planFlow(text,{nodes,edges,fragments},action){
     return src+' -> '+dst+(label?': '+quote(label):'')
   }
   const {op,id,kind,label='',src,dst}=action
+  const lanes=flowLanes(text)
   let select=id,removePins=false
+  if(op.startsWith('lane'))editLanes(lanes,action,{nodes,edges},text)
   if(op==='direction'){
     if(!['down','right'].includes(action.value))unsupported()
     const directions=parts.filter(p=>/^direction\s*:/.test(p.raw))
@@ -140,6 +148,7 @@ export function planFlow(text,{nodes,edges,fragments},action){
       patch(edgePart(e),'')
       links.splice(links.indexOf(e),1)
     }
+    for(const l of lanes)l.steps=l.steps.filter(key=>key!==id)
     roles.delete(id);expected.delete(id);select=null;removePins=true
   }else if(op==='connect'){
     extra.push(connect(src,dst,label));select=dst
@@ -174,12 +183,13 @@ export function planFlow(text,{nodes,edges,fragments},action){
   if(removePins&&Object.hasOwn(pins(code),id)){
     const positions=pins(code);delete positions[id];code=pin(code,positions)
   }
-  if(op==='add'&&action.point){
+  if((op==='add'||op==='split')&&action.target)editLanes(lanes,{op:'laneMove',id:select,target:action.target},{nodes:expected,edges:links},text)
+  if(op==='add'&&action.point&&!lanes.length){
     const positions=Object.fromEntries([...nodes].filter(([,n])=>!n.group).map(([id,n])=>[id,[n.pos.x,n.pos.y]]))
     positions[select]=action.point.map(Math.round)
     code=pin(code,positions)
   }
-  const meta='# @flowchart '+JSON.stringify({version:1,roles:Object.fromEntries(roles)})
+  const meta='# @flowchart '+JSON.stringify({version:1,roles:Object.fromEntries(roles),...(lanes.length&&{lanes})})
   code=header.test(code)?code.replace(header,()=>meta):meta+'\n'+code
   return {code,select,verify({shapes,edges:actual,sequence}){
     const match=shapes.every(n=>{

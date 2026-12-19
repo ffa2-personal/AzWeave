@@ -58,6 +58,7 @@ export function setupReview({exportDiagram,current,editor,source,intelligence,di
     description.textContent=stem(current())
     askButton.hidden=!review||!az
     tools.hidden=!review
+    const refocus=tools.contains(document.activeElement)
     tools.replaceChildren()
     if(review)for(const id of reviewTabs){
       if(!az&&semantic.has(id))continue
@@ -65,6 +66,7 @@ export function setupReview({exportDiagram,current,editor,source,intelligence,di
       tab.dataset.reviewTab=id
       tab.setAttribute('aria-pressed',String(view===id))
     }
+    if(refocus)tools.querySelector('[aria-pressed=true]')?.focus()
     top.replaceChildren()
     targets.replaceChildren()
     index.replaceChildren()

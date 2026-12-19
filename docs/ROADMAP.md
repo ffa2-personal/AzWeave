@@ -2,7 +2,7 @@
 
 **Wave 1 is implemented locally for the Orders pilot.** Start with a brief, propose a design, show which dependencies need confirmation and capture the customer’s decisions. A delivery engineer should be able to trace an approved decision back to the requirement and forward to an implementation check.
 
-**[Wave 2A](#wave-2a--visual-editing) is underway.** Flowchart editing is implemented locally. Swimlanes come next, followed by sequence editing.
+**The [Wave 2A flowchart and sequence editors](#wave-2a--visual-editing) are implemented locally.** Try swimlanes in Mortgage intake or both outcomes in User login. The [Studio interface guide](STUDIO_UI.md) describes keyboard access, responsive layouts and validation.
 
 Use the [engineering backlog](specs/README.md#planned-work) for priorities, dependencies and acceptance tests. The [language roadmap](LANGUAGE_ROADMAP.md) tracks syntax and compatibility separately. Waves describe delivery order. P0 identifies the core customer workflow, P1 extends it and P2 improves adoption or estimation. A later P0 can depend on earlier work.
 
@@ -42,7 +42,7 @@ independently of AW-22. Use mortgage intake to test both milestones.
 
 1. **A — Process editing (implemented locally).** Draw start and end points, steps, decisions and
    documents. Label outcomes, insert steps and check paths for missing links.
-2. **B — Swimlanes (planned).** Assign owners, move steps across lanes and preserve
+2. **B — Swimlanes (implemented locally).** Assign owners, move steps across lanes and preserve
    handoffs in saved D2 and image exports.
 
 ### Visual sequence diagrams
@@ -51,10 +51,12 @@ independently of AW-22. Use mortgage intake to test both milestones.
 create and edit sequences in Design without writing D2 or connecting MCP.
 Ordinary D2 flowcharts continue to use the graph editor.
 
-1. **A — Ordered exchanges.** Arrange lifelines, edit requests and replies,
+1. **A — Ordered exchanges (implemented locally).** Arrange lifelines, edit requests and replies,
    undo changes and reopen the saved D2.
-2. **B — Alternate outcomes.** Author guarded branches and preserve the
+2. **B — Alternate outcomes (implemented locally).** Author guarded branches and preserve the
    success and failure paths when converting the Mermaid login example.
+
+**Scope.** Lanes use flat, downward or rightward D2 flows. The sequence inspector handles ordered participants and messages with single-level alternatives. Unsupported structures remain editable in Code. [AW-32](specs/AW-32-visual-quality.md) covers future presentation legibility diagnostics separately.
 
 **Exit test.** With Code closed and MCP disconnected, draw the mortgage intake flow with labelled outcomes and a retry loop. Move a step between lanes, save and reopen the D2, then verify ownership and handoffs in SVG and PNG. Reopen the login sequence and confirm both outcomes and message order.
 

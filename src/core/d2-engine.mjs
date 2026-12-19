@@ -1,4 +1,5 @@
 import {replaceNodeLabel,verifyLabel} from './node-label.mjs'
+import {layoutLanes,renderLanes} from './swimlanes.mjs'
 import {D2} from '@d2lang/d2'
 import {canvasState,d2Fragments} from './canvas-source.mjs'
 import {layoutOf,pins,routingOf} from './d2-source.mjs'
@@ -149,9 +150,11 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
         children.get(parent).push(node)
       }
     }
+    const direction=graph.root.attributes?.direction?.value||'down'
+    const lanes=!semantic&&layoutLanes(graph.ast,diagram,nodes,direction,children)
     const moved=new Set(),{sizes}=canvasState(text),original=new Map()
     for(const node of nodes.values()){
-      if(!Object.hasOwn(positions,node.id)||children.has(node.id))continue
+      if(lanes||!Object.hasOwn(positions,node.id)||children.has(node.id))continue
       const [x,y]=positions[node.id]
       if(x!==node.pos.x||y!==node.pos.y)moved.add(node.id)
       original.set(node.id,node.pos)
@@ -168,10 +171,10 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
       group.pos={x,y}
       moved.add(id)
     }
-    const ports=readPorts(text),manual=Object.keys(positions).length>0
+    const ports=readPorts(text),manual=!!lanes||Object.keys(positions).length>0
     const sequence=graph.root.attributes?.shape?.value?.startsWith('sequence')
     // The clear router owns every path and caption; boxes stay where they are.
-    const clear=routingOf(text,semantic)==='clear'&&!check&&!sequence
+    const clear=(!!lanes||routingOf(text,semantic)==='clear')&&!check&&!sequence
     // One budget of search steps for the whole file, the base board first.
     // The base board may take half of it when there are others; each of
     // those then takes an equal share of what is left when its turn comes.
@@ -196,7 +199,6 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
       if(canvasState(text).locks.size)throw Error('Unlock fixed nodes before comparing automatic layouts.')
       extra.comparison=layoutOptions(text,graph.ast,diagram,graph.root.attributes?.direction?.value||'down')
     }
-    const direction=graph.root.attributes?.direction?.value||'down'
     const boardIndex=['layers','scenarios','steps'].flatMap(kind=>(diagram[kind]||[]).map(b=>({kind,name:b.name})))
     if(check)return {...extra,layout,shapes,edges,direction,sequence,boards:boardIndex}
     const boards=[]
@@ -226,7 +228,7 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
     const fragments=d2Fragments(text,graph.ast,shapes)
     extra.baseRefs=baseReferences(graph.ast,nodes)
     extra.markdownEdges=diagram.connections.filter(e=>e.language==='markdown').map(e=>e.id)
-    return {...extra,layout,shapes,edges,boards,boardIndex,direction,sequence,fragments,svg:await engine.render(diagram,renderOptions)}
+    return {...extra,layout,shapes,edges,boards,boardIndex,direction,sequence,fragments,svg:renderLanes(await engine.render(diagram,renderOptions),lanes)}
   }catch(error){
     let message=error.message
     try{message=JSON.parse(message).map(e=>e.errmsg).join('\n')}catch{}

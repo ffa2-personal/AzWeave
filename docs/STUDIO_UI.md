@@ -1,0 +1,33 @@
+# Studio interface guide
+
+## Edit without dragging
+
+In **Design**, open **Toggle inspector** if the panel is hidden. In a flowchart, use **Selected item** to find a step and change its lane. In a sequence, choose a participant to change its position or choose a message to edit that exchange. For worked examples, see [Mortgage intake](../README.md#draw-a-flowchart) and [User login](../README.md#draw-a-sequence).
+
+Use **Settings** to turn off single-key shortcuts. **Ctrl+K** still opens quick find. In Code, press **Escape** and then **Tab** to move out of the editor. In Split, focus the divider and use the left and right arrows to adjust the width. In Explore, choose **Fit view** to follow changes in canvas size. Manual zoom stays in effect across resizes until you fit again.
+
+## Shared visual and interaction rules
+
+Use the [Studio styles](../public/studio.css) and [control helpers](../src/editor/studio-controls.js) for new controls. Keep diagram-specific rules in the feature stylesheet.
+
+| Area | Standard |
+| --- | --- |
+| Typography | Use Inter with system fallbacks for the interface and Mono for source and identifiers. Left-align labels and values. Allow names and validation messages to wrap. |
+| Panels and controls | Use `--panel-padding` (18px) and `--panel-radius` (12px) for standard panels. Use `--control-height` (36px), `--control-radius` (7px) and `--control-border` for form fields. Keep compact actions large enough for touch. |
+| State | Use `--ink` for content and `--muted` for secondary text. Use `--accent` and `--selected` with an outline, checkmark or text for selection. Distinguish focus with a visible `--focus` outline. Describe errors in words next to the relevant field. |
+| Input | Prefer native buttons and form fields. Give fields persistent labels. Keep accessible names when compact layouts hide button text. Expose pressed, expanded and disabled states. Pair drag gestures with keyboard-operable controls. |
+| Focus | Keep controls in reading order. When a panel closes or rerenders, move focus to its trigger or the corresponding updated control. Keep modal focus inside the dialog and support Escape to cancel. |
+| Reflow | Center the drawing and leave clearance for floating tools. At 800px and below, use the inspector overlay and stack the Explore outline. At 640px and below, compact the rail and tool labels. Fit forms to their container and keep overflow local to long toolbars, source or the drawing. |
+
+## Verification
+
+Run `npm run build`, `npm test` and `npm run test:browser` with an isolated `AZWEAVE_DIR`. The [browser runner](../scripts/browser-drag.mjs) uses a temporary library.
+
+| Walkthrough | What to check |
+| --- | --- |
+| [Flowcharts](../scripts/browser-flowchart.mjs) and [lanes](../scripts/browser-lanes.mjs) | Create decisions, move steps, check handoffs, undo, reload and inspect exported SVG and PNG in both directions. |
+| [Sequences](../scripts/browser-sequence.mjs) | Reorder participants, edit repeated messages, follow both guarded outcomes, undo and reload. |
+| [Keyboard and dialogs](../scripts/browser-accessibility.mjs) | Check control names, focus return, menu navigation, shortcut preferences, split resizing, icon navigation and mobile export. |
+| [Studio workspaces](../scripts/browser-studio.mjs) | Check navigation and overflow from 320px through desktop widths. Resize Explore with both automatic fit and manual zoom. |
+
+Before release, repeat the editing tasks with a screen reader and keyboard, check the operating system's high contrast and reduced motion settings, and verify zoom and touch on real devices. Record the browser, assistive technology and any blockers. Automated checks alone cannot establish accessibility conformance. The [live presenter rehearsal](ROADMAP.md#wave-1--discovery-and-guided-workshops) remains a separate release requirement.

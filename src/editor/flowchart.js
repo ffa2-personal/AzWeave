@@ -1,5 +1,6 @@
 import {isolateHistory} from '@codemirror/commands'
-import {flowRoles,flowChecks,kinds,role,planFlow} from '../core/flowchart.mjs'
+import {laneBlocker} from '../core/swimlanes.mjs'
+import {flowLanes,flowRoles,flowChecks,kinds,role,planFlow} from '../core/flowchart.mjs'
 import {isD2Name} from '../core/d2-source.mjs'
 import {$,add,button,nodeNames} from './studio-controls.js'
 
@@ -24,9 +25,10 @@ export function setupFlowchart({editor,source,current,api,notify,visual,showPane
   const canvas=$('#canvas')
   const live=add($('#inspector'),'div','flowStatus')
   live.setAttribute('role','status')
-  let enabled=false,graph,code,roles,selected,pending,focusNext,busy=false,initial=true
+  let enabled=false,graph,code,roles,selected,pending,focusNext,busy=false,initial=true,lanes=[],managing=false
   function open(value){
     enabled=value
+    managing=false
     toggle.setAttribute('aria-pressed',String(value))
     panel.hidden=!value
     $('#inspectorBody').hidden=value
@@ -36,6 +38,7 @@ export function setupFlowchart({editor,source,current,api,notify,visual,showPane
   function select(id){
     if(!enabled||!graph||selected===id)return
     selected=id
+    managing=false
     draw()
   }
   function pick(id){
@@ -58,6 +61,7 @@ export function setupFlowchart({editor,source,current,api,notify,visual,showPane
       if(stale())throw Error('The diagram changed. Select the step again.')
       change.verify(result)
       if(change.code===original){draw();return}
+      managing=['laneRename','laneOrder','laneRemove'].includes(action.op)
       pending=change.select
       focusNext=true
       editor.dispatch({changes:{from:0,to:original.length,insert:change.code},annotations:isolateHistory.of('full')})
@@ -76,12 +80,13 @@ export function setupFlowchart({editor,source,current,api,notify,visual,showPane
     return ['Yes','No'].find(v=>!used.includes(v.toLowerCase()))||''
   }
   function form(title){
+    managing=false
     panel.replaceChildren()
     add(panel,'strong','',title)
     const area=add(panel,'div','flowForm')
     const cancel=()=>{draw();panel.querySelector('button')?.focus()}
     area.onkeydown=e=>{
-      if(e.key==='Escape'){e.preventDefault();cancel()}
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();cancel()}
       if(e.key==='Enter'&&e.target.tagName==='INPUT')area.querySelector('.primary')?.click()
     }
     return {area,finish(label,run){
@@ -90,13 +95,14 @@ export function setupFlowchart({editor,source,current,api,notify,visual,showPane
       button(actions,label,run,null,'primary')
     }}
   }
-  function create(kind,src,edge,point){
+  function create(kind,src,edge,point,target){
     const {area,finish}=form(edge?'Insert a step':src?'Add next step':'Add a shape')
     const type=field(area,'Shape',kind,choices)
     const label=field(area,'Step label',kind)
     const condition=src?field(area,'Outcome',outcome(src)):null
     type.onchange=()=>{if(Object.hasOwn(kinds,label.value))label.value=type.value}
-    finish(edge?'Insert':'Add',()=>apply({op:edge?'split':'add',id:edge,src,point,kind:type.value,label:label.value,outcome:condition?.value}))
+    const lane=lanes.length?field(area,'Lane',target??owner(src)?.id??'',laneOptions()):null
+    finish(edge?'Insert':'Add',()=>apply({op:edge?'split':'add',id:edge,src,point,kind:type.value,label:label.value,outcome:condition?.value,target:lane?.value}))
     label.select()
   }
   function options(){
@@ -126,6 +132,84 @@ export function setupFlowchart({editor,source,current,api,notify,visual,showPane
     const arrow=e.srcArrow==='none'?(e.dstArrow==='none'?' — ':' → '):(e.dstArrow==='none'?' ← ':' ↔ ')
     return name(e.src)+arrow+name(e.dst)+(e.label?' · '+e.label:'')+' '+(e.id.match(/\[\d+\]$/)?.[0]||'')
   }
+  const owner=id=>lanes.find(l=>l.steps.includes(id))
+  const laneOptions=()=>[['','Unassigned'],...lanes.map(l=>[l.id,l.name])]
+  function affected(area,ids){
+    const steps=new Set(ids)
+    const links=graph.edges.filter(e=>steps.has(e.src)||steps.has(e.dst))
+    add(area,'small','',ids.length+' step'+(ids.length===1?'':'s')+' · '+links.length+' affected connections')
+    const names=nodeNames(graph.nodes)
+    for(const e of links)add(area,'div','flowHandoff',edgeText(e,names))
+  }
+  function laneName(lane){
+    const {area,finish}=form(lane?'Rename lane':'Add lane')
+    const name=field(area,'Lane name',lane?.name||'')
+    name.maxLength=48
+    finish(lane?'Save name':'Create lane',()=>apply({op:lane?'laneRename':'laneAdd',id:selected,lane:lane?.id,name:name.value}))
+    name.select()
+  }
+  function moveToLane(id,target){
+    const {area,finish}=form('Move to lane')
+    const from=owner(id)?.name||'Unassigned'
+    add(area,'div','',nodeNames(graph.nodes)(id)+' · currently in '+from)
+    const options=laneOptions().filter(([key])=>key!==(owner(id)?.id||''))
+    const to=field(area,'Destination lane',target??options[0][0],options)
+    affected(area,[id])
+    finish('Move step',()=>apply({op:'laneMove',id,target:to.value}))
+    to.focus()
+  }
+  function removeLane(lane){
+    const {area,finish}=form('Remove '+lane.name+'?')
+    const destination=lane.steps.length?field(area,'Move steps to','?',[
+      ['?','Choose a destination'],...laneOptions().filter(([key])=>key!==lane.id)
+    ]):null
+    affected(area,lane.steps)
+    finish('Remove lane',()=>apply({op:'laneRemove',id:selected,lane:lane.id,target:destination?.value}))
+    if(destination){
+      const confirm=area.querySelector('.primary')
+      confirm.disabled=true
+      destination.onchange=()=>{confirm.disabled=destination.value==='?'}
+    }
+    area.querySelector('button').focus()
+  }
+  function manage(){
+    managing=true
+    panel.replaceChildren()
+    const top=add(panel,'div','flowActions')
+    add(top,'strong','stretch','Swimlanes')
+    const close=button(top,'Back',()=>{managing=false;draw();panel.querySelector('[data-selection]').focus()},'ArrowLeft','outline')
+    close.focus()
+    button(panel,'Add lane',()=>laneName(),'Plus','outline')
+    add(panel,'small','','Steps are arranged by flow. Removing all lanes restores manual positions.')
+    lanes.forEach((lane,index)=>{
+      const row=add(panel,'div','flowLane')
+      add(row,'strong','',lane.name)
+      add(row,'small','',lane.steps.length+(lane.steps.length===1?' step':' steps'))
+      row.dataset.direction=graph.direction
+      const controls=add(row,'div','flowActions')
+      const action=(label,run,icon)=>{
+        const b=button(controls,'',run,icon,'outline')
+        b.title=label
+        b.setAttribute('aria-label',label)
+        return b
+      }
+      for(const delta of [-1,1]){
+        const label=delta<0?'earlier':'later'
+        action('Move '+lane.name+' '+label,()=>apply({op:'laneOrder',id:selected,lane:lane.id,delta}),delta<0?'ArrowLeft':'ArrowRight').disabled=!lanes[index+delta]
+      }
+      action('Rename '+lane.name,()=>laneName(lane),'Pencil')
+      action('Remove '+lane.name,()=>removeLane(lane),'Trash2')
+    })
+    live.textContent='Lane order: '+lanes.map(l=>l.name).join(', ')
+  }
+  function shortcuts(enabled){
+    for(const b of panel.querySelectorAll('.flowGrid [data-kind]')){
+      const hint=b.querySelector('kbd')
+      hint.hidden=!enabled
+      if(enabled)b.setAttribute('aria-keyshortcuts',hint.dataset.key)
+      else b.removeAttribute('aria-keyshortcuts')
+    }
+  }
   function draw(){
     if(!enabled||!graph)return
     panel.replaceChildren()
@@ -137,21 +221,38 @@ export function setupFlowchart({editor,source,current,api,notify,visual,showPane
       const b=button(grid,kind,()=>create(kind))
       b.setAttribute('aria-label',kind)
       b.dataset.kind=kind
-      add(b,'kbd','',String(i+1))
+      const hint=add(b,'kbd')
+      hint.setAttribute('aria-hidden','true')
+      hint.dataset.key=String(i+1)
       b.draggable=true
       b.ondragstart=e=>e.dataTransfer.setData(dragType,kind)
     })
+    shortcuts(localStorage.getItem('studio.shortcuts')!=='off')
     const n=graph.nodes.get(selected),edge=graph.edges.find(e=>e.id===selected)
     button(grid,'Connect',()=>connection(n?.id),'Link').disabled=!options().length
     const dir=field(panel,'Layout',graph.direction||'down',
       [['down','Top to bottom'],['right','Left to right']])
     dir.onchange=()=>apply({op:'direction',value:dir.value,id:selected})
+    const blocked=laneBlocker(graph.nodes,graph.direction)||(graph.boards?.size?'Use a single board for swimlanes.':'')
+    if(blocked)add(panel,'small','',blocked)
+    else{
+      const controls=add(panel,'div','flowActions')
+      button(controls,'Add lane',()=>laneName(),'Plus','outline')
+      if(lanes.length)button(controls,'Manage lanes',manage,null,'outline')
+    }
     const name=nodeNames(graph.nodes)
     const list=options().concat(graph.edges.map(e=>[e.id,edgeText(e,name)]))
     const pickItem=field(panel,'Selected item',selected||'',[['','Choose a step or connector'],...list])
     pickItem.dataset.selection=''
     pickItem.onchange=()=>pick(pickItem.value)
     live.textContent=n?.label||(edge?edgeText(edge):'')
+    if(n&&lanes.length){
+      const lane=owner(n.id)?.name||'Unassigned'
+      const current=add(panel,'div','flowMembership')
+      add(current,'span','stretch',lane)
+      button(current,'Move to lane',()=>moveToLane(n.id),'ArrowLeftRight','outline')
+      live.textContent=n.label+' · '+lane
+    }
     if(n?.language){
       add(panel,'small','','Use the regular inspector to edit a Markdown or code label.')
       button(panel,'Open inspector',()=>open(false),'Pencil','outline')
@@ -177,13 +278,27 @@ export function setupFlowchart({editor,source,current,api,notify,visual,showPane
       else button(panel,message,()=>create(message.endsWith('Start')?'Start':'End'),'Plus','flowIssue')
     }
   }
+  function frameAt(x,y){
+    return [...graph.world.querySelectorAll('[data-lane]')].find(el=>{
+      const b=el.getBoundingClientRect()
+      return b.left<=x&&x<=b.right&&b.top<=y&&y<=b.bottom
+    })
+  }
+  canvas.addEventListener('move-to-lane',e=>{
+    if(!graph||busy)return
+    const {id,clientX,clientY}=e.detail
+    const target=frameAt(clientX,clientY)?.dataset.lane
+    if(target==null||target===(owner(id)?.id||''))return notify('Drag to a different lane to change ownership.')
+    open(true)
+    moveToLane(id,target)
+  })
   canvas.addEventListener('dragover',e=>{if(enabled&&e.dataTransfer.types.includes(dragType))e.preventDefault()})
   canvas.addEventListener('drop',e=>{
     const kind=e.dataTransfer.getData(dragType)
     if(!enabled||!graph||!Object.hasOwn(kinds,kind))return
     e.preventDefault()
     const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(graph.world.getScreenCTM().inverse())
-    create(kind,null,null,[pt.x,pt.y])
+    create(kind,null,null,[pt.x,pt.y],frameAt(e.clientX,e.clientY)?.dataset.lane)
   })
   canvas.addEventListener('dblclick',e=>{
     const target=e.target.closest('g.node')
@@ -208,10 +323,11 @@ export function setupFlowchart({editor,source,current,api,notify,visual,showPane
   document.addEventListener('keydown',e=>{
     if(!enabled||!graph||panel.inert||panel.hidden||document.body.dataset.mode==='code'||$('#inspector').hidden||document.body.dataset.page!=='design'||
       e.ctrlKey||e.metaKey||e.altKey||e.target.closest('input,textarea,select,[contenteditable=true]')||document.querySelector('dialog[open]'))return
-    if(/^[1-5]$/.test(e.key)){e.preventDefault();create(choices[+e.key-1][0])}
+    if(managing&&e.key==='Escape'){managing=false;draw();panel.querySelector('[data-selection]').focus();return}
+    if(localStorage.getItem('studio.shortcuts')!=='off'&&/^[1-5]$/.test(e.key)){e.preventDefault();create(choices[+e.key-1][0])}
   })
   return {
-    select,
+    select,shortcuts,
     connect(a,b){if(!enabled||!graph)return false;showPanel(true);connection(a,b);return true},
     invalidate(reset){
       canvas.querySelector('.flowInline')?.remove()
@@ -221,7 +337,7 @@ export function setupFlowchart({editor,source,current,api,notify,visual,showPane
     render(next,text){
       toggle.hidden=!isD2Name(current())||!visual.canEdit()
       if(toggle.hidden)return open(false)
-      try{roles=flowRoles(text)}catch(error){notify(error.message);toggle.hidden=true;return open(false)}
+      try{roles=flowRoles(text);lanes=flowLanes(text)}catch(error){notify(error.message);toggle.hidden=true;return open(false)}
       graph=next;code=text;panel.inert=false;toggle.disabled=false
       if(initial){initial=false;open(!!roles)}
       if(!enabled)return
@@ -229,6 +345,8 @@ export function setupFlowchart({editor,source,current,api,notify,visual,showPane
       selected=pending??selected
       pending=null
       if(!graph.nodes.has(selected)&&!graph.edges.some(e=>e.id===selected))selected=visual.selected
+      if(managing&&lanes.length){focusNext=false;manage();return}
+      managing=false
       draw()
       if(focusNext){panel.querySelector('[data-selection]')?.focus();focusNext=false}
     }

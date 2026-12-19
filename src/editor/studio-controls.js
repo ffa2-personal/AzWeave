@@ -27,6 +27,7 @@ const icons={ArrowUpRight,ChevronRight,CircleHelp,CheckCircle2,ArrowLeft,ArrowRi
 export function add(parent,tag,cls='',text){
   const el=document.createElement(tag)
   if(cls)el.className=cls
+  if(cls==='error')el.setAttribute('role','alert')
   if(text!=null)el.textContent=text
   parent.append(el)
   return el

@@ -363,3 +363,15 @@ body.studio{
   .studio .piece .studioField+.studioField{margin-top:7px}
   .entity{padding-block:14px 10px}
 }
+#studioDialog:has(.labelEditor){width:min(620px,94vw)}
+.labelEditor{display:grid;gap:12px;min-width:0}
+.labelOptions,.labelActions,.labelToolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.labelOptions .studioField{flex:1;min-width:150px}
+.labelEditor .studioField{display:grid;gap:5px;margin:0}
+.studio .labelEditor textarea{min-height:132px;max-height:35vh;resize:vertical;font:13px/1.5 monospace;white-space:pre;overflow:auto}
+.labelEditor small{color:var(--muted)}
+.labelToolbar button{font-size:12px;padding:4px 9px}
+.labelPreview{overflow:auto;max-height:24vh;border:1px solid var(--line);border-radius:8px;background:white;text-align:center;color:var(--muted);padding:8px}
+.labelPreview svg{max-width:none;vertical-align:middle}
+.labelActions button:first-child{margin-right:auto}
+.labelEditor .error:empty{display:none}

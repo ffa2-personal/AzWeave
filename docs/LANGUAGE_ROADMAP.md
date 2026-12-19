@@ -98,6 +98,30 @@ Under this proposal, Review rules and exports would match only recognized values
 
 **Exit criteria for 0.2:** AW-01, AW-02, AW-03 and AW-08 merged; the JSON Schema validates every example; a v0.1 regression suite passes byte for byte.
 
+## Proposed language backlog
+
+**First prototype — name one connection and keep its references stable.** Today a decision about an order write also points to the read when both use `api -> db`. The [editing API](AZWEAVE.md#connections) can select an index, but reordering the calls can change which operation occupies that position. A durable name would let Review explain exactly which operation changed.
+
+These are candidates for the next language previews. The LANG numbers are local to this roadmap. They do not reserve keywords or assign a release version. Start [AW-31](specs/AW-31-compatibility.md) fixtures before enabling any new syntax.
+
+| Order | Proposal | Priority | First consumer and question |
+| --- | --- | --- | --- |
+| LANG-01 | Stable connection IDs | P0 | Decisions and semantic diffs — which operation does this decision cover? |
+| LANG-02 | Named end-to-end journeys | P0 | Review — which calls make up placing an order, in what order? |
+| LANG-03 | Scoped service objectives | P0 | Summary and requirements trace — does the latency target apply to checkout or reporting? |
+| LANG-09 | Attached documentation and named code snippets | P0 | Studio and MCP — what details belong to a node or connection without filling the canvas? |
+| LANG-04 | Interaction and delivery semantics | P1 | Review — is this a request, an event or a batch transfer, and can delivery repeat? |
+| LANG-05 | Data assets and lineage | P1 | Impact analysis — where are customer details read, written and retained? |
+| LANG-06 | Authorization intent | P1 | Handoff — which principal needs which action on which resource? |
+| LANG-07 | Failure behavior and fallback paths | P1 | What-if analysis — which journeys stop, degrade or use a declared fallback? |
+| LANG-08 | Assumptions with review dates | P2 | Workshop summary — which design choices depend on an unconfirmed assumption? |
+
+[AW-36](specs/AW-36-node-labels.md) uses D2 for visible rich labels today. Prototype LANG-09 separately for material that stays off the diagram.
+
+See the [proposal examples and acceptance tests](language/proposals.md). Prototype LANG-01 alone, then LANG-02 and LANG-03 together on the Orders example. LANG-04 through LANG-06 can proceed independently once references work. LANG-07 needs journeys. Trial LANG-08 using existing questions before adding a new record type.
+
+**How this affects 0.3.** Resolve references within one model first. Then test reuse and variants against the same fixtures. A board or environment must never silently redirect a decision to another operation. Keep the indexed form above reserved until the prototype establishes whether authors also need positional references.
+
 ## 0.3: Reuse and variants
 
 **Goal:** large designs stay short, and one file can describe environments or alternatives.

@@ -133,7 +133,7 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     if(selected){
       const node=nodeEl(selected)
       labelInput.disabled=$('#nodeIconBtn').disabled=!!svg?.d2&&node?.dataset.editable!=='true'
-      labelInput.value=labelInput.disabled?'Edit in Code':node?.d2Shape.label||''
+      labelInput.value=labelInput.disabled?(node?.d2Shape.language?'Edit in inspector':'Edit in Code'):node?.d2Shape.label||''
       $('#nodeIdLabel').textContent=selected
     }
   }

@@ -101,6 +101,7 @@ Tools that evaluate or compare a `spec` also accept a sibling `policies?` argume
 | `format_d2` | `text`, `format?` | Reformatted source. For AzWeave, verifies the semantic model is preserved. No write |
 | `validate_d2` | `text`, `expectedNodes?`, `expectedEdges?` | Compiler output, `expectationsMet`, warnings, shapes, edges, boards, scene summaries, references |
 | `list_diagrams` | `{}` | `.d2` and `.azweave` filenames in the configured library |
+| `get_node_label` | `name`, `id` | Visible base node label as `format`, `content`, `language` and `revision`. Available read-only. |
 | `read_diagram` | `name` | Exact source including notes, references, revision |
 | `inspect_diagram` | `name` | Compiled inventory, warnings, revision and (for AzWeave) `model`, without the whole source |
 | `render_diagram` | `name` **or** `text` with `format?`, `scale?` (0.1–4, default 1) | The drawing as an embedded `image/svg+xml` resource with bundled icons inlined, after the JSON text. Structured `width` and `height` in pixels (long side capped at 1600), `shapes`, `edges`, `layout`, `warnings` and, for saved files, `revision`. See [visual feedback](#see-and-check-the-drawing). |
@@ -123,6 +124,8 @@ Tools that evaluate or compare a `spec` also accept a sibling `policies?` argume
 | `add_reference` | `name`, `revision`, `title`, `url`, `node?` | Append one HTTP(S) reference |
 | `set_story` | `name`, `revision`, `scenes` | Replace the entire ordered story. In `.azweave`, a scene can set `openQuestions: true` to include open questions in the visible caption and presentation export. See [scene schema and example](AGENT_GUIDE.md#presenting). |
 | `set_field` | `name`, `revision`, `field`, `value` (string or `null` to remove), `node?` **or** `edge?` (`{src,dst,index?}`) | `.azweave` only. Sets or removes one service or boundary field on `node`, one connection field on `edge`, or a requirement when both are omitted. [Parallel connections require `edge.index`](#targeted-edits). Rejects invalid values, chained edges and edits that would change topology |
+| `set_node_label` | `name`, `id`, `revision`, `format`, `content`, `language?` | Replace a visible node label in either format. See [rich labels](#rich-node-labels). |
+| `remove_node_label` | `name`, `id`, `revision` | Set the label to an empty string and keep the node. |
 | `rename_node` | `name`, `revision`, `id`, `to`, `spec?` | Renames the last key segment of `id`, keeping the parent. Updates connections, nested children, `_` references, inline decision and question targets, reference links, positions, locks, ports and story scenes. Returns the new `id` and, with an inline `.azweave` companion, `impact`. Writes nothing if the topology would change or the supplied companion is invalid |
 | `record_question` | `name`, `revision`, `text`, `id?`, `on?`, `owner?`, `due?`, `rule?`, `status?` (`open`, `answered`, `dropped`), `answer?`, `decision?` | `.azweave` only. Adds one question to the top-level `questions` map, or updates the one with `id`. Changes only that record's lines. Returns the write result plus `id` and `upgraded` |
 | `record_decision` | `name`, `revision`, `title`, `status` (`proposed`, `agreed`, `rejected`, `superseded`), `id?`, `on?`, `owner?`, `date?`, `rationale?`, `rule?`, `supersedes?` | `.azweave` only. Adds one decision to the top-level `decisions` map, or updates the one with `id`. Same contract and result as `record_question` |
@@ -146,6 +149,16 @@ For an AzWeave base view, `review_design` adds `dependencies` with `revision`, `
 | `gateway-vault-identity` | [Application Gateway → Key Vault](https://learn.microsoft.com/en-us/azure/application-gateway/key-vault-certs) with a listener certificate label such as `TLS cert` | User-assigned | v2 SKU, secret access and vault networking |
 
 Each result identifies the edge, facts, question, citation and checked date. States are `declared`, `unconfirmed`, `contradicted` or `inapplicable`. The two middle states surface as trackable advisory findings. A missing or unclear trigger prompts clarification. Deployment-order edges labelled “depends on” are inapplicable. No relationship is inferred from service proximity. Unrepresented paths remain unassessed. Offline evaluation changes neither readiness nor CI exit codes.
+
+## Rich node labels
+
+Use `get_node_label` with the exact dotted ID from `inspect_diagram`. Pass the returned revision to `set_node_label` or `remove_node_label`. Read the latest label again after a conflict. These tools target the base diagram in both `.d2` and `.azweave`.
+
+```json
+{"name":"Orders.d2","id":"cloud.db","revision":"<from get_node_label>","format":"code","language":"sql","content":"SELECT 1"}
+```
+
+Send raw content up to 32,768 characters without D2 delimiters. Choose `text`, `markdown` or `code`. Only code takes a required `language` from the tool schema. Outputs use `null` for plain text language and `markdown` for Markdown. Removing a label leaves an explicit empty caption. Use source editing for special shapes, complex quoted keys or conflicting overrides. Snippets are displayed without execution.
 
 ## Targeted edits
 

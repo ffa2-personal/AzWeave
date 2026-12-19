@@ -1,3 +1,4 @@
+import {replaceNodeLabel,verifyLabel} from './node-label.mjs'
 import {D2} from '@d2lang/d2'
 import {canvasState,d2Fragments} from './canvas-source.mjs'
 import {layoutOf,pins,routingOf} from './d2-source.mjs'
@@ -75,7 +76,7 @@ export async function inspectD2(text,sourceFormat,architecture){
 }
 // baseOnly: the caller shows the base board alone, so no other board is routed or drawn.
 // routingBudget: the router's search steps for the whole file.
-async function compile(engine,{text,format=false,check=false,move,sourceFormat='d2',includeD2=false,compare=false,previewLayout,baseOnly=false,routingBudget=fileBudget}){
+async function compile(engine,{text,format=false,check=false,move,nodeLabel,sourceFormat='d2',includeD2=false,compare=false,previewLayout,baseOnly=false,routingBudget=fileBudget}){
   if(typeof text!=='string')throw Error('D2 source is required.')
   const semantic=sourceFormat==='azweave'
   const compiled=semantic?compileAzWeave(text):null
@@ -95,7 +96,15 @@ async function compile(engine,{text,format=false,check=false,move,sourceFormat='
     }
     const layout=previewLayout==='elk'?'elk':layoutOf(text)
     const {diagram,renderOptions,graph}=await engine.compile(d2,{layout,pad:32})
-    if(semantic&&(!check||move||compare))remapRanges(graph.ast,compiled.mapOffset)
+    if(semantic&&(!check||move||compare||nodeLabel))remapRanges(graph.ast,compiled.mapOffset)
+    if(nodeLabel){
+      const code=replaceNodeLabel(text,graph.ast,diagram.shapes.find(n=>n.id===nodeLabel.id),nodeLabel)
+      const revised=semantic?compileAzWeave(code):null
+      if(semantic&&modelSignature(revised.model)!==modelSignature(compiled.model))
+        throw Error('The label would change the architecture model.')
+      const {diagram:updated}=await engine.compile(revised?.text??code,{layout,pad:32})
+      return {text:code,label:verifyLabel(diagram,updated,nodeLabel)}
+    }
     if(move){
       if(move.target&&!groupKey.test(move.target))throw Error('Invalid target group.')
       const targets=compiled?.declarations.targets

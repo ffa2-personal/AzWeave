@@ -40,6 +40,47 @@ function library(t){
   return {dir,connect}
 }
 
+test('Studio and MCP node labels round-trip both source formats without changing topology',async t=>{
+  const {dir,connect}=library(t),client=await connect(),viewer=await connect('--read-only')
+  const readable=(await viewer.listTools()).tools.map(t=>t.name)
+  assert.ok(readable.includes('get_node_label'))
+  for(const tool of ['set_node_label','remove_node_label'])assert.ok(!readable.includes(tool))
+  for(const ext of ['d2','azweave']){
+    const name='Labels.'+ext,id='cloud.db',path=join(dir,name)
+    const props=ext==='d2'?'icon: "azure:sql-database"':'service: azure.sql-database; sku: S1'
+    const original=['# @layout elk','cloud: {db: Orders {'+props+'}} # keep','api -> cloud.db: Orders',''].join('\r\n')
+    fs.writeFileSync(path,original)
+    const call=(tool,args={})=>(tool==='get_node_label'?viewer:client).callTool({name:tool,arguments:{name,id,...args}})
+    const get=async()=>{
+      const r=await call('get_node_label')
+      assert.ok(!r.isError,r.content[0].text)
+      return r.structuredContent
+    }
+    const first=await get()
+    assert.equal(first.content,'Orders')
+    let revision=first.revision
+    for(const [format,content,language] of [['markdown','**Orders**\n\n- details','markdown'],['code','Orders | take 10','kql'],['text','',null]]){
+      const args={revision,format,content}
+      if(format==='code')args.language=language
+      const r=content?await call('set_node_label',args):await call('remove_node_label',{revision})
+      assert.ok(!r.isError,r.content[0].text)
+      const read=await get()
+      assert.deepEqual([read.format,read.content,read.language],[format,content,language])
+      assert.equal(read.revision,r.structuredContent.revision)
+      revision=read.revision
+      assert.equal(r.structuredContent.connections,1)
+      const saved=fs.readFileSync(path,'utf8')
+      assert.ok(saved.includes('{'+props+'}} # keep\r\napi -> cloud.db: Orders\r\n'))
+      assert.doesNotMatch(saved,/(?<!\r)\n/)
+    }
+    const saved=fs.readFileSync(path,'utf8')
+    for(const args of [{revision:first.revision},{revision,id:'ghost'},{revision,format:'code'}]){
+      assert.equal((await call('set_node_label',{format:'text',content:'bad',...args})).isError,true)
+      assert.equal(fs.readFileSync(path,'utf8'),saved)
+    }
+  }
+})
+
 test('read-only Orders proposal and review use the same dependency evidence without creating files',async t=>{
   const {connect,dir}=library(t),client=await connect('--read-only')
   const spec=fs.readFileSync(join(import.meta.dirname,'../examples/Orders API.spec.json'),'utf8')

@@ -1,3 +1,4 @@
+import {languages,nodeLabel} from './src/core/node-label.mjs'
 import {McpServer,ResourceTemplate} from '@modelcontextprotocol/sdk/server/mcp.js'
 import {completable} from '@modelcontextprotocol/sdk/server/completable.js'
 import {SubscribeRequestSchema,UnsubscribeRequestSchema} from '@modelcontextprotocol/sdk/types.js'
@@ -480,6 +481,27 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
       if(args.node&&!(await inspect(doc.text,{format:sourceFormat(args.name)})).shapes.some(n=>n.id===args.node))throw Error('Unknown reference node. Use inspect_diagram to find its dotted ID.')
       return write('save',{...args,text:appendRef(doc.text,args,true)})
     })
+  const labelTarget={name,id:z.string().min(1).describe('Exact dotted node ID from inspect_diagram.')}
+  tool('get_node_label','Read the visible text, Markdown or code label of a base node, including language and file revision.',
+    labelTarget,true,async args=>{
+      const doc=api('read',args)
+      const {shapes}=await inspect(doc.text,{format:sourceFormat(args.name)})
+      return {name:args.name,revision:doc.revision,...nodeLabel(shapes.find(n=>n.id===args.id))}
+    })
+  async function changeLabel({name,id,revision,format,content,language}){
+    const doc=api('read',{name})
+    const result=await runD2({text:doc.text,sourceFormat:sourceFormat(name),check:true,previewLayout:'elk',
+      nodeLabel:{id,format,content,language}})
+    return {...await write('save',{name,revision,text:result.text}),...result.label}
+  }
+  tool('set_node_label','Edit a visible .d2 or .azweave node label. Send raw content without D2 delimiters. Supply language only for code. Use get_node_label for the revision.',
+    {...labelTarget,revision,format:z.enum(['text','markdown','code']),content:z.string().min(1).max(32768),language:z.enum(languages).optional()},
+    false,args=>{
+      if((args.format==='code')!==!!args.language)throw Error('Supply language only for a code label.')
+      return changeLabel(args)
+    })
+  tool('remove_node_label','Clear a visible node label without deleting the node, its icon or its connections. Use the revision from get_node_label.',
+    {...labelTarget,revision},false,args=>changeLabel({...args,format:'text',content:''}))
   tool('rename_node','Rename one node key in place, keeping its parent. Updates connections, nested children, _ references, inline decision and question targets, reference links, positions, locks, ports and story scenes. For .azweave, supply spec inline to report affected requirements, dangling links and suggested targets in impact. The companion is never edited. Writes nothing if topology would change. Use the revision from read_diagram or inspect_diagram.',
     {name,revision,spec:companion.optional(),id:z.string().min(1).describe('Current dotted node ID from inspect_diagram.'),
       to:z.string().regex(/^[A-Za-z_][\w-]*$/,'Use a simple key: letters, digits, _ or -.').describe('New last key segment, e.g. orders_db.')},false,async args=>{

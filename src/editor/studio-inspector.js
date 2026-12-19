@@ -1,3 +1,4 @@
+import {editLabel} from './node-label.js'
 import {isolateHistory} from '@codemirror/commands'
 import {setField} from '../core/azweave-edit.mjs'
 import {fieldsFor} from '../core/azweave.mjs'
@@ -75,7 +76,7 @@ export function styleCards(svg){
   }
 }
 
-export function setupInspector({source,editor,visual,notify,openView,ask,dialog,showPanel,mode}){
+export function setupInspector({source,api,current,editor,visual,notify,openView,ask,dialog,showPanel,mode}){
   const body=$('#inspectorBody')
   let svg,code,selected,tab='properties',declared,name
   function commit(next){
@@ -120,19 +121,6 @@ export function setupInspector({source,editor,visual,notify,openView,ask,dialog,
     else select(entity)
     showPanel(true)
   }
-  function rename(node){
-    const panel=dialog('Edit label')
-    const label=input(panel,'Display name',node.label)
-    const save=()=>{
-      if(!svg||code!==source()||visual.selected!==node.id)return notify('Select the service again.')
-      $('#nodeLabel').value=label.value
-      $('#nodeLabel').dispatchEvent(new Event('change'))
-      $('#studioDialog').close()
-    }
-    button(panel,'Save',save,null,'primary')
-    label.onkeydown=e=>{if(e.key==='Enter')save()}
-    label.select()
-  }
   function select(entity){
     if(!svg)return
     if(selected!==entity)tab='properties'
@@ -167,7 +155,8 @@ export function setupInspector({source,editor,visual,notify,openView,ask,dialog,
     const caption=add(entity,'div','stretch')
     add(caption,'h2','',title)
     add(caption,'small','',edge?'Connection':serviceName(service)||image?.title||(n.group?'Boundary':'Node'))
-    if(!edge&&visual.active&&visual.selected===n.id&&!$('#nodeLabel').disabled)tool(entity,'Edit label',()=>rename(n),'Pencil')
+    if(!edge&&!n.group&&!svg.d2.sequence&&!['sql_table','sql-table','class'].includes(n.type))
+      tool(entity,'Edit label',()=>editLabel(n,{dialog,api,source,current,commit}),'Pencil')
     const tabs=add(body,'div','inspectorTabs')
     for(const [key,label] of [['properties','Properties'],['connections',edge?'Endpoints':'Connections']]){
       const btn=button(tabs,label,()=>{tab=key;draw()})

@@ -12,6 +12,7 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 
 | Track | Done | In progress | Next up |
 | --- | --- | --- | --- |
+| Rich labels | [AW-36](AW-36-node-labels.md) Studio and MCP edits for D2 and AzWeave | — | [LANG-09](../language/proposals.md#lang-09--attached-documentation) attached documentation |
 | Guided workshops | AW-34 Orders proposals, AW-35 dependency review and AW-10 Studio workshop | — | Rehearse with a presenter. Coverage is limited to the Orders pilot and [two dependency rules](../MCP.md#dependency-coverage). |
 | Visual flowcharts | — | AW-23A on `codex/aw-23a-flowcharts` | [AW-23](AW-23-visual-flowcharts.md) A process editing, then B swimlanes |
 | Visual sequences | — | — | [AW-22](AW-22-visual-sequences.md) A ordered exchanges, then B alternate outcomes |

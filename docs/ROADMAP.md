@@ -29,6 +29,11 @@ Available in the [guided Orders walkthrough](WORKSHOP.md#guided-orders-workshop)
 
 ## Wave 2A — Visual editing
 
+### Rich node labels and documentation
+
+- **[AW-36 — Visible labels](specs/AW-36-node-labels.md) (P0, implemented locally).** Edit text, Markdown and code directly on nodes through Studio and MCP in both file formats. Existing D2 syntax keeps these labels portable.
+- **[LANG-09 — Attached documentation](language/proposals.md#lang-09--attached-documentation) (P0, proposed).** Keep longer notes and named snippets behind a node or connection. Plan Studio inspection, MCP read and write tools, and explicit inclusion in exports together.
+
 ### Visual flowchart designer
 
 [AW-23](specs/AW-23-visual-flowcharts.md) (P0) extends the D2 graph editor

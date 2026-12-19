@@ -130,6 +130,12 @@ Flowcharts support nodes, nested groups, labeled connections, common shapes, loc
 
 **Export → Mermaid (.mmd)** generates a simplified flowchart or sequence from the base diagram. Flowchart icons become labels with optional `%% @icon` comments for reimport. Rich blocks become plain labels; styling, layout, stories, notes and other boards are excluded. Use SVG or HTML for a faithful view.
 
+## Edit a node label
+
+In **Design**, select a node and click **Edit label** (the pencil in the inspector). Choose **Text**, **Markdown** or **Code**. Use the formatting buttons or choose a code language, check the preview, then select **Save label**. **Clear label** followed by **Save label** hides the caption. Undo restores the previous version.
+
+Labels are visible in the diagram and its exports. Keep secrets out of examples. Both `.d2` and `.azweave` support the same [MCP label tools](docs/MCP.md#rich-node-labels).
+
 ## D2 canvas tools
 
 **Explore** opens a read-only copy of the current base diagram. Use **Collapse all** to see the system boundaries, then expand one group or search for a component. **Connections** lists the original calls behind a bundled line. The **−** control beside a group in Outline opens Explore with that group folded.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- AW-36 adds visible Markdown and code labels in Studio and MCP for `.d2` and `.azweave`, with a live preview, language selection and revision-checked MCP edits.
+
 - Wave 1 (AW-34, AW-35 and AW-10) adds the [Orders proposal and guided Studio workshop](docs/WORKSHOP.md#guided-orders-workshop), read-only MCP `propose_design` and [two source-backed dependency checks](docs/MCP.md#dependency-coverage) for SQL and Key Vault identity declarations. Drafts, questions and review findings remain separate from approval.
 
 - Updated the [roadmap](docs/ROADMAP.md) and [engineering backlog](docs/specs/README.md#planned-work) with five delivery waves, pilot criteria and 16 planned items. Wave 2A prioritizes flowcharts and swimlanes (AW-23), followed by sequence editing (AW-22). Architecture decisions move to Wave 2B.

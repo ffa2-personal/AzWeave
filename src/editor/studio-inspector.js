@@ -78,9 +78,9 @@ export function styleCards(svg){
   }
 }
 
-export function setupInspector({source,api,current,editor,visual,notify,openView,ask,dialog,showPanel,mode,locate,documentation}){
+export function setupInspector({source,api,current,editor,visual,openView,ask,dialog,showPanel,mode,locate,documentation}){
   const body=$('#inspectorBody')
-  let svg,code,selected,tab='properties',declared,name
+  let svg,code,selected,pendingFocus,tab='properties',declared,name
   function commit(next){
     if(!svg||source()!==code)throw Error('Wait for the latest preview before editing.')
     if(next===code)return
@@ -121,7 +121,14 @@ export function setupInspector({source,api,current,editor,visual,notify,openView
         if(e.key==='Enter'||e.key==='Escape')el.blur()
       }
     }
+    const hint=el.getAttribute('aria-describedby')
+    let errorText
     el.onchange=()=>{
+      if(errorText){
+        errorText.remove()
+        if(hint)el.setAttribute('aria-describedby',hint)
+        else el.removeAttribute('aria-describedby')
+      }
       let next=el.value.trim()
       if(next==='@custom'){
         el.value=value
@@ -129,7 +136,13 @@ export function setupInspector({source,api,current,editor,visual,notify,openView
         if(!next)return
       }
       try{commit(setField(code,{...target,field:key,value:next||null},svg.d2).text)}
-      catch(error){el.value=value;notify(error.message)}
+      catch(error){
+        el.value=value
+        errorText=add(parent,'p','error',error.message)
+        errorText.id='fieldError-'+key
+        el.parentElement.after(errorText)
+        el.setAttribute('aria-describedby',[hint,errorText.id].filter(Boolean).join(' '))
+      }
     }
   }
   function choose(entity){
@@ -279,6 +292,9 @@ export function setupInspector({source,api,current,editor,visual,notify,openView
       return true
     },
     reset(clear){
+      // An updated preview replaces the entire inspector, including the focused select.
+      const field=body.querySelector('select[data-field]:focus')
+      pendingFocus=!clear&&field&&{id:selected?.id,key:field.dataset.field}
       svg=null
       if(clear)selected=null
       body.inert=true
@@ -294,6 +310,9 @@ export function setupInspector({source,api,current,editor,visual,notify,openView
         nodes.get(model?.services[0]?.id)||[...nodes.values()].find(s=>!s.group)
       if(initial&&!initial.group&&!initial.src&&visual.active&&!visual.selected)visual.select(initial.id)
       else select(initial)
+      if(pendingFocus&&pendingFocus.id===selected?.id&&document.activeElement===document.body)
+        body.querySelector(`select[data-field="${pendingFocus.key}"]`)?.focus()
+      pendingFocus=null
     },
     node(id){if(svg)select(svg.d2.nodes.get(id))},
     edge(id){if(svg)choose(svg.d2.edges.find(e=>e.id===id))},

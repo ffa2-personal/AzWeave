@@ -192,7 +192,7 @@ Use [companion checks](AZWEAVE.md#checks) and [policy packs](AZWEAVE.md#policy-p
 
 1. **Proposal.** Open an issue or a short doc under `docs/language/` that states the problem, an example, which consumer uses the field (principle 3), the compatibility impact and the diagnostics.
 2. **Prototype.** Implement behind the next unreleased header version, with at least one synthetic example and tests.
-3. **Validate.** Use it in a real or realistic workshop. Check that Review or an export uses it.
+3. **Validate.** Use it in a real or realistic workshop. Check that Review or an export uses it. Exercise the same example through Studio and MCP. For Studio changes, follow the [Studio interface guide](STUDIO_UI.md#shared-visual-and-interaction-rules) and test keyboard focus, inline feedback and narrow layouts.
 4. **Release.** Update `docs/AZWEAVE.md`, the JSON Schema, the conformance fixtures, `docs/AGENT_GUIDE.md` and `CHANGELOG.md`.
 
 Things deliberately kept out of the language: deployment detail better expressed in Bicep, cost data, styling, and anything that requires network access to compile.

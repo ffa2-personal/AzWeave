@@ -33,6 +33,7 @@ Run `npm run build`, `npm test` and `npm run test:browser` with an isolated `AZW
 | [Sequences](../scripts/browser-sequence.mjs) | Reorder participants, edit repeated messages, follow both guarded outcomes, undo and reload. |
 | [Keyboard and dialogs](../scripts/browser-accessibility.mjs) | Check control names, focus return, menu navigation, shortcut preferences, split resizing, both icon grids and mobile export. At 320px, open the workshop, navigate the inspector and play a story. Verify that browsing the palette leaves node positions intact. |
 | [Journeys](../scripts/browser-journeys.mjs) and [documentation](../scripts/browser-documentation.mjs) | Follow ordered steps to their connections, check validation and undo, and verify note previews and selected downloads. |
+| [Objectives](../scripts/browser-objectives.mjs) and [interactions](../scripts/browser-interactions.mjs) | Check scope validation, inline field errors, tabbing from Interaction to Delivery after a preview, and focus on the same operation after tracking a finding. Check a long operation ID at 320px. |
 | [Save conflicts](../scripts/browser-conflict.mjs) and [offline viewer](../scripts/browser-offline.mjs) | Check conflict choices and recovery. Exercise the exported viewer with the editor stopped. |
 | [Studio workspaces](../scripts/browser-studio.mjs) | Check navigation and overflow from 320px through desktop widths. Resize Explore with both automatic fit and manual zoom. |
 

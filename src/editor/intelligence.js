@@ -15,6 +15,7 @@ import {architectureReport,observationsText,observationScope,maxEvidenceSource} 
 import {reviewReadiness} from '../intelligence/readiness.mjs'
 import {maxPolicySource} from '../intelligence/policy-packs.mjs'
 import {utcTime} from '../core/digest.mjs'
+import {button} from './studio-controls.js'
 import {setupBaseline} from './baseline.js'
 
 const $=s=>document.querySelector(s)
@@ -78,8 +79,13 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
     original=next
     report=changes=null
     const top=$('#ideaBody').scrollTop
+    const operation=view==='review'&&list.querySelector('[data-finding]:not([hidden])')?.dataset.operation
     await show(view)
     $('#ideaBody').scrollTop=top
+    if(operation&&document.activeElement===document.body){
+      const card=list.querySelector('[data-finding]:not([hidden])')
+      if(card?.dataset.operation===operation)card.querySelector('.inspectOperation')?.focus()
+    }
   }
   // An inline form opened by its own button; build returns what Save runs.
   function form(box,title,save,build){
@@ -553,11 +559,14 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
         add(box,'p',`Applies when: ${f.appliesWhen}`)
         if(f.operation){
           box.dataset.operation=f.operation
-          const inspect=add(box,'button','Inspect operation · '+f.operation)
-          inspect.onclick=()=>{
+          const inspect=button(box,'Inspect operation',()=>{
             dialog.close()
             locate({operation:f.operation})
-          }
+            // Keep the inspector's close button focused when opening the mobile overlay.
+            if(!$('#inspector').contains(document.activeElement)&&$('#drawing .located'))
+              $('#inspectorBody [data-field=interaction]')?.focus()
+          },'LocateFixed','inspectOperation')
+          add(inspect.querySelector('span'),'code',f.operation)
         }
         explain(box,f)
         if(isAzWeave(file))track(box,f,flows)

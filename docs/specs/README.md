@@ -13,6 +13,7 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 | Track | Done | In progress | Next up |
 | --- | --- | --- | --- |
 | Visual sequences | — | — | [AW-22](AW-22-visual-sequences.md) A ordered exchanges, then B alternate outcomes |
+| Visual flowcharts | — | — | [AW-23](AW-23-visual-flowcharts.md) A process editing, then B swimlanes |
 | Group navigation | VIS-01 and VIS-03: nested folding, search, keyboard focus; five views with sourced inclusion reasons; labelled SVG and PNG exports; source, revision, undo history and graph IDs checked per interaction; no TALA requests. [VIS-05](VIS-05-offline-explore.md): standalone interactive Explore export from the editor and MCP. | — | — |
 | Connector routing | VIS-02: diagnostics, detours on straight spans and caption adjustments. VIS-04: clear connector router, on by default for `.azweave` and opt-in for `.d2` with `# @routing clear`; crossings reported separately from conflicts | — | Decide the `.d2` default after a release of use. Very large or dense boards can exhaust the routing budget; the remaining lines keep the engine route and are listed. Fully curved routes are out of scope |
 | Service catalog | AW-15a, AW-15b, AW-16 waves A, B and C (81 profiles, 55 resource mappings); shared resource types need an explicit catalog ID | — | Gaps: Private DNS zone, Fabric Activator, Site Recovery and managed Prometheus lack distinct icons; catalog titles come from icon files. Unverified `kind` values: `FormRecognizer`, `ContentSafety`, Machine Learning `Default` |
@@ -67,6 +68,7 @@ Claim further work here before starting.
 | [AW-20](AW-20-reference-architectures.md) | Reference architecture starters | P1 | M | AW-16 wave A | Start a workshop from a validated baseline |
 | [AW-21](AW-21-plugin-and-skills.md) | Plugin, design and workshop skills, slash commands | P1 | M | – | One install; SE workshop know-how as a skill |
 | [AW-22](AW-22-visual-sequences.md) | Visual sequence editor and guarded branches | P1 | M per milestone | B follows A | Sketch and correct a login without Code or MCP |
+| [AW-23](AW-23-visual-flowcharts.md) | Flowchart palette, decisions and swimlanes | P1 | M per milestone | B follows A | Trace business paths and ownership in a workshop |
 
 ### Language and service catalog delivery
 

@@ -5,8 +5,6 @@
 /public/offline.html
 /generated/
 /plugin/
-/Start Knotfin.cmd
-/Start Merm.cmd
 /public/*.LEGAL.txt
 /public/*.woff2
 .env*

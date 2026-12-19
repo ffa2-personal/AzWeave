@@ -19,6 +19,7 @@ import {disposeD2} from '../src/core/d2-engine.mjs'
 import {buildContract,verifyContract} from '../src/core/implementation-contract.mjs'
 import {prepareSpecKitContext} from '../src/core/spec-kit-context.mjs'
 import {checkStudio} from './browser-studio.mjs'
+import {checkConflict} from './browser-conflict.mjs'
 
 const root=new URL('../',import.meta.url)
 const candidates=[process.env.AZWEAVE_BROWSER,
@@ -49,6 +50,7 @@ try{
   ])
   browser=await chromium.launch({executablePath,headless:true})
   await checkStudio(browser,base,dir)
+  await checkConflict(browser,base,dir)
   const page=await browser.newPage({viewport:{width:1440,height:1000},deviceScaleFactor:1.25})
   page.on('pageerror',e=>errors.push(e.message))
   page.on('requestfailed',r=>{

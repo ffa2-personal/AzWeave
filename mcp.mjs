@@ -261,8 +261,10 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
         return {content:[{type:'text',text:JSON.stringify(data)},...(attached.get(data)??[])],structuredContent:Array.isArray(data)?{items:data}:data}
       }
       catch(e){
-        const message=e.code==='ENOENT'?'Diagram not found.':e.code==='EEXIST'?'Name already in use.':
-          e.code?'Could not access the local diagram.':e.status===409?'Revision conflict. Call read_diagram again and merge before retrying.':e.message
+        const message=e.code==='ENOENT'&&e.diagram?'Diagram not found.':e.code==='EEXIST'?'Name already in use.':
+          e.code==='ENOENT'?'A local AzWeave file is missing. Run npm run build in the AzWeave folder, then retry.':
+          e.code?'Could not access the local diagram.':e.status===409?'Revision conflict. Call read_diagram again and merge before retrying.':
+          e.status===423?'Another writer is saving to the library. Retry the same call in a moment; your revision is still valid.':e.message
         if(/index:\d+:\d+/.test(message)){
           const issue=diagnostic(message)
           return {isError:true,structuredContent:issue,content:[{type:'text',text:`${message}\n${issue.hint} See d2_reference(topic:"${issue.topic}").`}]}
@@ -538,7 +540,7 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
   return server
 }
 if(http){
-  const token=process.env.AZWEAVE_MCP_TOKEN||process.env.KNOTFIN_MCP_TOKEN
+  const token=process.env.AZWEAVE_MCP_TOKEN
   if(!token||token.length<32)throw Error('Set AZWEAVE_MCP_TOKEN to a random secret of at least 32 characters.')
   const expected=Buffer.from('Bearer '+token)
   const app=createMcpExpressApp()

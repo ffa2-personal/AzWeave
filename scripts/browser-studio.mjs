@@ -372,8 +372,10 @@ export async function checkStudio(browser,base,dir){
     await click('button[data-mode=code]')
     await appendCode('# local edit')
     writeFileSync(d2File,plain+'# changed elsewhere')
-    await page.waitForFunction(()=>document.querySelector('#status span').textContent==='Save failed')
+    await page.waitForFunction(()=>document.querySelector('#status span').textContent==='Not saved · changed on disk')
     assert.equal(readFileSync(d2File,'utf8'),plain+'# changed elsewhere')
+    // Decide later: the local edit stays unsaved and can still be exported.
+    await loc('#conflictDialog [data-close]').first().click()
     await click('#export')
     assert.equal(await download(()=>loc('#studioDialog .studioLink').filter({hasText:'Source (.d2)'}).click()),plain+'# local edit')
     assert.deepEqual(errors,[])

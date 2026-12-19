@@ -1,9 +1,9 @@
-import test from 'node:test'
+import {describe,it} from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {join} from 'node:path'
-import {tmpdir} from 'node:os'
+import {tmpdir,availableParallelism} from 'node:os'
 import {Client} from '@modelcontextprotocol/sdk/client/index.js'
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js'
 import {ResourceListChangedNotificationSchema,ResourceUpdatedNotificationSchema} from '@modelcontextprotocol/sdk/types.js'
@@ -16,6 +16,14 @@ import schema from '../schemas/azweave-model.schema.json' with {type:'json'}
 import policySchema from '../schemas/architecture-policy-v1.schema.json' with {type:'json'}
 import ordersPolicy from '../examples/policies/orders.json' with {type:'json'}
 import {parsePolicy} from '../src/intelligence/policy-packs.mjs'
+
+// Each test starts its own MCP processes on its own library, so the tests
+// mostly wait on child processes. They are queued here and run side by side
+// at the end of the file. Tests timing file-change notifications run on their
+// own afterwards, so a busy machine cannot push a notification past its window.
+const queued=[],serial=[]
+const test=(name,fn)=>queued.push([name,fn])
+test.serial=(name,fn)=>serial.push([name,fn])
 
 function library(t){
   const dir=fs.mkdtempSync(join(tmpdir(),'azweave-'))
@@ -822,7 +830,7 @@ function withinTwoSeconds(promise){
   return Promise.race([promise,timeout]).finally(()=>clearTimeout(timer))
 }
 
-test('stdio observes external changes only for subscribed URIs and reports membership changes',async t=>{
+test.serial('stdio observes external changes only for subscribed URIs and reports membership changes',async t=>{
   const {dir,connect}=library(t)
   const file=join(dir,'Orders API.azweave'),uri='azweave://diagrams/Orders%20API.azweave'
   fs.writeFileSync(file,'a')
@@ -856,7 +864,7 @@ test('stdio observes external changes only for subscribed URIs and reports membe
   assert.equal(lists.length,2)
 })
 
-test('read-only stdio leaves a missing library absent and polls for its creation',async t=>{
+test.serial('read-only stdio leaves a missing library absent and polls for its creation',async t=>{
   const {dir,connect}=library(t)
   fs.rmdirSync(dir)
   const client=await connect('--read-only')
@@ -909,6 +917,14 @@ test('local assistant can edit a diagram without overwriting concurrent changes'
   const doc=await data(call('read_diagram',{name}))
   assert.deepEqual(doc.references,[ref])
   assert.equal((await call('update_diagram',{name,revision:doc.revision,text:'A: {'})).isError,true)
+  // A live writer's lock is a retry, not a revision conflict; a missing diagram is named as such.
+  const lock=join(dir,'.azweave-write.lock')
+  fs.mkdirSync(lock)
+  fs.writeFileSync(join(lock,'owner'),String(process.pid))
+  const locked=await call('update_diagram',{name,revision:doc.revision,text:doc.text})
+  fs.rmSync(lock,{recursive:true})
+  assert.match(locked.content[0].text,/^Another writer is saving to the library\. Retry the same call/)
+  assert.equal((await call('read_diagram',{name:'Missing.d2'})).content[0].text,'Diagram not found.')
   const updated=await data(call('update_diagram',{name,revision:doc.revision,text:doc.text+' B -> C'}))
   assert.match(fs.readFileSync(join(dir,name),'utf8'),/B -> C$/)
   assert.equal((await call('set_story',{name,revision:updated.revision,scenes:[{title:'Wrong',ids:['bad']}]})).isError,true)
@@ -1666,4 +1682,11 @@ test('read-only sessions list and return reference architecture starters without
   const {guide}=await call('get_agent_guide')
   assert.match(guide,/list_reference_architectures[\s\S]+get_reference_architecture/)
   assert.deepEqual(fs.readdirSync(dir),[])
+})
+
+describe('MCP server',{concurrency:Math.max(1,Math.min(8,availableParallelism()-1))},()=>{
+  for(const [name,fn] of queued)it(name,fn)
+})
+describe('MCP change notifications',()=>{
+  for(const [name,fn] of serial)it(name,fn)
 })

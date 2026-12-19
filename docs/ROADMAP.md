@@ -28,6 +28,16 @@ Ordinary D2 flowcharts continue to use the graph editor.
 2. **B — Alternate outcomes.** Author guarded branches and preserve the
    success and failure paths when converting the Mermaid login example.
 
+## Proposed: visual flowchart designer
+
+[AW-23](specs/AW-23-visual-flowcharts.md) (P1) extends the D2 graph editor
+independently of AW-22. Use mortgage intake to test both milestones.
+
+1. **A — Process editing.** Draw start and end points, steps, decisions and
+   documents. Label outcomes, insert steps and check paths for missing links.
+2. **B — Swimlanes.** Assign owners, move steps across lanes and preserve
+   handoffs in saved D2 and image exports.
+
 ## Spec-driven Architecture
 
 The [SDA delivery plan](specs/SDA.md) builds on AW-04 through AW-07. Its worked example traces an Orders API requirement to a connection, checks the declared design and records a reviewed baseline.

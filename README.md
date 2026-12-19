@@ -2,7 +2,11 @@
 
 **Architecture as code. Woven together.**
 
-A local-first architecture studio for Microsoft solution engineers with Microsoft icons, interactive presentations and a Model Context Protocol (MCP) server. Edit plain D2 or use the [AzWeave language preview](docs/AZWEAVE.md) to capture architecture decisions. Import and export Mermaid for interoperability.
+Turn a customer conversation into an architecture your team can check. Start with an AI agent and workshop notes, or draw the design in Studio. Microsoft solution engineers, customers and partners can review the same editable plan, see which decisions still need evidence and carry agreed requirements into development.
+
+**[Start with an agent](docs/HOW_IT_WORKS.md#from-a-customer-call-to-a-design-you-can-check)** · **[Start in Studio](#quick-start)** · **[Plan implementation with GitHub Spec Kit](docs/SPEC_KIT.md)**
+
+AzWeave runs locally. Its Model Context Protocol (MCP) server lets a connected agent draft and check designs. Studio lets you edit and present them in your browser. Use plain D2 for drawings or the [AzWeave language preview](docs/AZWEAVE.md) for requirements, decisions and open questions. Import and export Mermaid for interoperability.
 
 **New to architecture?** Imagine telling an architect, “I want solar panels and enough battery power to keep the house running for a day.” A blueprint shows where the battery goes. The plan also needs to record how long it must last. AzWeave lets you keep both kinds of information together for a technology project. [See how AzWeave works in plain English →](docs/HOW_IT_WORKS.md)
 

@@ -200,6 +200,22 @@ export async function checkOffline(browser,dir,{presets,design,fullRoutes,iconLa
   assert.deepEqual(await target.evaluate(()=>[window.opener,document.referrer]),[null,''])
   await target.close()
 
+  // Recheck embedded data on opening, even when a copy was modified after
+  // export. Only the original public link and sanitized drawing should remain.
+  const copy=fs.readFileSync(join(dir,'hostile.html'),'utf8')
+  const edited=copy.replace(/(id="viewerGraph">)([^<]+)(<\/script>)/,(_,start,json,end)=>{
+    const graph=JSON.parse(json)
+    graph.refs.push({title:'Local file',url:'file:///private'},{title:'Account',url:'https://user@example.org/'})
+    graph.svg=graph.svg.replace('<svg ','<svg onload="void 0" ').replace(/<\/svg>\s*$/,'<foreignObject/><image href="https://example.org/icon"/></svg>')
+    return start+JSON.stringify(graph).replaceAll('<','\\u003c')+end
+  })
+  assert.notEqual(edited,copy)
+  fs.writeFileSync(join(dir,'edited.html'),edited)
+  await open('edited')
+  assert.deepEqual(await el('#viewerLinks a').evaluateAll(links=>links.map(a=>a.href)),[ref])
+  assert.equal(await el('#exploreCanvas :is([onload],foreignObject,image)').count(),0)
+  assert.equal(await el('#exploreCanvas path.connection').count(),2)
+
   await open('nested')
   await click('#foldAll')
   await click('#unfoldAll')

@@ -3,6 +3,7 @@ import worker from '@d2lang/d2/worker' with {type:'text'}
 import {resolveView} from '../core/visibility.mjs'
 import {routeBoard,boardInventory} from '../core/board.mjs'
 import {fileBudget} from '../core/connector-router.mjs'
+import {webLink} from '../core/references.mjs'
 import {buildDrawing} from './drawing.js'
 import {setupExplorer} from './explorer.js'
 import {setupOutline} from './studio-outline.js'
@@ -46,16 +47,18 @@ function start({name,shapes,edges,icons,presets,routing,refs,svg}){
   const dialog=document.querySelector('#explorer')
   dialog.oncancel=event=>event.preventDefault()
   const links=document.querySelector('#viewerLinks')
-  links.hidden=!refs.length
   for(const {title,url,node} of refs){
+    const href=webLink(url)
+    if(!href)continue
     const link=document.createElement('a')
-    link.href=url
+    link.href=href
     link.rel='noopener noreferrer'
     link.target='_blank'
     link.textContent=title+' ↗'
-    link.title=node?`${node} · ${url}`:url
+    link.title=node?`${node} · ${href}`:href
     links.append(link)
   }
+  links.hidden=!links.querySelector('a')
   explorer.update(name,{d2:{nodes:new Map(shapes.map(s=>[s.id,s])),edges,routing,boards:new Map()}},svg)
   explorer.open()
 }

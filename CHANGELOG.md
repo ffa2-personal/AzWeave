@@ -14,6 +14,8 @@
 - `rename_node` and editor group moves update inline decision and question targets. Pass an optional inline `spec` to `rename_node` to review affected requirements and suggested link changes. Companion files stay untouched.
 - The compiler reports misplaced semantic fields. The editor and MCP also flag mismatches between declarations and the rendered base diagram.
 - Baseline comparisons and approved export errors explain when a catalog change requires a fresh review.
+- When an assistant or another tab saves a file you are editing, the editor stops autosaving and asks whether to load the version on disk (Undo restores your edits) or keep yours. A brief write lock held by another process is retried instead of failing the save, and a lock left by a process that exited is cleared on the next write. MCP reports a busy lock as a retry rather than a revision conflict, and a missing build file no longer appears as "Diagram not found."
+- `npm test` runs the MCP and CLI integration tests concurrently, cutting a full run from about two minutes to about 30 seconds.
 
 ## 1.1.0-preview.1 — AzWeave language v0.1
 

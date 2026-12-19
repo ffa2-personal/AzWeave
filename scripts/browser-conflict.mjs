@@ -70,6 +70,7 @@ export async function checkConflict(browser,base,dir){
     await status('Saved locally')
     assert.equal(disk(),'a -> b # mine! # kept\n')
     assert.deepEqual(errors,[])
+    console.log('PASS: Editor save conflicts: decide later, switch refused, load from disk with undo, keep mine.')
   }finally{
     await page.close()
     // Leave the shared library as the later checks expect it.

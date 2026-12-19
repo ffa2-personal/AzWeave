@@ -236,6 +236,7 @@ dialog{width:360px;padding:24px;color:inherit}
 dialog::backdrop{background:#19173544}
 h2{margin:0 0 20px;font-size:18px}
 form div{justify-content:end;margin-top:20px}
+.dialogActions{display:flex;flex-wrap:wrap;gap:8px;justify-content:end;margin-top:20px}
 .panel{width:min(520px,95vw);max-height:90dvh;font-size:13px;line-height:1.55}
 .panelHead,.refRow{display:flex;align-items:center;gap:6px}
 .panelHead{justify-content:space-between;margin-bottom:14px}

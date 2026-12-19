@@ -29,7 +29,7 @@ import {styleCards} from './studio-inspector.js'
 import {referenceStarters} from './reference-starters.js'
 import {readPorts} from '../core/routing.mjs'
 import {joins} from '../core/records.mjs'
-import {defaultKeymap,history,historyKeymap,undo,redo,undoDepth,redoDepth,indentWithTab} from '@codemirror/commands'
+import {defaultKeymap,history,historyKeymap,undo,redo,undoDepth,redoDepth,indentWithTab,isolateHistory} from '@codemirror/commands'
 
 const $=s=>document.querySelector(s)
 const icons={Plus,Search,FolderOpen,ArrowUpRight,PanelLeft,Pencil,CircleCheck,Upload,Download,ChevronDown,CodeXml,Undo2,Redo2,Copy,Eye,Maximize,Minus,Scan,FileCode,Ellipsis}
@@ -47,7 +47,7 @@ function notify(message){
 async function api(action,data={}){
   if(['d2','compareLayout','review','checkDraft','summary'].includes(action))data={sourceFormat:sourceFormat(name),...data}
   const r=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
-  if(!r.ok) throw Error(await r.text())
+  if(!r.ok) throw Object.assign(Error(await r.text()),{status:r.status})
   return r.json()
 }
 const highlight=EditorView.decorations.compute(['doc'],state=>{
@@ -61,6 +61,9 @@ const highlight=EditorView.decorations.compute(['doc'],state=>{
   return Decoration.set(marks)
 })
 let names=[],name='',revision,saved='',saveTimer,pending,renderTimer,sequence=0
+// A save refused because the file changed on disk (an MCP write, another
+// tab) stops autosave until the user loads the disk version or keeps theirs.
+let conflict=false
 // Edits save within a moment, so Changes compares with the text the file had when it was opened.
 let opened=''
 const source=()=>editor.state.doc.toString()
@@ -99,10 +102,12 @@ function state(doc){
       position(u.state)
       historyButtons(u.state)
       if(!u.docChanged)return
+      schedule()
+      // Keep edits local until the user resolves a save conflict.
+      if(conflict)return status('Not saved · changed on disk')
       status('Saving…')
       clearTimeout(saveTimer)
-      saveTimer=setTimeout(()=>flush().catch(e=>notify(e.message)),350)
-      schedule()
+      saveTimer=setTimeout(()=>flush().catch(e=>conflict||notify(e.message)),350)
     })]})
 }
 const editor=new EditorView({parent:$('#editor'),state:state('')})
@@ -131,9 +136,26 @@ function status(text){
   $('#status span').textContent=text||'Saved locally'
   $('#status').classList.toggle('busy',!!text)
 }
+const conflictDialog=$('#conflictDialog')
+// Return to the code with the caret where it was. Only a fresh focus event
+// makes CodeMirror restore its DOM selection after the dialog.
+conflictDialog.addEventListener('close',()=>requestAnimationFrame(()=>{
+  editor.contentDOM.blur()
+  editor.focus()
+}))
+function showConflict(){
+  $('#conflictName').textContent=name
+  if(!conflictDialog.open)conflictDialog.showModal()
+}
 async function flush(){
   clearTimeout(saveTimer)
+  if(conflict){
+    status('Not saved · changed on disk')
+    showConflict()
+    throw Error('Resolve the save conflict first.')
+  }
   try{
+    let busy=0
     while(pending || (name && source()!==saved)){
       if(!pending){
         const text=source()
@@ -142,10 +164,43 @@ async function flush(){
           saved=text
         }).finally(()=>pending=null)
       }
-      await pending
+      // Another process holds the library's write lock for a moment.
+      try{await pending}catch(e){
+        if(e.status!==423||++busy>8)throw e
+        await new Promise(resolve=>setTimeout(resolve,250))
+      }
     }
     status()
-  }catch(e){status('Save failed');throw e}
+  }catch(e){
+    if(e.status===409){
+      conflict=true
+      status('Not saved · changed on disk')
+      showConflict()
+    }else status('Save failed')
+    throw e
+  }
+}
+$('#conflictLoad').onclick=async()=>{
+  try{
+    const doc=await api('read',{name})
+    conflict=false
+    conflictDialog.close()
+    revision=doc.revision
+    saved=doc.text
+    // One undoable transaction, so Undo brings the user's edits back.
+    editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:doc.text},annotations:isolateHistory.of('full')})
+    status()
+    notify('Loaded the version on disk. Undo restores your edits.')
+  }catch(e){notify(e.message)}
+}
+$('#conflictKeep').onclick=async()=>{
+  try{
+    revision=(await api('read',{name})).revision
+    conflict=false
+    conflictDialog.close()
+    await flush()
+    notify('Saved your version over the changes on disk.')
+  }catch(e){if(!conflict)notify(e.message)}
 }
 window.onbeforeunload=e=>{
   if(pending || (name && saved!==source())){e.preventDefault();e.returnValue=true}
@@ -481,7 +536,8 @@ let request=0
 async function load(n){
   if(studio&&!studio.leave())return
   const id=++request
-  await flush()
+  // Switching files waits until a save conflict is resolved; flush shows it.
+  try{await flush()}catch(e){if(conflict)return;throw e}
   const doc=n?await api('read',{name:n}):{text:''}
   if(id!==request)return
   await flush()
@@ -616,7 +672,7 @@ document.onkeydown=e=>{
     if(!visual.busy)(e.shiftKey||e.key.toLowerCase()==='y'?redo:undo)(editor)
   }
   if(e.key==='Escape'){closeMenus();document.body.classList.remove('full')}
-  if(e.ctrlKey && e.key==='s'){e.preventDefault();flush().then(()=>notify('Saved locally'))}
+  if(e.ctrlKey && e.key==='s'){e.preventDefault();flush().then(()=>notify('Saved locally'),e=>conflict||notify(e.message))}
 }
 $('#export').onclick=()=>$('#formats').hidden=!$('#formats').hidden
 $('#formats').onclick=async e=>{
@@ -692,7 +748,7 @@ $('#formats').onclick=async e=>{
 // Pick up MCP changes only while the editor still matches its saved revision.
 let syncing=false
 async function syncLibrary(){
-  if(syncing||document.hidden||document.querySelector('dialog[open]')||pending||saved!==source())return
+  if(syncing||conflict||document.hidden||document.querySelector('dialog[open]')||pending||saved!==source())return
   syncing=true
   const current=name,hash=revision,id=request
   try{

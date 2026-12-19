@@ -597,4 +597,6 @@ To learn which requirements a change touches, add the [companion](AZWEAVE.md#req
 - **The library appears empty:** compare `AZWEAVE_DIR` with **Open local folder**. Original Mermaid files appear under `list_mermaid_files`, not `list_diagrams`.
 - **Missing write tools:** check `--read-only`. A read-only client can still draft, format and validate.
 - **Revision conflict:** read the latest version and reapply only your intended change. Never reuse a stale document with a new revision.
+- **Another writer is saving:** the editor or another client holds the library's write lock for a moment. Retry the same call; the revision you read is still valid. A lock left by a process that exited is cleared on the next write.
+- **A local AzWeave file is missing:** run `npm run build`. `export_offline_viewer` needs the generated `public/offline.html`.
 - **Syntax passes but preview differs:** call `check_layout` and `render_diagram`, then check icon warnings, full dotted paths, manual positions, engine selection, and whether the desired view is a board. The compiler cannot verify Azure deployment, cost, licensing or security posture.

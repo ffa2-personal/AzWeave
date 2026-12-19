@@ -175,6 +175,8 @@
 <div class="menu" hidden id="actions"><button id="edit">Rename</button><button id="duplicate">Duplicate</button><button id="delete">Delete</button></div>
 <dialog><form><h2></h2><select id="starter" aria-label="Diagram template" hidden>
   <option value="d2" selected>D2 · Simple diagram (default)</option>
+  <option value="blankFlow">Flowchart · Blank</option>
+  <option value="mortgageFlow">Flowchart · Mortgage intake</option>
   <option value="azweave">AzWeave · API + SQL (.azweave preview)</option>
   <option value="platform">AzWeave · Orders platform (.azweave)</option>
   <option value="proposal">AzWeave · From requirements (Orders pilot)</option>
@@ -205,7 +207,7 @@
   <div class="panelHead"><h2 id="conflictHeading">Changed on disk</h2><button title="Decide later" aria-label="Decide later" data-close><i data-lucide="x"></i></button></div>
   <p>Another editor or a connected assistant saved <b id="conflictName"></b> while you were editing. Your latest edits are not saved.</p>
   <p class="fine">Loading the version on disk keeps your edits in undo history. Keeping your version replaces the changes on disk.</p>
-  <div class="dialogActions"><button type="button" class="outline" data-close>Decide later</button><button type="button" class="outline" id="conflictLoad">Load version on disk</button><button type="button" class="primary" id="conflictKeep">Keep my version</button></div>
+  <div class="dialogActions"><button type="button" class="outline" data-close>Decide later</button><button type="button" class="outline" id="conflictLoad">Load version on disk</button><button type="button" class="outline" id="conflictCopy">Save a copy</button><button type="button" class="primary" id="conflictKeep">Keep my version</button></div>
 </dialog>
 <dialog id="explorer" aria-labelledby="exploreTitle">
   <div class="panelHead">

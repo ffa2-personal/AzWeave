@@ -2,6 +2,7 @@ import {House,PenTool,Compass,ClipboardCheck,ListChecks,PackageCheck,Keyboard,Se
   PanelLeftClose,FolderClosed,ChevronRight,Play,PanelRight,LayoutGrid,Columns2,MousePointer2,Hand,Waypoints} from 'lucide'
 import {isAzWeave,stem,sourceFormat} from '../core/formats.mjs'
 import {append,pin,pins} from '../core/d2-source.mjs'
+import {setupFlowchart} from './flowchart.js'
 import {setupInspector,styleCards} from './studio-inspector.js'
 import {buildD2} from './d2-view.js'
 import {setupReview} from './studio-review.js'
@@ -55,6 +56,7 @@ export function setupStudio(app){
   const helpers={...app,showPanel,openView,dialog,mode,page,graph:()=>svg?.d2}
   const review=setupReview(helpers)
   const inspector=setupInspector({...helpers,ask:review.ask})
+  const flow=setupFlowchart(helpers)
   const outline=setupOutline({
     icon:d2Icon,selected:()=>inspector.selected,
     description:(graph,node)=>catalogEntry(graph.model?.services.find(s=>s.id===node.id)?.catalogId)?.description,
@@ -428,7 +430,9 @@ export function setupStudio(app){
   return {
     list,design,inspect,leave,page,outline,openView,insertService,added:id=>pendingService=id,
     showView:review.showView,viewReady:review.viewReady,trace:review.trace,
-    selectNode:id=>inspector.node(id),selectEdge:id=>inspector.edge(id),
+    flowConnect:flow.connect,
+    selectNode(id){inspector.node(id);flow.select(id)},
+    selectEdge(id){inspector.edge(id);flow.select(id)},
     get cards(){return preference('cards')},
     loaded(name){
       body.classList.toggle('noDiagram',!name)
@@ -442,6 +446,7 @@ export function setupStudio(app){
     },
     invalidate(reset){
       workshop.invalidate(reset)
+      flow.invalidate(reset)
       svg=null;inspector.reset(reset)
       $('#presentNow').disabled=true
       if(reset){toolMode='select';from=null;pendingService=null;legend.textContent='';hint.hidden=true}
@@ -463,6 +468,7 @@ export function setupStudio(app){
       if(active==='home')list(names,current())
       if(visual.canEdit()&&!visual.active&&toolMode!=='pan')setTool('select')
       inspector.render(svg,code)
+      flow.render(svg.d2,code)
       questionFlags()
       if(pendingService){
         setTool('select')

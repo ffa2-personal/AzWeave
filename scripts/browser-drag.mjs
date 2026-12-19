@@ -20,6 +20,7 @@ import {inspect} from '../src/core/inspect.mjs'
 import {disposeD2} from '../src/core/d2-engine.mjs'
 import {buildContract,verifyContract} from '../src/core/implementation-contract.mjs'
 import {prepareSpecKitContext} from '../src/core/spec-kit-context.mjs'
+import {checkFlowchart} from './browser-flowchart.mjs'
 import {checkStudio} from './browser-studio.mjs'
 import {checkConflict} from './browser-conflict.mjs'
 
@@ -52,6 +53,7 @@ try{
   ])
   browser=await chromium.launch({executablePath,headless:true})
   await checkLabels(browser,base,dir)
+  await checkFlowchart(browser,base,dir)
   await checkStudio(browser,base,dir)
   await checkConflict(browser,base,dir)
   const page=await browser.newPage({viewport:{width:1440,height:1000},deviceScaleFactor:1.25})
@@ -161,6 +163,8 @@ try{
   await page.locator('#legacy').click()
   await page.locator('#legacyFiles button').first().click()
   await page.locator('dialog[open] form button.primary:text-is("Import")').click()
+  // A previous diagram can still be ready while the import is in flight.
+  await page.waitForSelector('#fileSwitch[data-filename="Icons.d2"]',{state:'attached'})
   await waitForReady()
   assert.equal(await page.locator('#fileSwitch').getAttribute('data-filename'),'Icons.d2')
   assert.ok(fs.existsSync(file))

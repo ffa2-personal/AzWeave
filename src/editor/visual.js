@@ -12,7 +12,7 @@ const $=s=>document.querySelector(s)
 const NS='http://www.w3.org/2000/svg'
 const esc=value=>window.CSS?.escape?CSS.escape(value):value.replace(/["\\]/g,'\\$&')
 
-export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,panBy,refit,onSelect,onEdge}){
+export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,panBy,refit,flowConnect,onSelect,onEdge}){
   let editMode=false,selected=null,svg=null,drag=null,link=null,renderedCode=''
   let offset=[0,0],anchor=null
   let selection=new Set()
@@ -399,6 +399,7 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     try{
       if(!editMode||source()!==renderedCode)throw Error('Wait for the preview to finish.')
       if(![from,to].every(k=>/^[\w.-]+$/.test(k)&&nodeEl(k)))throw Error('Connect quoted D2 keys in Code.')
+      if(flowConnect?.(from,to))return
       if(svg.d2.edges.some(e=>e.src===from&&e.dst===to))throw Error('These nodes are already connected.')
       replace(append(source(),`${from} -> ${to}`))
       notify(`Connected ${from} → ${to}`)

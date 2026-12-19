@@ -355,6 +355,10 @@ For `.azweave` only, `openQuestions: true` appends the current open workshop que
 
 The human can use **Present → Start presentation** or **Export → Presentation (.html)**. HTML omits presenter notes; editable source includes them. Never describe a tool returning text as a downloaded or published file.
 
+## Flowchart editing in Studio
+
+Use ordinary D2 for business processes. Preserve the [flowchart metadata](D2.md#shapes--people-services-decisions-storage-and-sizing) and keep Start and End IDs aligned with the corresponding ovals. Inspect parallel connector IDs before editing. On a split, keep the condition on the outgoing edge of the original decision. A retry loop can be intentional. Studio's process checks are advisory and run in Flowchart mode.
+
 ## Mermaid boundaries
 
 Both conversion tools are read-only and take **exactly one** of `name` or `text`. Input filenames for `convert_mermaid` end in `.mmd` or `.mermaid`; `export_mermaid` accepts `.d2` or `.azweave` and omits semantic metadata. Preserve originals. Check nested membership, labels, arrow direction, link targets and the `idMap`. Flowcharts are the strongest match. Architecture ports are simplified, sequence branches flatten and Gantt becomes a text block. Unsupported syntax requires manual reconstruction. Export favors standard flowchart labels or simple sequence messages. Rich blocks, custom layout, boards and presentations cannot round-trip faithfully. Use HTML or SVG for visual fidelity.

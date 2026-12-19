@@ -14,13 +14,13 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 | --- | --- | --- | --- |
 | Rich labels | [AW-36](AW-36-node-labels.md) Studio and MCP edits for D2 and AzWeave | — | [LANG-09](../language/proposals.md#lang-09--attached-documentation) attached documentation |
 | Guided workshops | AW-34 Orders proposals, AW-35 dependency review and AW-10 Studio workshop | — | Rehearse with a presenter. Coverage is limited to the Orders pilot and [two dependency rules](../MCP.md#dependency-coverage). |
-| Visual flowcharts | — | AW-23A on `codex/aw-23a-flowcharts` | [AW-23](AW-23-visual-flowcharts.md) A process editing, then B swimlanes |
+| Visual flowcharts | [AW-23A](AW-23-visual-flowcharts.md) process editing and checks | — | AW-23B swimlanes and ownership |
 | Visual sequences | — | — | [AW-22](AW-22-visual-sequences.md) A ordered exchanges, then B alternate outcomes |
 | Group navigation | VIS-01 and VIS-03: nested folding, search, keyboard focus; five views with sourced inclusion reasons; labelled SVG and PNG exports; source, revision, undo history and graph IDs checked per interaction; no TALA requests. [VIS-05](VIS-05-offline-explore.md): standalone interactive Explore export from the editor and MCP. | — | — |
 | Connector routing | VIS-02: diagnostics, detours on straight spans and caption adjustments. VIS-04: clear connector router, on by default for `.azweave` and opt-in for `.d2` with `# @routing clear`; crossings reported separately from conflicts | — | Decide the `.d2` default after a release of use. Very large or dense boards can exhaust the routing budget; the remaining lines keep the engine route and are listed. Fully curved routes are out of scope |
 | Service catalog | AW-15a, AW-15b, AW-16 waves A, B and C (81 profiles, 55 resource mappings); shared resource types need an explicit catalog ID | — | Gaps: Private DNS zone, Fabric Activator, Site Recovery and managed Prometheus lack distinct icons; catalog titles come from icon files. Unverified `kind` values: `FormRecognizer`, `ContentSafety`, Machine Learning `Default` |
 | Language | AW-01, AW-02 decision records, AW-03 open questions, AW-04 review loop, AW-08 ownership, environment, tier, data, encryption and performance goals. Targeted edits preserve line endings and trailing comments. Renames and group moves carry inline `on` targets. | — | Review external companion links separately after a rename. |
-| Studio | Default editor on main with Design, Explore, Review, Requirements, Handoff and Present. See [unreleased changes](../../CHANGELOG.md#unreleased). | — | AW-23, then AW-22 |
+| Studio | Default editor on main with Design, Explore, Review, Requirements, Handoff and Present. See [unreleased changes](../../CHANGELOG.md#unreleased). | — | AW-23B, then AW-22 |
 | Review | AW-07 requirement checks, AW-05 design summary and AW-06 semantic diff | — | AW-11 |
 | MCP and plugin | AW-09 customer meeting prompts, AW-17, AW-18, AW-19 `render_diagram` (SVG) and `check_layout`, AW-20 five reference architecture starters, [AW-21 local plugin and skills](AW-21-plugin-and-skills.md) | — | PNG rendering still needs the editor |
 | Spec-driven Architecture | [SDA-01](SDA-01-requirements.md) companion, [SDA-02](SDA-02-traceability.md) traceability, [SDA-03](SDA-03-baselines.md) baselines, [SDA-04](SDA-04-fitness-functions.md) checks, [SDA-05](SDA-05-evidence.md) recovery-time evidence, [SDA-06](SDA-06-policy-packs.md) policies, [SDA-07](SDA-07-cli-ci.md) CLI, [SDA-08](SDA-08-implementation-contract.md) contracts, [SDA-09](SDA-09-spec-kit.md) Spec Kit and [SDA-10](SDA-10-architecture-drift.md) offline comparison. [Automated handoff tests](../../test/reference-handoff.test.mjs) cover the AW-20 Fabric and Foundry starters. | — | Pilot the handoff with a delivery engineer. ARM import depends on AW-13. Only the base diagram is evaluated. `evaluatorVersion` stays 1 until a release has produced baselines |
@@ -32,12 +32,12 @@ Use the planned work table below for the next waves.
 
 ## Planned work
 
-Follow the [roadmap](../ROADMAP.md) for wave exit tests. Of the 16 planned items, start with AW-23 process editing and swimlanes, then AW-22 sequences. Architecture decisions follow in Wave 2B. When starting a spec, add the branch to **In progress** in the status table. On completion move the row to the implemented index and record any remaining limitations above.
+Follow the [roadmap](../ROADMAP.md) for wave exit tests. Of the 16 planned items, start with AW-23B swimlanes, then AW-22 sequences. Architecture decisions follow in Wave 2B. When starting a spec, add the branch to **In progress** in the status table. On completion move the row to the implemented index and record any remaining limitations above.
 
 | Wave | ID | Spec | Priority | Size | Depends on | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | Preview–5 | [AW-31](AW-31-compatibility.md) | Language compatibility and migration | P1 | L | AW-01, AW-06, AW-18 | Detect changes in meaning and preview safe upgrades. |
-| 2A | [AW-23](AW-23-visual-flowcharts.md) | Flowchart palette, decisions and swimlanes | P0 | M per milestone | D2 graph editor, B follows A | Trace business paths and ownership in a workshop |
+| 2A | [AW-23B](AW-23-visual-flowcharts.md) | Swimlanes and handoffs | P0 | M | AW-23A | Show ownership on the canvas and in exports. |
 | 2A | [AW-22](AW-22-visual-sequences.md) | Visual sequence editor and guarded branches | P1 | M per milestone | B follows A | Sketch and correct a login without Code or MCP |
 | 2B | [AW-11](AW-11-alternatives.md) | Compare alternatives | P0 | M | AW-06, AW-16 wave A | Compare saved designs and their findings. |
 | 2B | [AW-24](AW-24-health.md) | Architecture health dashboard | P0 | M | SDA-07, AW-04 | Find review blockers and the next action in Studio. |
@@ -61,6 +61,7 @@ Priorities below describe the original implementation order. See the [SDA index]
 
 | ID | Spec | Priority | Size | Depends on | Relevance |
 | --- | --- | --- | --- | --- | --- |
+| [AW-23A](AW-23-visual-flowcharts.md) | Visual process editing | P0 | M | D2 graph editor | Draw decisions, edit connectors and check paths in Studio. |
 | [AW-34](AW-34-discovery.md) | Requirement-driven design | P0 | L | AW-09, AW-20, SDA-02 | Turn a brief into a checked draft with traceable choices. |
 | [AW-35](AW-35-dependencies.md) | Dependency validation | P0 | L | AW-15, AW-16, AW-04 | Explain service prerequisites and gaps using cited rules. |
 | [AW-10](AW-10-workshop-mode.md) | Guided workshop | P0 | L | AW-04, AW-05, AW-17 | Join existing Studio actions in a guided flow. |

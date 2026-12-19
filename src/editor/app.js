@@ -19,6 +19,7 @@ import {viewer} from './viewer.js'
 import {readStory} from '../core/story-source.mjs'
 import {setupStory} from './story.js'
 import {Presentation} from 'lucide'
+import {blankFlow,mortgageFlow} from '../core/flowchart.mjs'
 import {starters,layoutOf,routingOf} from '../core/d2-source.mjs'
 import {isAzWeave,nativeName,stem,sourceFormat} from '../core/formats.mjs'
 import previewStarter from '../../examples/Orders API.azweave'
@@ -137,6 +138,7 @@ const conflictDialog=$('#conflictDialog')
 // Return to the code with the caret where it was. Only a fresh focus event
 // makes CodeMirror restore its DOM selection after the dialog.
 conflictDialog.addEventListener('close',()=>requestAnimationFrame(()=>{
+  if(document.querySelector('dialog[open]')||document.body.dataset.mode==='canvas')return
   editor.contentDOM.blur()
   editor.focus()
 }))
@@ -191,6 +193,10 @@ $('#conflictLoad').onclick=async()=>{
     notify('Loaded the version on disk. Undo restores your edits.')
   }catch(e){notify(e.message)}
 }
+$('#conflictCopy').onclick=()=>{
+  conflictDialog.close()
+  promptFor('Save a copy',stem(name)+' copy.'+sourceFormat(name),source(),'Choose a new name. The original file will stay unchanged.')
+}
 $('#conflictKeep').onclick=async()=>{
   try{
     revision=(await api('read',{name})).revision
@@ -227,7 +233,7 @@ const minimap=setupMinimap(canvas,drawing,(dx,dy)=>{
 })
 const visual=setupVisual(editor,{
   notify,api,openIcons:id=>iconLibrary.open(id),getCanvas:()=>canvas,
-  onSelect:id=>studio.selectNode(id),onEdge:id=>studio.selectEdge(id),
+  flowConnect:(a,b)=>studio.flowConnect(a,b),onSelect:id=>studio.selectNode(id),onEdge:id=>studio.selectEdge(id),
   holdViewport:()=>{auto=false;focused=null},
   refit:()=>{auto=true;focused=null},
   panBy:(dx,dy)=>{x+=dx;y+=dy;transform()}
@@ -533,7 +539,7 @@ async function refresh(preferred){
   await load(names.includes(preferred)?preferred:names[0])
 }
 const dialog=$('dialog'),input=$('form input'),starter=$('#starter')
-const templates={...starters,commerce:commerceStarter,azweave:previewStarter,platform:platformStarter}
+const templates={...starters,blankFlow,mortgageFlow,commerce:commerceStarter,azweave:previewStarter,platform:platformStarter}
 const baselines=new Map(referenceStarters.map(reference=>['reference:'+reference.id,reference]))
 const referenceGroup=document.createElement('optgroup')
 referenceGroup.label='Reference architectures (.azweave preview)'
@@ -541,7 +547,7 @@ for(const [value,{title}] of baselines)referenceGroup.append(new Option('AzWeave
 starter.append(referenceGroup)
 function promptFor(action,n='',text,message=''){
   const deleting=action==='Delete'
-  const creating=action==='Create'
+  const creating=action==='Create',copying=action==='Save a copy'
   starter.hidden=!creating
   starter.value='d2'
   dialog.querySelector('h2').textContent=action+' diagram'+(deleting?'?':'')
@@ -554,7 +560,8 @@ function promptFor(action,n='',text,message=''){
     e.preventDefault()
     submit.disabled=true
     try{
-      await flush()
+      if(!copying)await flush()
+      else if(!conflict||text!==source())throw Error('The draft changed. Close this dialog and try again.')
       const typed=input.value.trim()
       const reference=baselines.get(starter.value)
       const format=creating?(['azweave','platform','proposal'].includes(starter.value)||reference?'azweave':'d2'):sourceFormat(n)
@@ -574,7 +581,15 @@ function promptFor(action,n='',text,message=''){
       }
       if(text!==undefined){
         const template=reference?.text??templates[starter.value]
-        await api('create',{name:next,text:creating?template:text})
+        const created=await api('create',{name:next,text:creating?template:text})
+        if(copying){
+          // Only a successful exclusive create releases the conflict. Never
+          // flush the draft against the original file's changed revision.
+          name=next
+          saved=text
+          revision=created.revision
+          conflict=false
+        }
       }
       else{
         const rev=n===name?revision:(await api('read',{name:n})).revision
@@ -653,6 +668,7 @@ async function exportDiagram(format){
   if(format==='d2'||format==='azweave')blob=new Blob([format==='azweave'?source():code],{type:'text/plain'})
   if(format==='json')blob=new Blob([JSON.stringify(projection.model,null,2)+'\n'],{type:'application/json'})
   if(format==='mmd'){
+    if(/^# @flowchart /m.test(code)&&!confirm('Mermaid loses explicit Start and End roles. Keep the D2 source to preserve them. Export anyway?'))return
     const result=await api('exportMermaid',{text:code})
     if(semantic)result.warnings.unshift('Mermaid omits the AzWeave semantic model.')
     blob=new Blob([result.text],{type:'text/plain'})

@@ -1,6 +1,6 @@
 # AW-23 Visual flowchart designer
 
-**Planned** · **Wave** 2A · **Priority** P0 · **Size** M per milestone · **Dependencies** Existing D2 graph editor. B follows A. Independent of [AW-22](AW-22-visual-sequences.md).
+**A implemented locally · B planned** · **Wave** 2A · **Priority** P0 · **Size** M per milestone · **Dependencies** Existing D2 graph editor. B follows A. Independent of [AW-22](AW-22-visual-sequences.md).
 
 ## Why
 
@@ -41,6 +41,8 @@ Every operation must work by keyboard without dragging. Show focus, announce the
 - Add a synthetic mortgage starter under examples/ and automated coverage under test/. Update README.md, docs/D2.md, docs/AGENT_GUIDE.md and CHANGELOG.md on delivery. Follow the [shared rules](README.md#rules-for-every-spec).
 
 ## Acceptance
+
+The [browser walkthrough](../../scripts/browser-flowchart.mjs) covers A1–A6. The [compiler tests](../../test/flowchart.test.mjs) also check implicit endpoints, reversed arrows, pinned shapes, invalid metadata and unsafe edits. Process editing targets simple top-level steps and individual directed connectors. Use Code for scoped IDs, edge chains and annotations that the visual editor cannot preserve.
 
 | ID | Test | Expected result |
 | --- | --- | --- |

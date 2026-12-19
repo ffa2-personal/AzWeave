@@ -2,7 +2,7 @@
 
 **Wave 1 is implemented locally for the Orders pilot.** Start with a brief, propose a design, show which dependencies need confirmation and capture the customer’s decisions. A delivery engineer should be able to trace an approved decision back to the requirement and forward to an implementation check.
 
-**Next up is [Wave 2A](#wave-2a--visual-editing).** Start with visual flowchart editing, expand it with swimlanes, then add sequence editing.
+**[Wave 2A](#wave-2a--visual-editing) is underway.** Flowchart editing is implemented locally. Swimlanes come next, followed by sequence editing.
 
 Use the [engineering backlog](specs/README.md#planned-work) for priorities, dependencies and acceptance tests. The [language roadmap](LANGUAGE_ROADMAP.md) tracks syntax and compatibility separately. Waves describe delivery order. P0 identifies the core customer workflow, P1 extends it and P2 improves adoption or estimation. A later P0 can depend on earlier work.
 
@@ -19,7 +19,7 @@ Record the build, fixture, task completion, elapsed time and unresolved issues f
 
 ## Wave 1 — Discovery and guided workshops
 
-Available in the [guided Orders walkthrough](WORKSHOP.md#guided-orders-workshop). Automated fixtures exercise the flow. The automated Orders walkthrough passed. A live presenter rehearsal remains required before release.
+Available in the [guided Orders walkthrough](WORKSHOP.md#guided-orders-workshop). The automated Orders walkthrough passed. A live presenter rehearsal remains required before release.
 
 1. [AW-34 requirement-driven design](specs/AW-34-discovery.md) connects notes and structured requirements to a checked draft.
 2. [AW-35 dependency validation](specs/AW-35-dependencies.md) brings researched, source-backed prerequisite questions into Review. Coverage starts with App Service to SQL and Application Gateway to Key Vault. Manual research remains necessary for other integrations.
@@ -39,9 +39,9 @@ Available in the [guided Orders walkthrough](WORKSHOP.md#guided-orders-workshop)
 [AW-23](specs/AW-23-visual-flowcharts.md) (P0) extends the D2 graph editor
 independently of AW-22. Use mortgage intake to test both milestones.
 
-1. **A — Process editing.** Draw start and end points, steps, decisions and
+1. **A — Process editing (implemented locally).** Draw start and end points, steps, decisions and
    documents. Label outcomes, insert steps and check paths for missing links.
-2. **B — Swimlanes.** Assign owners, move steps across lanes and preserve
+2. **B — Swimlanes (planned).** Assign owners, move steps across lanes and preserve
    handoffs in saved D2 and image exports.
 
 ### Visual sequence diagrams

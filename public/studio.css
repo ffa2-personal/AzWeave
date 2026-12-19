@@ -363,6 +363,26 @@ body.studio{
   .studio .piece .studioField+.studioField{margin-top:7px}
   .entity{padding-block:14px 10px}
 }
+
+/* Flowchart editing uses the same inspector width and focus treatment as Design. */
+.studio .flowInline{position:fixed;z-index:5;transform:translate(-50%,-50%);width:190px;text-align:center;padding:8px;background:white;color:var(--ink);border:1px solid var(--accent);border-radius:6px}
+.flowPanel,.flowForm{display:grid;gap:12px}
+.flowPanel{padding:16px;color:var(--ink);overflow-wrap:anywhere}
+.flowPanel label{display:grid;gap:4px;color:var(--muted);font-size:12px;min-width:0;height:auto;margin:0;padding:0;border:0;box-shadow:none}
+.flowPanel :is(input,select){width:100%;min-width:0;background:white;color:var(--ink);border:1px solid #ccd6e4;border-radius:7px;padding:8px;font:13px system-ui}
+.flowActions{display:flex;align-items:center;gap:6px}
+.flowActions button{padding:6px 8px;font-size:12px}
+.flowGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.flowGrid button{background:var(--soft);justify-content:flex-start;padding:8px;gap:7px;font-size:12px;min-height:38px}
+.flowGrid kbd{margin-left:auto}
+.flowGrid [data-kind]::before{content:'';width:16px;height:11px;border:1.6px solid #2869bc;border-radius:2px;background:#e2efff}
+.flowGrid :is([data-kind=Start],[data-kind=End])::before{border-radius:12px;border-color:#14775d;background:#dcf6ed}
+.flowGrid [data-kind=Decision]::before{width:11px;height:11px;margin-inline:2px;transform:rotate(45deg);background:#fff1cf;border-color:#aa6206}
+.flowGrid [data-kind=Document]::before{border-radius:2px 2px 9px 2px}
+.flowPanel .flowIssue{text-align:left;justify-content:flex-start;white-space:normal;color:#874706;background:#fff7e8}
+.flowError{color:#962d1d;background:#fff1ec;border-radius:7px;padding:10px;display:grid;gap:8px}
+.flowStatus{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
 #studioDialog:has(.labelEditor){width:min(620px,94vw)}
 .labelEditor{display:grid;gap:12px;min-width:0}
 .labelOptions,.labelActions,.labelToolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}

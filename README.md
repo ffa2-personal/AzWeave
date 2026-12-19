@@ -130,6 +130,16 @@ Flowcharts support nodes, nested groups, labeled connections, common shapes, loc
 
 **Export → Mermaid (.mmd)** generates a simplified flowchart or sequence from the base diagram. Flowchart icons become labels with optional `%% @icon` comments for reimport. Rich blocks become plain labels; styling, layout, stories, notes and other boards are excluded. Use SVG or HTML for a faithful view.
 
+## Draw a flowchart
+
+In **Home → New diagram**, choose **Flowchart · Blank** or [**Flowchart · Mortgage intake**](examples/Mortgage%20intake.d2). To work on an existing D2 graph, choose **Flowchart** in the Design toolbar. The original Mermaid file stays read-only after conversion.
+
+- Click or drag a shape, or use **1–5** with the flowchart palette open. Enter the label and press Enter. Escape cancels.
+- Select a step and choose **Next step** to add a successor. Use **Connect** to link existing steps, including a retry. Decision outcomes start with editable Yes and No suggestions.
+- Double-click a step to rename it. Use **Selected item** to pick a specific connector, edit its endpoints, reverse it or insert a step. Inserting a step keeps the condition on the first connector.
+- If someone changes the file while you edit, choose **Save a copy** to save your draft under a new name and keep the other version intact.
+- Select a process finding to inspect the affected item. You can save an incomplete draft. Use Code for grouped steps, chained arrows and annotated connections that cannot be edited safely.
+
 ## Edit a node label
 
 In **Design**, select a node and click **Edit label** (the pencil in the inspector). Choose **Text**, **Markdown** or **Code**. Use the formatting buttons or choose a code language, check the preview, then select **Save label**. **Clear label** followed by **Save label** hides the caption. Undo restores the previous version.

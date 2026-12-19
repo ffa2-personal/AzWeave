@@ -20,6 +20,7 @@ export function buildD2(result){
   svg.d2.fragments=result.fragments
   svg.d2.model=result.model
   svg.d2.compiledD2=result.compiledD2
+  svg.d2.direction=result.direction
   svg.d2.sequence=result.sequence
   svg.d2.baseRefs=result.baseRefs
   svg.d2.markdownEdges=result.markdownEdges

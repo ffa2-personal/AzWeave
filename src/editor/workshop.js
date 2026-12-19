@@ -1,5 +1,5 @@
 import {isolateHistory,undo,redo} from '@codemirror/commands'
-import {goals} from '../core/azweave.mjs'
+import {goals,since} from '../core/azweave.mjs'
 import {outcome,editOutcome,editFields,trackFinding,answerQuestion,edgeSelection} from '../core/workshop.mjs'
 import {services} from '../intelligence/services.mjs'
 import {d2Icon} from '../core/azure.js'
@@ -89,7 +89,7 @@ export function setupWorkshop({editor,source,api,conflicted},showCode){
     const {nodes,edges}=root.d2
     const picker=input(panel,'Service or connection','','select')
     for(const node of nodes.values())if(!node.group)picker.add(new Option(node.label+' · '+node.id,node.id))
-    for(const e of edges)picker.add(new Option([e.label,e.id].filter(Boolean).join(' · '),e.id))
+    for(const e of edges)picker.add(new Option([e.label,e.operation,e.id].filter(Boolean).join(' · '),e.id))
     if(selected)picker.value=selected
     if(picker.selectedIndex<0)picker.selectedIndex=0
     selected=picker.value
@@ -143,9 +143,11 @@ export function setupWorkshop({editor,source,api,conflicted},showCode){
       for(const c of visible)select.add(new Option((c.q?'Open · ':'Review · ')+c.title,c.key))
       select.value=card.key
       select.onchange=()=>{focusedQuestion=select.value;go(2)}
-      highlight(card.ids)
+      const operation=card.q?.on?.operation
+      const edge=operation&&root.d2.edges.find(e=>e.operation===operation)
+      highlight(operation?(edge?[edge.id]:[]):card.ids)
       add(panel,'h3','',card.title)
-      add(panel,'p','',card.ids.join(' → ')||'Whole diagram')
+      add(panel,'p','',[card.ids.join(' → '),operation].filter(Boolean).join(' · ')||'Whole diagram')
       const actions=add(panel,'div','sessionActions')
       if(card.q){
         const reply=input(panel,'Answer',card.q.answer,'textarea')
@@ -244,9 +246,9 @@ export function setupWorkshop({editor,source,api,conflicted},showCode){
     },
     invalid(){if(dialog.open)notice.textContent='Preview unavailable. Undo or exit to review in Design.'},
     render(svg,text,count){
-      const eligible=svg.d2.model?.version==='0.2'
+      const eligible=since(svg.d2.model?.version,'0.2')
       start.disabled=!eligible
-      start.title=eligible?'Start workshop':'Workshop requires an AzWeave v0.2 diagram'
+      start.title=eligible?'Start workshop':'Workshop requires AzWeave v0.2 or later'
       if(!eligible){if(dialog.open)dialog.close();return}
       const changed=code!==text
       root=svg

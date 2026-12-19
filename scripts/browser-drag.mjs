@@ -1,5 +1,6 @@
 // Real pointer regression tests. Uses an installed Chrome/Edge or AZWEAVE_BROWSER.
 // Starts a separate server and temporary library; never edits the user's files.
+import {checkOperations} from './browser-operations.mjs'
 import {checkLabels} from './browser-labels.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -52,6 +53,7 @@ try{
     once(server,'exit').then(([code])=>{throw Error(`Test server exited: ${code}`)})
   ])
   browser=await chromium.launch({executablePath,headless:true})
+  await checkOperations(browser,base,dir)
   await checkLabels(browser,base,dir)
   await checkFlowchart(browser,base,dir)
   await checkStudio(browser,base,dir)

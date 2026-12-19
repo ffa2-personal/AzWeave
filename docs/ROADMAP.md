@@ -13,7 +13,8 @@ Studio is the default editor on main. The [unreleased changes](../CHANGELOG.md#u
 - [ ] Follow the [release checklist](PUBLISHING.md) from a clean install. Run build, unit and integration tests, browser tests, offline export and a read-only MCP smoke test with a disposable library.
 - [ ] Rehearse [the workshop](WORKSHOP.md) and record where the presenter must leave Studio or manually repair a link. Use these observations to refine AW-10.
 - [ ] Pilot the [Spec Kit handoff](SPEC_KIT.md) with a delivery engineer. Have them locate a requirement, identify the corresponding implementation task and explain a changed region using the [drift fixtures](../examples/drift/). Record blockers separately from automated test results.
-- [ ] Start [AW-31 language compatibility and migration](specs/AW-31-compatibility.md) with a pinned v0.1 and v0.2 corpus. Check existing v0.2 files for children that collide with new fields.
+- [x] Start [AW-31](specs/AW-31-compatibility.md) with pinned fixtures and a header upgrade preview for existing AzWeave files.
+- [ ] Rehearse [named operations](AZWEAVE.md#named-operations) with a presenter and verify existing companion links after parallel calls change order.
 
 Record the build, fixture, task completion, elapsed time and unresolved issues for each pilot. Use synthetic data and local notes. Keep customer materials out of the repository.
 
@@ -83,7 +84,7 @@ Ordinary D2 flowcharts continue to use the graph editor.
 
 ## Wave 5 — Language stability and distribution
 
-Finish [AW-31 language compatibility and migration](specs/AW-31-compatibility.md) with migration previews and compatibility checks. Evaluate semantic reuse and board-specific models against the [language milestones](LANGUAGE_ROADMAP.md) before advancing the header. Deliver [AW-33 installation and upgrades](specs/AW-33-distribution.md) alongside clean-install and rollback tests.
+Finish [AW-31 language compatibility and migration](specs/AW-31-compatibility.md) with separate D2 adoption, grammar, compatibility and deprecation rules. Evaluate semantic reuse and board-specific models against the [language milestones](LANGUAGE_ROADMAP.md) before advancing the header. Deliver [AW-33 installation and upgrades](specs/AW-33-distribution.md) alongside clean-install and rollback tests.
 
 **Exit test.** The versioned corpus passes, unsupported upgrades preserve the source and a failed application upgrade can be rolled back without changing the library. Language 1.0 still requires its own grammar and compatibility commitments.
 
@@ -93,7 +94,7 @@ Implemented means available in this source tree. See the [changelog](../CHANGELO
 
 | Area | Available today | Remaining boundary |
 | --- | --- | --- |
-| Design and review | [v0.1 and v0.2](AZWEAVE.md), targeted edits, decisions, questions, summaries and semantic diffs | Base-view semantics. Recheck external companion links after renames. Plain D2 stays supported. |
+| Design and review | [v0.1 through v0.3](AZWEAVE.md), targeted edits, decisions, questions, summaries and semantic diffs | Base-view semantics. Recheck external companion links after renames. Plain D2 stays supported. |
 | Agents and catalog | [Local skills and prompts](MCP.md#local-plugin-and-skills), five reference starters, 81 curated profiles and 55 resource mappings | Research dependencies before designing. Catalog coverage alone cannot establish prerequisites. |
 | Large diagrams | VIS-01–05 cover folding, views, diagnostics, routing and offline HTML from Studio and MCP | Dense routes may exhaust the budget. Test more shapes and [measure interactions](specs/README.md#large-diagram-performance-tests) before changing the D2 routing default. |
 | [Spec-driven Architecture](specs/SDA.md) | Requirements, traceability, baselines, checks, evidence, policies, [CLI and CI](ARCHITECTURE_CI.md), contracts, Spec Kit and snapshot comparison | Observations cover recovery time. Drift covers region and system-assigned identity in supplied normalized inventories. |

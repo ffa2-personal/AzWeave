@@ -3,7 +3,7 @@
 import {canonicalJson,sha256,utcTime} from './digest.mjs'
 import {fieldsFor,since,validateField} from './azweave.mjs'
 import {parseSpec,validateComparison} from './architecture-spec.mjs'
-import {trace,targetKey} from './traceability.mjs'
+import {trace,targetKey,operationEdges,endpoints} from './traceability.mjs'
 import {evaluateChecks,outcomeCounts,outcomes} from '../intelligence/fitness.mjs'
 import {evaluateObservations} from '../intelligence/evidence.mjs'
 import {policyCheckId} from '../intelligence/policy-packs.mjs'
@@ -105,12 +105,27 @@ function verifyModelFields(model){
   function check(items,fields,metadata=[]){
     for(const item of items)requireThat(object(item)&&Object.entries(item).every(([key,value])=>
       metadata.includes(key)||fields.includes(key)&&typeof value==='string'&&
-      (!['data','latency','throughput'].includes(key)||!validateField(key,value))),'invalid model field for language version')
+      (!['data','latency','throughput','operation'].includes(key)||!validateField(key,value))),'invalid model field for language version')
   }
   check(model.services,serviceFields,['id','catalogId','resourceType'])
   check(model.boundaries,boundaryFields,['id'])
   check(model.connections,edgeFields,['src','dst','arrow'])
   check([model.goals],goals)
+}
+
+// An imported decision or question must refer to the same directed call
+// as the model, even when no requirement links to that record.
+function verifyOperations(model,records,edges){
+  const named=model.connections.filter(c=>Object.hasOwn(c,'operation'))
+  const calls=named.length?operationEdges(edges,model.connections):new Map()
+  requireThat(calls.size===named.length&&named.every(c=>c.arrow==='->'||c.arrow==='<-'),
+    'duplicate or unmatched operation')
+  for(const {on} of [...records.decisions,...records.questions]){
+    if(!object(on)||!Object.hasOwn(on,'operation'))continue
+    const edge=calls.get(on.operation)
+    requireThat(edge&&exact(on,['operation','src','dst'])&&same(endpoints(edge),[on.src,on.dst]),
+      'invalid operation target')
+  }
 }
 
 function verifyContents({manifest,model,records,spec,traceability,report,brief}){
@@ -131,6 +146,7 @@ function verifyContents({manifest,model,records,spec,traceability,report,brief})
   const mapped=mappings(model)
   requireThat(same(mapped.components,traceability.components)&&same(mapped.connections,traceability.connections),'ID mapping mismatch')
   const edges=model.edges.map(edge=>({...edge,srcArrow:edge.direction.includes('<')?'triangle':'none',dstArrow:edge.direction.includes('>')?'triangle':'none'}))
+  verifyOperations(model,records,edges)
   const parsed=parseSpec({schemaVersion:1,requirements:spec.requirements,links:traceability.links,blockingQuestions:spec.blockingQuestions,
     checks:spec.checks.filter(c=>!c.id.includes(':')),policyBindings:spec.policyBindings,exclusions:spec.exclusions},
     {requirements:model.goals,questions:records.questions})

@@ -4,7 +4,7 @@ import {references} from './references.mjs'
 import {stem} from './formats.mjs'
 import {byStatus,targetLabel} from './records.mjs'
 import {parseSpec} from './architecture-spec.mjs'
-import {trace,coverageText,describe} from './traceability.mjs'
+import {trace,coverageText,describe,connectionPairs,endpoints} from './traceability.mjs'
 import {architectureReport} from '../intelligence/evidence.mjs'
 import {verificationSummary} from '../intelligence/fitness.mjs'
 
@@ -169,17 +169,18 @@ export function summarySections({nodes,flows,findings=[],model,traced,policy}){
   const boundaries=model?.boundaries??[]
   if(boundaries.some(b=>b.owner))add('Boundaries',table([['ID','id'],['Boundary','boundary'],['Owner','owner']],boundaries))
 
-  // Pair each drawn edge with its declared connection, in source order.
+  // Keep anonymous pairs in source order. A named call must have a
+  // verifiable position before attaching its ID or properties to a label.
   const declared=new Map()
-  for(const c of model?.connections??[]){
-    const key=JSON.stringify([c.src,c.dst])
-    declared.set(key,[...(declared.get(key)??[]),c])
+  for(const {members,found,matched} of connectionPairs(flows,model?.connections??[]).values()){
+    if(!matched&&found.some(item=>item.connection.operation))continue
+    members.forEach((edge,i)=>declared.set(edge,found[i]?.connection))
   }
   const connections=flows.map(e=>{
-    const [from,to]=e.dstArrow==='none'&&e.srcArrow!=='none'?[e.dst,e.src]:[e.src,e.dst]
-    return {...declared.get(JSON.stringify([from,to]))?.shift(),from,to,label:e.label}
+    const [from,to]=endpoints(e)
+    return {...declared.get(e),from,to,label:e.label}
   })
-  if(connections.length)add('Connections',table([['From','from'],['To','to'],['Operation','label'],['Authentication','authentication',true],
+  if(connections.length)add('Connections',table([['From','from'],['To','to'],['Operation ID','operation',true],['Operation','label'],['Authentication','authentication',true],
     ['Protocol','protocol',true],['Connectivity','connectivity',true],['Data','data',true],['Encryption','encryption',true]],connections))
 
   return sections

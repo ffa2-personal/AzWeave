@@ -1,0 +1,39 @@
+{
+  "source": "# @layout elk\n# These are ordinary D2 children when no version is declared.\napi: API {service: azure.app-service; owner: Team}\ndecisions: {launch: Ready}\napi -> db: Save {protocol: TDS}\n",
+  "compiledD2": "# @layout elk\n# These are ordinary D2 children when no version is declared.\napi: API {icon: \"azure:app-services\"; owner: Team}\ndecisions: {launch: Ready}\napi -> db: Save {}\n",
+  "model": {
+    "version": "0.1",
+    "catalog": "63fcc01c",
+    "services": [
+      {
+        "id": "api",
+        "service": "azure.app-service",
+        "icon": "azure:app-services",
+        "catalogId": "azure.app-service",
+        "resourceType": "Microsoft.Web/sites"
+      }
+    ],
+    "connections": [
+      {
+        "src": "api",
+        "dst": "db",
+        "arrow": "->",
+        "protocol": "TDS"
+      }
+    ],
+    "boundaries": [],
+    "requirements": {}
+  },
+  "shapes": [
+    "api",
+    "api.owner",
+    "decisions",
+    "decisions.launch",
+    "db"
+  ],
+  "edges": [
+    "(api -> db)[0]"
+  ],
+  "boards": [],
+  "warnings": []
+}

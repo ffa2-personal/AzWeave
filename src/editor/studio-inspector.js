@@ -11,7 +11,7 @@ import {$,add,icon,button,link,tool,section,input,nodeNames,connectionLabel} fro
 
 const titles={environment:'Environment',region:'Region',identity:'Identity',owner:'Owner',sku:'SKU',tier:'Tier',
   redundancy:'Redundancy',boundary:'Boundary','address-space':'Address space',protocol:'Protocol',connectivity:'Network',
-  authentication:'Auth',data:'Data',encryption:'Encryption',service:'Service',availability:'Availability',
+  authentication:'Auth',data:'Data',encryption:'Encryption',operation:'Operation ID',service:'Service',availability:'Availability',
   'recovery-time':'Recovery time','recovery-point':'Recovery point','data-residency':'Data residency',
   latency:'Latency',throughput:'Throughput'}
 const choices={
@@ -95,7 +95,7 @@ export function setupInspector({source,api,current,editor,visual,notify,openView
       el.add(new Option('Other…','@custom'))
       el.value=value
     }else{
-      el.placeholder='Not set'
+      el.placeholder=key==='operation'?'e.g. write-order':'Not set'
       el.onkeydown=e=>{
         if(e.key==='Escape')el.value=value
         if(e.key==='Enter'||e.key==='Escape')el.blur()
@@ -174,7 +174,7 @@ export function setupInspector({source,api,current,editor,visual,notify,openView
           const [from,to]=endpoints(e)
           const left=e.srcArrow!=='none',right=e.dstArrow!=='none'
           const arrow=left&&right?'ArrowLeftRight':!left&&!right?'Minus':from===n.id?'ArrowRight':'ArrowLeft'
-          link(sectionEl,name(from===n.id?to:from),e.label||e.id,()=>choose(e),arrow)
+          link(sectionEl,name(from===n.id?to:from),[e.label||e.id,e.operation].filter(Boolean).join(' · '),()=>choose(e),arrow)
         }
       }
       return
@@ -184,8 +184,10 @@ export function setupInspector({source,api,current,editor,visual,notify,openView
       add(piece,'p','pathLabel',connectionLabel(n,name))
       const selected=model&&edgeSelection(svg.d2,n)
       if(selected){
-        for(const key of fieldsFor(model.version).edgeFields)
+        for(const key of fieldsFor(model.version).edgeFields){
+          if(key==='operation'&&!['->','<-'].includes(selected.fields.arrow))continue
           field(piece,key,selected.fields,selected.target)
+        }
       }else if(model)add(piece,'p','','Edit this connection in Code. Its source declaration is ambiguous.')
       if(visual.active)button(piece,'Connection points',()=>visual.editPorts(n.id),'MoveRight','textButton')
     }else{
@@ -210,7 +212,11 @@ export function setupInspector({source,api,current,editor,visual,notify,openView
     }
     const work=section(body,'Related work')
     if(model){
-      const relevant=r=>r.on&&(edge?joins(n,r.on.src,r.on.dst):r.on.node===n.id||related.some(e=>joins(e,r.on.src,r.on.dst)))
+      const relevant=({on})=>{
+        if(!on)return false
+        const matches=e=>on.operation?e.operation===on.operation:joins(e,on.src,on.dst)
+        return edge?matches(n):on.node===n.id||related.some(matches)
+      }
       const questions=(model.questions||[]).filter(relevant),decisions=(model.decisions||[]).filter(relevant)
       add(work.firstChild,'b','counter',questions.length+decisions.length)
       for(const q of questions)link(work,q.text,q.status==='open'?'Open question':q.status,()=>openView('questions',q.id),q.status==='open'?'CircleHelp':'CheckCircle2')
@@ -256,7 +262,7 @@ export function setupInspector({source,api,current,editor,visual,notify,openView
       const {model,edges,nodes}=svg.d2
       name=nodeNames(nodes)
       declared=new Map([...(model?.services||[]),...(model?.boundaries||[])].map(s=>[s.id,s]))
-      const keep=selected?.src?edges.find(e=>e.id===selected.id):nodes.get(selected?.id)
+      const keep=selected?.src?edges.find(e=>selected.operation?e.operation===selected.operation:e.id===selected.id):nodes.get(selected?.id)
       const initial=nodes.get(visual.selected)||keep||nodes.get(model?.services.find(s=>s.owner&&s.identity&&s.sku)?.id)||
         nodes.get(model?.services[0]?.id)||[...nodes.values()].find(s=>!s.group)
       if(initial&&!initial.group&&!initial.src&&visual.active&&!visual.selected)visual.select(initial.id)

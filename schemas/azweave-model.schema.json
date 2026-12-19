@@ -5,7 +5,7 @@
   "type": "object",
   "required": ["version", "catalog", "services", "boundaries", "connections", "requirements"],
   "properties": {
-    "version": {"type": "string", "enum": ["0.1", "0.2"]},
+    "version": {"type": "string", "enum": ["0.1", "0.2", "0.3"]},
     "catalog": {"type": "string", "description": "Revision of the local service catalog."},
     "services": {
       "type": "array",
@@ -47,10 +47,13 @@
       "items": {
         "type": "object",
         "required": ["src", "dst", "arrow"],
+        "if": {"required": ["operation"]},
+        "then": {"properties": {"arrow": {"enum": ["->", "<-"]}}},
         "properties": {
           "src": {"type": "string"},
           "dst": {"type": "string"},
           "arrow": {"type": "string"},
+          "operation": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "not": {"const": "null"}, "description": "Unique ID for an explicit directed operation in this model, from 0.3."},
           "authentication": {"type": "string"},
           "connectivity": {"type": "string"},
           "protocol": {"type": "string"},
@@ -72,7 +75,7 @@
     },
     "decisions": {
       "type": "array",
-      "description": "Decision records. Present only when a 0.2 file declares a decisions map.",
+      "description": "Decision records. Present only when a 0.2 or later file declares a decisions map.",
       "items": {
         "type": "object",
         "required": ["id", "line"],
@@ -82,8 +85,11 @@
           "status": {"type": "string", "enum": ["proposed", "agreed", "rejected", "superseded"]},
           "on": {
             "type": "object",
-            "description": "Either {node} or {src, dst} as full dotted IDs. Absent when the record applies to the whole diagram.",
+            "description": "A node, all calls between an endpoint pair, or a single operation with its resolved endpoints. Absent for diagram-wide decisions.",
+            "if": {"required": ["operation"]},
+            "then": {"required": ["src", "dst"], "properties": {"node": false}},
             "properties": {
+              "operation": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "not": {"const": "null"}},
               "node": {"type": "string"},
               "src": {"type": "string"},
               "dst": {"type": "string"}
@@ -100,7 +106,7 @@
     },
     "questions": {
       "type": "array",
-      "description": "Open and resolved questions. Present only when a 0.2 file declares a questions map.",
+      "description": "Open and resolved questions. Present only when a 0.2 or later file declares a questions map.",
       "items": {
         "type": "object",
         "required": ["id", "status", "line"],
@@ -110,8 +116,11 @@
           "status": {"type": "string", "enum": ["open", "answered", "dropped"]},
           "on": {
             "type": "object",
-            "description": "Either {node} or {src, dst} as full dotted IDs. Absent when the record applies to the whole diagram.",
+            "description": "A node, all calls between an endpoint pair, or a single operation with its resolved endpoints. Absent for diagram-wide questions.",
+            "if": {"required": ["operation"]},
+            "then": {"required": ["src", "dst"], "properties": {"node": false}},
             "properties": {
+              "operation": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "not": {"const": "null"}},
               "node": {"type": "string"},
               "src": {"type": "string"},
               "dst": {"type": "string"}
@@ -127,6 +136,16 @@
       }
     }
   },
+  "allOf": [{
+    "if": {"properties": {"version": {"enum": ["0.1", "0.2"]}}},
+    "then": {
+      "properties": {
+        "connections": {"type": "array", "items": {"type": "object", "properties": {"operation": false}}},
+        "decisions": {"type": "array", "items": {"type": "object", "properties": {"on": {"type": "object", "properties": {"operation": false}}}}},
+        "questions": {"type": "array", "items": {"type": "object", "properties": {"on": {"type": "object", "properties": {"operation": false}}}}}
+      }
+    }
+  }],
   "if": {"properties": {"version": {"const": "0.1"}}},
   "then": {
     "properties": {

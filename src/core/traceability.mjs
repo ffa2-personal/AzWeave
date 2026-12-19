@@ -60,6 +60,24 @@ export function connectionPairs(edges,connections){
   return pairs
 }
 
+// Operation names are scoped to the whole model. A duplicate or an
+// unmatched declaration cannot safely be resolved by endpoints alone.
+export function operationEdges(edges,connections){
+  const result=new Map(),seen=new Set()
+  for(const {members,found,matched} of connectionPairs(edges,connections).values()){
+    found.forEach(({connection:{operation}},i)=>{
+      if(!operation)return
+      if(seen.has(operation))result.delete(operation)
+      else if(matched)result.set(operation,members[i])
+      seen.add(operation)
+    })
+  }
+  return result
+}
+export function operationEdge(edges,connections,operation){
+  return operationEdges(edges,connections).get(operation)
+}
+
 // `spec` is the result of parseSpec, `inventory` the rendered {shapes, edges} of
 // the base view and `model` the compiled model, or nothing before the design.
 // A node resolves by its full rendered ID, a decision or question by record ID
@@ -76,6 +94,7 @@ export function trace(spec,inventory,model){
   const requirements=valid?spec.requirements??[]:[],entries=valid?spec.links??[]:[]
   const byRequirement=new Map(requirements.map(requirement=>[requirement.id,[]]))
   const edges=inventory?.edges??[],shapes=group(inventory?.shapes,shape=>shape.id)
+  const operations=model?.connections?.some(c=>c.operation)?operationEdges(edges,model.connections):new Map()
   const records={decision:group(model?.decisions,record=>record.id),question:group(model?.questions,record=>record.id)}
   const pairs=new Map()
   // Pair a rendered edge with its model connection only when the two lists for
@@ -117,6 +136,10 @@ export function trace(spec,inventory,model){
     link.resolved=true
     if(kind==='node')return link.covers=true
     const [{status,on}]=found
+    if(on?.operation&&!operations.has(on.operation)){
+      link.resolved=false
+      return fail('missing-target',`No unique base connection for operation "${on.operation}" on ${kind} "${value}".`)
+    }
     if(status)link.status=status
     if(kind==='question')return
     // Only an agreed decision supplies coverage; any other is context.
@@ -128,7 +151,8 @@ export function trace(spec,inventory,model){
     return {id,eligible:status==='agreed'&&priority==='mandatory',traced:own.some(index=>links[index].covers),links:own}
   })
   const eligible=rows.filter(row=>row.eligible),traced=eligible.filter(row=>row.traced).length
-  const present=on=>on.node!==undefined?shapes.get(on.node)?.length??0:edges.filter(edge=>joins(edge,on.src,on.dst)).length
+  const present=on=>on.operation?Number(operations.has(on.operation)):
+    on.node!==undefined?shapes.get(on.node)?.length??0:edges.filter(edge=>joins(edge,on.src,on.dst)).length
   return {
     links,requirements:rows,
     targets:Array.from(byTarget,([key,own])=>({key,target:links[own[0]].target,resolved:links[own[0]].resolved,
@@ -220,6 +244,7 @@ export function impact(before,after,{changes=[],renames=[],specs}={}){
     }
     const hit=target=>{
       const [other,found]=kindOf(target)
+      if(kind==='edge'&&other==='edge'&&found.operation)return found.operation===value.operation
       return other===kind&&(kind==='edge'?found.src===value.src&&found.dst===value.dst&&(value.index==null||found.index==null||found.index===value.index):found===value)
     }
     for(const target of keys.values())if(hit(target)&&sides.every(side=>exists(side,target)))add(target,reason,message??`${describe(target)} changed.`)

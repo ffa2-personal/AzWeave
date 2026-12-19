@@ -2,7 +2,7 @@ import {compileAzWeave,fieldsFor,validateField} from './azweave.mjs'
 import {connectionPairs,pairKey} from './traceability.mjs'
 import {joins} from './records.mjs'
 
-export const semanticFields=[...new Set(Object.values(fieldsFor('0.2')).flat())]
+export const semanticFields=[...new Set(Object.values(fieldsFor('0.3')).flat())]
 const bare=/^[A-Za-z0-9][\w.%/:+-]*$/
 const same=(a,b)=>a.toLowerCase()===b.toLowerCase()
 export const splice=(text,from,to,value)=>text.slice(0,from)+value+text.slice(to)
@@ -22,6 +22,16 @@ export function valueEdit(text,entry,value,quote=literal,end=entry.end){
 // Indexed addresses follow the same ordered pairs as companion links. For
 // older callers without an index, an undirected edge can be named either way.
 function selectConnection({model,declarations},edge,inventory){
+  // Resolve a stable address against the current source, never against a
+  // previously rendered index. The normal inventory checks still apply.
+  if(edge.operation!==undefined){
+    if(Object.keys(edge).length!==1||!edge.operation)throw Error('Use edge.operation alone or specify the endpoints.')
+    const connection=model.connections.find(c=>c.operation===edge.operation)
+    if(!connection)throw Error('Unknown operation. Check the IDs in inspect_diagram.')
+    const {src,dst}=connection
+    const index=model.connections.filter(c=>c.src===src&&c.dst===dst).indexOf(connection)
+    edge={src,dst,index}
+  }
   const {src,dst,index}=edge
   if(index!==undefined&&(!Number.isSafeInteger(index)||index<0))throw Error('edge.index must be a non-negative integer.')
   const matches=({src:a,dst:b,arrow})=>same(a,src)&&same(b,dst)||
@@ -58,6 +68,7 @@ export function setField(text,{node,edge,field,value=null},inventory){
   const before=compileAzWeave(text)
   const {declarations}=before
   const {serviceFields,boundaryFields,edgeFields,goals}=fieldsFor(before.model.version)
+  if(field==='operation'&&!edgeFields.includes(field))throw Error('operation requires # azweave: 0.3. Review the header in Code first.')
   if(![serviceFields,boundaryFields,edgeFields,goals].some(keys=>keys.includes(field)))
     throw Error(`${field} requires # azweave: 0.2. Review the existing D2 children before changing the header in Code.`)
   if(value!==null&&(typeof value!=='string'||!value.trim()||/[\r\n]/.test(value)))throw Error('Use a single-line value, or null to remove the field.')

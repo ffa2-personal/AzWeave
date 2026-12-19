@@ -40,6 +40,45 @@ function library(t){
   return {dir,connect}
 }
 
+test('0.3 migration preview and named operations use revisions and preserve parallel calls',async t=>{
+  const {connect,dir}=library(t),viewer=await connect('--read-only'),client=await connect()
+  const name='Parallel calls.azweave',path=join(dir,name)
+  const original='# azweave: 0.2\n# @layout elk\napi -> db: Read\napi -> db: Write\n'
+  fs.writeFileSync(path,original)
+  async function call(tool,args={},session=client){
+    const r=await session.callTool({name:tool,arguments:{name,...args}})
+    assert.ok(!r.isError,r.content[0].text)
+    return r.structuredContent
+  }
+  const preview=await call('migrate_azweave',{},viewer)
+  assert.equal(preview.to,'0.3')
+  assert.deepEqual(preview.blockers,[])
+  assert.equal(fs.readFileSync(path,'utf8'),original)
+  const updated=await call('update_diagram',{text:preview.text,revision:preview.revision})
+  const edge={src:'api',dst:'db',index:1}
+  const write=await call('set_field',{revision:updated.revision,field:'operation',value:'write-order',edge})
+  const on='operation:write-order'
+  const q=await call('record_question',{revision:write.revision,text:'Retry writes?',on})
+  const d=await call('record_decision',{revision:q.revision,title:'No retries',status:'proposed',on})
+  const reordered=fs.readFileSync(path,'utf8').replace(/(api -> db: Read)\n(api -> db: Write.*)/,'$2\n$1')
+  assert.ok(reordered.indexOf('db: Write')<reordered.indexOf('db: Read'))
+  const swapped=await call('update_diagram',{text:reordered,revision:d.revision})
+  const edit={field:'protocol',edge:{operation:'write-order'},value:'TDS'}
+  const changed=await call('set_field',{revision:swapped.revision,...edit})
+  const renamed=await call('rename_node',{id:'db',to:'orders',revision:changed.revision})
+  const {model}=await call('inspect_diagram',{},viewer)
+  assert.deepEqual(model.connections.map(c=>c.protocol),['TDS',undefined])
+  for(const row of [...model.decisions,...model.questions])
+    assert.deepEqual(row.on,{operation:'write-order',src:'api',dst:'orders'})
+  const before=fs.readFileSync(path,'utf8')
+  for(const change of [{revision:swapped.revision},{edge:{operation:'ghost'}},{field:'operation',value:null},
+    {edge:{operation:'write-order',src:'api',dst:'orders'}}]){
+    const rejected=await client.callTool({name:'set_field',arguments:{name,revision:renamed.revision,...edit,...change}})
+    assert.equal(rejected.isError,true)
+    assert.equal(fs.readFileSync(path,'utf8'),before)
+  }
+})
+
 test('Studio and MCP node labels round-trip both source formats without changing topology',async t=>{
   const {dir,connect}=library(t),client=await connect(),viewer=await connect('--read-only')
   const readable=(await viewer.listTools()).tools.map(t=>t.name)

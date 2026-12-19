@@ -129,8 +129,10 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
         if(!nodes.has(id))extra.warnings.push({code:'unmatched-node',id,
           message:`No base shape matches "${id}". Check the dotted path, scope and D2 overrides.`})
       }
-      for(const [key,{matched}] of connectionPairs(diagram.connections,compiled.model.connections)){
+      for(const [key,{matched,found}] of connectionPairs(diagram.connections,compiled.model.connections)){
         if(matched)continue
+        const named=found.find(f=>f.connection.operation)
+        if(named)throw Error(`Cannot resolve operation "${named.connection.operation}" to a unique rendered connection. Check overrides and wildcards.`)
         const id=JSON.parse(key).join(' -> ')
         extra.warnings.push({code:'unmatched-connection',id,
           message:`Drawn and declared connections for ${id} differ. Check scopes, wildcards and overrides; declare each base connection explicitly.`})

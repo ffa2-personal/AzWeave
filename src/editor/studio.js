@@ -1,3 +1,4 @@
+import {previewUpgrade} from './language-upgrade.js'
 import {House,PenTool,Compass,ClipboardCheck,ListChecks,PackageCheck,Keyboard,Settings,HardDrive,
   PanelLeftClose,FolderClosed,ChevronRight,Play,PanelRight,LayoutGrid,Columns2,MousePointer2,Hand,Waypoints} from 'lucide'
 import {isAzWeave,stem,sourceFormat} from '../core/formats.mjs'
@@ -54,6 +55,7 @@ export function setupStudio(app){
   popup.querySelector('button').onclick=()=>popup.close()
   iconize()
   const helpers={...app,showPanel,openView,dialog,mode,page,graph:()=>svg?.d2}
+  $('#upgradeLanguage').onclick=()=>previewUpgrade(helpers)
   const review=setupReview(helpers)
   const inspector=setupInspector({...helpers,ask:review.ask})
   const flow=setupFlowchart(helpers)
@@ -328,8 +330,8 @@ export function setupStudio(app){
           row(q.text,'Review · '+q.status,()=>openView('questions',q.id),'CircleHelp')
         for(const d of svg.d2.model?.decisions||[])if(match(d.title+' '+d.owner))
           row(d.title,'Decision · '+(d.status||'Recorded'),()=>openView('decisions',d.id),'ClipboardCheck')
-        for(const edge of svg.d2.edges)if(match(edge.label+' '+edge.id))
-          row(edge.label||edge.id,connectionLabel(edge),()=>app.locate({edge:edge.id}),'MoveRight')
+        for(const edge of svg.d2.edges)if(match([edge.label,edge.id,edge.operation].join(' ')))
+          row(edge.label||edge.id,[connectionLabel(edge),edge.operation].filter(Boolean).join(' · '),()=>app.locate({edge:edge.id,operation:edge.operation}),'MoveRight')
       }
       for(const n of names)if(match(n))row(n,'Diagram',()=>openFile(n),'FileCode')
       if(!switching)for(const btn of all('#workspaces [data-page]'))if(match(btn.title))
@@ -445,6 +447,7 @@ export function setupStudio(app){
       showPanel(!narrow.matches)
     },
     invalidate(reset){
+      $('#upgradeLanguage').hidden=true
       workshop.invalidate(reset)
       flow.invalidate(reset)
       svg=null;inspector.reset(reset)
@@ -458,6 +461,7 @@ export function setupStudio(app){
       if(active==='design'&&body.dataset.mode==='canvas')mode('split')
     },
     render(root,code,xml,warningCount){
+      $('#upgradeLanguage').hidden=!['0.1','0.2'].includes(root.d2.model?.version)
       workshop.render(root,code,warningCount)
       svg=root
       const {nodes,edges}=svg.d2

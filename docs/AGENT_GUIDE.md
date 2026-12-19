@@ -1,6 +1,6 @@
 # AzWeave agent guide
 
-AzWeave supports **D2 (`.d2`)** and the **[AzWeave language preview v0.1 and v0.2](AZWEAVE.md) (`.azweave`)**. The editor watches a local library. Work through MCP so the same file, revision checks and offline renderer are used by the human and the assistant. Mermaid is an interchange format.
+AzWeave supports **D2 (`.d2`)** and the **[AzWeave language previews v0.1 through v0.3](AZWEAVE.md) (`.azweave`)**. The editor watches a local library. Work through MCP so the same file, revision checks and offline renderer are used by the human and the assistant. Mermaid is an interchange format.
 
 Preserve the existing format when editing. Choose D2 for a diagram alone or `.azweave` to record service identities, connection details and workload objectives alongside the diagram. Renaming a D2 file does not add those details.
 
@@ -30,12 +30,12 @@ For semantic designs inspect `review_design.dependencies` and its [coverage limi
 
 Use `get_template` with `{"template":"azweave"}` for a complete working starter. `service_catalog` returns the `service` identifiers for supported profiles. For other Azure services, use the exact `type` from `azure_resource_types`; it compiles without an icon or role-based review.
 
-1. Call `azweave_reference`. Start with `# azweave: 0.2` (without a header, files use 0.1, where `decisions` and `questions` are ordinary D2 containers) and ordinary D2 maps. Use `service: azure.app-service` or `service: azure.sql-database` to derive the icon. Keep `identity` on the workload and `authentication`, `connectivity` and `protocol` on the connection. Record proposed objectives in `requirements`. See the [Orders API workshop](AZWEAVE.md#workshop-orders-api).
+1. Call `azweave_reference`. Start with `# azweave: 0.3` for named operations or `# azweave: 0.2` otherwise (without a header, files use 0.1, where `decisions` and `questions` are ordinary D2 containers) and ordinary D2 maps. Use `service: azure.app-service` or `service: azure.sql-database` to derive the icon. Keep `identity` on the workload and `authentication`, `connectivity` and `protocol` on the connection. Record proposed objectives in `requirements`. See the [Orders API workshop](AZWEAVE.md#workshop-orders-api).
 2. Call `compile_azweave` with the complete source as `text` plus `expectedNodes` and `expectedEdges` from the dependency map. Check `expectationsMet`, `warnings`, `model`, `shapes` and `edges`. Call `review_design` with the original `text` and `"format":"azweave"` to include the declared objectives. Apply corrections to the editable `.azweave` source.
 3. Use `list_diagrams`, `read_diagram`, `create_diagram`, `update_diagram` and `inspect_diagram` with the exact `.azweave` filename as applicable. Recompile after every change and inspect after saving. Preserve the semantic fields even if their values are not visible in the drawing.
 4. For one value, use `set_field`. For example, `{"name":"Orders API.azweave","revision":"<from inspect_diagram>","field":"recovery-point","value":"5m"}` changes a requirement. Pass `value: null` to remove a field. Replacements preserve existing single or double quotes, surrounding spacing, trailing comments and LF or CRLF line endings. On a `node`, set `service` before identity, region, SKU or redundancy.
 
-Only in 0.2, use `owner` on services and boundaries, `environment` and `tier` on services, `data` and `encryption` on connections and `latency` (e.g. `200ms`) and `throughput` (e.g. `500/s`) in requirements. Use `public`, `internal`, `confidential` or `restricted` for `data` only when stated. Review `sensitive-public` findings and ask for performance test evidence. Check for D2 children and ignored goals that would change meaning before upgrading. Record tools refuse these collisions. `set_field` requires the right header and never upgrades the file.
+In 0.2 and later, use `owner` on services and boundaries, `environment` and `tier` on services, `data` and `encryption` on connections and `latency` (e.g. `200ms`) and `throughput` (e.g. `500/s`) in requirements. Use `public`, `internal`, `confidential` or `restricted` for `data` only when stated. Review `sensitive-public` findings and ask for performance test evidence. Check for D2 children and ignored goals that would change meaning before upgrading. Record tools refuse these collisions. `set_field` requires the right header and never upgrades the file.
 
 ### Edit one connection
 
@@ -43,7 +43,9 @@ Resolve `unsupported-scope`, `unmatched-node` and `unmatched-connection` warning
 
 Use `inspect_diagram` to get the current revision and `model.connections`. Filter by the full dotted `src` and `dst` IDs, then count from **0** in compiled order. `db <- api` counts with `api -> db`; `db -> api` counts separately. For indexed `--` and `<->` connections, keep the written order.
 
-For parallel connections, supply `edge.index` for both edits and removals. For example, `"edge":{"src":"api","dst":"db","index":1},"field":"protocol","value":null` removes only the second API-to-database connection's protocol. Omit `index` only for a unique match. Chain segments count; split a selected chain in Code before editing it. If the drawn and declared connections cannot be paired, inspect the source before proceeding. See [targeted edits](MCP.md#targeted-edits).
+For v0.3 named calls use `"edge":{"operation":"write-order"}` in `set_field` and `"on":"operation:write-order"` in `record_question` or `record_decision`. Check `model.connections` for the ID first. Keep named targets through node moves. Never substitute an endpoint pair for an unresolved operation. To introduce an ID, select the connection by endpoints and index and set `field: "operation"`. For older files use [`migrate_azweave`](MCP.md#language-upgrades) for a read-only upgrade preview. Never silently change the header.
+
+For unnamed parallel connections, supply `edge.index` for both edits and removals. For example, `"edge":{"src":"api","dst":"db","index":1},"field":"protocol","value":null` removes only the second API-to-database connection's protocol. Omit `index` only for a unique match. Chain segments count; split a selected chain in Code before editing it. If the drawn and declared connections cannot be paired, inspect the source before proceeding. See [targeted edits](MCP.md#targeted-edits).
 
 ### Start from a reference architecture
 
@@ -56,7 +58,7 @@ When the brief matches a common Microsoft baseline, call `list_reference_archite
 
 ### Record decisions
 
-In a `# azweave: 0.2` file, record each design choice the customer made or must make in the top-level `decisions` map instead of a comment. See [Decisions](AZWEAVE.md#decisions) for the fields.
+In a 0.2 or 0.3 file, record each design choice the customer made or must make in the top-level `decisions` map instead of a comment. See [Decisions](AZWEAVE.md#decisions) for the fields.
 
 ```azweave
 decisions: {
@@ -79,7 +81,7 @@ decisions: {
 
 ### Record open questions
 
-When the brief or a review leaves something undecided, add it to the top-level `questions` map of a 0.2 file rather than guessing or leaving a comment. See [Questions](AZWEAVE.md#questions).
+When the brief or a review leaves something undecided, add it to the top-level `questions` map of a 0.2 or 0.3 file rather than guessing or leaving a comment. See [Questions](AZWEAVE.md#questions).
 
 ```azweave
 questions: {

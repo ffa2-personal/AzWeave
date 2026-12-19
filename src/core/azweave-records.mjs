@@ -69,11 +69,13 @@ function setValue(text,entry,value,end=entry.end){
 // The compiler resolves `on` after it has seen all shape IDs. Only rewrite
 // those value spans; record IDs, titles, answers and comments are independent.
 export function mapTarget(on,to){
+  if(on.operation)return {...on,src:to(on.src),dst:to(on.dst)}
   return on.node!==undefined?{node:to(on.node)}:{src:to(on.src),dst:to(on.dst)}
 }
 export function targetEdits(text,targets,to){
   const changes=[]
   for(const {entry,on} of targets){
+    if(on.operation)continue // The declaration moves, its stable reference stays literal.
     const mapped=mapTarget(on,to)
     if(mapped.node===on.node&&mapped.src===on.src&&mapped.dst===on.dst)continue
     changes.push(valueEdit(text,entry,mapped.node??`${mapped.src} -> ${mapped.dst}`))
@@ -131,10 +133,12 @@ export function upsertRecord(text,{kind,id,base,label,fields={}}){
   for(const field of table.fields){
     let value=fields[field]
     if(value===undefined)continue
-    if(field==='on'&&value&&typeof value==='object')value=value.node??`${value.src} -> ${value.dst}`
+    if(field==='on'&&value&&typeof value==='object')value=value.operation?`operation:${value.operation}`:value.node??`${value.src} -> ${value.dst}`
     values[field]=value===null?null:plain(field,value,multiline.includes(field))
   }
   const before=compileAzWeave(text),eol=lineEnd(text)
+  if(values.on?.startsWith('operation:')&&!since(before.model.version,'0.3'))
+    throw Error('An operation target requires # azweave: 0.3. Review the header in Code first.')
   const upgraded=!since(before.model.version,'0.2')
   let next=upgraded?upgrade(text,eol,before.declarations):text
   id??=nextRecordId(next,kind,base??label)

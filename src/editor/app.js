@@ -282,15 +282,15 @@ function focusItem(item){
   $('#tree .chosen')?.classList.remove('chosen')
   item.button?.classList.add('chosen')
 }
-// Show a decision or question target in Preview: a node, or the first matching connection.
-function locate({node,src,dst,edge}){
+// Only a legacy endpoint pair can select the first parallel connection.
+function locate({node,src,dst,edge,operation}){
   if(!studio.design())return
   const svg=drawing.firstElementChild
+  drawing.querySelector('.located')?.classList.remove('located')
   const element=node?[...drawing.querySelectorAll('g[data-id]')].find(g=>g.dataset.id===node):
-    svg?.d2?.edges.find(e=>edge?e.id===edge:joins(e,src,dst))?.group
+    svg?.d2?.edges.find(e=>operation?e.operation===operation:edge?e.id===edge:joins(e,src,dst))?.group
   if(!element)return notify('This target is not in the current preview.')
   studio.inspect(element)
-  drawing.querySelector('.located')?.classList.remove('located')
   element.classList.add('located')
   focusItem(outlined.find(item=>item.element===element)||{element})
 }

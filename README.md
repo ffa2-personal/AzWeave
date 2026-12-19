@@ -56,6 +56,8 @@ Use **Ctrl+K** for Quick find. On the canvas use **V** to select, **H** to pan, 
 
 ### Try the `.azweave` preview
 
+Open [Order operations](examples/Order%20operations.azweave) to try the [0.3 preview](docs/AZWEAVE.md#named-operations). Swap the two connection lines. The decision still points to the write and the question still points to the read. Studio and MCP both use the operation names.
+
 Choose **New diagram → AzWeave · API + SQL**. Open **Design → … → Model** to see the service identities, authentication method and recovery targets in the [Orders API example](examples/Orders%20API.azweave). Change `recovery-point` in Code and reopen **Review → Findings** to see the updated recovery question.
 
 To start from a Microsoft baseline, choose one of the [reference architectures](knowledge/README.md#reference-architecture-starters) under **New diagram**: App Service, AKS, a Foundry chat application, a Fabric medallion lakehouse or a hub-and-spoke network. Each names its Microsoft Learn source and the date it was checked, and lists the baseline's usual open questions under **Review → Questions**.

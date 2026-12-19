@@ -12,13 +12,15 @@ export const serviceFields=[...original.serviceFields,'owner','environment','tie
 export const boundaryFields=[...original.boundaryFields,'owner']
 export const edgeFields=[...original.edgeFields,'data','encryption']
 export const goals=[...original.goals,'latency','throughput']
-const current={serviceFields,boundaryFields,edgeFields,goals}
-const versions=['0.1','0.2']
+const conversation={serviceFields,boundaryFields,edgeFields,goals}
+const current={...conversation,edgeFields:[...edgeFields,'operation']}
+const versions=['0.1','0.2','0.3']
+export const operationId=/^[a-z][a-z0-9-]{0,63}$/
 export function since(version,minimum){
   const index=versions.indexOf(minimum)
   return index>=0&&versions.indexOf(version)>=index
 }
-export const fieldsFor=version=>since(version,'0.2')?current:original
+export const fieldsFor=version=>since(version,'0.3')?current:since(version,'0.2')?conversation:original
 const d2Keywords=new Set(['label','icon','shape','style','tooltip','link','near','width','height','direction','class','constraint','grid-rows','grid-columns','top','left'])
 const reservedMaps=['vars','classes','layers','steps','scenarios','style','label','source-arrowhead','target-arrowhead']
 // Top-level record maps, active from 0.2. `label` is the model key of the D2 label.
@@ -92,7 +94,7 @@ function parse(text){
         if(/^#\s*azweave\b/i.test(header)){
           version=header.match(/^#\s*azweave:\s*(\S+)$/i)?.[1]
           if(!versions.includes(version))
-            fail(i,'Unsupported AzWeave version or malformed header. Use # azweave: 0.1 or 0.2.')
+            fail(i,'Unsupported AzWeave version or malformed header. Use # azweave: 0.1, 0.2 or 0.3.')
         }
       }
       if(!arrayDepth)start=end+1
@@ -206,6 +208,8 @@ const classifications=['public','internal','confidential','restricted']
 const durations=['recovery-time','recovery-point','latency']
 const duration=/^(?:0|(?:\d+(?:\.\d+)?\s*(?:ms|s|m|h|d|seconds?|minutes?|hours?|days?)\s*)+|PT(?:\d+[HMS])+)$/i
 function validate(key,value){
+  if(key==='operation'&&(!operationId.test(value)||value==='null'))
+    return 'use an operation ID of 1–64 lowercase letters, digits and hyphens starting with a letter, e.g. write-order'
   if(!value.trim()||/^(null$|\[)/.test(value)||(value.startsWith('|')&&!blockFields.includes(key)))return 'provide a non-empty scalar value'
   if(key==='availability'&&(!/^\d+(?:\.\d+)?%?$/.test(value)||parseFloat(value)>100))
     return 'use a percentage from 0 to 100, e.g. 99.95%'
@@ -260,6 +264,11 @@ function readTarget(value){
 // Match a new question to the same service as the compiled record, even
 // when its author changes the case or adds optional D2 quotes to a key.
 export function targetService(model,value){
+  if(since(model.version,'0.3')&&value?.startsWith('operation:')){
+    const operation=value.slice('operation:'.length)
+    const caller=model.connections.find(c=>c.operation===operation)?.src
+    return model.services.find(s=>s.id===caller)
+  }
   const [key]=readTarget(value)??[]
   if(!key)return
   const id=pathOf([],key).join('.').toLowerCase()
@@ -301,6 +310,7 @@ export function compileAzWeave(text){
   if(text.length>maxSource)throw new RangeError('AzWeave source is too large.')
   const {root,comments,version,line}=parse(text)
   const {serviceFields,boundaryFields,edgeFields,goals}=fieldsFor(version)
+  const operations=since(version,'0.3')?new Map():null
   const semanticFields=[...new Set([...serviceFields,...boundaryFields,...edgeFields])]
   const model={version,catalog:catalogRevision,services:[],connections:[],boundaries:[],requirements:{}}
   const warnings=[],edits=[]
@@ -332,6 +342,9 @@ export function compileAzWeave(text){
   function warn(code,id,entry,message){
     charge(id.length+message.length)
     warnings.push({code,id,message:`Line ${line(entry.start)}: ${message}`})
+  }
+  function operationError(entry,message){
+    throw new SyntaxError(`Line ${line(entry.start)}: ${message}`)
   }
   function replace(entry,replacement=''){
     let {start,end}=entry
@@ -384,6 +397,11 @@ export function compileAzWeave(text){
       }
       const value=scalar(entry.value)
       const issue=entry.children?'use a scalar instead of a map':validate(key,value)
+      if(key==='operation'){
+        if(issue)operationError(entry,`operation: ${issue}.`)
+        if(seen.has(key))operationError(entry,'Declare only one operation ID per connection.')
+        if(operations.has(value))operationError(entry,`Duplicate operation "${value}". Give each operation a unique ID in this file.`)
+      }
       if(issue)warn('invalid-field',id,entry,`${key}: ${issue}.`)
       if(seen.has(key))warn('duplicate-field',id,entry,`Keep only one ${key}; the last value wins.`)
       seen.add(key)
@@ -423,7 +441,10 @@ export function compileAzWeave(text){
         if(!issue&&!value.trim())issue='provide a non-empty scalar value'
         else if(!issue&&name==='status'&&!statuses.includes(value))issue=`use one of ${statuses.join(', ')}`
         else if(!issue&&dateFields.includes(name)&&!isDate(value))issue='use a date as YYYY-MM-DD, e.g. 2026-12-10'
-        else if(!issue&&name==='on'&&!(value=readTarget(value)))issue='use a node ID or one connection such as "api -> db"'
+        else if(operations&&name==='on'&&/^operation\s*:/.test(value)){
+          const problem=validate('operation',value.slice('operation:'.length))
+          if(problem)operationError(field,`on: ${problem}.`)
+        }else if(!issue&&name==='on'&&!(value=readTarget(value)))issue='use a node ID or one connection such as "api -> db"'
         if(issue){
           warn('invalid-field',id,field,`${name}: ${issue}.`)
           continue
@@ -455,7 +476,7 @@ export function compileAzWeave(text){
     }
     if(context)for(const child of children??[])checkScope(child,context)
   }
-  function walk(entries,scope){
+  function walk(entries,scope,wildcardScope=false){
     for(const entry of entries){
       const {key,children=[],arrows}=entry
       if(!scope.length&&key==='requirements'&&entry.children){
@@ -472,6 +493,11 @@ export function compileAzWeave(text){
         continue
       }
       const prefix=key.split('.',1)[0].trim()
+      if(operations&&arrows.length){
+        const operation=children.find(c=>c.key==='operation')
+        if(operation&&(entry.indexed||entry.wildcard||wildcardScope||arrows.length!==1||!['->','<-'].includes(arrows[0][2])))
+          operationError(operation,'Declare an operation on one explicit directed connection (-> or <-), outside chains, wildcards and indexed overrides.')
+      }
       if(reservedMaps.includes(prefix)||entry.indexed){
         checkScope(entry,entry.indexed?'in an indexed override':`inside "${prefix}"`)
         continue
@@ -492,7 +518,9 @@ export function compileAzWeave(text){
         charge(arrows.length*Object.values(fields).reduce((size,value)=>size+value.length,0))
         for(const [i,[,,arrow]] of arrows.entries()){
           const [src,dst]=arrow==='<-'?[endpoints[i+1],endpoints[i]]:[endpoints[i],endpoints[i+1]]
-          model.connections.push({src,dst,arrow,...fields})
+          const connection={src,dst,arrow,...fields}
+          model.connections.push(connection)
+          if(connection.operation)operations.set(connection.operation,connection)
         }
         continue
       }
@@ -523,7 +551,7 @@ export function compileAzWeave(text){
         else replace(serviceKeys.at(-1))
       }
       if(boundary)merge(boundaryById,{id,...select(boundaryFields)},entry)
-      walk(children.filter(child=>!keys.includes(child.key)),path)
+      walk(children.filter(child=>!keys.includes(child.key)),path,wildcardScope||entry.wildcard)
     }
   }
   walk(root,[])
@@ -541,8 +569,17 @@ export function compileAzWeave(text){
         const {value}=values[field]
         if(field!=='on')record[field]=value
         else{
-          const [src,dst]=value.map(end=>resolve([],end).join('.'))
-          record.on=dst===undefined?{node:src}:{src,dst}
+          if(typeof value==='string'){
+            const operation=value.slice('operation:'.length)
+            const connection=operations.get(operation)
+            if(!connection)operationError(values.on.field,`Unknown operation "${operation}". Declare operation: ${operation} on one directed connection.`)
+            const {src,dst}=connection
+            charge(src.length+dst.length)
+            record.on={operation,src,dst}
+          }else{
+            const [src,dst]=value.map(end=>resolve([],end).join('.'))
+            record.on=dst===undefined?{node:src}:{src,dst}
+          }
           declarations.targets.push({entry:values.on.field,on:record.on})
         }
       }

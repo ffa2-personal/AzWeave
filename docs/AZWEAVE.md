@@ -1,4 +1,4 @@
-# AzWeave language preview v0.1 and v0.2
+# AzWeave language previews v0.1, v0.2 and v0.3
 
 Use `.azweave` to keep architecture decisions and requirements beside the diagram they describe. Start with [D2 keys, labels, maps and arrows](D2.md#basics--keys-labels-maps-and-comments). Add fields to the object or connection they describe. The compiler derives service icons and renders the diagram through D2. Keep the `.azweave` source for editing; a picture alone cannot preserve the decisions.
 
@@ -21,6 +21,8 @@ Call `azweave_reference` or read `azweave://docs/azweave` for the language refer
 Expect one shape, `api`, with an App Service icon and no edges. If you see `api.service` as a child, check that you used the AzWeave compiler. Plain D2 can interpret an unfamiliar property as another shape.
 
 ## Version header
+
+Use `# azweave: 0.3` for [named operations](#named-operations). This opt-in preview includes the 0.2 fields. Open a 0.1 or 0.2 diagram in **Design → … → Preview language upgrade** or call [`migrate_azweave`](MCP.md#language-upgrades). Compare the header, model, graph IDs, diagnostics and any selected requirements companion. Resolve blockers in Code first. Applying a compatible header edit changes the revision and can invalidate baselines. Opening a file never upgrades it.
 
 Use the `.azweave` extension. Start the file with `# azweave: 0.2` to opt into version 0.2. The header `# azweave: 0.1` and files without a header select version 0.1. The compiler reports the selected version in `model.version` and rejects malformed headers and unsupported versions. The `# @azweave` editor position metadata is separate.
 
@@ -76,13 +78,35 @@ The model records each segment of a chain separately. `arrow` keeps the source o
 | --- | --- |
 | `authentication` | How does the caller authenticate to this destination? |
 | `connectivity` | Which network access path is intended? |
+| `operation` **0.3** | Stable ID of one directed call. See [named operations](#named-operations). |
 | `protocol` | Which protocol carries the operation, such as `TDS` for SQL? |
 | `data` **0.2** | Which classification applies: `public`, `internal`, `confidential` or `restricted`? |
 | `encryption` **0.2** | Which protection is intended, for example `"TLS 1.2"`? |
 
 The edge label describes the operation. For example, `Insert order` explains why the database is needed; `protocol: TDS` describes how the request travels. Keep the authentication method on the connection even when the caller has an `identity`.
 
-For [MCP `set_field`](MCP.md#targeted-edits), count connections from 0 in compiled order for the same `(src, dst)` pair. For parallel connections, include `edge.index` to set or remove a field on just one of them. For example, `{"src":"api","dst":"db","index":1}` selects the second `api -> db` connection, including one written `db <- api`. Chain segments count, but split a chain before editing one segment. Value replacements preserve existing single or double quotes, surrounding spacing, trailing comments and LF or CRLF line endings.
+For [MCP `set_field`](MCP.md#targeted-edits), count connections from 0 in compiled order for the same `(src, dst)` pair. For unnamed parallel connections, include `edge.index` to set or remove a field on just one of them. For example, `{"src":"api","dst":"db","index":1}` selects the second `api -> db` connection, including one written `db <- api`. Chain segments count, but split a chain before editing one segment. Value replacements preserve existing single or double quotes, surrounding spacing, trailing comments and LF or CRLF line endings.
+
+### Named operations
+
+[Order operations.azweave](../examples/Order%20operations.azweave) has two calls between the same nodes. Select **Review → Decisions** and follow the commit decision. Swap the two statements in Code and follow it again. Only the write should be highlighted.
+
+```d2
+# azweave: 0.3
+api -> db: "Look up order" {operation: read-order}
+api -> db: "Save order" {operation: write-order}
+decisions: {
+  acknowledge: "Acknowledge only after commit" {
+    status: agreed
+    on: "operation:write-order"
+  }
+}
+```
+
+- Select a connection in Studio and set **Operation ID** in Properties. To link a question, choose **Add question** on that connection. Quick Find also accepts operation IDs.
+- Use a unique ID within the file, 1–64 lowercase ASCII letters, digits or hyphens starting with a letter. `null` is reserved. Use one explicit `->` or `<-` statement. Split chains first. Wildcards, indexed overrides, undirected and bidirectional edges cannot declare a named call.
+- An operation reference resolves to `{operation,src,dst}` in the model. The caption, D2 edge index and written direction can change independently. Missing or duplicate operations stop compilation. Remove or retarget references before deleting a name.
+- Pair references such as `on: "api -> db"` still cover the pair. Companion v1 edge links still use endpoints and an optional index. Recheck those links after reordering. A link to an agreed decision can follow its operation.
 
 ### Requirements
 
@@ -121,7 +145,7 @@ For `.azweave` sources, Review also compares requirements with declared fields a
 
 ### Decisions
 
-Version 0.2 only. Record why the design looks the way it does in top-level `decisions: { ... }` maps. Each child is one decision: its key is a stable ID of lowercase letters, digits and hyphens, and its label is the required title. Decisions are removed from the compiled D2 and never render as shapes. See [Orders API decisions.azweave](../examples/Orders%20API%20decisions.azweave), which also records open questions.
+Version 0.2 or later. Record why the design looks the way it does in top-level `decisions: { ... }` maps. Each child is one decision: its key is a stable ID of lowercase letters, digits and hyphens, and its label is the required title. Decisions are removed from the compiled D2 and never render as shapes. See [Orders API decisions.azweave](../examples/Orders%20API%20decisions.azweave), which also records open questions.
 
 ```d2
 # azweave: 0.2
@@ -145,7 +169,7 @@ api -> db
 | Field | Rule |
 | --- | --- |
 | `status` | Required. `proposed`, `agreed`, `rejected` or `superseded`. |
-| `on` | One node ID (`db`, `cloud.api`) or one quoted connection `"src -> dst"`, using full dotted paths from the root. Omit it for a decision about the whole diagram. |
+| `on` | In 0.3, a named call such as `"operation:write-order"`. In 0.2 and later, one node ID (`db`, `cloud.api`) or one quoted connection `"src -> dst"`, using full dotted paths from the root. Omit it for a decision about the whole diagram. |
 | `owner` | Who made or must confirm the decision. |
 | `date` | `YYYY-MM-DD`. |
 | `rationale` | Why. The only field that also accepts a block string (`\|md ... \|`); the model stores its text without the fence or indentation. |
@@ -158,7 +182,7 @@ Write `on` in the `->` direction. It matches the rendered connection, including 
 
 ### Questions
 
-Version 0.2 only. Keep what is still undecided in top-level `questions: { ... }` maps, so the list survives between workshops. Each child is one question: its key is a stable ID and its label is the required question text. Questions use the same syntax as decisions and are also removed from the compiled D2.
+Version 0.2 or later. Keep what is still undecided in top-level `questions: { ... }` maps, so the list survives between workshops. Each child is one question: its key is a stable ID and its label is the required question text. Questions use the same syntax as decisions and are also removed from the compiled D2.
 
 ```d2
 # azweave: 0.2
@@ -207,7 +231,7 @@ You can write both maps in Code or use **Review** in an `.azweave` file:
 
 Each action edits Code as one step. **Undo** reverts it, and the file is saved the usual way. Only the lines of the record change: comments, field order and indentation stay as you wrote them. New IDs come from the guidance ID or the question, such as `managed-sql`, then `managed-sql-2`.
 
-The first record in a file without a `# azweave: 0.2` header changes the header to 0.2, or adds one. This is the only edit outside the two maps. A new map is placed after `requirements` (a `questions` map after `decisions` when there is one), otherwise after the header and leading comments. The action stops if the upgrade would reinterpret a `decisions` or `questions` shape, a child such as `api.owner`, a connection field or a previously ignored performance goal. Review those declarations in Code first.
+The first record in a 0.1 or headerless file changes the header to 0.2, or adds one. This is the only edit outside the two maps. A new map is placed after `requirements` (a `questions` map after `decisions` when there is one), otherwise after the header and leading comments. The action stops if the upgrade would reinterpret a `decisions` or `questions` shape, a child such as `api.owner`, a connection field or a previously ignored performance goal. Review those declarations in Code first.
 
 When you track a new Review question, the editor and MCP copy the targeted service's `owner`, or the caller's `owner` for a connection, unless you supply one. Confirm the assignment with the team. Changing the service later leaves existing questions alone.
 
@@ -599,7 +623,7 @@ The router changes the drawing only. The model, IDs and compiled D2 are the same
 
 ## Compatibility and scope
 
-Versions 0.1 and 0.2 describe explicit base-view maps. Wildcards, indexed overrides and D2 boards can affect the rendered diagram without generating corresponding model records. Use the compiled shape and edge inventory for rendered topology. For future breaking changes, use a new header version and migrate an explicit copy; unknown versions are rejected.
+Versions 0.1 through 0.3 describe explicit base-view maps. Wildcards, indexed overrides and D2 boards can affect the rendered diagram without generating corresponding model records. Use the compiled shape and edge inventory for rendered topology. For future breaking changes, use a new header version and migrate an explicit copy; unknown versions are rejected.
 
 ## Workshop: Orders API
 

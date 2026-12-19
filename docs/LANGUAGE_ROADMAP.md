@@ -1,8 +1,10 @@
 # AzWeave language roadmap
 
-How the `.azweave` language should evolve from the [v0.1 and v0.2 previews](AZWEAVE.md) to a stable 1.0. Feature work for the editor and MCP is in [specs/](specs/README.md). This document covers only the language: syntax, meaning, compatibility and how changes are made.
+The [0.3 language preview](AZWEAVE.md#named-operations) is implemented locally. Name a call once and use that name in decisions, questions and MCP edits. The [Orders example](../examples/Order%20operations.azweave) shows why this matters when two operations share endpoints. Existing files keep their own version.
 
-[AW-31](specs/AW-31-compatibility.md) starts conformance work in the next preview and carries it through Wave 5. Product waves and language versions advance independently. Studio workflows use current headers unless a new syntax proposal passes the process below.
+**Next language milestone — LANG-02, named journeys.** First prove that an author can outline checkout using two named calls, reorder the drawing and still inspect the same path in Studio and MCP. Test a missing step and a disconnected path before adding branches or timing goals. Keep the 0.3 keyword set fixed during that experiment.
+
+[AW-31](specs/AW-31-compatibility.md) now includes a [versioned corpus](../test/conformance/) and an explicit [upgrade preview](MCP.md#language-upgrades). The corpus compares plain D2 output, models, rendered IDs and diagnostics against pinned expectations. Run `node --test test/conformance.test.mjs test/migration.test.mjs` with a disposable library. Plain D2 adoption, a formal grammar and cross-version deprecation rules remain open. Product waves and language versions advance independently.
 
 ## Design principles
 
@@ -39,8 +41,9 @@ type, use the catalog ID to select a specific profile.
 | --- | --- | --- | --- |
 | 0.1 | Describe the design | Shipped (preview) | Services, boundaries, connection properties, four requirements |
 | 0.2 | Record the conversation | Preview | Decisions, questions, shared targets, typo diagnostics, model JSON Schema, ownership, environments, tiers, connection data and encryption, performance targets |
-| 0.3 | Reuse and variants | Planned | Semantic classes, environments, alternatives through D2 boards, versioned catalog IDs |
-| 0.4 | Checkable intent | Exploratory | User-written expectations checked against the model |
+| 0.3 | Stable operation references | Local preview | Named directed connections and operation-specific decisions and questions |
+| Future preview | Reuse and variants | Deferred pending reference tests | Semantic classes, environments, D2 boards, versioned catalog IDs |
+| Unassigned | Checkable intent | Exploratory | User-written expectations checked against the model |
 | 1.0 | Stable | Goal | Formal grammar, conformance suite, compatibility promise, deprecation policy, migration tool |
 
 ## 0.1: Describe the design (shipped)
@@ -77,7 +80,7 @@ Defined once and reused by `on:` and any later field that needs a target:
 | --- | --- |
 | `api` | A node, by its full dotted ID |
 | `"api -> db"` | The directed connection from `api` to `db`. If there are several, it refers to all of them |
-| `"api -> db"[1]` | The second `api -> db` connection, using D2's index (reserved for 0.3) |
+| `"operation:write-order"` | One named directed connection (0.3). Positional inline targets are not supported. |
 | *(omitted)* | The whole diagram |
 
 Targets are checked against the rendered D2 topology, not the source text, so they stay correct when IDs are scoped or nested.
@@ -100,13 +103,11 @@ Under this proposal, Review rules and exports would match only recognized values
 
 ## Proposed language backlog
 
-**First prototype — name one connection and keep its references stable.** Today a decision about an order write also points to the read when both use `api -> db`. The [editing API](AZWEAVE.md#connections) can select an index, but reordering the calls can change which operation occupies that position. A durable name would let Review explain exactly which operation changed.
-
-These are candidates for the next language previews. The LANG numbers are local to this roadmap. They do not reserve keywords or assign a release version. Start [AW-31](specs/AW-31-compatibility.md) fixtures before enabling any new syntax.
+**Sequencing decision.** Start with a single base diagram. A file-wide name survives reorder and reversed D2 spelling. A numeric index remains useful for addressing an unnamed edge during editing, but should not become permanent inline syntax. Companion v1 still uses positional edge links. Test their impact separately from decisions that follow names.
 
 | Order | Proposal | Priority | First consumer and question |
 | --- | --- | --- | --- |
-| LANG-01 | Stable connection IDs | P0 | Decisions and semantic diffs — which operation does this decision cover? |
+| LANG-01 | Stable connection IDs (implemented in 0.3) | P0 | Decisions and semantic diffs — which operation does this decision cover? |
 | LANG-02 | Named end-to-end journeys | P0 | Review — which calls make up placing an order, in what order? |
 | LANG-03 | Scoped service objectives | P0 | Summary and requirements trace — does the latency target apply to checkout or reporting? |
 | LANG-09 | Attached documentation and named code snippets | P0 | Studio and MCP — what details belong to a node or connection without filling the canvas? |
@@ -118,11 +119,17 @@ These are candidates for the next language previews. The LANG numbers are local 
 
 [AW-36](specs/AW-36-node-labels.md) uses D2 for visible rich labels today. Prototype LANG-09 separately for material that stays off the diagram.
 
-See the [proposal examples and acceptance tests](language/proposals.md). Prototype LANG-01 alone, then LANG-02 and LANG-03 together on the Orders example. LANG-04 through LANG-06 can proceed independently once references work. LANG-07 needs journeys. Trial LANG-08 using existing questions before adding a new record type.
+### Delivery order and decision points
 
-**How this affects 0.3.** Resolve references within one model first. Then test reuse and variants against the same fixtures. A board or environment must never silently redirect a decision to another operation. Keep the indexed form above reserved until the prototype establishes whether authors also need positional references.
+1. **LANG-02** — reuse operation names in an ordered journey. Start with a linear checkout and a read path. Require the same ordered highlights in Studio and ordered IDs in MCP. Keep these as references to existing calls so journey edits cannot silently change topology.
+2. **LANG-09** — try one note and two named snippets on the write call. Test an external companion before reserving more keys. The pilot must prove that a shared export can omit private documentation.
+3. **LANG-03** — compare scoped latency in the existing requirements companion with inline syntax once journeys have stable names. Add a keyword only if an author or evaluator benefits from it.
+4. **LANG-04 through LANG-07** — prototype interaction, lineage, permission and failure scenarios separately. Tie each to a review question. Defer fallback paths until journeys resolve.
+5. **LANG-08** — try question owners and due dates first. Add a distinct assumption record only if the pilot needs dependencies between assumptions and decisions.
 
-## 0.3: Reuse and variants
+See the [proposal examples and acceptance tests](language/proposals.md). Only LANG-01 in this list is available today.
+
+## Future preview — reuse and variants
 
 **Goal:** large designs stay short, and one file can describe environments or alternatives.
 
@@ -136,12 +143,12 @@ See the [proposal examples and acceptance tests](language/proposals.md). Prototy
 
 **Open question:** environments versus boards. Boards are native D2 and render, but they're designed for visual variants. A dedicated `environments` map is clearer for non-visual overrides like SKU. **Recommendation:** use `environments` for non-visual overrides and boards for topology alternatives. Prototype both on the Orders API before committing.
 
-## 0.4: Checkable intent (exploratory)
+## Checkable intent (exploratory)
 
 **Goal:** authors can state expectations that tools check against the model, while still producing questions rather than verdicts.
 
 ```d2
-# azweave: 0.4
+# Hypothetical syntax, no header assigned
 expect: {
   sql-private: "Database is reached privately" {
     on: "* -> db"
@@ -168,7 +175,7 @@ Use [companion checks](AZWEAVE.md#checks) and [policy packs](AZWEAVE.md#policy-p
 - **Conformance suite.** `test/conformance/` contains source → expected model, compiled D2 and diagnostics fixtures for every version. Other tools can run it.
 - **Compatibility promise.** Within 1.x, no field changes meaning, no valid file becomes invalid, and new fields are optional. Breaking changes require 2.0.
 - **Deprecation policy.** A deprecated field keeps working for at least one minor version and produces a `deprecated-field` warning with its replacement.
-- **Migration tool.** `migrate_azweave` (MCP, read-only preview) and an editor command rewrite a file to the newest version, showing the semantic diff (AW-06) before saving.
+- **Migration tool.** Extend the current header preview to explicit migrations, including a separate adoption path for plain D2.
 - **Editor support.** Completion and hover for fields, recognized values, catalog IDs and reference targets, using the schema.
 - **Required header.** Every 1.0 file starts with `# azweave: 1.0`.
 

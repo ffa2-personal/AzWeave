@@ -37,7 +37,8 @@ export function setupReview({exportDiagram,current,editor,source,intelligence,di
   function targetName(on){
     if(!on||!graph())return targetLabel(on)
     const name=id=>graph().nodes.get(id)?.label||id
-    return on.node?name(on.node):`${name(on.src)} → ${name(on.dst)}`
+    if(on.node)return name(on.node)
+    return [`${name(on.src)} → ${name(on.dst)}`,on.operation].filter(Boolean).join(' · ')
   }
   function trace(row,{target,status},text,open){
     const {node,edge,question,decision}=target,model=graph()?.model
@@ -84,7 +85,9 @@ export function setupReview({exportDiagram,current,editor,source,intelligence,di
     const connection=e=>endpoints(e).join(' -> ')
     const names=new Set(edges.map(connection))
     for(const id of names)target.add(new Option(id,id))
-    if(n)target.value=n.src?connection(n):n.id
+    for(const e of edges)if(e.operation)
+      target.add(new Option(`${e.operation} · ${connection(e)}`,`operation:${e.operation}`))
+    if(n)target.value=n.operation?`operation:${n.operation}`:n.src?connection(n):n.id
     if(model.version==='0.1')add(panel,'p','','Adding a question upgrades this file to AzWeave 0.2.')
     const error=add(panel,'p','error')
     button(panel,'Add question',()=>{

@@ -4,6 +4,10 @@
 
 [Roadmap](../ROADMAP.md) · [Delivery status and shared rules](README.md)
 
+## Current scope
+
+The [pinned corpus](../../test/conformance/) covers headerless input and 0.1–0.3, including CRLF, comments, classes, boards, parallel edges and collisions. The [shared preview](../../src/core/migration.mjs) compares AzWeave source with a 0.3 header in Studio and read-only MCP. Studio can apply an unchanged-meaning upgrade through its existing save and undo path. Files that cannot compile under the new header require a manual correction. Plain D2 adoption into a separate file remains open, along with grammar and 1.0 tooling.
+
 ## Why
 
 New semantic keywords can reinterpret existing D2 children. Authors need to see those changes before choosing a new header.

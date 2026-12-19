@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- AzWeave 0.3 preview adds stable names for parallel calls, operation-specific decisions and questions, and targeted Studio and MCP edits. A read-only upgrade preview and pinned compatibility fixtures cover older language versions. See [named operations](docs/AZWEAVE.md#named-operations).
+
 - AW-36 adds visible Markdown and code labels in Studio and MCP for `.d2` and `.azweave`, with a live preview, language selection and revision-checked MCP edits.
 
 - AW-23A adds blank and mortgage intake flowcharts in Studio, with a shape palette, labelled branches, connector editing, retry loops and advisory process checks. Swimlanes remain planned for AW-23B.

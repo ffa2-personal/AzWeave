@@ -2,13 +2,14 @@
 
 [Language roadmap](../LANGUAGE_ROADMAP.md#proposed-language-backlog) · [Current language reference](../AZWEAVE.md) · [Compatibility and migration](../specs/AW-31-compatibility.md)
 
-All examples below are design sketches. The v0.1 and v0.2 compilers do not implement the proposed syntax. Each proposal needs an explicit future header, a model schema change, a working consumer and a migration preview before release. Keep plain D2 and earlier headers unchanged.
+LANG-01 is available in the local [v0.3 preview](../AZWEAVE.md#named-operations). The other examples are design sketches. Earlier headers retain their meanings. Each proposal needs an explicit future header, a model schema change, a working consumer and a migration preview before release. Keep plain D2 and earlier headers unchanged.
 
-## LANG-01 — Stable connection IDs
+## LANG-01 — Stable connection IDs (0.3 preview)
 
 Two calls share endpoints. Only one is covered by the decision.
 
 ```text
+# azweave: 0.3
 api -> db: "Read order"  {operation: read-order}
 api -> db: "Write order" {operation: write-order}
 decisions: {
@@ -22,6 +23,8 @@ decisions: {
 Allow one optional, unique operation ID per explicit directed connection. Resolve a named reference to exactly one compiled edge. Retain the existing pair form for decisions covering every call between two endpoints. Keep the D2 index for locating an edge in a specific rendering. Strip the semantic field from the drawing.
 
 **Acceptance.** Reverse the declaration order, change the caption and rewrite the write as `db <- api`. Review must still select only the write. A changed destination under the same ID must appear in the semantic diff. Duplicate IDs, missing targets and IDs on multi-segment chains produce diagnostics with source locations. Never fall back to an endpoint pair. Test a pre-existing D2 child named `operation` during migration.
+
+**Verified scope.** The [compiler](../../test/operation-compiler.test.mjs), [consumer tests](../../test/operation-consumers.test.mjs) and [Studio walkthrough](../../scripts/browser-operations.mjs) cover this behavior. A referenced name cannot be removed by a single-field edit. Companion edge addresses retain their existing indices.
 
 ## LANG-02 — Named end-to-end journeys
 

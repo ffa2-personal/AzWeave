@@ -1,5 +1,6 @@
 import {buildDrawing} from './drawing.js'
 import {d2Icon} from '../core/azure.js'
+import {operationEdges} from '../core/traceability.mjs'
 import {append,layoutOf,pin,pins,setRouting,snippets,unique,unpin} from '../core/d2-source.mjs'
 import {route} from '../core/routing.mjs'
 import {rerouted} from '../core/connector-router.mjs'
@@ -19,6 +20,11 @@ export function buildD2(result){
   const svg=buildDrawing(result,d2Icon)
   svg.d2.fragments=result.fragments
   svg.d2.model=result.model
+  // Annotate only unambiguously matched edges. Rebuild after every render:
+  // the D2 index of an operation can change when parallel calls move.
+  if(result.model?.connections.some(c=>c.operation)){
+    for(const [operation,edge] of operationEdges(svg.d2.edges,result.model.connections))edge.operation=operation
+  }
   svg.d2.compiledD2=result.compiledD2
   svg.d2.direction=result.direction
   svg.d2.sequence=result.sequence
@@ -253,7 +259,7 @@ export function setupD2(editor,api,notify,refit,semantic){
       const result=await api('d2',wait?{text,wait}:{text})
       result.warnings=(result.warnings||[]).map(w=>w.message)
       const element=buildD2(result)
-      return {element,pending:!!result.pending,arranged:result.layout,layout:(result.model?'AzWeave':'D2')+' · '+(Object.keys(pins(text)).length?'Manual':result.layout.toUpperCase()),engine:'d2',warnings:result.warnings}
+      return {element,pending:!!result.pending,arranged:result.layout,layout:(result.model?'AzWeave':'D2')+' · '+(element.querySelector('[data-lane]')?'Swimlanes':Object.keys(pins(text)).length?'Manual':result.layout.toUpperCase()),engine:'d2',warnings:result.warnings}
     },
     icon({id,selected,title,icon}){
       const code=source()
@@ -262,7 +268,7 @@ export function setupD2(editor,api,notify,refit,semantic){
       if(selected&&model?.services.some(s=>s.id===id))return notify('Change the service in Code to update its icon.')
       const line=selected?`${id}.icon: "${icon}"`:`${id}: ${JSON.stringify(title)} {${serviceProperty(icon,model)}}`
       const next=append(code,line)
-      replace(selected&&svg?.d2&&$('#preview').classList.contains('editing')?pin(next,d2Positions(svg)):next)
+      replace(selected&&svg?.d2&&!svg.querySelector('[data-lane]')&&$('#preview').classList.contains('editing')?pin(next,d2Positions(svg)):next)
     }
   }
 }

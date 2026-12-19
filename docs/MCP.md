@@ -85,6 +85,7 @@ Tools that evaluate or compare a `spec` also accept a sibling `policies?` argume
 | --- | --- | --- |
 | `get_agent_guide` | `{}` | Session permissions, workflow guide and D2 topic index |
 | `azweave_reference` | `{}` | Complete [AzWeave language guide](AZWEAVE.md) as `markdown` |
+| `migrate_azweave` | `name` or `text`, `spec?`, `policies?` | Read-only [upgrade preview](#language-upgrades) for an AzWeave file |
 | `compile_azweave` | `text`, `expectedNodes?`, `expectedEdges?` | Portable `d2`, semantic `model` (catalog revision; each service with `catalogId` and `resourceType`), `expectationsMet`, warnings and compiled inventory |
 | `d2_reference` | `topic?` or `query?` | Topic index, exact section or up to three relevant sections, with runnable examples |
 | `get_template` | `template`: `d2`, `azure`, `fabric`, `workshop`, `azweave` | Complete editable D2 program or, for `azweave`, the semantic Orders API example |
@@ -160,7 +161,25 @@ Use `get_node_label` with the exact dotted ID from `inspect_diagram`. Pass the r
 
 Send raw content up to 32,768 characters without D2 delimiters. Choose `text`, `markdown` or `code`. Only code takes a required `language` from the tool schema. Outputs use `null` for plain text language and `markdown` for Markdown. Removing a label leaves an explicit empty caption. Use source editing for special shapes, complex quoted keys or conflicting overrides. Snippets are displayed without execution.
 
+## Language upgrades
+
+Call `migrate_azweave` with a saved `.azweave` name or inline AzWeave text. Optionally pass an inline requirements companion and its policy packs. The preview compares the current header with 0.3, including graph IDs, semantic changes, diagnostics and companion impact. `headerEdit` describes the source replacement in UTF-16 offsets. A current file returns `changed: false`. A blocked preview omits candidate text. Invalid input or a compilation failure returns an error.
+
+The tool never writes. When the user chooses a compatible upgrade, pass the returned `text` and `revision` with the original name to `update_diagram`. On conflict preview the latest revision again. Check the new model before targeting a connection. Plain D2 adoption and automatic companion edits are outside this preview.
+
 ## Targeted edits
+
+In v0.3, an operation name follows one directed call across caption edits and reordering. Assign a name by endpoints first. Then supply just the operation ID as the edge address. Use the fresh revision from each write.
+
+```json
+{"name":"Orders.azweave","revision":"<current>","edge":{"src":"api","dst":"db","index":1},"field":"operation","value":"write-order"}
+```
+
+```json
+{"name":"Orders.azweave","revision":"<next>","edge":{"operation":"write-order"},"field":"protocol","value":"TDS"}
+```
+
+For either record tool, use `"on":"operation:write-order"`. Referenced IDs cannot be removed or renamed in isolation. See [named operations](AZWEAVE.md#named-operations).
 
 Use the revision from `inspect_diagram` or `read_diagram`. `set_field` changes only the affected lines. Replacing a value preserves existing single or double quotes, spacing around the value, trailing comments and LF or CRLF line endings.
 
@@ -174,9 +193,9 @@ For example, given `api -> db: Read`, `db -> api: Return`, then `db <- api: Writ
 {"name":"Parallel.azweave","revision":"<current revision>","edge":{"src":"api","dst":"db","index":1},"field":"protocol","value":"TDS"}
 ```
 
-With the next revision, use the same `edge` and `"value":null` to remove only that connection's protocol. Both operations require an index for parallel connections. An ambiguous selection, an invalid or out-of-range index, or a mismatch between drawn and declared connections stops the edit without writing. Chain segments count toward the index; split a selected chain into separate statements in Code first.
+With the next revision, use the same `edge` and `"value":null` to remove only that connection's protocol. Both endpoint-based edits require an index for parallel connections. An ambiguous selection, an invalid or out-of-range index, or a mismatch between drawn and declared connections stops the edit without writing. Chain segments count toward the index; split a selected chain into separate statements in Code first.
 
-In `.azweave` 0.2, `rename_node` and editor group moves remap inline `on` targets in `decisions` and `questions`, including descendant IDs and either endpoint of a connection. Record IDs, `decision` and `supersedes` links, prose and comments stay unchanged. Review [external companion links](#trace-requirements) separately.
+In `.azweave` 0.2 and later, `rename_node` and editor group moves remap inline `on` targets in `decisions` and `questions`, including descendant IDs and either endpoint of a connection. Record IDs, `decision` and `supersedes` links, prose and comments stay unchanged. Review [external companion links](#trace-requirements) separately.
 
 For `.azweave`, optionally pass the companion inline as `spec` (JSON text or object) to `rename_node`. The result includes `impact.requirements` and `impact.targets`. A removed target can have `dangling` pointers such as `/links/1` and a `suggest` replacement with the original edge index. Confirm the replacement and review any matching checks and policy bindings. The server never searches for or writes a companion file. Without `spec`, the result omits `impact`.
 
@@ -481,9 +500,9 @@ questions: {
 }
 ```
 
-- **Target.** `on` is one dotted node ID or one connection written `"src -> dst"`. Omit it for the whole diagram. `due` and `date` are `YYYY-MM-DD`. `rule` is a guidance ID, such as the `id` of a `review_design` finding.
+- **Target.** `on` is a dotted node ID, `"src -> dst"` or a 0.3 reference such as `"operation:write-order"`. Omit it for the whole diagram. `due` and `date` are `YYYY-MM-DD`. `rule` is a guidance ID, such as the `id` of a `review_design` finding.
 - **ID.** Omit `id` to create a record. The ID comes from `rule`, otherwise from the text or title, with `-2`, `-3` added while it is taken. Pass an existing `id` to update that record: `text` or `title` is still required, and optional fields you omit keep their values. An `id` that is not in the file creates a record with that ID. Questions and decisions have separate IDs.
-- **Source.** Only the lines of the record change. A missing map is added after `requirements` (`questions` after `decisions` when present), otherwise after the header and leading comments. If the file has no `# azweave: 0.2` header, the header is replaced or added and the result has `upgraded: true`.
+- **Source.** Only the lines of the record change. A missing map is added after `requirements` (`questions` after `decisions` when present), otherwise after the header and leading comments. If the file is headerless or declares 0.1, the header is replaced or added and the result has `upgraded: true`.
 - **Result.** `name`, the new `revision`, `shapes`, `connections` and `warnings`, plus `id` and `upgraded`. Warnings such as `unknown-rule`, `unknown-decision`, `answer-without-status` or `missing_question_target` mean the record was saved and needs a correction.
 - **Ownership.** When creating a question with both `rule` and `on`, `record_question` uses the declared service or caller owner by default. Supply `owner` to override it. Updates preserve existing assignments.
 - **Refusals, with nothing written.** A stale `revision` returns `Revision conflict. Call read_diagram again and merge before retrying.` A `.d2` file returns `Decision and question records require an .azweave file.` An invalid status, date or target is rejected with the compiler's message. Automatic upgrades stop when a 0.1 shape, child, connection field or ignored goal would change meaning.
@@ -609,10 +628,10 @@ For the Orders API example with `recovery-point` changed to `5m` and `connectivi
 | Section | `id` | Compared fields |
 | --- | --- | --- |
 | `shapes` | Dotted shape ID | `label`, `icon`, `parent` (the enclosing group) |
-| `edges` | `src arrow dst`, with ` #2` and up for parallel connections; `index` counts from 0 | `label` |
+| `edges` | `operation:<id>` for named calls, otherwise `src arrow dst`, with ` #2` and up for parallel connections; `index` counts from 0 | `label` |
 | `services` | Shape ID | `service`, `identity`, `region`, `sku`, `redundancy` |
 | `boundaries` | Shape ID | `boundary`, `address-space`, `region` |
-| `connections` | Same as `edges` | `authentication`, `connectivity`, `protocol` |
+| `connections` | Same as `edges` | `src`, `dst`, `authentication`, `connectivity`, `protocol`, `data`, `encryption` |
 | `requirements` | Requirement key | `value`; `added` and `removed` hold `{key, value}` |
 | `decisions`, `questions` | Record `id` | Every field except the source `line` |
 

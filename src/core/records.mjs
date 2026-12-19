@@ -8,13 +8,14 @@ export function joins(e,src,dst){
     (e.src===dst&&e.dst===src&&(e.srcArrow!=='none'||e.dstArrow==='none'))
 }
 
-export const targetLabel=on=>on?on.node??`${on.src} → ${on.dst}`:'Whole diagram'
+export const targetLabel=on=>on?on.node??`${on.src} → ${on.dst}${on.operation?` (${on.operation})`:''}`:'Whole diagram'
 
 // The record that already covers a Review finding: same rule, and either no
 // target or one of the finding's nodes or its src -> dst pair. A live decision
 // comes before a live question; superseded and dropped records come last.
-export function trackedBy({id,ids},model){
-  const on=r=>!r.on||(r.on.node?ids.includes(r.on.node):ids.length===2&&r.on.src===ids[0]&&r.on.dst===ids[1])
+export function trackedBy({id,ids,operation},model){
+  const on=r=>!r.on||(r.on.node?ids.includes(r.on.node):ids.length===2&&r.on.src===ids[0]&&r.on.dst===ids[1]&&
+    (!r.on.operation||r.on.operation===operation||!operation&&model.connections?.filter(c=>c.src===ids[0]&&c.dst===ids[1]).length===1))
   const records=[['decision','superseded'],['question','dropped']].flatMap(([kind,closed],rank)=>
     (model?.[kind+'s']||[]).filter(r=>r.rule===id&&on(r)).map(r=>({rank:r.status===closed?2:rank,kind,id:r.id,status:r.status})))
   const [found]=records.sort((a,b)=>a.rank-b.rank)

@@ -11,7 +11,7 @@ process.env.AZWEAVE_DIR=dir
 const {api}=await import('../src/server/store.mjs')
 test.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
 
-const lock=join(dir,'.knotfin-write.lock')
+const lock=join(dir,'.azweave-write.lock')
 function hold(owner,age=0){
   fs.mkdirSync(lock)
   if(owner!==undefined)fs.writeFileSync(join(lock,'owner'),String(owner))

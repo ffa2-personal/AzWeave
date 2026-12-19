@@ -74,10 +74,10 @@ const server = http.createServer(async(req,res)=>{
 })
 const launch=process.argv.includes('--open')
 server.on('error',async e=>{
-  if(e.code==='EADDRINUSE' && launch && (await fetch(url)).headers.get('x-merm')) return open(url)
+  if(e.code==='EADDRINUSE' && launch && (await fetch(url)).headers.get('x-azweave')) return open(url)
   throw e
 })
-server.prependListener('request',(_,res)=>res.setHeader('X-Merm','local'))
+server.prependListener('request',(_,res)=>res.setHeader('X-AzWeave','local'))
 server.listen(port,'127.0.0.1',()=>{
   console.log(`AzWeave is running at ${url}\nFiles: ${dir}\nKeep this window open while editing.`)
   if(launch) open(url)

@@ -3,7 +3,7 @@ import {join,resolve,isAbsolute} from 'node:path'
 import {createHash,randomUUID} from 'node:crypto'
 import {nativeName,sourceFormat,stem} from '../core/formats.mjs'
 
-const configuredDir=process.env.AZWEAVE_DIR||process.env.KNOTFIN_DIR
+const configuredDir=process.env.AZWEAVE_DIR
 const root=resolve(import.meta.dirname,'../..')
 const plugin=process.argv.includes('--plugin')
 if(plugin&&!isAbsolute(process.env.AZWEAVE_DIR??''))throw Error('Configure an absolute AzWeave plugin library directory.')
@@ -79,8 +79,7 @@ function library(action,{name,text,revision,to}={}){
 }
 
 // Serialize the revision check and replacement across editor and MCP processes.
-// The name predates AzWeave; keep it so mixed versions still exclude each other.
-const lock=join(dir,'.knotfin-write.lock'),owner=join(lock,'owner')
+const lock=join(dir,'.azweave-write.lock'),owner=join(lock,'owner')
 const busy=()=>fail('Another writer is active. Retry the operation.',423)
 function acquire(){
   try{fs.mkdirSync(lock)}catch(e){

@@ -540,7 +540,7 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
   return server
 }
 if(http){
-  const token=process.env.AZWEAVE_MCP_TOKEN||process.env.KNOTFIN_MCP_TOKEN
+  const token=process.env.AZWEAVE_MCP_TOKEN
   if(!token||token.length<32)throw Error('Set AZWEAVE_MCP_TOKEN to a random secret of at least 32 characters.')
   const expected=Buffer.from('Bearer '+token)
   const app=createMcpExpressApp()

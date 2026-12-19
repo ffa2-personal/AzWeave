@@ -6,6 +6,10 @@ In **Design**, open **Toggle inspector** if the panel is hidden. In a flowchart,
 
 Use **Settings** to turn off single-key shortcuts. **Ctrl+K** still opens quick find. In Code, press **Escape** and then **Tab** to move out of the editor. In Split, focus the divider and use the left and right arrows to adjust the width. In Explore, choose **Fit view** to follow changes in canvas size. Manual zoom stays in effect across resizes until you fit again.
 
+In **More design tools**, open the icon palette or Microsoft icons. Tab into the results once, then use the arrow keys to browse, **Home** or **End** to jump, and **Enter** to choose. In the palette, **Escape** clears an active search first. Press it again to close the palette.
+
+On narrow screens, opening the inspector moves focus to **Hide inspector**. Press **Escape** there to return to the inspector toggle. In Present, **Start presentation** confines keyboard navigation to the player. **Escape** returns to the story editor and hides presenter notes.
+
 ## Shared visual and interaction rules
 
 Use the [Studio styles](../public/studio.css) and [control helpers](../src/editor/studio-controls.js) for new controls. Keep diagram-specific rules in the feature stylesheet.
@@ -27,7 +31,9 @@ Run `npm run build`, `npm test` and `npm run test:browser` with an isolated `AZW
 | --- | --- |
 | [Flowcharts](../scripts/browser-flowchart.mjs) and [lanes](../scripts/browser-lanes.mjs) | Create decisions, move steps, check handoffs, undo, reload and inspect exported SVG and PNG in both directions. |
 | [Sequences](../scripts/browser-sequence.mjs) | Reorder participants, edit repeated messages, follow both guarded outcomes, undo and reload. |
-| [Keyboard and dialogs](../scripts/browser-accessibility.mjs) | Check control names, focus return, menu navigation, shortcut preferences, split resizing, icon navigation and mobile export. |
+| [Keyboard and dialogs](../scripts/browser-accessibility.mjs) | Check control names, focus return, menu navigation, shortcut preferences, split resizing, both icon grids and mobile export. At 320px, open the workshop, navigate the inspector and play a story. Verify that browsing the palette leaves node positions intact. |
+| [Journeys](../scripts/browser-journeys.mjs) and [documentation](../scripts/browser-documentation.mjs) | Follow ordered steps to their connections, check validation and undo, and verify note previews and selected downloads. |
+| [Save conflicts](../scripts/browser-conflict.mjs) and [offline viewer](../scripts/browser-offline.mjs) | Check conflict choices and recovery. Exercise the exported viewer with the editor stopped. |
 | [Studio workspaces](../scripts/browser-studio.mjs) | Check navigation and overflow from 320px through desktop widths. Resize Explore with both automatic fit and manual zoom. |
 
 Before release, repeat the editing tasks with a screen reader and keyboard, check the operating system's high contrast and reduced motion settings, and verify zoom and touch on real devices. Record the browser, assistive technology and any blockers. Automated checks alone cannot establish accessibility conformance. The [live presenter rehearsal](ROADMAP.md#wave-1--discovery-and-guided-workshops) remains a separate release requirement.

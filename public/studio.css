@@ -114,6 +114,8 @@ body.studio{
 #modebar .segments [aria-pressed=true]{background:white;color:var(--ink);font-weight:580;box-shadow:0 1px 4px #132e5724}
 #designTools{padding:6px 12px;gap:4px;overflow:auto;flex:none;border-bottom:1px solid var(--line)}
 #designTools button{font-size:12px}
+/* Keep each hit area as wide as its label. Long toolbars scroll as a unit. */
+.studio :is(#designTools,#visualBar,#selectionTools,#storyTop,.sceneRow)>button{flex-shrink:0}
 .studio[data-mode=canvas] :is(#source,#split),.studio[data-mode=code] #split{display:none}
 .studio[data-mode=code] #source{width:100%!important;height:100%}
 .studio[data-mode=code] #preview{position:absolute;visibility:hidden;inset:calc(var(--bar) + var(--subbar)) var(--panel) 0 var(--rail);pointer-events:none}
@@ -192,7 +194,7 @@ body.studio{
 .studio #story.playing{position:fixed;inset:0;z-index:10}
 .studio #storyTop,.studio #sceneEditor,.studio #explorer .panelHead,.studio #exploreSide{background:white}
 .studio #explorer .panelHead,.studio #storyTop{height:var(--subbar);flex:none;padding:0 16px;gap:8px;overflow:auto}
-.studio #storyTop b,.studio #exploreTitle,#modebar>b{color:var(--ink);font-size:14.5px;font-weight:620}
+.studio #storyTop b,.studio #exploreTitle,#modebar>h1{margin-block:0;color:var(--ink);font-size:14.5px;font-weight:620}
 .studio #explorer .panelHead .iconButton:first-of-type{margin-left:auto}
 .studio #explorer .panelHead .iconButton[aria-pressed=true]{color:var(--accent);background:var(--selected)}
 .studio #closeExplore{display:none}
@@ -231,6 +233,8 @@ body.studio{
 .studio #exploreCanvas .serviceCard.outlineSelected text:first-of-type{fill:var(--accent)!important}
 .studio #exploreCanvas .located{filter:drop-shadow(0 0 3px #2d70ef55)}
 .studio #story:not(.playing) #sceneEditor{order:2;border-right:none;border-left:1px solid var(--line)}
+.studio #sceneEditor label{color:var(--ink)}
+.studio #sceneList{flex:1}
 .studio #story:not(.editingStory) :is(#sceneEditor,#storySave){display:none}
 .studio #storyTop button{height:33px;font-size:12.5px}
 .studio #storyTop{position:relative}
@@ -283,7 +287,7 @@ body.studio{
 .studio #ideas[data-view=baseline] .surface button:not(.studioLink){width:100%;height:35px;background:white;border:1px solid #d9e0ea;color:var(--ink);margin:14px 0 0}
 .studio .surface h3 .stateLabel{margin:0}
 .studio .requirementDetail{min-width:0}
-.studio .requirementDetail .surface>b{display:block;font-size:19px;line-height:1.4;margin-bottom:12px}
+.studio .requirementDetail .surface>h3{display:block;font-size:19px;line-height:1.4;margin-bottom:12px}
 .studio .requirementDetail .surface p{white-space:pre-wrap}
 .studio .requirementDetail h4{font-size:13px;margin-bottom:9px}
 .studio .requirementDetail [data-link]{border-top:1px solid var(--line);margin:0;padding:4px 0}
@@ -314,8 +318,11 @@ body.studio{
 .fileCard:hover{border-color:#88aeef;box-shadow:var(--shadow)}
 .fileCard img,.fileCard>button:first-child>svg{height:200px;width:100%;object-fit:contain;padding:10px}
 .fileCard>button:first-child>svg{padding:75px;color:#7896ca}
-.fileCard .caption{background:white;padding:15px 45px 15px 18px;border-top:1px solid var(--line);font-size:14px;white-space:normal}
-.fileCard small{font-size:11.5px}
+.fileCard .caption{background:white;padding:15px 45px 0 18px;border-top:1px solid var(--line);font-size:14px;white-space:normal}
+.fileCard small{padding:0 45px 15px 18px;font-size:11.5px}
+.fileCard>button:first-child::after{content:"";position:absolute;inset:0}
+.fileCard:has(>button:first-child:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.studio .fileCard>button:first-child:focus-visible{outline:none}
 .fileCard .iconButton{position:absolute;right:10px;bottom:18px}
 #librarySearch{position:relative;max-width:370px}
 #librarySearch input{padding:9px 10px 9px 34px;font-weight:440;font-size:13px}
@@ -408,7 +415,7 @@ body.studio{
   .reviewTools button{font-size:12px;padding-block:7px}
   .studio .pageHead{gap:8px}
   .studio #homePage .pageHead{margin-bottom:14px}
-  .studio #homePage .pageHead h1{display:none}
+  .studio #homePage .pageHead h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .studio #homePage .pageHead p{margin:0}
   .studio #homePage #legacy{white-space:normal;padding-inline:4px}
   .studio .sceneCaption{flex:1;min-width:100%;order:-1}
@@ -420,9 +427,10 @@ body.studio{
   .studio .shortcut kbd{white-space:nowrap;margin-left:4px}
 }
 @media(max-width:365px){
-  #modebar>b{display:none}
+  #modebar>h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   #studioTop #fileSwitch{font-size:12px}
-  .studio #storyTop>b{display:none}
+  .studio #storyTop>b,.studio #story.editingStory #storyPlay span{display:none}
+  .studio #storyTop{justify-content:space-between}
 }
 @media(max-height:780px){
   #workspaces{padding-block:7px}
@@ -510,6 +518,18 @@ body.studio{
   .studio :is(.surface,.masterDetail #ideaList>div){padding:14px}
   .studio #legend,.studio .connectionHint{max-width:94%;white-space:normal}
   .studio #storyTop{gap:4px}
+  .studio #visualBar #groupBtn{font-size:0;gap:0}
+  .studio #zoom{max-width:calc(100% - 12px);left:6px;overflow-x:auto;scrollbar-width:thin}
+  .studio #zoom button{flex-shrink:0}
+  .studio #zoom button:focus-visible{outline-offset:-3px}
+  .studio #workshop .sessionCanvas{padding:6px}
+}
+@media(min-width:600px) and (max-height:520px){
+  .studio #workshop .sessionStage{grid-template-columns:minmax(0,1fr) minmax(340px,52%);grid-template-rows:minmax(0,1fr)}
+  .studio #workshop .sessionCanvas{padding:10px}
+  .studio #story.editingStory:not(.playing) #storyBody{flex-direction:row}
+  .studio #story.editingStory #sceneEditor{width:48%;height:auto;padding:10px}
+  .studio #story.editingStory:not(.playing) #sceneControls{padding:6px;gap:6px}
 }
 @media(prefers-reduced-motion:reduce){
   .studio *,.studio *::before,.studio *::after{transition-duration:0s!important;animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}

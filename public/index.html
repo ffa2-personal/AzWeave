@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="lanes.css">
 <link rel="icon" href="logo.svg">
 <body class="studio">
-  <div id="rail">
+  <div id="rail" role="complementary" aria-label="AzWeave sidebar">
     <div class="brand"><img src="logo.svg" alt="">AzWeave<button data-action="rail" title="Collapse sidebar" aria-label="Collapse sidebar"><i data-lucide="panel-left-close"></i></button></div>
     <div id="workspaces" role="navigation" aria-label="Workspaces">
       <button data-page="home" title="Home"><i data-lucide="house"></i><span>Home</span></button>
@@ -54,7 +54,7 @@
   <div id="designArea">
     <div id="work">
       <div id="modebar">
-        <b>Design</b>
+        <h1>Design</h1>
         <div class="segments" aria-label="Design mode" role="group">
           <button data-mode="canvas"><i data-lucide="layout-grid"></i>Canvas</button>
           <button data-mode="code"><i data-lucide="code-xml"></i>Code</button>
@@ -81,7 +81,7 @@
           <div class="bar">Microsoft icons<button id="hidePalette" title="Close palette"><i data-lucide="x"></i></button></div>
           <input type="search" id="paletteSearch" placeholder="Search services" aria-label="Search palette">
           <select id="paletteFamily" aria-label="Palette collection"></select>
-          <small id="paletteCount"></small>
+          <small id="paletteCount" role="status"></small>
           <div id="paletteItems"></div>
         </section>
         <section id="source">
@@ -306,7 +306,7 @@
         <button id="scenePrev" class="outline">← Back</button>
         <span id="sceneProgress"></span>
         <button id="sceneNext" class="primary">Next →</button>
-        <button id="sceneShowNotes" hidden>Notes</button>
+        <button id="sceneShowNotes" hidden aria-controls="scenePrompt" aria-expanded="false">Notes</button>
         <button id="storyStop" hidden>Exit</button>
       </div>
     </div>

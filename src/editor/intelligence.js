@@ -381,7 +381,8 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
     for(const [status,items] of byStatus(requirements,requirementOrder)){
       add(list,'h3',`${status} (${items.length})`)
       for(const r of items){
-        const box=card(r.statement)
+        const box=add(list,'div','')
+        add(box,'h3',r.statement)
         box.dataset.requirement=r.id
         box.dataset.status=r.status
         box.dataset.verification=verified.get(r.id)?.status||'not-checked'

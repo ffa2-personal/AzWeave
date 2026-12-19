@@ -73,8 +73,8 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     nodeAction(action)
   }
   document.addEventListener('keydown',e=>{
-    if(!editMode||drag||link||e.altKey||preview.closest('[inert]')||document.body.dataset.mode==='code'||document.querySelector('dialog[open]')||
-      e.target.closest('input,textarea,select,[contenteditable=true],.cm-editor,#minimap'))return
+    if(e.defaultPrevented||!editMode||drag||link||e.altKey||preview.closest('[inert]')||document.body.dataset.mode==='code'||document.querySelector('dialog[open]')||
+      e.target.closest('input,textarea,select,[contenteditable=true],.cm-editor,#minimap,#palette'))return
     if(e.ctrlKey||e.metaKey){
       const action={c:'copy',v:'paste',d:'duplicate'}[e.key.toLowerCase()]
       if(!action||e.shiftKey||(action==='paste'?!clipboard:!selection.size))return

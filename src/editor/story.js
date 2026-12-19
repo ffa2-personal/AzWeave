@@ -216,22 +216,34 @@ export function setupStory(editor,{source,rendered,notify}){
   $('#scenePrev').onclick=()=>show(index-1)
   $('#sceneNext').onclick=()=>show(index===scenes.length-1?0:index+1)
   function play(on){
+    // Only the full-screen player owns keyboard focus. The docked editor
+    // stays non-modal so the workspace navigation remains available.
+    if(on===playing())return
+    dialog.close()
     dialog.classList.toggle('playing',on)
     $('#scenePrompt').hidden=true
+    $('#sceneShowNotes').setAttribute('aria-expanded','false')
     $('#sceneShowNotes').hidden=$('#storyStop').hidden=!on
     if(on){
+      dialog.showModal()
       show(0)
       $('#storyStop').focus()
       if(!document.fullscreenElement&&document.documentElement.requestFullscreen)
         document.documentElement.requestFullscreen().then(()=>enteredFullscreen=true).catch(()=>{})
     }else{
+      dialog.show()
+      $('#storyPlay').focus()
       if(enteredFullscreen&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})
       enteredFullscreen=false
     }
   }
   $('#storyPlay').onclick=()=>play(true)
   $('#storyStop').onclick=()=>play(false)
-  $('#sceneShowNotes').onclick=()=>$('#scenePrompt').hidden=!$('#scenePrompt').hidden
+  $('#sceneShowNotes').onclick=()=>{
+    const prompt=$('#scenePrompt')
+    prompt.hidden=!prompt.hidden
+    $('#sceneShowNotes').setAttribute('aria-expanded',String(!prompt.hidden))
+  }
   dialog.onkeydown=e=>{
     e.stopPropagation()
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){

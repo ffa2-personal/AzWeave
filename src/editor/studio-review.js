@@ -198,7 +198,7 @@ export function setupReview({exportDiagram,current,editor,source,intelligence,di
     for(const row of rows){
       const {status,verification}=row.dataset
       const state=verification==='not-checked'?'Review needed':verification.replaceAll('-',' ')
-      const item=link(menu,row.querySelector('b').textContent,`${status} · ${state}`,()=>select(row),verification==='satisfied'?'CheckCircle2':'CircleHelp')
+      const item=link(menu,row.querySelector('h3').textContent,`${status} · ${state}`,()=>select(row),verification==='satisfied'?'CheckCircle2':'CircleHelp')
       item.setAttribute('aria-pressed',String(row===rows[0]))
       const badge=add(row,'span','stateLabel',state)
       row.prepend(badge)

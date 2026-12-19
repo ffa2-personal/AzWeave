@@ -59,6 +59,7 @@ export function setupWorkshop({editor,source,api,conflicted},showCode){
   }
   function picture(){
     const svg=root.cloneNode(true)
+    svg.setAttribute('preserveAspectRatio','xMidYMid meet')
     const groups=[...root.querySelectorAll('g')],copies=svg.querySelectorAll('g')
     for(const edge of root.d2.edges){
       const g=copies[groups.indexOf(edge.group)]
@@ -93,7 +94,11 @@ export function setupWorkshop({editor,source,api,conflicted},showCode){
     if(selected)picker.value=selected
     if(picker.selectedIndex<0)picker.selectedIndex=0
     selected=picker.value
-    picker.onchange=()=>{selected=picker.value;go(1)}
+    picker.onchange=()=>{
+      selected=picker.value
+      go(1)
+      panel.querySelector('select')?.focus()
+    }
     highlight([selected])
     const edge=edges.find(e=>e.id===selected)
     const selection=edge?edgeSelection(root.d2,edge):nodes.has(selected)?

@@ -49,7 +49,8 @@ export function setupStudio(app){
   $('#storyPlay').className='outline'
   $('#storyPlay').replaceChildren()
   icon($('#storyPlay'),'Play')
-  $('#storyPlay').append('Start presentation')
+  $('#storyPlay').setAttribute('aria-label','Start presentation')
+  add($('#storyPlay'),'span','','Start presentation')
   $('#scenePrev').textContent='‹'
   $('#scenePrev').setAttribute('aria-label','Previous scene')
   const caption=add($('#sceneControls'),'div','sceneCaption')
@@ -109,9 +110,19 @@ export function setupStudio(app){
     return content
   }
   function showPanel(visible){
-    $('#inspector').hidden=!visible
-    $('[data-action=inspector]').setAttribute('aria-pressed',String(visible))
+    const panel=$('#inspector'),toggle=$('#modebar [data-action=inspector]')
+    const opening=visible&&panel.hidden
+    const returnFocus=!visible&&panel.contains(document.activeElement)
+    panel.hidden=!visible
+    toggle.setAttribute('aria-pressed',String(visible))
+    if(opening&&narrow.matches)panel.querySelector('[data-action=inspector]').focus()
+    if(returnFocus)toggle.focus()
   }
+  // On narrow screens the inspector covers the canvas controls. Reveal
+  // the workspace as soon as keyboard navigation returns to it.
+  $('#work').addEventListener('focusin',e=>{
+    if(narrow.matches&&!$('#inspector').hidden&&e.target.matches(':focus-visible'))showPanel(false)
+  })
   function mode(next){
     body.dataset.mode=next
     if(next!=='canvas'&&!$('#palette').hidden)$('#hidePalette').click()
@@ -271,7 +282,7 @@ export function setupStudio(app){
   }
   async function thumbnails(version,rows){
     const visible=()=>version===galleryVersion&&active==='home'
-    for(const {n,open} of rows.slice(0,6)){
+    for(const {n,open,details} of rows.slice(0,6)){
       if(!visible())return
       try{
         const {text}=await app.api('read',{name:n})
@@ -286,7 +297,7 @@ export function setupStudio(app){
         const img=new Image()
         img.alt='';img.src=preview.url
         open.firstChild.replaceWith(img)
-        open.querySelector('small').textContent+=` · ${preview.info}`
+        details.textContent+=` · ${preview.info}`
       }catch{/* A file can be renamed, empty or incomplete. Keep its Open button. */}
     }
   }
@@ -311,10 +322,13 @@ export function setupStudio(app){
         const image=add(open,'img')
         image.alt=''
         image.src=preview.url
-      }else if(n!==current())pending.push({n,open})
+      }
       const caption=add(open,'span','caption')
       add(caption,'b','',stem(n))
-      add(caption,'small','',[isAzWeave(n)?'AzWeave':'D2',preview?.info].filter(Boolean).join(' · '))
+      const details=add(card,'small','',[isAzWeave(n)?'AzWeave':'D2',preview?.info].filter(Boolean).join(' · '))
+      details.id='diagram-details-'+gallery.childElementCount
+      open.setAttribute('aria-describedby',details.id)
+      if(!preview&&n!==current())pending.push({n,open,details})
       const menu=tool(card,'Diagram options for '+n,()=>options(n,menu),'Ellipsis')
       menu.dataset.options=''
       menu.setAttribute('aria-controls','actions')
@@ -415,10 +429,7 @@ export function setupStudio(app){
       localStorage.setItem('studio.rail',folded?'folded':'open')
       $(folded?'#openRail':'#rail [data-action=rail]').focus()
     },
-    inspector(){
-      showPanel($('#inspector').hidden)
-      if($('#inspector').hidden)$('[data-action=inspector]').focus()
-    },
+    inspector(){showPanel($('#inspector').hidden)},
     fit:()=>$('#fit').click(),
     tools:()=>tools($('#designTools').hidden),
     outline:()=>{mode('split');$('#treeTab').click()},
@@ -441,6 +452,7 @@ export function setupStudio(app){
     if(e.target.closest('input,textarea,select,[contenteditable=true]'))return
     if(e.key==='Escape'){
       if(docked.some(el=>el.open))design()
+      else if(narrow.matches&&e.target.closest('#inspector'))showPanel(false)
       else if(toolMode!=='select')setTool('select')
       else if(!$('#designTools').hidden)tools(false)
       else if(narrow.matches)showPanel(false)

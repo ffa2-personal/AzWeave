@@ -683,7 +683,7 @@ try{
   assert.equal(await page.locator('#ideaStatus').textContent(),'Requirements: 4 · Agreed: 2 · Proposed: 1 · Retired: 1')
   assert.deepEqual(await page.locator('.requirementDetail [data-requirement]').evaluateAll(rows=>rows.map(r=>r.dataset.status)),['agreed','agreed','proposed','retired'])
   assert.deepEqual(await page.locator('#ideaBody [data-requirement]').evaluateAll(cards=>cards.map(card=>[card.dataset.requirement,
-    card.querySelector('b').textContent,...Array.from(card.querySelectorAll('p'),p=>p.querySelector('button')?.title||p.textContent)])),[
+    card.querySelector('h3').textContent,...Array.from(card.querySelectorAll('p'),p=>p.querySelector('button')?.title||p.textContent)])),[
     ['sql-private','The Orders API must use a private endpoint for SQL.','sql-private · constraint · mandatory','The API to SQL connection declares private-endpoint.',
       'Linked: connection api → db [0]'],
     ['audit-owner','Assign responsibility for reviewing order audit logs.','audit-owner · functional · mandatory','Record an agreed decision naming the responsible team.',

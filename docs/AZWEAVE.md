@@ -1,4 +1,4 @@
-# AzWeave language previews v0.1, v0.2 and v0.3
+# AzWeave language previews v0.1 through v0.4
 
 Use `.azweave` to keep architecture decisions and requirements beside the diagram they describe. Start with [D2 keys, labels, maps and arrows](D2.md#basics--keys-labels-maps-and-comments). Add fields to the object or connection they describe. The compiler derives service icons and renders the diagram through D2. Keep the `.azweave` source for editing; a picture alone cannot preserve the decisions.
 
@@ -22,7 +22,7 @@ Expect one shape, `api`, with an App Service icon and no edges. If you see `api.
 
 ## Version header
 
-Use `# azweave: 0.3` for [named operations](#named-operations). This opt-in preview includes the 0.2 fields. Open a 0.1 or 0.2 diagram in **Design → … → Preview language upgrade** or call [`migrate_azweave`](MCP.md#language-upgrades). Compare the header, model, graph IDs, diagnostics and any selected requirements companion. Resolve blockers in Code first. Applying a compatible header edit changes the revision and can invalidate baselines. Opening a file never upgrades it.
+Use `# azweave: 0.4` for [journeys](#named-journeys). It includes 0.3 [named operations](#named-operations) and all 0.2 fields. Open an older diagram in **Design → … → Preview language upgrade** or call [`migrate_azweave`](MCP.md#language-upgrades). Compare the header, model, graph IDs, diagnostics and any selected requirements companion. Resolve blockers in Code first. Applying a compatible header edit changes the revision and can invalidate baselines. Opening a file never upgrades it.
 
 Use the `.azweave` extension. Start the file with `# azweave: 0.2` to opt into version 0.2. The header `# azweave: 0.1` and files without a header select version 0.1. The compiler reports the selected version in `model.version` and rejects malformed headers and unsupported versions. The `# @azweave` editor position metadata is separate.
 
@@ -143,6 +143,23 @@ Compilation does not deploy resources, verify permissions or prove that a design
 
 For `.azweave` sources, Review also compares requirements with declared fields and asks about the gaps. It asks about a `region` outside the `data-residency` geography, or a data store with no `region`. It asks about compute or storage without `redundancy` when `availability` is 99.9% or higher, and about a data store without `redundancy` when `recovery-point` is one hour or less. It asks which service protects each data store when `recovery-time` or `recovery-point` is declared and no Recovery Services vault or Backup vault is shown. It asks which calls use a declared `identity` when no outgoing connection declares `authentication`, and which identity a `managed-identity` connection uses when its source service declares none. Residency checks recognize the codes `EU`, `UK`, `US`, `CA`, `BR`, `CH`, `NO`, `AU`, `JP`, `KR`, `APAC` and `IN` and common Azure region names; any other value produces no question. Each question cites Microsoft guidance and is a prompt for discussion, not a verdict. Plain `.d2` files produce none of them.
 
+### Named journeys
+
+In 0.4, a top-level `journeys` map describes ordered paths through existing calls. In earlier versions that map still draws a D2 container.
+
+```d2
+# azweave: 0.4
+cart -> api: Submit {operation: submit-order}
+api -> db: Save {operation: write-order}
+journeys: {
+  checkout: "Place order" {steps: "submit-order, write-order"}
+}
+```
+
+Use a unique journey ID following the operation ID rules, a title and 1–128 comma-separated operation IDs. Each step must start where the previous one ended. Repeated calls are allowed when the path connects. A missing or disconnected call reports the journey and step number. The order of connection declarations is immaterial. Journeys add no nodes or connections.
+
+Open [Checkout journeys](../examples/Checkout%20journeys.azweave) in **Review → Journeys**. Choose a numbered step to locate that exact call. Add, edit or remove paths in Review. MCP offers [the same operations](MCP.md#journeys). The model stores ordered IDs in `journeys[].steps`. Design summaries include declared caller owners. A journey describes design intent and supplies no execution evidence.
+
 ### Decisions
 
 Version 0.2 or later. Record why the design looks the way it does in top-level `decisions: { ... }` maps. Each child is one decision: its key is a stable ID of lowercase letters, digits and hyphens, and its label is the required title. Decisions are removed from the compiled D2 and never render as shapes. See [Orders API decisions.azweave](../examples/Orders%20API%20decisions.azweave), which also records open questions.
@@ -169,7 +186,7 @@ api -> db
 | Field | Rule |
 | --- | --- |
 | `status` | Required. `proposed`, `agreed`, `rejected` or `superseded`. |
-| `on` | In 0.3, a named call such as `"operation:write-order"`. In 0.2 and later, one node ID (`db`, `cloud.api`) or one quoted connection `"src -> dst"`, using full dotted paths from the root. Omit it for a decision about the whole diagram. |
+| `on` | In 0.3 and later, a named call such as `"operation:write-order"`. In 0.2 and later, one node ID (`db`, `cloud.api`) or one quoted connection `"src -> dst"`, using full dotted paths from the root. Omit it for a decision about the whole diagram. |
 | `owner` | Who made or must confirm the decision. |
 | `date` | `YYYY-MM-DD`. |
 | `rationale` | Why. The only field that also accepts a block string (`\|md ... \|`); the model stores its text without the fence or indentation. |
@@ -623,7 +640,7 @@ The router changes the drawing only. The model, IDs and compiled D2 are the same
 
 ## Compatibility and scope
 
-Versions 0.1 through 0.3 describe explicit base-view maps. Wildcards, indexed overrides and D2 boards can affect the rendered diagram without generating corresponding model records. Use the compiled shape and edge inventory for rendered topology. For future breaking changes, use a new header version and migrate an explicit copy; unknown versions are rejected.
+Versions 0.1 through 0.4 describe explicit base-view maps. Wildcards, indexed overrides and D2 boards can affect the rendered diagram without generating corresponding model records. Use the compiled shape and edge inventory for rendered topology. For future breaking changes, use a new header version and migrate an explicit copy; unknown versions are rejected.
 
 ## Workshop: Orders API
 

@@ -1,5 +1,6 @@
 // Real pointer regression tests. Uses an installed Chrome/Edge or AZWEAVE_BROWSER.
 // Starts a separate server and temporary library; never edits the user's files.
+import {checkJourneys} from './browser-journeys.mjs'
 import {checkOperations} from './browser-operations.mjs'
 import {checkLabels} from './browser-labels.mjs'
 import assert from 'node:assert/strict'
@@ -57,6 +58,7 @@ try{
   ])
   browser=await chromium.launch({executablePath,headless:true})
   await checkOperations(browser,base,dir)
+  await checkJourneys(browser,base,dir)
   await checkLabels(browser,base,dir)
   await checkFlowchart(browser,base,dir)
   await checkSwimlanes(browser,base,dir)

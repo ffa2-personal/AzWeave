@@ -1,4 +1,4 @@
-import {compileAzWeave,fieldsFor,parseAzWeave,recordMaps,readScalar,readBlock,targetService,since,validateField} from './azweave.mjs'
+import {compileAzWeave,journeyIssue,operationId,fieldsFor,parseAzWeave,recordMaps,readScalar,readBlock,targetService,since,validateField} from './azweave.mjs'
 import {splice,setInMap,removeEntry,preamble,valueEdit} from './azweave-edit.mjs'
 
 // Source-preserving edits to the top-level decisions and questions maps of
@@ -192,4 +192,41 @@ export function removeRecord(text,{kind,id}){
   const next=entries.reduceRight(removeEntry,text)
   if(entries.length)compileAzWeave(next)
   return {text:next,removed:entries.length>0}
+}
+
+// A journey edit never upgrades the header or synthesizes calls. Use the
+// source offsets in reverse order to preserve comments and line endings.
+export function editJourney(text,{id,title,steps,remove=false}){
+  const {model,declarations}=compileAzWeave(text)
+  if(!since(model.version,'0.4'))throw Error('Journeys require # azweave: 0.4. Preview the upgrade first.')
+  if(typeof id!=='string'||!operationId.test(id)||id==='null')throw Error('Use a journey ID like checkout.')
+  const maps=declarations.journeys
+  const entry=maps.flatMap(map=>map.children).find(e=>e.key===id)
+  const current=model.journeys?.find(j=>j.id===id)
+  const eol=lineEnd(text)
+  if(remove===true){
+    if(!current||!entry)throw Error('Unknown journey: '+id)
+    if(title!==undefined||steps!==undefined)throw Error('Remove a journey with its ID only.')
+    const next=removeEntry(text,entry)
+    if(compileAzWeave(next).model.journeys?.some(j=>j.id===id))throw Error('Could not remove the journey.')
+    return {text:next,id}
+  }
+  if(remove!==false)throw Error('Use a boolean for remove.')
+  title=plain('title',title)
+  if(title.length>500)throw Error('Use at most 500 characters for the journey title.')
+  if(!Array.isArray(steps)||steps.some(step=>typeof step!=='string'))throw Error('Provide an ordered list of operation IDs.')
+  const issue=journeyIssue({id,title,steps},new Map(model.connections.map(c=>[c.operation,c])))
+  if(issue)throw Error(issue)
+  const list=steps.join(', ')
+  let next=text
+  if(entry){
+    if(current.steps.join(', ')!==list)next=setValue(next,entry.children.find(e=>e.key==='steps'),list)
+    if(current.title!==title)next=setValue(next,entry,title,entry.open)
+  }else{
+    const head=id+': '+JSON.stringify(title),fields=['steps: '+JSON.stringify(list)]
+    next=maps.length?append(text,maps.at(-1),head,fields,eol):addMap(text,'journeys',head,fields,eol)
+  }
+  const saved=compileAzWeave(next).model.journeys?.find(j=>j.id===id)
+  if(saved?.title!==title||saved.steps.join(', ')!==list)throw Error('Could not preserve the journey. Edit it in Code.')
+  return {text:next,id}
 }

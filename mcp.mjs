@@ -15,7 +15,8 @@ import {searchIcons} from './src/core/azure.js'
 import {inspect,inspectArchitecture} from './src/core/inspect.mjs'
 import {compileAzWeave} from './src/core/azweave.mjs'
 import {setField,semanticFields} from './src/core/azweave-edit.mjs'
-import {upsertRecord} from './src/core/azweave-records.mjs'
+import {describeJourneys} from './src/core/journeys.mjs'
+import {upsertRecord,editJourney} from './src/core/azweave-records.mjs'
 import {sourceFormat,isAzWeave,nativeName} from './src/core/formats.mjs'
 import {convertMermaid,exportMermaid} from './src/core/interchange.mjs'
 import {writeStory} from './src/core/story-source.mjs'
@@ -258,7 +259,7 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
   function tool(id,description,inputSchema,readOnlyHint,fn){
     if(readOnly&&!readOnlyHint)return
     server.registerTool(id,{description,inputSchema,annotations:{
-      readOnlyHint,destructiveHint:['update_diagram','set_story'].includes(id),openWorldHint:false,idempotentHint:readOnlyHint
+      readOnlyHint,destructiveHint:['update_diagram','set_story','remove_journey'].includes(id),openWorldHint:false,idempotentHint:readOnlyHint
     }},async args=>{
       try{
         const data=await fn(args)
@@ -437,13 +438,20 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
   tool('d2_snippets','Get reusable Azure, Fabric, Markdown, code, and table D2 snippets. Replace $id with a unique identifier.',{},true,()=>snippets)
   tool('validate_d2','Compile a draft and check expected dotted node IDs and directed connections. Check expectationsMet and warnings even on success. Errors include compiler location and a d2_reference topic. No writes.',
     draft,true,args=>inspect(args.text,args))
-  tool('migrate_azweave','Preview a header-only upgrade of AzWeave source to 0.3. Supply name or inline text. Reports topology, changes, warnings, optional companion impact and blockers. Returns candidate text only when compatible. Never saves.',
+  tool('list_journeys','Resolve ordered journey steps to named operations, endpoints and declared caller owners. Supply an .azweave name or inline source. No writes.',
+    {name:name.optional(),text:text.optional()},true,async args=>{
+      const {text,format,revision}=documentSource({...args,format:'azweave'})
+      if(format!=='azweave')throw Error('Journeys require .azweave source.')
+      const {model}=await inspect(text,{format})
+      return {revision,version:model.version,journeys:describeJourneys(model)}
+    })
+  tool('migrate_azweave','Preview a header-only upgrade of AzWeave source to 0.4. Supply name or inline text. Reports topology, changes, warnings, optional companion impact and blockers. Returns candidate text only when compatible. Never saves.',
     {name:name.optional(),text:text.optional(),spec:companion.optional(),policies},true,async args=>{
       const {text,revision,format}=documentSource({...args,format:'azweave'})
       if(format!=='azweave')throw Error('Use an .azweave source. Plain D2 adoption needs a separate file.')
       return {revision,...await previewMigration({text,spec:args.spec,policies:args.policies})}
     })
-  tool('compile_azweave','Compile a .azweave draft to D2 with catalog icon IDs (d2) and a semantic model. Model services include catalogId and resourceType; 0.2+ supports decisions and questions. In 0.3, operation IDs distinguish parallel calls. Check expectationsMet and warnings (e.g. unknown-service, alias-service, shared-resource-type, unknown-rule, unknown-decision, missing_decision_target, missing_question_target) for expected dotted node IDs and directed edges. No writes.',
+  tool('compile_azweave','Compile a .azweave draft to D2 with catalog icon IDs (d2) and a semantic model. Model services include catalogId and resourceType; 0.2+ supports decisions and questions. In 0.3+ operation IDs distinguish parallel calls. Version 0.4 adds ordered journeys. Check expectationsMet and warnings (e.g. unknown-service, alias-service, shared-resource-type, unknown-rule, unknown-decision, missing_decision_target, missing_question_target) for expected dotted node IDs and directed edges. No writes.',
     draft,true,async({text,...options})=>{
       const {compiledD2:d2,...result}=await inspect(text,{...options,format:'azweave',includeD2:true})
       return {...result,d2}
@@ -526,6 +534,15 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
       }
       return {...await write('save',{...args,text},after),...result}
     })
+  const changeJourney=remove=>async args=>{
+    if(!isAzWeave(args.name))throw Error('Journeys require an .azweave file.')
+    const {text,id}=editJourney(api('read',args).text,{...args,remove})
+    return {...await write('save',{name:args.name,revision:args.revision,text}),id}
+  }
+  const journeyKey={name,revision,id:z.string().min(1).max(64).describe('Stable journey ID, e.g. checkout.')}
+  tool('set_journey','Create or replace one 0.4 journey. Supply its full title and ordered operation IDs. Each call must start where the previous call ends. Never adds connections.',
+    {...journeyKey,title:z.string().trim().min(1).max(500),steps:z.array(z.string().min(1).max(64)).min(1).max(128)},false,changeJourney(false))
+  tool('remove_journey','Remove one journey by ID without changing its operations.',journeyKey,false,changeJourney(true))
   tool('set_field','Set or remove one .azweave field without resending the file: a service or boundary field on node, a connection field on edge, or a requirement with neither. Owner, environment, tier, data, encryption, latency and throughput require version 0.2 or later. In 0.3 assign operation by endpoints and index, then address a named call by edge.operation. Edits only the affected lines and rejects invalid values. Use the revision from read_diagram or inspect_diagram.',
     {name,revision,node:z.string().min(1).optional().describe('Dotted node ID for service or boundary fields.'),
       edge:z.union([z.object({operation:z.string().min(1)}).strict(),z.object({src:z.string().min(1),dst:z.string().min(1),

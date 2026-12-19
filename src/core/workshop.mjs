@@ -1,4 +1,5 @@
 import {setField} from './azweave-edit.mjs'
+import {since} from './azweave.mjs'
 import {upsertRecord} from './azweave-records.mjs'
 import {findingTarget} from './records.mjs'
 import {connectionPairs,endpoints,pairKey} from './traceability.mjs'
@@ -6,7 +7,7 @@ import {connectionPairs,endpoints,pairKey} from './traceability.mjs'
 const prefix='# Workshop outcome: '
 function header(text){
   const lines=text.split(/\r?\n/)
-  const start=lines.findIndex(line=>/^\s*#\s*azweave:\s*0\.[23]\s*$/i.test(line))+1
+  const start=lines.findIndex(line=>since(line.match(/^\s*#\s*azweave:\s*(\S+)\s*$/i)?.[1],'0.2'))+1
   let end=start
   while(start&&lines[end]?.startsWith(prefix))end++
   return {lines,start,end}
@@ -26,7 +27,7 @@ export function editFields(text,fields,values,target={},inventory){
 
 export function editOutcome(text,value,fields,values){
   const {lines,start,end}=header(text)
-  if(!start)throw Error('A v0.2 or v0.3 header is required.')
+  if(!start)throw Error('A supported v0.2 or later header is required.')
   if(value!==outcome(text)){
     lines.splice(start,end-start,...(value.trim()?value.split(/\r?\n/).map(s=>prefix+s):[]))
     text=lines.join(text.includes('\r\n')?'\r\n':'\n')

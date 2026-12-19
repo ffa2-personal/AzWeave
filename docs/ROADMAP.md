@@ -96,7 +96,7 @@ Implemented means available in this source tree. See the [changelog](../CHANGELO
 
 | Area | Available today | Remaining boundary |
 | --- | --- | --- |
-| Design and review | [v0.1 through v0.3](AZWEAVE.md), targeted edits, decisions, questions, summaries and semantic diffs | Base-view semantics. Recheck external companion links after renames. Plain D2 stays supported. |
+| Design and review | [v0.1 through v0.4](AZWEAVE.md), journeys, targeted edits, decisions, questions, summaries and semantic diffs | Base-view semantics. Recheck external companion links after renames. Plain D2 stays supported. |
 | Agents and catalog | [Local skills and prompts](MCP.md#local-plugin-and-skills), five reference starters, 81 curated profiles and 55 resource mappings | Research dependencies before designing. Catalog coverage alone cannot establish prerequisites. |
 | Large diagrams | VIS-01–05 cover folding, views, diagnostics, routing and offline HTML from Studio and MCP | Dense routes may exhaust the budget. Test more shapes and [measure interactions](specs/README.md#large-diagram-performance-tests) before changing the D2 routing default. |
 | [Spec-driven Architecture](specs/SDA.md) | Requirements, traceability, baselines, checks, evidence, policies, [CLI and CI](ARCHITECTURE_CI.md), contracts, Spec Kit and snapshot comparison | Observations cover recovery time. Drift covers region and system-assigned identity in supplied normalized inventories. |

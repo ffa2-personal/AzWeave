@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- AzWeave 0.4 adds [ordered journeys](docs/AZWEAVE.md#named-journeys) in Studio Review, MCP, summaries and semantic diffs. Preview the upgrade before opting in.
+
 - AzWeave 0.3 preview adds stable names for parallel calls, operation-specific decisions and questions, and targeted Studio and MCP edits. A read-only upgrade preview and pinned compatibility fixtures cover older language versions. See [named operations](docs/AZWEAVE.md#named-operations).
 
 - AW-36 adds visible Markdown and code labels in Studio and MCP for `.d2` and `.azweave`, with a live preview, language selection and revision-checked MCP edits.

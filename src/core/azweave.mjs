@@ -14,8 +14,10 @@ export const edgeFields=[...original.edgeFields,'data','encryption']
 export const goals=[...original.goals,'latency','throughput']
 const conversation={serviceFields,boundaryFields,edgeFields,goals}
 const current={...conversation,edgeFields:[...edgeFields,'operation']}
-const versions=['0.1','0.2','0.3']
+const versions=['0.1','0.2','0.3','0.4']
 export const operationId=/^[a-z][a-z0-9-]{0,63}$/
+const validOperationId=value=>typeof value==='string'&&operationId.test(value)&&value!=='null'
+export const maxJourneySteps=128
 export function since(version,minimum){
   const index=versions.indexOf(minimum)
   return index>=0&&versions.indexOf(version)>=index
@@ -94,7 +96,7 @@ function parse(text){
         if(/^#\s*azweave\b/i.test(header)){
           version=header.match(/^#\s*azweave:\s*(\S+)$/i)?.[1]
           if(!versions.includes(version))
-            fail(i,'Unsupported AzWeave version or malformed header. Use # azweave: 0.1, 0.2 or 0.3.')
+            fail(i,'Unsupported AzWeave version or malformed header. Use # azweave: 0.1, 0.2, 0.3 or 0.4.')
         }
       }
       if(!arrayDepth)start=end+1
@@ -208,7 +210,7 @@ const classifications=['public','internal','confidential','restricted']
 const durations=['recovery-time','recovery-point','latency']
 const duration=/^(?:0|(?:\d+(?:\.\d+)?\s*(?:ms|s|m|h|d|seconds?|minutes?|hours?|days?)\s*)+|PT(?:\d+[HMS])+)$/i
 function validate(key,value){
-  if(key==='operation'&&(!operationId.test(value)||value==='null'))
+  if(key==='operation'&&!validOperationId(value))
     return 'use an operation ID of 1–64 lowercase letters, digits and hyphens starting with a letter, e.g. write-order'
   if(!value.trim()||/^(null$|\[)/.test(value)||(value.startsWith('|')&&!blockFields.includes(key)))return 'provide a non-empty scalar value'
   if(key==='availability'&&(!/^\d+(?:\.\d+)?%?$/.test(value)||parseFloat(value)>100))
@@ -305,6 +307,27 @@ function pathOf(scope,key){
   return path
 }
 
+// Validate the same ordered path for compiled source and imported contracts.
+// A repeated operation is valid when the path actually returns to its caller.
+export function journeyIssue(journey,operationsById){
+  const {id,title,steps}=journey??{}
+  if(!validOperationId(id))return `Invalid journey ID "${typeof id==='string'?id:''}". Use 1–64 lowercase letters, digits and hyphens starting with a letter.`
+  const name=`Journey "${id}"`
+  if(typeof title!=='string'||!title.trim()||title!==title.trim())return `${name}: give the journey a nonempty title.`
+  if(!Array.isArray(steps)||!steps.length)return `${name}: provide steps in order, e.g. steps: "submit-order, write-order".`
+  if(steps.length>maxJourneySteps)return `${name}, step ${maxJourneySteps+1}: a journey can contain at most ${maxJourneySteps} steps.`
+  let previous
+  for(const [i,operation] of steps.entries()){
+    const where=`${name}, step ${i+1}`
+    if(!validOperationId(operation))return `${where}: use a valid operation ID, e.g. write-order.`
+    const call=operationsById instanceof Map&&operationsById.get(operation)
+    if(typeof call?.src!=='string'||typeof call.dst!=='string')return `${where}: unknown operation "${operation}". Declare it on a directed connection.`
+    if(previous&&previous.dst!==call.src)
+      return `${where}: "${steps[i-1]}" ends at "${previous.dst}" but "${operation}" starts at "${call.src}".`
+    previous=call
+  }
+}
+
 export function compileAzWeave(text){
   if(typeof text!=='string')throw new TypeError('AzWeave source must be a string.')
   if(text.length>maxSource)throw new RangeError('AzWeave source is too large.')
@@ -316,6 +339,7 @@ export function compileAzWeave(text){
   const warnings=[],edits=[]
   // Source locations of semantic maps, for structured edits (azweave-edit.mjs).
   const declarations={maps:[],edges:[],requirements:[],targets:[]}
+  if(since(version,'0.4'))declarations.journeys=[]
   const serviceById=new Map(),boundaryById=new Map(),pendingIcons=new Map(),names=new Map(),drafts=new Map()
   let remaining=maxExpansion,hasRequirements=false,nameCount=0
   function charge(size){
@@ -343,7 +367,7 @@ export function compileAzWeave(text){
     charge(id.length+message.length)
     warnings.push({code,id,message:`Line ${line(entry.start)}: ${message}`})
   }
-  function operationError(entry,message){
+  function semanticError(entry,message){
     throw new SyntaxError(`Line ${line(entry.start)}: ${message}`)
   }
   function replace(entry,replacement=''){
@@ -398,9 +422,9 @@ export function compileAzWeave(text){
       const value=scalar(entry.value)
       const issue=entry.children?'use a scalar instead of a map':validate(key,value)
       if(key==='operation'){
-        if(issue)operationError(entry,`operation: ${issue}.`)
-        if(seen.has(key))operationError(entry,'Declare only one operation ID per connection.')
-        if(operations.has(value))operationError(entry,`Duplicate operation "${value}". Give each operation a unique ID in this file.`)
+        if(issue)semanticError(entry,`operation: ${issue}.`)
+        if(seen.has(key))semanticError(entry,'Declare only one operation ID per connection.')
+        if(operations.has(value))semanticError(entry,`Duplicate operation "${value}". Give each operation a unique ID in this file.`)
       }
       if(issue)warn('invalid-field',id,entry,`${key}: ${issue}.`)
       if(seen.has(key))warn('duplicate-field',id,entry,`Keep only one ${key}; the last value wins.`)
@@ -443,7 +467,7 @@ export function compileAzWeave(text){
         else if(!issue&&dateFields.includes(name)&&!isDate(value))issue='use a date as YYYY-MM-DD, e.g. 2026-12-10'
         else if(operations&&name==='on'&&/^operation\s*:/.test(value)){
           const problem=validate('operation',value.slice('operation:'.length))
-          if(problem)operationError(field,`on: ${problem}.`)
+          if(problem)semanticError(field,`on: ${problem}.`)
         }else if(!issue&&name==='on'&&!(value=readTarget(value)))issue='use a node ID or one connection such as "api -> db"'
         if(issue){
           warn('invalid-field',id,field,`${name}: ${issue}.`)
@@ -479,6 +503,11 @@ export function compileAzWeave(text){
   function walk(entries,scope,wildcardScope=false){
     for(const entry of entries){
       const {key,children=[],arrows}=entry
+      if(!scope.length&&key==='journeys'&&entry.children&&declarations.journeys){
+        declarations.journeys.push(entry)
+        replace(entry)
+        continue
+      }
       if(!scope.length&&key==='requirements'&&entry.children){
         if(hasRequirements)warn('duplicate-requirements',key,entry,'Use one requirements map; later fields override earlier values.')
         hasRequirements=true
@@ -496,7 +525,7 @@ export function compileAzWeave(text){
       if(operations&&arrows.length){
         const operation=children.find(c=>c.key==='operation')
         if(operation&&(entry.indexed||entry.wildcard||wildcardScope||arrows.length!==1||!['->','<-'].includes(arrows[0][2])))
-          operationError(operation,'Declare an operation on one explicit directed connection (-> or <-), outside chains, wildcards and indexed overrides.')
+          semanticError(operation,'Declare an operation on one explicit directed connection (-> or <-), outside chains, wildcards and indexed overrides.')
       }
       if(reservedMaps.includes(prefix)||entry.indexed){
         checkScope(entry,entry.indexed?'in an indexed override':`inside "${prefix}"`)
@@ -555,6 +584,32 @@ export function compileAzWeave(text){
     }
   }
   walk(root,[])
+  // Resolve forward references only once all directed calls are known.
+  if(declarations.journeys?.length){
+    const seen=new Set(),journeys=[]
+    for(const map of declarations.journeys){
+      for(const item of map.children){
+        const id=item.key
+        if(seen.has(id))semanticError(item,`Duplicate journey "${id}". Give each journey a unique ID in this file.`)
+        seen.add(id)
+        const title=/^(?:null$|\[|\|)/.test(item.value??'')?'':scalar(item.value).trim()
+        let field
+        for(const child of item.children??[]){
+          if(child.key!=='steps')semanticError(child,`Journey "${id}": unknown field "${child.key}". Use steps.`)
+          if(field)semanticError(child,`Journey "${id}": declare steps only once.`)
+          field=child
+        }
+        const list=field?.children?'':scalar(field?.value).trim()
+        const steps=list?list.split(',',maxJourneySteps+1).map(step=>step.trim()):[]
+        const journey={id,title,steps,line:line(item.start)}
+        const issue=journeyIssue(journey,operations)
+        if(issue)semanticError(field&&title&&validOperationId(id)?field:item,issue)
+        charge(id.length+title.length+list.length)
+        journeys.push(journey)
+      }
+    }
+    if(journeys.length)model.journeys=journeys
+  }
   model.services=Array.from(serviceById.values())
   model.boundaries=Array.from(boundaryById.values())
   const known=(name,id)=>drafts.get(name)?.has(id)
@@ -572,7 +627,7 @@ export function compileAzWeave(text){
           if(typeof value==='string'){
             const operation=value.slice('operation:'.length)
             const connection=operations.get(operation)
-            if(!connection)operationError(values.on.field,`Unknown operation "${operation}". Declare operation: ${operation} on one directed connection.`)
+            if(!connection)semanticError(values.on.field,`Unknown operation "${operation}". Declare operation: ${operation} on one directed connection.`)
             const {src,dst}=connection
             charge(src.length+dst.length)
             record.on={operation,src,dst}

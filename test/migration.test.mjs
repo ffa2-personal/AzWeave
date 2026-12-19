@@ -9,12 +9,12 @@ import {setField} from '../src/core/azweave-edit.mjs'
 
 after(disposeD2)
 test('preview only changes the version and preserves CRLF, comments, exact source and graph IDs',async()=>{
-  for(const head of ['','# azweave: 0.1\r\n','# note\r\n# azweave:  0.2  \r\n']){
+  for(const head of ['','# azweave: 0.1\r\n','# note\r\n# azweave:  0.2  \r\n','# azweave: 0.3\r\n']){
     const rest='# @layout elk\r\napi -> db: Write\r\n'
     const result=await previewMigration({text:head+rest})
     assert.deepEqual(result.blockers,[])
     assert.deepEqual(result.topology.before,result.topology.after)
-    assert.equal(result.text,(head?head.replace(/0\.[12]/,'0.3'):'# azweave: 0.3\r\n')+rest)
+    assert.equal(result.text,(head?head.replace(/0\.[123]/,'0.4'):'# azweave: 0.4\r\n')+rest)
     const twice=await previewMigration(result)
     assert.equal(twice.changed,false)
     assert.equal(twice.headerEdit,null)
@@ -28,7 +28,7 @@ test('migration with reinterpreted children blocks the edit and reports lost tar
   assert.equal(result.text,undefined)
   assert.ok(result.topology.before.nodes.includes('decisions.choice'))
   assert.ok(!result.topology.after.nodes.includes('decisions.choice'))
-  await assert.rejects(previewMigration({text:'# azweave: 0.4\na'}),/Unsupported/)
+  await assert.rejects(previewMigration({text:'# azweave: 0.5\na'}),/Unsupported/)
   await assert.rejects(previewMigration({text:'# azweave: 0.1\n# azweave: 0.2\na'}),/single/)
 })
 test('named operation survives workshop promotion, endpoint rename and a reverse call',async()=>{

@@ -524,6 +524,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
     $('#ideaBody').scrollTop=top
   }})
   function showReview(data,view){
+    if(view==='journeys')return message('Choose a numbered step to inspect that operation on the canvas.')
     if(view==='baseline')return baselines.show({file,source:original,data,companion:companion?.file===file?companion:null,policies:policies(),evidence:evidence?.file===file&&evidence.name?evidence:null})
     if(view==='model')return showModel(data)
     if(view==='decisions'){
@@ -623,6 +624,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
     $('#ideaContext').textContent=({review:'Base diagram · Discovery questions, not deployment failures.',
       model:'Declared architecture intent from this .azweave file. Edit in Code or export the model as JSON.',
       decisions:'Decisions recorded in the design.',
+      journeys:'Declared paths through named operations.',
       questions:'What is still undecided, as recorded in this .azweave file. Answering, dropping or promoting a question edits Code; Undo reverts it.',
       requirements:'Requirements and their links from a companion JSON file you select, read against this .azweave file. Edit the companion outside AzWeave. Evidence for a requirement verified by observation comes from a second file you select.',
       suggest:'Optional additions based on service icons. Check the proposed data flow before applying.',

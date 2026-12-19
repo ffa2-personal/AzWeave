@@ -2,7 +2,7 @@
 
 [Language roadmap](../LANGUAGE_ROADMAP.md#proposed-language-backlog) · [Current language reference](../AZWEAVE.md) · [Compatibility and migration](../specs/AW-31-compatibility.md)
 
-LANG-01 is available in the local [v0.3 preview](../AZWEAVE.md#named-operations). The other examples are design sketches. Earlier headers retain their meanings. Each proposal needs an explicit future header, a model schema change, a working consumer and a migration preview before release. Keep plain D2 and earlier headers unchanged.
+LANG-01 and LANG-02 are available in the [v0.4 preview](../AZWEAVE.md#named-journeys). The other examples are design sketches. Earlier headers retain their meanings. Each proposal needs an explicit future header, a model schema change, a working consumer and a migration preview before release. Keep plain D2 and earlier headers unchanged.
 
 ## LANG-01 — Stable connection IDs (0.3 preview)
 
@@ -41,6 +41,8 @@ journeys: {
 The model stores an ordered list of operation references. Review highlights the declared calls and lists their owners. A journey reuses the diagram's topology. It adds no edges. Limit the first prototype to linear paths, with explicit repetition allowed when endpoints connect.
 
 **Acceptance.** Reordering edge declarations leaves the journey unchanged. Reversing the two steps reports the first disconnected pair. A missing operation reports the journey ID and step number. Never infer a route through other nodes.
+
+**Verified scope.** [Checkout journeys](../../examples/Checkout%20journeys.azweave) exercises two parallel paths. Studio Review and MCP support editing and inspecting ordered calls. The compiler accepts at most 128 steps per journey. Semantic comparisons include step order.
 
 ## LANG-03 — Scoped service objectives
 

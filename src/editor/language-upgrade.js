@@ -12,6 +12,7 @@ export async function previewUpgrade({source,editor,current,dialog,api,intellige
     if(!result.isConnected||!popup.open)return
     const {from,to,blockers,summary,topology,headerEdit,warnings,impact,diagnostics}=preview
     status.textContent=file+' · '+from+' → '+to
+    if(!headerEdit){status.textContent='Already using AzWeave '+to+'.';button(panel,'Close',()=>popup.close());return}
     add(result,'pre','',headerEdit.replacement.trim())
     for(const message of blockers)add(result,'p','error',message)
     for(const message of summary)add(result,'p','',message)

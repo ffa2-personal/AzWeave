@@ -92,7 +92,8 @@ function normalize({shapes,edges,model={}},rename=id=>id){
       [key,{id:key,src,dst,arrow,...(c.operation&&{operation:c.operation}),...Object.fromEntries(edgeFields.filter(f=>c[f]!=null).map(f=>[f,c[f]]))}])),
     requirements:requirementMap(model.requirements),
     decisions:records(model.decisions),
-    questions:records(model.questions)
+    questions:records(model.questions),
+    journeys:records(model.journeys)
   }
 }
 
@@ -177,6 +178,15 @@ export async function compareDesigns(before,after){
   const between=({src,dst,arrow,operation},drawn)=>({edge:drawn&&arrow==='<-'?{src:dst,dst:src}:{src,dst,...(operation&&{operation})}})
 
   const summary=[]
+  if(a.journeys.size||b.journeys.size){
+    const journeys=changes.journeys=section(a.journeys,b.journeys,['title','steps'])
+    for(const j of journeys.added)summary.push(`Added journey ${j.id}: ${quote(j.title)} (${j.steps.join(' → ')})`)
+    for(const {id,field,from,to} of journeys.changed){
+      if(field==='steps')summary.push(`Journey ${id}: steps changed from ${from.join(' → ')} to ${to.join(' → ')}`)
+      else summary.push(line(`Journey ${id}`,field,from,to,quote))
+    }
+    for(const j of journeys.removed)summary.push(`Removed journey ${j.id}`)
+  }
   for(const {key,value} of requirements.added)summary.push(`${title(key)} added: ${show(value)}`)
   for(const {id,from,to} of requirements.changed)summary.push(mark({goal:id},long(from)||long(to)?`${title(id)} changed`:`${title(id)}: ${show(from)} → ${show(to)}`))
   for(const {key,value} of requirements.removed)summary.push(`${title(key)} removed (was ${show(value)})`)

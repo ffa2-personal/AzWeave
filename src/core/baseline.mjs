@@ -323,7 +323,7 @@ const long=value=>value!==undefined&&(show(value).length>80||show(value).include
 // Section order of the summary and the word for one record of each.
 const names={goals:'goal',requirements:'requirement',links:'link',checks:'check',blockingQuestions:'blocking question',decisions:'decision',questions:'question',
   packs:'policy pack',policyBindings:'policy binding',exclusions:'exclusion',
-  edges:'connection',connections:'connection',services:'service',boundaries:'boundary',nodes:'shape',environment:'setting'}
+  journeys:'journey',edges:'connection',connections:'connection',services:'service',boundaries:'boundary',nodes:'shape',environment:'setting'}
 // The pair a connection was declared with: a rendered `b <- a` runs a -> b.
 const written=({src,dst,direction})=>direction==='<-'?{src:dst,dst:src,arrow:'->'}:{src,dst,arrow:direction}
 // Records by ID. Records that share an ID, such as parallel connections, are
@@ -348,7 +348,7 @@ function sectionsOf(design){
   }
   return {...sections,...policySections(companion),decisions:design.decisions,questions:design.questions,
     edges:graph.edges.map(edge=>({id:flow(written(edge)),...edge})),connections:graph.connections.map(connection=>({id:flow(connection),...connection})),
-    services:graph.services,boundaries:graph.boundaries,nodes:graph.nodes,
+    journeys:graph.journeys,services:graph.services,boundaries:graph.boundaries,nodes:graph.nodes,
     environment:[['language',graph.language],['catalogRevision',design.catalogRevision],['evaluatorVersion',design.evaluatorVersion],['policyDigests',design.policyDigests],
       ['companion',companion?'supplied':'none']].map(([id,value])=>({id,value}))}
 }

@@ -40,7 +40,39 @@ function library(t){
   return {dir,connect}
 }
 
-test('0.3 migration preview and named operations use revisions and preserve parallel calls',async t=>{
+test('journeys use the same operation order in MCP and the Studio editor',async t=>{
+  const {connect,dir}=library(t),viewer=await connect('--read-only'),client=await connect()
+  const name='Checkout.azweave',path=join(dir,name)
+  const original=['# azweave: 0.4','# @layout elk','api: {service: azure.app-service; owner: Apps}',
+    'api -> db: Read {operation: read}','api -> db: Write {operation: write}','cart -> api: Submit {operation: submit}',''].join('\r\n')
+  fs.writeFileSync(path,original)
+  const read=async()=> (await viewer.callTool({name:'list_journeys',arguments:{name}})).structuredContent
+  const tools=(await viewer.listTools()).tools.map(tool=>tool.name)
+  assert.ok(tools.includes('list_journeys')&&!tools.includes('set_journey')&&!tools.includes('remove_journey'))
+  const {revision}=await read(),id='checkout'
+  const args={name,id,revision,title:'Place order',steps:['submit','write']}
+  const set=overrides=>client.callTool({name:'set_journey',arguments:{...args,...overrides}})
+  const saved=await set()
+  assert.ok(!saved.isError,saved.content[0].text)
+  const state=await read()
+  assert.deepEqual(state.journeys,[{id,title:args.title,steps:[{operation:'submit',src:'cart',dst:'api'},
+    {operation:'write',src:'api',dst:'db',owner:'Apps'}]}])
+  const snapshot=fs.readFileSync(path,'utf8')
+  assert.ok(!/(?<!\r)\n/.test(snapshot))
+  for(const change of [{title:'Stale'},{revision:state.revision,steps:['write','submit']},{revision:state.revision,steps:['ghost']}]){
+    assert.ok((await set(change)).isError)
+    assert.equal(fs.readFileSync(path,'utf8'),snapshot)
+  }
+  const changed=await set({revision:state.revision,title:'Check order',steps:['submit','read']})
+  assert.ok(!changed.isError,changed.content[0].text)
+  assert.equal((await read()).journeys[0].steps[1].operation,'read')
+  const removed=await client.callTool({name:'remove_journey',arguments:{name,id,revision:changed.structuredContent.revision}})
+  assert.ok(!removed.isError,removed.content[0].text)
+  assert.deepEqual((await read()).journeys,[])
+  assert.equal(removed.structuredContent.connections,3)
+})
+
+test('0.4 migration preview and named operations use revisions and preserve parallel calls',async t=>{
   const {connect,dir}=library(t),viewer=await connect('--read-only'),client=await connect()
   const name='Parallel calls.azweave',path=join(dir,name)
   const original='# azweave: 0.2\n# @layout elk\napi -> db: Read\napi -> db: Write\n'
@@ -51,7 +83,7 @@ test('0.3 migration preview and named operations use revisions and preserve para
     return r.structuredContent
   }
   const preview=await call('migrate_azweave',{},viewer)
-  assert.equal(preview.to,'0.3')
+  assert.equal(preview.to,'0.4')
   assert.deepEqual(preview.blockers,[])
   assert.equal(fs.readFileSync(path,'utf8'),original)
   const updated=await call('update_diagram',{text:preview.text,revision:preview.revision})

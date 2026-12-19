@@ -1,6 +1,7 @@
 import {isolateHistory} from '@codemirror/commands'
 import {isAzWeave,stem} from '../core/formats.mjs'
-import {fieldsFor} from '../core/azweave.mjs'
+import {fieldsFor,since} from '../core/azweave.mjs'
+import {reviewJourneys} from './studio-journeys.js'
 import {setField} from '../core/azweave-edit.mjs'
 import {upsertRecord} from '../core/azweave-records.mjs'
 import {endpoints} from '../core/traceability.mjs'
@@ -8,15 +9,15 @@ import {targetLabel} from '../core/records.mjs'
 import {$,add,link,button,input} from './studio-controls.js'
 import platformSpec from '../../examples/Orders platform.spec.json'
 
-const labels={review:'Findings',questions:'Questions',decisions:'Decisions',changes:'Changes',
+const labels={review:'Findings',questions:'Questions',decisions:'Decisions',journeys:'Journeys',changes:'Changes',
   suggest:'Suggestions',requirements:'Requirements',baseline:'Handoff',model:'Model',catalog:'Add a service',guidance:'Guidance'}
-const reviewTabs=['questions','review','decisions','suggest','changes']
+const reviewTabs=['questions','review','decisions','journeys','suggest','changes']
 const semantic=new Set(['questions','decisions','model','requirements','baseline'])
 const quantity=(n,label)=>`${n} ${label}${n===1?'':'s'}`
 
 // The existing review controller owns all analysis, evidence, comparison and
 // baseline state. Organize its live controls without copying form state.
-export function setupReview({exportDiagram,current,editor,source,intelligence,dialog,notify,openView,page,graph,api}){
+export function setupReview({exportDiagram,current,editor,source,intelligence,dialog,notify,openView,page,graph,api,locate,conflicted}){
   const ideas=$('#ideas'),list=$('#ideaList'),status=$('#ideaStatus')
   const heading=add(ideas.querySelector('.panelHead'),'div','stretch')
   heading.append($('#ideasTitle'))
@@ -56,12 +57,13 @@ export function setupReview({exportDiagram,current,editor,source,intelligence,di
     ideas.dataset.view=view
     $('#ideasTitle').textContent=review?'Review':labels[view]
     description.textContent=stem(current())
-    askButton.hidden=!review||!az
+    askButton.hidden=!review||!az||view==='journeys'
     tools.hidden=!review
     const refocus=tools.contains(document.activeElement)
     tools.replaceChildren()
     if(review)for(const id of reviewTabs){
       if(!az&&semantic.has(id))continue
+      if(id==='journeys'&&view!==id&&!since(graph()?.model?.version,'0.4'))continue
       const tab=button(tools,labels[id],()=>{selectedId=null;intelligence.show(id)})
       tab.dataset.reviewTab=id
       tab.setAttribute('aria-pressed',String(view===id))
@@ -242,6 +244,7 @@ export function setupReview({exportDiagram,current,editor,source,intelligence,di
     if(view!==activeView)return
     if(view==='baseline')return handoff(model,result)
     if(view==='requirements')return requirements(model,result)
+    if(view==='journeys')return reviewJourneys({model,list,top,api,dialog,save,source,current,openView,locate,conflicted})
     if(!reviewTabs.includes(view))return
     const questions=(model?.questions||[]).filter(q=>q.status==='open'),decisions=model?.decisions||[]
     if(model)description.textContent=`${stem(current())} · ${quantity(questions.length,'open question')} · ${quantity(decisions.filter(r=>r.status==='agreed').length,'agreed decision')}`

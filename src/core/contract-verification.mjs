@@ -1,7 +1,7 @@
 // Browser-safe reader for SDA-09/10. Contract v1 has a closed set of paths.
 // Never extract a file, interpret Markdown, resolve a reference or execute data.
 import {canonicalJson,sha256,utcTime} from './digest.mjs'
-import {fieldsFor,since,validateField} from './azweave.mjs'
+import {fieldsFor,since,validateField,journeyIssue} from './azweave.mjs'
 import {parseSpec,validateComparison} from './architecture-spec.mjs'
 import {trace,targetKey,operationEdges,endpoints} from './traceability.mjs'
 import {evaluateChecks,outcomeCounts,outcomes} from '../intelligence/fitness.mjs'
@@ -120,6 +120,15 @@ function verifyOperations(model,records,edges){
   const calls=named.length?operationEdges(edges,model.connections):new Map()
   requireThat(calls.size===named.length&&named.every(c=>c.arrow==='->'||c.arrow==='<-'),
     'duplicate or unmatched operation')
+  if(model.journeys!==undefined){
+    const ids=new Set(),byOperation=new Map(named.map(c=>[c.operation,c]))
+    requireThat(since(model.language,'0.4')&&Array.isArray(model.journeys),'invalid journeys for language version')
+    for(const journey of model.journeys){
+      requireThat(exact(journey,['id','title','steps'])&&!ids.has(journey.id)&&!journeyIssue(journey,byOperation),
+        'invalid or duplicate journey')
+      ids.add(journey.id)
+    }
+  }
   for(const {on} of [...records.decisions,...records.questions]){
     if(!object(on)||!Object.hasOwn(on,'operation'))continue
     const edge=calls.get(on.operation)

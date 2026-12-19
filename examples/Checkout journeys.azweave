@@ -1,0 +1,17 @@
+# azweave: 0.4
+# @layout elk
+direction: right
+
+cart: Cart
+api: "Orders API"
+db: "Order store"
+
+api -> db: "Find order" {operation: read-order}
+api -> db: "Save order" {operation: write-order}
+cart -> api: "Submit" {operation: submit-order}
+cart -> api: "Check" {operation: check-order}
+
+journeys: {
+  checkout: "Place order" {steps: "submit-order, write-order"}
+  status: "Check order status" {steps: "check-order, read-order"}
+}

@@ -1,4 +1,5 @@
 import {editLabel} from './node-label.js'
+import {journeysForOperation} from './studio-journeys.js'
 import {isolateHistory} from '@codemirror/commands'
 import {setField} from '../core/azweave-edit.mjs'
 import {fieldsFor} from '../core/azweave.mjs'
@@ -76,7 +77,7 @@ export function styleCards(svg){
   }
 }
 
-export function setupInspector({source,api,current,editor,visual,notify,openView,ask,dialog,showPanel,mode}){
+export function setupInspector({source,api,current,editor,visual,notify,openView,ask,dialog,showPanel,mode,locate}){
   const body=$('#inspectorBody')
   let svg,code,selected,tab='properties',declared,name
   function commit(next){
@@ -183,6 +184,7 @@ export function setupInspector({source,api,current,editor,visual,notify,openView
       }
       return
     }
+    if(edge&&n.operation)journeysForOperation(body,model,n.operation,locate)
     const piece=section(body,edge?'Connection':'Configuration')
     if(edge){
       add(piece,'p','pathLabel',connectionLabel(n,name))

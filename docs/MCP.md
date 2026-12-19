@@ -163,9 +163,21 @@ Send raw content up to 32,768 characters without D2 delimiters. Choose `text`, `
 
 ## Language upgrades
 
-Call `migrate_azweave` with a saved `.azweave` name or inline AzWeave text. Optionally pass an inline requirements companion and its policy packs. The preview compares the current header with 0.3, including graph IDs, semantic changes, diagnostics and companion impact. `headerEdit` describes the source replacement in UTF-16 offsets. A current file returns `changed: false`. A blocked preview omits candidate text. Invalid input or a compilation failure returns an error.
+Call `migrate_azweave` with a saved `.azweave` name or inline AzWeave text. Optionally pass an inline requirements companion and its policy packs. The preview compares the current header with 0.4, including graph IDs, semantic changes, diagnostics and companion impact. `headerEdit` describes the source replacement in UTF-16 offsets. A current file returns `changed: false`. A blocked preview omits candidate text. Invalid input or a compilation failure returns an error.
 
 The tool never writes. When the user chooses a compatible upgrade, pass the returned `text` and `revision` with the original name to `update_diagram`. On conflict preview the latest revision again. Check the new model before targeting a connection. Plain D2 adoption and automatic companion edits are outside this preview.
+
+## Journeys
+
+With a 0.4 diagram, call `list_journeys` with either `name` or inline `text`. Each step reports its operation, endpoints and declared caller owner, in journey order. Saved files also return a revision. Inspect `model.connections` with `inspect_diagram` to find available operation IDs.
+
+Use `set_journey` to add or replace a path. Send all steps, including repeated visits.
+
+```json
+{"name":"Checkout journeys.azweave","revision":"<current>","id":"checkout","title":"Place order","steps":["submit-order","write-order"]}
+```
+
+Use `remove_journey` with `name`, the latest `revision` and `id` to remove only the path. Both tools require write access. See [journey rules](AZWEAVE.md#named-journeys).
 
 ## Targeted edits
 

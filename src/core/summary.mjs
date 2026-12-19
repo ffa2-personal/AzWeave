@@ -1,4 +1,5 @@
 import {review} from '../intelligence/intelligence.mjs'
+import {describeJourneys} from './journeys.mjs'
 import {outcome} from './workshop.mjs'
 import {references} from './references.mjs'
 import {stem} from './formats.mjs'
@@ -168,6 +169,12 @@ export function summarySections({nodes,flows,findings=[],model,traced,policy}){
 
   const boundaries=model?.boundaries??[]
   if(boundaries.some(b=>b.owner))add('Boundaries',table([['ID','id'],['Boundary','boundary'],['Owner','owner']],boundaries))
+
+  add('Journeys',describeJourneys(model).map(({id,title,steps})=>{
+    const rows=steps.map((step,i)=>({...step,number:i+1}))
+    const columns=[['Step','number'],['Operation ID','operation'],['From','src'],['To','dst'],['Caller owner','owner',true]]
+    return `### ${inline(title)} (${code(id)})\n\n${table(columns,rows)}`
+  }).join('\n\n'))
 
   // Keep anonymous pairs in source order. A named call must have a
   // verifiable position before attaching its ID or properties to a label.

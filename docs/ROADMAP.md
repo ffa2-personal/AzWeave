@@ -17,6 +17,17 @@ adds design and workshop skills. The [workshop review](specs/AW-21-plugin-and-sk
 The [language roadmap](LANGUAGE_ROADMAP.md) covers `.azweave` itself, from
 v0.1 to a stable 1.0.
 
+## Proposed: visual sequence diagrams
+
+[AW-22](specs/AW-22-visual-sequences.md) (P1) lets workshop participants
+create and edit sequences in Design without writing D2 or connecting MCP.
+Ordinary D2 flowcharts continue to use the graph editor.
+
+1. **A — Ordered exchanges.** Arrange lifelines, edit requests and replies,
+   undo changes and reopen the saved D2.
+2. **B — Alternate outcomes.** Author guarded branches and preserve the
+   success and failure paths when converting the Mermaid login example.
+
 ## Spec-driven Architecture
 
 The [SDA delivery plan](specs/SDA.md) builds on AW-04 through AW-07. Its worked example traces an Orders API requirement to a connection, checks the declared design and records a reviewed baseline.

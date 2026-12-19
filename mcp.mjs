@@ -79,7 +79,8 @@ const templates={...starters,azweave:readFileSync(new URL('./examples/Orders API
 const scene=z.object({
   title:z.string().trim().min(1).max(120),caption:z.string().max(500).default(''),
   mode:z.enum(['all','focus','only','reveal']).default('all'),ids:z.array(z.string()).default([]),
-  flow:z.boolean().default(false),notes:z.string().default(''),board:z.string().optional()
+  flow:z.boolean().default(false),notes:z.string().default(''),board:z.string().optional(),
+  openQuestions:z.boolean().optional().describe('For .azweave only: include current open question text in the visible caption and exported slides.')
 })
 const exclusive=(a,b)=>{
   if((a!==undefined)===(b!==undefined))throw Error('Supply exactly one of name or text.')
@@ -516,6 +517,7 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
       supersedes:recordId.describe('ID of the decision in this file that this one replaces.')},false,record('decision','title'))
   tool('set_story','Replace the full ordered story only. Use existing IDs. Empty scenes removes the story. Notes are stored in source, excluded from presentation HTML.',
     {name,revision,scenes:z.array(scene).max(100)},false,async args=>{
+      if(!isAzWeave(args.name)&&args.scenes.some(s=>s.openQuestions))throw Error('Open questions require an .azweave file.')
       const doc=api('read',args)
       const text=writeStory(doc.text,true,args.scenes)
       return write('save',{...args,text})

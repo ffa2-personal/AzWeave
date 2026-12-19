@@ -44,6 +44,24 @@ function checkModel(value,rule=schema){
 }
 
 const examples=join(import.meta.dirname,'..','examples')
+test('MCP preserves opt-in workshop captions without copying questions into story metadata',async t=>{
+  const {dir,connect}=library(t),client=await connect()
+  const name='Orders platform.azweave'
+  const text=fs.readFileSync(join(examples,name),'utf8')
+  fs.writeFileSync(join(dir,name),text)
+  const inspect=async()=> (await client.callTool({name:'inspect_diagram',arguments:{name}})).structuredContent
+  const {revision,scenes}=await inspect()
+  assert.equal(scenes.length,5)
+  assert.equal(scenes.at(-1).openQuestions,true)
+  const set=openQuestions=>client.callTool({name:'set_story',arguments:{name,revision,scenes:[{title:'Workshop',openQuestions}]}})
+  assert.equal((await set('false')).isError,true)
+  assert.ok(!(await set(true)).isError)
+  assert.equal((await inspect()).scenes[0].openQuestions,true)
+  const story=fs.readFileSync(join(dir,name),'utf8').split('# @story ')[1]
+  assert.equal(JSON.parse(story)[0].caption,'')
+  assert.doesNotMatch(story,/private endpoint/)
+})
+
 test('v0.2 targeted edits feed MCP review, owner defaults and summaries',async t=>{
   const {dir,connect}=library(t),name='Review.azweave',edge={src:'api',dst:'db'}
   const old='api: {service: azure.app-service; owner: Team}\ndb: {service: azure.sql-database}\napi -> db: Query {connectivity: public}'
@@ -894,6 +912,7 @@ test('local assistant can edit a diagram without overwriting concurrent changes'
   const updated=await data(call('update_diagram',{name,revision:doc.revision,text:doc.text+' B -> C'}))
   assert.match(fs.readFileSync(join(dir,name),'utf8'),/B -> C$/)
   assert.equal((await call('set_story',{name,revision:updated.revision,scenes:[{title:'Wrong',ids:['bad']}]})).isError,true)
+  assert.equal((await call('set_story',{name,revision:updated.revision,scenes:[{title:'Questions',openQuestions:true}]})).isError,true)
   await data(call('set_story',{name,revision:updated.revision,scenes:[{title:'Intro',mode:'only',ids:['A'],notes:'Private'}]}))
   const inspected=await data(call('inspect_diagram',{name}))
   assert.equal(inspected.scenes[0].title,'Intro')

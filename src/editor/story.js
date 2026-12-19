@@ -23,7 +23,15 @@ function drawingModel(svg,rendered){
     const g=byClass.get(group?.classList[0])
     if(g){g.dataset.storyEdge=edges.length;edges.push({src,dst,r:group.getBoundingClientRect()})}
   }
-  return {nodes,groups,edges,boards:svg.d2?.boards||new Map(),root:xml.documentElement,inverse:svg.getScreenCTM().inverse()}
+  const questions=svg.d2.model&&(svg.d2.model.questions||[]).filter(q=>q.status==='open').map(q=>q.text)
+  return {nodes,groups,edges,questions,boards:svg.d2?.boards||new Map(),root:xml.documentElement,inverse:svg.getScreenCTM().inverse()}
+}
+
+// Resolve the current questions for both Present and the offline slide export.
+// Never copy the resolved list into the saved story.
+function sceneCaption(scene,model){
+  if(scene?.openQuestions!==true||!model.questions)return scene?.caption||''
+  return [scene.caption,model.questions.join('\n')||'No open workshop questions.'].filter(Boolean).join('\n')
 }
 
 function frameScene(root,model,active){
@@ -77,18 +85,24 @@ function sceneImage(model,scenes,index){
 export function setupStory(editor,{source,rendered,notify}){
   const dialog=$('#story'),picker=$('#sceneList'),list=$('#sceneNodes')
   const title=$('#sceneTitle'),caption=$('#sceneCaption'),notes=$('#sceneNotes'),flow=$('#sceneFlow'),mode=$('#sceneMode')
+  const questions=$('#sceneQuestions')
   let scenes,index,model,selection,original,enteredFullscreen=false
   const playing=()=>dialog.classList.contains('playing')
+  let openedScenes
   function refresh(){
     const s=scenes[index]
     $('#sceneHeading').textContent=s?.title||'Untitled scene'
-    $('#sceneDetail').textContent=s?.caption||''
+    $('#sceneDetail').textContent=sceneCaption(s,model)
     $('#scenePrompt').textContent=s?.notes||''
     $('#sceneProgress').textContent=scenes.length?`${index+1} / ${scenes.length}`:'No scenes'
     $('#sceneImage').hidden=!s
     $('#sceneEditor').querySelectorAll('input,textarea,select,button:not(#sceneAdd)').forEach(el=>el.disabled=!s)
     $('#scenePrev').disabled=$('#sceneUp').disabled=!s||index===0
     $('#sceneNext').disabled=$('#sceneDown').disabled=!s||index===scenes.length-1
+    if(dialog.dataset.docked){
+      $('#sceneNext').disabled=!s||scenes.length===1
+      $('#sceneNext').textContent=scenes.length>1&&index===scenes.length-1?'Restart':'Next →'
+    }
     $('#storyPlay').disabled=!s
     $('#sceneSelection').disabled=!selection.length||!s
     $('#scenePicker').hidden=!s||s.mode==='all'
@@ -117,6 +131,7 @@ export function setupStory(editor,{source,rendered,notify}){
     caption.value=s?.caption||''
     notes.value=s?.notes||''
     flow.checked=!!s?.flow
+    questions.checked=s?.openQuestions===true
     mode.value=s?.board||s?.mode||'all'
     for(const box of list.querySelectorAll('input'))box.checked=!!s?.ids.includes(box.value)
     refresh()
@@ -133,6 +148,7 @@ export function setupStory(editor,{source,rendered,notify}){
     try{scenes=readStory(original)}catch{return notify('Check the @story comment in Code.')}
     const svg=$('#drawing svg')
     model=drawingModel(svg,rendered())
+    questions.parentElement.hidden=!model.questions
     mode.querySelector('optgroup')?.remove()
     if(model.boards.size){
       const options=document.createElement('optgroup')
@@ -155,12 +171,18 @@ export function setupStory(editor,{source,rendered,notify}){
       for(const [board,b] of model.boards)scenes.push({board,title:b.title,mode:'all',caption:'',notes:'',flow:false,ids:[]})
       if(model.boards.size)show(0)
     }
-    dialog.showModal()
+    openedScenes=JSON.stringify(scenes)
+    if(dialog.dataset.docked){dialog.show();$('#storyPlay').focus({preventScroll:true})}
+    else dialog.showModal()
   }
   $('#sceneEditor').oninput=e=>{
     if(e.target===picker)return
     const s=scenes[index]
     Object.assign(s,{title:title.value,caption:caption.value,notes:notes.value,flow:flow.checked})
+    if(e.target===questions){
+      if(questions.checked)s.openQuestions=true
+      else delete s.openQuestions
+    }
     if(e.target===mode){
       s.board=model.boards.has(mode.value)?mode.value:undefined
       s.mode=s.board?'all':mode.value
@@ -169,7 +191,7 @@ export function setupStory(editor,{source,rendered,notify}){
     if(e.target===notes)return
     if(e.target===caption||e.target===title){
       $('#sceneHeading').textContent=s.title
-      $('#sceneDetail').textContent=s.caption
+      $('#sceneDetail').textContent=sceneCaption(s,model)
       picker.options[index].textContent=`${index+1}. ${s.title}`
     }else refresh()
   }
@@ -194,7 +216,7 @@ export function setupStory(editor,{source,rendered,notify}){
   $('#sceneUp').onclick=()=>move(-1)
   $('#sceneDown').onclick=()=>move(1)
   $('#scenePrev').onclick=()=>show(index-1)
-  $('#sceneNext').onclick=()=>show(index+1)
+  $('#sceneNext').onclick=()=>show(dialog.dataset.docked&&index===scenes.length-1?0:index+1)
   function play(on){
     dialog.classList.toggle('playing',on)
     $('#scenePrompt').hidden=true
@@ -219,7 +241,16 @@ export function setupStory(editor,{source,rendered,notify}){
       if(!playing())$('#storySave').click()
       return
     }
-    if(!playing())return
+    if(!playing()){
+      if(dialog.dataset.docked&&!e.target.closest('input,textarea,select')){
+        if(e.key==='Escape')$('#storyClose').click()
+        if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+          e.preventDefault()
+          show(index+(e.key==='ArrowRight'?1:-1))
+        }
+      }
+      return
+    }
     if(['ArrowRight','PageDown','ArrowLeft','PageUp','Home','End','Escape'].includes(e.key)){
       e.preventDefault()
       if(e.key==='Escape')play(false)
@@ -227,15 +258,18 @@ export function setupStory(editor,{source,rendered,notify}){
     }
   }
   dialog.oncancel=e=>{if(playing()){e.preventDefault();play(false)}}
-  $('#storyClose').onclick=()=>dialog.close()
+  const discard=()=>JSON.stringify(scenes)===openedScenes||confirm('Discard unsaved story changes?')
+  $('#storyClose').onclick=()=>{if(!dialog.dataset.docked||discard())dialog.close()}
   $('#storySave').onclick=()=>{
     if(original!==source())return notify('The diagram changed. Reopen Story.')
     const next=writeStory(original,true,scenes)
     dialog.close()
     if(next!==original)editor.dispatch({changes:{from:0,to:original.length,insert:next},annotations:isolateHistory.of('full')})
   }
-  return ()=>{
+  const slides=()=>{
     const story=readStory(source()),drawing=drawingModel($('#drawing svg'),rendered())
-    return story.map(({title,caption},i)=>({title,caption,image:sceneImage(drawing,story,i)}))
+    return story.map((scene,i)=>({title:scene.title,caption:sceneCaption(scene,drawing),image:sceneImage(drawing,story,i)}))
   }
+  slides.discard=discard
+  return slides
 }

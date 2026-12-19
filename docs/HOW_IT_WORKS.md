@@ -82,9 +82,9 @@ Keep the editable `.azweave` file, just as you'd keep an architect's original pl
 
 ## Try it in two minutes
 
-1. [Open the editor after installation](INSTALL.md) and choose **New diagram → AzWeave · API + SQL**. In this example, the *API* is the part of the store that receives orders, and *SQL* refers to the database that stores them.
-2. Open **Intelligence → Model** and find the two recovery targets. Then open **Review** and look for the recovery question.
-3. Close Intelligence. In **Code**, change `"1h"` to `"5m"`. Reopen **Intelligence → Review** and compare the targets with the drawing.
+1. [Open the editor after installation](INSTALL.md) and choose **Home → New diagram → AzWeave · API + SQL**. In this example, the *API* is the part of the store that receives orders, and *SQL* refers to the database that stores them.
+2. Open **Design → … → Model** and find the two recovery targets. Then open **Review → Findings** and look for the recovery question.
+3. In **Design → Code**, change `"1h"` to `"5m"`. Reopen **Review → Findings** and compare the targets with the drawing.
 
 The boxes haven't moved. What changed is the promise you're asking the design to meet.
 

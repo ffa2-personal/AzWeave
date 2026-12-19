@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    {
+      "id": "sql-private",
+      "statement": "Use a private endpoint for SQL",
+      "kind": "constraint",
+      "priority": "mandatory",
+      "status": "agreed",
+      "verification": "model",
+      "acceptance": "The connection from the Orders API to SQL declares a private endpoint."
+    },
+    {
+      "id": "peak-load",
+      "statement": "Handle 500 orders/s at 200ms",
+      "kind": "quality",
+      "priority": "mandatory",
+      "status": "agreed",
+      "verification": "review",
+      "goalRef": "latency",
+      "acceptance": "Review load test results for the Orders API at 500 orders per second. Confirm that latency stays within 200ms."
+    },
+    {
+      "id": "restore-orders",
+      "statement": "Restore orders within one hour",
+      "kind": "quality",
+      "priority": "mandatory",
+      "status": "agreed",
+      "verification": "observation",
+      "goalRef": "recovery-time",
+      "acceptance": "Supply a recovery drill measurement for this design and compare it with the recovery time goal."
+    }
+  ],
+  "links": [
+    {"requirement": "sql-private", "target": {"edge": {"src": "platform.api", "dst": "platform.db", "index": 0}}},
+    {"requirement": "sql-private", "target": {"question": "private-access"}},
+    {"requirement": "peak-load", "target": {"node": "platform.api"}},
+    {"requirement": "peak-load", "target": {"question": "capacity"}},
+    {"requirement": "restore-orders", "target": {"node": "platform.db"}},
+    {"requirement": "restore-orders", "target": {"question": "restore"}}
+  ],
+  "checks": [
+    {
+      "id": "sql-path",
+      "requirement": "sql-private",
+      "target": {"edge": {"src": "platform.api", "dst": "platform.db", "index": 0}},
+      "field": "connectivity",
+      "op": "eq",
+      "expected": "private-endpoint"
+    }
+  ],
+  "blockingQuestions": ["private-access", "capacity", "restore"]
+}

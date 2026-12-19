@@ -53,6 +53,7 @@ async function inspectSource(text,{expectedNodes=[],expectedEdges=[],format='d2'
         warn('overlap',a.id,`Bounding box overlaps ${b.id}.`)
     }
   }
-  return {...diagram,warnings,expectationsMet:!warnings.some(w=>w.code.startsWith('missing_expected_')),scenes:scenes.map(({title,mode,ids,board,flow})=>({title,mode,ids,board,flow})),
+  return {...diagram,warnings,expectationsMet:!warnings.some(w=>w.code.startsWith('missing_expected_')),
+    scenes:scenes.map(({title,mode,ids,board,flow,openQuestions})=>({title,mode,ids,board,flow,...(openQuestions===true?{openQuestions:true}:{})})),
     references:refs.map(({title,url,node})=>({title,url,node}))}
 }

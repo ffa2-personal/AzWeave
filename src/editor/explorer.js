@@ -19,18 +19,22 @@ function button(parent,text,onclick){
 const title=node=>node.label?.replace(/\s+/g,' ')||node.id
 const accessibleName=node=>title(node)===node.id?node.id:`${title(node)} (${node.id})`
 
-export function setupExplorer({api,notify,applyGeometry}){
+export function setupExplorer({api,notify,applyGeometry,outline:studioOutline}){
   const dialog=$('#explorer'),canvas=$('#exploreCanvas'),info=$('#exploreInfo'),view=$('#perspective')
   const list=$('#exploreList'),search=$('#findComponent'),flows=$('#flowDetails div'),checks=$('#geometryDetails div')
   let graph,original,ancestors,selection,projection,svg,token=0,scale=1,file,clean,fullCamera,selected
   const collapsed=new Set(),extra=new Set(),cache=new Map()
   const nodeElements=new Map(),edgeElements=new Map()
+  function updateOutline(action){
+    studioOutline?.({graph,projection,selected,nodeElements,edgeElements,action})
+  }
   function setScale(value){
     if(!svg)return
     const {width,height}=svg.viewBox.baseVal
     scale=Math.min(6,Math.max(.005,value))
     svg.setAttribute('width',width*scale)
     svg.setAttribute('height',height*scale)
+    if(studioOutline)$('#exploreFit').textContent=Math.round(scale*100)+'%'
   }
   function fit(){
     if(!svg)return
@@ -56,6 +60,7 @@ export function setupExplorer({api,notify,applyGeometry}){
     const el=nodeElements.get(selected)
     if(!el)return
     focus(el)
+    updateOutline('select')
     const fold=origin==='outline'&&[...list.querySelectorAll('[data-group]')].find(b=>b.dataset.group===selected)
     if(fold)fold.focus()
     else el.focus({preventScroll:true})
@@ -98,6 +103,7 @@ export function setupExplorer({api,notify,applyGeometry}){
       if(!group&&!query)item.style.paddingLeft='29px'
     }
     if(!list.children.length)add(list,'p','No matching components.')
+    updateOutline('list')
   }
   function connectionList(){
     flows.replaceChildren()
@@ -239,10 +245,12 @@ export function setupExplorer({api,notify,applyGeometry}){
       clean={xml:new XMLSerializer().serializeToString(svg),width,height,original:originalView}
       // The main preview remains in the same document. Give its copy private
       // mask IDs so moving a caption only changes this preview's cutout.
-      for(const mask of svg.querySelectorAll('mask[id]')){
-        const ref=`url(#${mask.id})`
-        mask.id='explore-'+mask.id
-        for(const el of svg.querySelectorAll('[mask]'))if(el.getAttribute('mask')===ref)el.setAttribute('mask',`url(#${mask.id})`)
+      for(const def of svg.querySelectorAll('mask[id],marker[id]'))def.id='explore-'+def.id
+      for(const attr of ['mask','marker-start','marker-end']){
+        for(const el of svg.querySelectorAll(`[${attr}]`)){
+          const value=el.getAttribute(attr)
+          if(value.startsWith('url(#'))el.setAttribute(attr,value.replace('url(#','url(#explore-'))
+        }
       }
       for(const el of svg.querySelectorAll('g[data-id]')){
         const node=byKey.get(el.dataset.id)
@@ -250,15 +258,22 @@ export function setupExplorer({api,notify,applyGeometry}){
         nodeElements.set(node.id,el)
         el.setAttribute('tabindex',node.group?'0':'-1')
         el.setAttribute('aria-label',accessibleName(node))
-        if(!node.group)continue
+        if(!node.group&&!studioOutline)continue
+        el.setAttribute('tabindex','0')
         el.setAttribute('role','button')
-        el.setAttribute('aria-expanded',String(!collapsed.has(node.id)))
-        el.onclick=event=>{event.preventDefault();toggle(node.id)}
+        if(node.group)el.setAttribute('aria-expanded',String(!collapsed.has(node.id)))
+        const activate=()=>node.group?toggle(node.id):locate(node.id)
+        el.onclick=event=>{
+          if(event.target.closest('a'))return
+          event.preventDefault()
+          activate()
+        }
         el.onkeydown=event=>{
-          if(['Enter',' '].includes(event.key)){event.preventDefault();toggle(node.id)}
+          if(!event.target.closest('a')&&['Enter',' '].includes(event.key)){event.preventDefault();activate()}
         }
       }
       canvas.append(svg)
+      updateOutline('render')
       if(originalView&&fullCamera){
         setScale(fullCamera.scale)
         canvas.scrollTo(fullCamera.x,fullCamera.y)
@@ -341,7 +356,10 @@ export function setupExplorer({api,notify,applyGeometry}){
     render(selected)
   }
   $('#unfoldAll').onclick=()=>{collapsed.clear();selected=null;render()}
-  dialog.addEventListener('close',()=>{token++;rememberCamera();svg=null;canvas.replaceChildren()})
+  dialog.addEventListener('close',()=>{
+    if(dialog.open)return
+    token++;rememberCamera();svg=null;canvas.replaceChildren()
+  })
   return {
     update(name,root,xml){
       token++
@@ -382,7 +400,8 @@ export function setupExplorer({api,notify,applyGeometry}){
         for(const parent of ancestors.get(group)||[])collapsed.delete(parent)
         collapsed.add(group)
       }
-      dialog.showModal()
+      if(dialog.dataset.docked)dialog.show()
+      else dialog.showModal()
       render(group||selected)
     }
   }

@@ -1,6 +1,7 @@
 import {isolateHistory} from '@codemirror/commands'
 import {appendRef} from '../core/references.mjs'
 import {findServices,serviceProperty} from '../intelligence/services.mjs'
+import {d2Icon} from '../core/azure.js'
 import {isAzWeave,sourceFormat} from '../core/formats.mjs'
 import {guidance} from '../intelligence/guidance.mjs'
 import {resourceCount,searchResources} from '../intelligence/azure-resources.mjs'
@@ -24,12 +25,13 @@ function add(parent,tag,text){
 }
 const decisionOrder=['agreed','proposed','rejected','superseded'],questionOrder=['open','answered','dropped']
 const requirementOrder=['agreed','proposed','retired']
-export function setupIntelligence({editor,api,source,current,locate,baseline}){
+export function setupIntelligence({editor,api,source,current,locate,baseline,workspace}){
   const dialog=$('#ideas'),list=$('#ideaList'),status=$('#ideaStatus'),search=$('#findService')
   const lookup=$('#findGuidance'),picker=$('#specFile'),proofs=$('#evidenceFile'),packs=$('#policyFiles')
   // The companion as last selected for one diagram, and the evidence file and
   // evaluation time selected with it. Kept in memory only.
   let original,file,report,companion,evidence,selection,version=0,opened,changes
+  const drafts=new Map()
   const policies=()=>selection?.file===current()?selection.texts:undefined
   function message(text,error=false){
     status.classList.toggle('error',error)
@@ -50,6 +52,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
       try{await fn(token)}catch(e){if(version===token)message(e.message,true)}
       finally{button.disabled=false}
     }
+    return button
   }
   function learn(box,service){
     const link=add(box,'a','Microsoft Learn ↗')
@@ -120,7 +123,30 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     decide(box,'Record decision',{label:f.title,base:f.id,fields},(decision,token)=>edit(upsertRecord(original,decision).text,token,'review'))
   }
   function resolve(box,q){
-    const set=(fields,token,text=original)=>edit(upsertRecord(text,{kind:'question',id:q.id,fields}).text,token,'questions')
+    const set=(fields,token,text=original)=>{
+      const next=upsertRecord(text,{kind:'question',id:q.id,fields}).text
+      drafts.delete(q.id)
+      return edit(next,token,'questions')
+    }
+    if(workspace&&q.status==='open'){
+      const panel=add(box,'div','')
+      panel.className='recordForm'
+      add(panel,'b','Workshop answer')
+      const draft=drafts.get(q.id)
+      const reply=field(panel,'textarea','Answer',draft?.text===q.text?draft.value:q.answer)
+      reply.oninput=()=>drafts.set(q.id,{text:q.text,value:reply.value})
+      reply.placeholder='Record what the team agreed…'
+      action(panel,'Save answer',token=>set({answer:reply.value,status:'answered'},token)).className='saveAnswer'
+      if(!q.decision)action(panel,'Record decision',token=>{
+        const answer=reply.value.trim()
+        const decision=upsertRecord(original,{kind:'decision',base:q.id,label:answer.split('\n')[0],
+          fields:{on:q.on,rule:q.rule,owner:q.owner,status:'agreed',rationale:q.text}})
+        return set({answer,status:'answered',decision:decision.id},token,decision.text)
+      }).title='Save this answer and record it as an agreed decision'
+      action(panel,'Drop',token=>set({status:'dropped'},token))
+      return
+    }
+    if(workspace)action(box,'Reopen question',token=>set({status:'open'},token))
     if(q.status==='open'){
       form(box,'Answer','Save answer',panel=>{
         const reply=field(panel,'textarea','Answer')
@@ -139,6 +165,13 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     message(`Service profiles: ${items.length} · Azure resource types indexed: ${resourceCount}`)
     for(const s of items){
       const box=card(`${s.title} · ${s.role}`,s.description)
+      if(workspace){
+        box.dataset.icon=s.icon
+        const image=new Image()
+        image.alt=''
+        image.src=d2Icon(s.icon).src
+        box.prepend(image)
+      }
       if(isAzWeave(file))add(box,'code',`service: ${s.service}`)
       learn(box,s)
       if(s.resource){
@@ -156,9 +189,11 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
       let id=key,i=1
       while(original.toLowerCase().includes(id))id=key+'_'+(++i)
       action(box,'Add to diagram',async token=>{
-        const next=original+`\n${id}: ${JSON.stringify(s.title)} {${serviceProperty(s.icon,isAzWeave(file))}}\n`
+        const declaration=`${id}: ${JSON.stringify(s.title)} {${serviceProperty(s.icon,isAzWeave(file))}}`
+        const next=workspace?workspace.insert(original,id,declaration):original+'\n'+declaration+'\n'
         const result=await api('checkDraft',{text:next})
         if(!result.shapes.some(n=>n.id===id&&n.icon===s.icon))throw Error('Could not add this service at the root.')
+        if(token===version&&dialog.open&&original===source())workspace?.added(id)
         apply(next,token)
       })
     }
@@ -356,14 +391,31 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
       for(const r of items){
         const box=card(r.statement)
         box.dataset.requirement=r.id
+        box.dataset.status=r.status
+        box.dataset.verification=verified.get(r.id)?.status||'not-checked'
         add(box,'p',[r.id,r.kind,r.priority,r.owner].filter(Boolean).join(' · ')).className='fine'
-        if(r.acceptance)add(box,'p',`Acceptance: ${r.acceptance}`)
+        if(r.acceptance){
+          if(workspace)add(box,'h4','Acceptance criteria')
+          add(box,'p',workspace?r.acceptance:`Acceptance: ${r.acceptance}`)
+        }
         if(r.goalRef)add(box,'p',values.has(r.goalRef)?`Goal ${r.goalRef}: ${values.get(r.goalRef)}`:`Goal ${r.goalRef} is not declared in this file.`)
         if(r.source)add(box,'p',`Source: ${r.source}`).className='fine'
         // A question or a decision that is not agreed is context and supplies no coverage.
+        if(workspace&&traced.get(r.id)?.length)add(box,'h4','Traceability')
         for(const link of traced.get(r.id)??[]){
           const state=link.resolved?link.covers?'Linked':'Context':'Broken link'
-          add(box,'p',`${state}: ${describe(link.target)}${link.status?` (${link.status})`:''}`).dataset.link=state
+          const text=`${state}: ${describe(link.target)}${link.status?` (${link.status})`:''}`
+          const row=add(box,'p',text)
+          row.dataset.link=state
+          if(workspace&&link.resolved){
+            row.replaceChildren()
+            const {node,question,decision}=link.target
+            workspace.trace(row,link,text,()=>{
+              if(question||decision)return workspace.record(question?'questions':'decisions',question||decision)
+              dialog.close()
+              locate({node,edge:link.edge})
+            })
+          }
         }
         if(verified.has(r.id))verify(box,verified.get(r.id))
         const seen=observations?.results.find(result=>result.requirement===r.id)
@@ -391,6 +443,11 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
       }
     }
     if(!requirements.length&&!diagnostics.length)card('No requirements yet','Add records to "requirements" in the companion: an id, statement, kind, priority and status each.')
+    return {readiness,diagnostics}
+  }
+  function selectCompanion(name,text){
+    companion={file,name,text}
+    return show('requirements')
   }
   picker.onchange=async()=>{
     const [chosen]=picker.files,token=version
@@ -400,8 +457,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
       if(chosen.size>maxSpecSource)throw Error('The companion is too large.')
       const text=await chosen.text()
       if(token!==version)return
-      companion={file,name:chosen.name,text}
-      show('requirements')
+      selectCompanion(chosen.name,text)
     }catch(e){if(token===version)message(e.message,true)}
   }
   packs.onchange=async()=>{
@@ -451,6 +507,10 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
       const symbol=arrow==='--'?'—':arrow==='<->'?'↔':'→'
       properties(`Connection · ${src} ${symbol} ${dst}`,fields)
     }
+    showDecisions(model)
+    if(!list.children.length)card('Start with a service','Use Services to add a component, or declare one in Code: api: API {service: azure.app-service}')
+  }
+  function showDecisions(model){
     for(const [status,items] of byStatus(model.decisions||[],decisionOrder)){
       add(list,'h3',`Decisions · ${status||'no status'} (${items.length})`)
       for(const {id,title,on,owner,date,rationale,rule,supersedes} of items){
@@ -463,7 +523,6 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
         }
       }
     }
-    if(!list.children.length)card('Start with a service','Use Services to add a component, or declare one in Code: api: API {service: azure.app-service}')
   }
   // The Baseline tab reads the companion and the evidence selected under Requirements.
   const baselines=setupBaseline({picker:$('#baselineFile'),api,add,card,action,message,isOpen:()=>dialog.open,
@@ -475,6 +534,12 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
   function showReview(data,view){
     if(view==='baseline')return baselines.show({file,source:original,data,companion:companion?.file===file?companion:null,policies:policies(),evidence:evidence?.file===file&&evidence.name?evidence:null})
     if(view==='model')return showModel(data)
+    if(view==='decisions'){
+      message(`${data.model.decisions?.length||0} decisions`)
+      showDecisions(data.model)
+      if(!list.children.length)card('No decisions yet','Record a decision on a finding or promote an open question.')
+      return
+    }
     if(view==='questions')return showQuestions(data)
     if(view==='requirements')return showRequirements(data)
     const {nodes,flows,findings,warnings,suggestions}=data
@@ -549,6 +614,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
   }
   async function show(view){
     const token=++version
+    workspace?.show(view)
     for(const tab of document.querySelectorAll('#ideaTabs button'))tab.setAttribute('aria-pressed',String(view===tab.dataset.view))
     $('#ideaBody').scrollTop=0
     list.replaceChildren()
@@ -556,6 +622,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     lookup.hidden=view!=='guidance'
     $('#ideaContext').textContent=({review:'Base diagram · Discovery questions, not deployment failures.',
       model:'Declared architecture intent from this .azweave file. Edit in Code or export the model as JSON.',
+      decisions:'Decisions recorded in the design.',
       questions:'What is still undecided, as recorded in this .azweave file. Answering, dropping or promoting a question edits Code; Undo reverts it.',
       requirements:'Requirements and their links from a companion JSON file you select, read against this .azweave file. Edit the companion outside AzWeave. Evidence for a requirement verified by observation comes from a second file you select.',
       suggest:'Optional additions based on service icons. Check the proposed data flow before applying.',
@@ -582,13 +649,15 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
       }
       const data=await report
       if(token!==version)return
-      showReview(data,view)
+      const result=showReview(data,view)
+      workspace?.ready(view,data,result)
     }catch(e){if(token===version)message(e.message,true)}
   }
   for(const tab of document.querySelectorAll('#ideaTabs button'))tab.onclick=()=>show(tab.dataset.view)
   dialog.onclose=()=>{if(!dialog.open)version++}
-  $('#intelligence').onclick=()=>{
+  function open(view){
     const text=source()
+    if(file!==current())drafts.clear()
     if(file!==current()||original!==text)report=changes=null
     original=text
     file=current()
@@ -599,11 +668,15 @@ export function setupIntelligence({editor,api,source,current,locate,baseline}){
     if(selection?.file!==file)selection=null
     opened=baseline()
     lookup.value=search.value=''
-    dialog.showModal()
-    show(original.trim()?'review':'catalog')
+    if(!dialog.open){
+      if(workspace&&view!=='catalog')dialog.show()
+      else dialog.showModal()
+    }
+    return show(view||(original.trim()?'review':'catalog'))
   }
+  $('#intelligence').onclick=()=>open()
   // Count from the model of the current preview; nothing is stored.
-  return {questions(model){
+  return {open,show,selectCompanion,questions(model){
     const badge=$('#questionCount'),open=model?.questions?.filter(q=>q.status==='open').length||0
     badge.hidden=!open
     badge.textContent=open

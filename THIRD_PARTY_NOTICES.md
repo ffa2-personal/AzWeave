@@ -16,8 +16,8 @@ rights. Review the current terms and design guidelines before use:
 - [Power Platform icons](https://learn.microsoft.com/power-platform/guidance/icons)
 - [Microsoft Entra architecture icons](https://learn.microsoft.com/entra/architecture/architecture-icons)
 
-The source repository includes diagram examples using identifiers and a
-documentation screenshot. The build prepares the original SVG artwork locally.
+The source repository includes diagram examples using identifiers and
+documentation screenshots. The build prepares the original SVG artwork locally.
 Do not redistribute the generated catalogs as a standalone icon library.
 Exports with embedded artwork remain subject to the icon terms.
 

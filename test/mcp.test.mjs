@@ -1,9 +1,9 @@
-import test from 'node:test'
+import {describe,it} from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {join} from 'node:path'
-import {tmpdir} from 'node:os'
+import {tmpdir,availableParallelism} from 'node:os'
 import {Client} from '@modelcontextprotocol/sdk/client/index.js'
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js'
 import {ResourceListChangedNotificationSchema,ResourceUpdatedNotificationSchema} from '@modelcontextprotocol/sdk/types.js'
@@ -16,6 +16,12 @@ import schema from '../schemas/azweave-model.schema.json' with {type:'json'}
 import policySchema from '../schemas/architecture-policy-v1.schema.json' with {type:'json'}
 import ordersPolicy from '../examples/policies/orders.json' with {type:'json'}
 import {parsePolicy} from '../src/intelligence/policy-packs.mjs'
+
+// Each test starts its own MCP processes on its own library, so the tests
+// mostly wait on child processes. They are queued here and run side by side
+// at the end of the file.
+const queued=[]
+const test=(name,fn)=>queued.push([name,fn])
 
 function library(t){
   const dir=fs.mkdtempSync(join(tmpdir(),'azweave-'))
@@ -1674,4 +1680,8 @@ test('read-only sessions list and return reference architecture starters without
   const {guide}=await call('get_agent_guide')
   assert.match(guide,/list_reference_architectures[\s\S]+get_reference_architecture/)
   assert.deepEqual(fs.readdirSync(dir),[])
+})
+
+describe('MCP server',{concurrency:Math.max(1,Math.min(8,availableParallelism()-1))},()=>{
+  for(const [name,fn] of queued)it(name,fn)
 })

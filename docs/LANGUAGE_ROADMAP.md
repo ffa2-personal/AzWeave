@@ -1,8 +1,12 @@
 # AzWeave language roadmap
 
+**Next milestone — LANG-03, scoped service objectives.** Try two different latency targets for checkout and order status in a requirements companion. Require Studio and MCP to identify the exact journey and distinguish the declared target from measured performance before considering inline syntax.
+
 The [0.3 language preview](AZWEAVE.md#named-operations) is implemented locally. Name a call once and use that name in decisions, questions and MCP edits. The [Orders example](../examples/Order%20operations.azweave) shows why this matters when two operations share endpoints. Existing files keep their own version.
 
 The [0.4 preview](AZWEAVE.md#named-journeys) adds LANG-02. [Checkout journeys](../examples/Checkout%20journeys.azweave) uses separate read and write paths with parallel calls. Studio and MCP resolve the same steps, even after reordering. Branches and timing remain open.
+
+[LANG-09](AZWEAVE.md#attached-documentation) adds private Markdown notes and named snippets to both file formats. The companion keeps raw content out of diagram source and public exports. No new header or reserved keyword is needed.
 
 [AW-31](specs/AW-31-compatibility.md) now includes a [versioned corpus](../test/conformance/) and an explicit [upgrade preview](MCP.md#language-upgrades). The corpus compares plain D2 output, models, rendered IDs and diagnostics against pinned expectations. Run `node --test test/conformance.test.mjs test/migration.test.mjs` with a disposable library. Plain D2 adoption, a formal grammar and cross-version deprecation rules remain open. Product waves and language versions advance independently.
 
@@ -110,24 +114,23 @@ Under this proposal, Review rules and exports would match only recognized values
 | --- | --- | --- | --- |
 | LANG-01 | Stable connection IDs (implemented in 0.3) | P0 | Decisions and semantic diffs — which operation does this decision cover? |
 | LANG-02 | Named end-to-end journeys (implemented in 0.4) | P0 | Review — which calls make up placing an order, in what order? |
+| LANG-09 | Attached documentation and named code snippets (companion v1) | P0 | Studio and MCP — what details belong to a node or connection without filling the canvas? |
 | LANG-03 | Scoped service objectives | P0 | Summary and requirements trace — does the latency target apply to checkout or reporting? |
-| LANG-09 | Attached documentation and named code snippets | P0 | Studio and MCP — what details belong to a node or connection without filling the canvas? |
 | LANG-04 | Interaction and delivery semantics | P1 | Review — is this a request, an event or a batch transfer, and can delivery repeat? |
 | LANG-05 | Data assets and lineage | P1 | Impact analysis — where are customer details read, written and retained? |
 | LANG-06 | Authorization intent | P1 | Handoff — which principal needs which action on which resource? |
 | LANG-07 | Failure behavior and fallback paths | P1 | What-if analysis — which journeys stop, degrade or use a declared fallback? |
 | LANG-08 | Assumptions with review dates | P2 | Workshop summary — which design choices depend on an unconfirmed assumption? |
 
-[AW-36](specs/AW-36-node-labels.md) uses D2 for visible rich labels today. Prototype LANG-09 separately for material that stays off the diagram.
+[AW-36](specs/AW-36-node-labels.md) uses D2 for visible rich labels today. Use LANG-09 for material that stays off the diagram.
 
 ### Delivery order and decision points
 
-1. **LANG-09** — try one note and two named snippets on the write call. Test an external companion before reserving more keys. The pilot must prove that a shared export can omit private documentation.
-2. **LANG-03** — compare scoped latency in the existing requirements companion with inline syntax once journeys have stable names. Add a keyword only if an author or evaluator benefits from it.
-3. **LANG-04 through LANG-07** — prototype interaction, lineage, permission and failure scenarios separately. Tie each to a review question. Use existing journey IDs for fallback paths.
-4. **LANG-08** — try question owners and due dates first. Add a distinct assumption record only if the pilot needs dependencies between assumptions and decisions.
+1. **LANG-03** — compare scoped latency in the existing requirements companion with inline syntax once journeys have stable names. Add a keyword only if an author or evaluator benefits from it.
+2. **LANG-04 through LANG-07** — prototype interaction, lineage, permission and failure scenarios separately. Tie each to a review question. Use existing journey IDs for fallback paths.
+3. **LANG-08** — try question owners and due dates first. Add a distinct assumption record only if the pilot needs dependencies between assumptions and decisions.
 
-See the [proposal examples and acceptance tests](language/proposals.md). LANG-01 and LANG-02 are available locally.
+See the [proposal examples and acceptance tests](language/proposals.md). LANG-01, LANG-02 and LANG-09 are available locally.
 
 ## Future preview — reuse and variants
 

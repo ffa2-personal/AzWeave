@@ -1,3 +1,4 @@
+import {nodeMove} from './documentation-moves.js'
 import {d2Connectors,d2Positions} from './d2-view.js'
 import {append,pin,pins,unpin,unique} from '../core/d2-source.mjs'
 import {isolateHistory} from '@codemirror/commands'
@@ -103,10 +104,10 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     holdViewport()
     replace(pin(source(),positions),true)
   }
-  const replace=(next,reset=false)=>{
+  const replace=(next,reset=false,moves)=>{
     if(next===source())return
     if(!reset&&svg?.d2&&!inLanes())next=pin(next,d2Positions(svg))
-    editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:next},annotations:isolateHistory.of('full')})
+    editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:next},effects:moves?.length?nodeMove.of(moves):[],annotations:isolateHistory.of('full')})
   }
   const canEdit=()=>{
     return !!svg?.d2&&!svg.d2.sequence&&![...svg.d2.nodes.values()].some(s=>s.type.startsWith('sequence'))
@@ -242,10 +243,10 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
   const groups=setupGroups({
     api,notify,openIcons,world,source,view:()=>svg,selection:()=>selection,
     positions:()=>d2Positions(svg),
-    commit:(code,id)=>{
+    commit:(code,id,moves)=>{
       selection=new Set(id?[id]:[])
       selected=id||null
-      replace(code,true)
+      replace(code,true,moves)
     }
   })
   const closePalette=setupPalette(getCanvas(),(item,event)=>{

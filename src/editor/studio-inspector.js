@@ -77,7 +77,7 @@ export function styleCards(svg){
   }
 }
 
-export function setupInspector({source,api,current,editor,visual,notify,openView,ask,dialog,showPanel,mode,locate}){
+export function setupInspector({source,api,current,editor,visual,notify,openView,ask,dialog,showPanel,mode,locate,documentation}){
   const body=$('#inspectorBody')
   let svg,code,selected,tab='properties',declared,name
   function commit(next){
@@ -144,6 +144,7 @@ export function setupInspector({source,api,current,editor,visual,notify,openView
       if(model)link(piece,'Architecture model','Declared fields',()=>openView('model'),'Box')
       link(piece,'Service catalog','Add a service',()=>openView('catalog'),'Plus')
       link(piece,'References','Manage links',()=>$('#refs').click(),'Link')
+      documentation.indicator(piece)
       return
     }
     const edge=!!n.src,related=edge?endpoints(n).map(id=>nodes.get(id)).filter(Boolean):edges.filter(e=>e.src===n.id||e.dst===n.id)
@@ -186,6 +187,7 @@ export function setupInspector({source,api,current,editor,visual,notify,openView
     }
     if(edge&&n.operation)journeysForOperation(body,model,n.operation,locate)
     const piece=section(body,edge?'Connection':'Configuration')
+    documentation.indicator(piece,n)
     if(edge){
       add(piece,'p','pathLabel',connectionLabel(n,name))
       const selected=model&&edgeSelection(svg.d2,n)

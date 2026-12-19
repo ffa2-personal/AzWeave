@@ -7,6 +7,7 @@ import {parseSequence} from '../core/sequence.mjs'
 import {setupSequence} from './sequence.js'
 import {setupFlowchart} from './flowchart.js'
 import {setupInspector,styleCards} from './studio-inspector.js'
+import {setupDocumentation} from './documentation.js'
 import {buildD2} from './d2-view.js'
 import {setupReview} from './studio-review.js'
 import {setupWorkshop} from './workshop.js'
@@ -60,7 +61,8 @@ export function setupStudio(app){
   const helpers={...app,showPanel,openView,dialog,mode,page,graph:()=>svg?.d2}
   $('#upgradeLanguage').onclick=()=>previewUpgrade(helpers)
   const review=setupReview(helpers)
-  const inspector=setupInspector({...helpers,ask:review.ask})
+  const documentation=setupDocumentation(helpers)
+  const inspector=setupInspector({...helpers,ask:review.ask,documentation})
   const flow=setupFlowchart(helpers)
   const sequence=setupSequence(helpers)
   const outline=setupOutline({
@@ -86,6 +88,7 @@ export function setupStudio(app){
     const format=sourceFormat(current())
     link(panel,`Source (.${format})`,current(),download(format),'FileCode').dataset.format=format
     link(panel,'Design summary (.md)','Preview before download',review.summary,'FileText').dataset.format='md'
+    if(current())link(panel,'Documentation (.json)','Choose notes and snippets to share',()=>documentation.open(),'BookOpen')
     const more=add(panel,'div','otherExports')
     const option=(key,label)=>button(more,label,download(key),'Download').dataset.format=key
     option('html','Offline viewer (.html)')

@@ -47,6 +47,7 @@ const server = http.createServer(async(req,res)=>{
         result=action==='review'?await (await import('./src/intelligence/intelligence.mjs')).review(text,{format}):
           await (await import('./src/core/inspect.mjs')).inspect(text,{format})
       }
+      else if(action==='documentation')result=await (await import('./src/server/documentation.mjs')).documentation(JSON.parse(body))
       else if(action==='journey'){
         const {text,...change}=JSON.parse(body)
         result=(await import('./src/core/azweave-records.mjs')).editJourney(text,change)
@@ -69,7 +70,11 @@ const server = http.createServer(async(req,res)=>{
         const options=JSON.parse(body)
         result=action==='installAssistant'?await install(dir,options):await testLocal(dir,options.write)
       }
-      else result=api(action,JSON.parse(body))
+      else if(['list','legacy','read','save','create','rename','delete'].includes(action)){
+        const data=JSON.parse(body)
+        if(action==='save'&&data.nodeMoves!==undefined)data.documentationRevision=await (await import('./src/server/documentation-moves.mjs')).verifyMoves(data)
+        result=api(action,data)
+      }else fail('Unknown action.')
       res.setHeader('Content-Type','application/json')
       return res.end(JSON.stringify(result))
     }

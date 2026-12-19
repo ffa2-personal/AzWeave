@@ -256,6 +256,18 @@ Review marks a finding as tracked when a decision or question has the finding's 
 
 In **Present → Edit story**, **Include open questions in caption** adds the current open questions to that scene. Check the preview before sharing: the exported HTML presentation includes those questions as of export time.
 
+## Attached documentation
+
+Select a node or directed connection in **Design → Properties → Documentation**. Choose **Add note** for Markdown or **Add snippet** for code. Give each item a unique ID, title and body. A snippet also needs a language such as `sql`. A single target can have several entries. The preview renders headings, bullets, bold and inline code. It displays HTML, links, images and snippets as inert text.
+
+- Use a node's exact ID, a named operation, or a unique directed pair. Parallel calls need distinct operation IDs in AzWeave 0.3 or later. A plain D2 parallel pair cannot be targeted individually.
+- Studio group moves, Undo and MCP `rename_node` carry node and pair links. Reordering operations preserves their names. After manual source edits, check for unresolved links. To repair a link, select the destination, open the entry under **Documentation**, choose **Edit**, then **Move to** and save.
+- **Export → Documentation (.json)** lets you select items, preview the exact file and download it separately. Unresolved items need repair before export. Diagram source, drawings, summaries and offline viewers omit these attachments. Visible labels and ordinary reference links remain part of the diagram.
+
+The v1 companion lives next to its diagram, for example `Orders.d2.docs.json` or `Orders.azweave.docs.json`. Both formats work without a language upgrade. The file contains plain JSON, with a 2 MiB limit. Anyone with library access, including a read-only MCP client, can read it. Keep secrets out of it. Back up the companion with its diagram. Library renames and deletions include the companion. Duplicating a diagram copies only its source. If moving files externally, keep their names aligned.
+
+Documentation saves immediately with its own revision. Diagram Undo does not revert a note edit or deletion. See [MCP documentation tools](MCP.md#attached-documentation) for item fields and revision checks.
+
 ## Requirements companion
 
 The goals above stay in the source. Customer requirements that need an identity, an owner and an acceptance criterion go in a separate JSON file kept beside it, named `<stem>.spec.json`, together with [links](#links) to the parts of the design that address them and [checks](#checks) on what the design declares. What only a test can show is supplied as [evidence](#evidence) in a file of its own. The source compiles the same with or without one. See [Orders API.spec.json](../examples/Orders%20API.spec.json), the checked pair [Orders API private.azweave](../examples/Orders%20API%20private.azweave) and [Orders API private.spec.json](../examples/Orders%20API%20private.spec.json), the [schema](../schemas/architecture-spec-v1.schema.json) and the [delivery track](specs/SDA.md).

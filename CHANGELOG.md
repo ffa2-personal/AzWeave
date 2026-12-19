@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Attach [Markdown notes and code snippets](docs/AZWEAVE.md#attached-documentation) to nodes and directed connections in Studio and MCP. Both formats support selected JSON sharing. Ordinary diagram exports omit attachments.
+
 - AzWeave 0.4 adds [ordered journeys](docs/AZWEAVE.md#named-journeys) in Studio Review, MCP, summaries and semantic diffs. Preview the upgrade before opting in.
 
 - AzWeave 0.3 preview adds stable names for parallel calls, operation-specific decisions and questions, and targeted Studio and MCP edits. A read-only upgrade preview and pinned compatibility fixtures cover older language versions. See [named operations](docs/AZWEAVE.md#named-operations).

@@ -1,3 +1,4 @@
+import {undoNodeMove,nodeMove,composeMoves} from './documentation-moves.js'
 import {createIcons,Plus,Search,FolderOpen,ArrowUpRight,PanelLeft,Pencil,CircleCheck,Upload,Download,ChevronDown,CodeXml,Undo2,Redo2,Copy,Eye,Maximize,Minus,Scan,FileCode,Ellipsis} from 'lucide'
 import {EditorView,lineNumbers,keymap,Decoration} from '@codemirror/view'
 import {EditorState} from '@codemirror/state'
@@ -60,6 +61,7 @@ const highlight=EditorView.decorations.compute(['doc'],state=>{
   }
   return Decoration.set(marks)
 })
+const moves=[]
 let names=[],name='',revision,saved='',saveTimer,pending,renderTimer,sequence=0
 // A save refused because the file changed on disk (an MCP write, another
 // tab) stops autosave until the user loads the disk version or keeps theirs.
@@ -86,7 +88,7 @@ function historyButtons(state){
   $('#redo').disabled=!redoDepth(state)
 }
 function state(doc){
-  return EditorState.create({doc,extensions:[history(),lineNumbers(),highlight,EditorView.lineWrapping,
+  return EditorState.create({doc,extensions:[history(),undoNodeMove,lineNumbers(),highlight,EditorView.lineWrapping,
     EditorView.contentAttributes.of({'aria-label':'Diagram source','aria-description':'Press Escape then Tab to leave the editor.',tabindex:'0'}),
     groups,foldGutter(),keymap.of([indentWithTab,...defaultKeymap,...historyKeymap,...foldKeymap]),
     // Chromium can split one multiline insertText into several DOM mutations
@@ -103,6 +105,8 @@ function state(doc){
       position(u.state)
       historyButtons(u.state)
       if(!u.docChanged)return
+      for(const tr of u.transactions)for(const effect of tr.effects)if(effect.is(nodeMove))moves.push(effect.value)
+      if(!pending&&source()===saved)moves.length=0
       schedule()
       // Keep edits local until the user resolves a save conflict.
       if(conflict)return status('Not saved · changed on disk')
@@ -161,7 +165,9 @@ async function flush(){
     while(pending || (name && source()!==saved)){
       if(!pending){
         const text=source()
-        pending=api('save',{name,text,revision}).then(r=>{
+        const count=moves.length,nodeMoves=count?composeMoves(moves):undefined
+        pending=api('save',{name,text,revision,nodeMoves}).then(r=>{
+          moves.splice(0,count)
           revision=r.revision
           saved=text
         }).finally(()=>pending=null)
@@ -189,6 +195,7 @@ $('#conflictLoad').onclick=async()=>{
     conflictDialog.close()
     revision=doc.revision
     saved=doc.text
+    moves.length=0
     // One undoable transaction, so Undo brings the user's edits back.
     editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:doc.text},annotations:isolateHistory.of('full')})
     status()
@@ -536,6 +543,7 @@ async function load(n){
   if(id!==request)return
   await flush()
   if(id!==request)return
+  moves.length=0
   name=n||''
   revision=doc.revision
   editor.setState(state(doc.text))
@@ -583,7 +591,8 @@ function promptFor(action,n='',text,message=''){
   dialog.querySelector('h2').textContent=action+' diagram'+(deleting?'?':'')
   input.hidden=input.disabled=deleting
   input.value=stem(n)
-  $('form p').textContent=deleting?`Permanently delete “${n}” from disk?`:message
+  $('form p').textContent=deleting?`Permanently delete “${n}” and any attached documentation from disk?`:
+    action==='Duplicate'?'The copy includes diagram source only. Attached documentation stays with the original.':message
   const submit=$('form .primary')
   submit.textContent=action
   $('form').onsubmit=async e=>{
@@ -778,6 +787,7 @@ async function syncLibrary(){
     if(JSON.stringify(files)!==JSON.stringify(names)){names=files;list()}
     if(doc&&doc.revision!==hash){
       revision=doc.revision
+      moves.length=0
       editor.setState(state(doc.text))
       saved=source()
       position(editor.state)
@@ -793,7 +803,7 @@ setInterval(syncLibrary,5000)
 const studio=setupStudio({
   hasStory(){try{return !!rendered&&readStory(source()).length>0}catch{return false}},
   exportDiagram,connectAssistant,explorer,editor,visual,intelligence,source,notify,load,api,iconize,schedule,storySlides,locate,focusItem,conflicted:()=>conflict,
-  current:()=>name,options(n,button){
+  revision:()=>revision,flush,current:()=>name,options(n,button){
     closeMenus()
     target=n
     optionsTrigger=button

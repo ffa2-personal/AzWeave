@@ -72,7 +72,7 @@ export function setupGroups({view,source,positions,selection,commit,api,openIcon
     const id=create?unique(original,'group_1'):target.value
     const ids=action?[]:[...list.querySelectorAll('input:checked')].map(el=>el.value)
     const pos=positions()
-    let code=original
+    let code=original,nodeMoves
     try{
       apply.disabled=true
       if(create&&!ids.length)throw Error('Select at least one node for the new group.')
@@ -95,10 +95,11 @@ export function setupGroups({view,source,positions,selection,commit,api,openIcon
         }
         const data=await api('d2',{text:pin(code,pos),move:{ids,target:id}})
         code=data.text
+        nodeMoves=data.nodeMoves
       }else if(code!==original)code=pin(code,pos)
       if(original!==source()||!modal.open)return
       modal.close()
-      if(code!==original)commit(code)
+      if(code!==original)commit(code,undefined,nodeMoves)
       if(action==='inside'||action==='badge')openIcons(`:${action}:${id}`)
     }catch(e){error.textContent=e.message}
     finally{apply.disabled=false}

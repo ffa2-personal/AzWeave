@@ -121,7 +121,8 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
       const expected=new Set(diagram.shapes.map(s=>to(s.id)))
       if(updated.shapes.length!==expected.size||updated.shapes.some(s=>!expected.has(s.id))||
         updated.connections.length!==diagram.connections.length)throw Error(`This ${move.rename===undefined?'move':'rename'} would change other nodes. Edit the source in Code.`)
-      return {text:remapPorts(code,diagram.connections,updated.connections,to)}
+      const nodeMoves=diagram.shapes.map(({id})=>({from:id,to:to(id)})).filter(move=>move.from!==move.to)
+      return {text:remapPorts(code,diagram.connections,updated.connections,to),nodeMoves}
     }
     const positions=pins(text)
     const nodes=new Map(diagram.shapes.map(s=>[s.id,s]))

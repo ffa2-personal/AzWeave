@@ -56,6 +56,8 @@ Use **Ctrl+K** for Quick find. On the canvas use **V** to select, **H** to pan, 
 
 ### Try the `.azweave` preview
 
+Open [Checkout journeys](examples/Checkout%20journeys.azweave) in **Review → Journeys** to follow a checkout or status lookup in the 0.4 preview. Choose each numbered call to see its connection. Use [MCP journey tools](docs/MCP.md#journeys) to inspect or edit the same paths.
+
 Open [Order operations](examples/Order%20operations.azweave) to try the [0.3 preview](docs/AZWEAVE.md#named-operations). Swap the two connection lines. The decision still points to the write and the question still points to the read. Studio and MCP both use the operation names.
 
 Choose **New diagram → AzWeave · API + SQL**. Open **Design → … → Model** to see the service identities, authentication method and recovery targets in the [Orders API example](examples/Orders%20API.azweave). Change `recovery-point` in Code and reopen **Review → Findings** to see the updated recovery question.
@@ -161,6 +163,8 @@ Open **Shortcuts** for key commands. In Code, press **Escape** then **Tab** to l
 See the [Studio interface guide](docs/STUDIO_UI.md) for shared interaction patterns and checks.
 
 ## Edit a node label
+
+For private details, select a node or directed connection in **Design** and choose **Documentation**. Add Markdown notes or named code snippets. These stay beside the diagram in a separate local file. Choose **Export → Documentation (.json)** to preview and share only selected entries. See [storage and links](docs/AZWEAVE.md#attached-documentation) and [MCP tools](docs/MCP.md#attached-documentation).
 
 In **Design**, select a node and click **Edit label** (the pencil in the inspector). Choose **Text**, **Markdown** or **Code**. Use the formatting buttons or choose a code language, check the preview, then select **Save label**. **Clear label** followed by **Save label** hides the caption. Undo restores the previous version.
 

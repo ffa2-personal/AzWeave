@@ -1,7 +1,9 @@
 import fs from 'node:fs'
+import {isUtf8} from 'node:buffer'
 import {join,resolve,isAbsolute} from 'node:path'
 import {createHash,randomUUID} from 'node:crypto'
 import {nativeName,sourceFormat,stem} from '../core/formats.mjs'
+import {validateItems} from './documentation-validation.mjs'
 
 const configuredDir=process.env.AZWEAVE_DIR
 const root=resolve(import.meta.dirname,'../..')
@@ -34,10 +36,94 @@ export function api(action,args){
     throw e
   }
 }
-function library(action,{name,text,revision,to}={}){
+// The full native filename is part of the private companion's name. An
+// Orders.d2 and an Orders.azweave can coexist without sharing documentation.
+const documentationLimit=2*1024*1024
+function sidecarStat(path){
+  const stat=fs.lstatSync(path,{throwIfNoEntry:false})
+  if(stat&&(!stat.isFile()||stat.nlink!==1))fail('Documentation must be a regular file without links.')
+  return stat
+}
+function checkSize(size){
+  if(size>documentationLimit)fail('Documentation exceeds 2 MiB.',413)
+}
+function readSidecar(path){
+  const stat=sidecarStat(path)
+  if(!stat)return {documentationRevision:'none',items:[]}
+  checkSize(stat.size)
+  const fd=fs.openSync(path,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW??0))
+  let data
+  try{
+    const current=fs.fstatSync(fd)
+    if(current.dev!==stat.dev||current.ino!==stat.ino||current.nlink!==1)fail('Documentation changed during read.',409)
+    data=fs.readFileSync(fd)
+  }finally{fs.closeSync(fd)}
+  checkSize(data.length)
+  let doc
+  try{
+    doc=isUtf8(data)&&JSON.parse(data.toString('utf8'))
+    if(doc?.version!==1||Object.keys(doc).length!==2)throw Error()
+    validateItems(doc.items)
+  }catch{fail('Invalid version 1 documentation file. Check the companion before editing.')}
+  return {documentationRevision:version(data),items:doc.items}
+}
+function encodeSidecar(items){
+  try{validateItems(items)}catch(e){fail(e.message)}
+  const data=JSON.stringify({version:1,items})+'\n'
+  checkSize(Buffer.byteLength(data))
+  return data
+}
+function moveTargets(path,moves,expected){
+  if(!Array.isArray(moves))fail('Expected a list of node moves.')
+  const targets=new Map(),used=new Set()
+  for(const move of moves){
+    if(![move?.from,move?.to].every(id=>typeof id==='string'&&id.trim())||targets.has(move.from)||used.has(move.to))
+      fail('Each node move must have a unique source and destination.')
+    targets.set(move.from,move.to)
+    used.add(move.to)
+  }
+  if(!targets.size)return
+  const {items,documentationRevision}=readSidecar(path)
+  if(expected!==undefined&&documentationRevision!==expected)
+    fail('Documentation changed while checking node moves. Retry the save.',409)
+  let changed=false,expanded=0
+  for(const {target} of items){
+    for(const key of ['node','src','dst']){
+      const to=targets.get(target[key])
+      if(to&&to!==target[key]){
+        // Bound repeated expansions before serializing the remapped file.
+        expanded+=to.length
+        checkSize(expanded)
+        target[key]=to
+        changed=true
+      }
+    }
+  }
+  if(changed)return encodeSidecar(items)
+}
+const temporary=()=>join(dir,randomUUID()+'.tmp')
+function replaceFile(path,data){
+  const tmp=temporary()
+  try{
+    fs.writeFileSync(tmp,data,{flag:'wx',mode:nativeName(path)?0o666:0o600})
+    fs.renameSync(tmp,path)
+  }finally{fs.rmSync(tmp,{force:true})}
+}
+// Move the companion first under the same writer lock. If the diagram
+// operation fails, put back the original bytes, including manual formatting.
+function moveTogether(path,dest,update){
+  if(!sidecarStat(path))return update()
+  fs.renameSync(path,dest)
+  try{update()}catch(e){
+    try{fs.renameSync(dest,path)}
+    catch{fail(`Could not restore documentation. Recover the original from ${dest} before continuing.`,500)}
+    throw e
+  }
+}
+function library(action,{name,text,revision,to,documentationRevision,items,nodeMoves}={}){
   if(readOnly){
-    if(!['list','legacy','read'].includes(action))fail('Read-only library.',403)
-    if(action!=='read'&&!fs.existsSync(dir))return []
+    if(!['list','legacy','read','readDocumentation'].includes(action))fail('Read-only library.',403)
+    if((action==='list'||action==='legacy')&&!fs.existsSync(dir))return []
   }
   if(action==='list'||action==='legacy')return fs.readdirSync(dir,{withFileTypes:true})
     .filter(f=>f.isFile()&&(action==='list'?nativeName(f.name):/\.(mmd|mermaid)$/i.test(f.name)))
@@ -48,31 +134,60 @@ function library(action,{name,text,revision,to}={}){
     return {text:current,revision:version(current)}
   }
   if(!nativeName(name))fail('Mermaid originals are read-only. Convert to a new .d2 file.')
+  const sidecar=path+'.docs.json'
+  if(action==='readDocumentation'){
+    // Readers, including read-only MCP sessions, never create a lock.
+    if(fs.existsSync(lock)&&!abandoned())busy()
+    const revision=version(fs.readFileSync(path,'utf8'))
+    const result=readSidecar(sidecar)
+    if(fs.existsSync(lock)&&!abandoned())busy()
+    if(revision!==version(fs.readFileSync(path,'utf8')))fail('Diagram changed during read.',409)
+    return {revision,...result}
+  }
   acquire()
   try{
     if(action==='create'||action==='save'){
       if(typeof text!=='string'||text.length>8000000)fail('Invalid or oversized diagram.')
     }
     if(action==='create'){
+      if(sidecarStat(sidecar))fail('Documentation already exists for this name. Choose a different name.')
       fs.writeFileSync(path,text,{flag:'wx'})
       return {text,revision:version(text)}
     }
     if(version(fs.readFileSync(path,'utf8'))!==revision)
       fail('File changed on disk. Read the latest version before updating.',409)
+    if(action==='saveDocumentation'){
+      if(readSidecar(sidecar).documentationRevision!==documentationRevision)
+        fail('Documentation changed on disk. Read it again before updating.',409)
+      const data=encodeSidecar(items)
+      replaceFile(sidecar,data)
+      return {revision,documentationRevision:version(data),items}
+    }
     if(action==='save'){
-      const tmp=join(dir,randomUUID()+'.tmp')
-      try{
-        fs.writeFileSync(tmp,text,{flag:'wx'})
-        fs.renameSync(tmp,path)
-      }finally{fs.rmSync(tmp,{force:true})}
+      const data=nodeMoves===undefined?undefined:moveTargets(sidecar,nodeMoves,documentationRevision)
+      if(data!==undefined){
+        const backup=temporary()
+        moveTogether(sidecar,backup,()=>{
+          replaceFile(sidecar,data)
+          replaceFile(path,text)
+        })
+        fs.unlinkSync(backup)
+      }else replaceFile(path,text)
       return {revision:version(text)}
     }
     if(action==='rename'){
       const dest=file(to)
       if(!nativeName(to)||sourceFormat(name)!==sourceFormat(to))fail('Keep the original diagram format.')
-      if(fs.existsSync(dest)&&(process.platform!=='win32'||path.toLowerCase()!==dest.toLowerCase()))fail('Name already in use.')
-      fs.renameSync(path,dest)
-    }else if(action==='delete')fs.unlinkSync(path)
+      const same=path===dest||process.platform==='win32'&&path.toLowerCase()===dest.toLowerCase()
+      if(!same&&fs.existsSync(dest))fail('Name already in use.')
+      const next=dest+'.docs.json'
+      if(!same&&sidecarStat(next))fail('Documentation already exists for this name. Choose a different name.')
+      moveTogether(sidecar,next,()=>fs.renameSync(path,dest))
+    }else if(action==='delete'){
+      const backup=temporary()
+      moveTogether(sidecar,backup,()=>fs.unlinkSync(path))
+      fs.rmSync(backup,{force:true})
+    }
     else fail('Unknown action.')
     return {}
   }finally{fs.rmSync(lock,{recursive:true,force:true})}

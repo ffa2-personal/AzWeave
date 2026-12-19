@@ -2,7 +2,7 @@
 
 [Language roadmap](../LANGUAGE_ROADMAP.md#proposed-language-backlog) · [Current language reference](../AZWEAVE.md) · [Compatibility and migration](../specs/AW-31-compatibility.md)
 
-LANG-01 and LANG-02 are available in the [v0.4 preview](../AZWEAVE.md#named-journeys). The other examples are design sketches. Earlier headers retain their meanings. Each proposal needs an explicit future header, a model schema change, a working consumer and a migration preview before release. Keep plain D2 and earlier headers unchanged.
+LANG-01 and LANG-02 are available in the [v0.4 preview](../AZWEAVE.md#named-journeys). LANG-09 uses a [versioned companion](../AZWEAVE.md#attached-documentation). The remaining examples are design sketches. Earlier headers retain their meanings. Each proposal needs an explicit future header, a model schema change, a working consumer and a migration preview before release. Keep plain D2 and earlier headers unchanged.
 
 ## LANG-01 — Stable connection IDs (0.3 preview)
 
@@ -98,6 +98,8 @@ An architect wants a short database label on the diagram and a design note with 
 **Studio and MCP.** Show an indicator and expandable, sanitized preview in Studio. Support adding, editing and removing notes and snippets. Provide equivalent read-only list and retrieval tools and revision-checked mutation tools in MCP. Preserve links on moves and report unresolved targets. Never execute snippets or fetch embedded resources.
 
 **Acceptance.** Attach a note and two different snippets, edit one through MCP, and reopen it in Studio. Check that the visible label, diagram geometry and other snippet stay unchanged. Keep attached content out of shared exports by default. Offer an explicit selection and preview before inclusion. Test exported files for accidental disclosure, including source bundled in offline viewers.
+
+**Implemented choice.** An inline map would travel with every source export and require a new language version. The v1 companion also works on plain D2 and leaves the diagram byte-for-byte unchanged. Sharing selected items produces a separate JSON download. The [Studio walkthrough](../../scripts/browser-documentation.mjs) edits a saved note through MCP, checks a stale draft and verifies selected content. [Integration tests](../../test/mcp.test.mjs) cover two snippets, targeted edits, renames and default exports. A raw source rewrite can leave unresolved IDs. Repair those links explicitly.
 
 ## Prototype gate
 

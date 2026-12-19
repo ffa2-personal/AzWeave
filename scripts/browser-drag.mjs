@@ -1,5 +1,6 @@
 // Real pointer regression tests. Uses an installed Chrome/Edge or AZWEAVE_BROWSER.
 // Starts a separate server and temporary library; never edits the user's files.
+import {checkDocumentation} from './browser-documentation.mjs'
 import {checkJourneys} from './browser-journeys.mjs'
 import {checkOperations} from './browser-operations.mjs'
 import {checkLabels} from './browser-labels.mjs'
@@ -58,7 +59,6 @@ try{
   ])
   browser=await chromium.launch({executablePath,headless:true})
   await checkOperations(browser,base,dir)
-  await checkJourneys(browser,base,dir)
   await checkLabels(browser,base,dir)
   await checkFlowchart(browser,base,dir)
   await checkSwimlanes(browser,base,dir)
@@ -66,6 +66,8 @@ try{
   await checkAccessibility(browser,base,dir)
   await checkStudio(browser,base,dir)
   await checkConflict(browser,base,dir)
+  await checkJourneys(browser,base,dir)
+  await checkDocumentation(browser,base,dir)
   const page=await browser.newPage({viewport:{width:1440,height:1000},deviceScaleFactor:1.25})
   page.on('pageerror',e=>errors.push(e.message))
   page.on('requestfailed',r=>{
@@ -1569,6 +1571,11 @@ cloud: {api: API {service: azure.app-service}}
 db: DB {service: azure.sql-database}
 api -> db: Read`
     await loadWorkshop(name,text)
+    const companion=join(dir,name+'.docs.json')
+    const notes=()=>JSON.parse(fs.readFileSync(companion,'utf8')).items[0]
+    fs.writeFileSync(companion,JSON.stringify({version:1,items:[
+      {id:'retention',kind:'markdown',title:'Retention',content:'Private note',target:{node:'db'}}
+    ]}))
     await editing()
     await page.locator('#groupBtn').click()
     await page.locator('#groupTarget').selectOption('cloud')
@@ -1579,12 +1586,14 @@ api -> db: Read`
     await page.locator('#drawing [data-id="cloud.db"]').first().waitFor()
     await waitForReady()
     const changed=fs.readFileSync(join(dir,name),'utf8')
+    assert.equal(notes().target.node,'cloud.db')
     assert.ok(changed.includes('"Keep db" {status: agreed; on: cloud.db}'))
     assert.ok(changed.includes('"Use db?" {on: "api -> cloud.db"}'))
   await page.locator('button[data-tool=pan]').click()
     await page.locator('#undo').click()
     await waitForReady()
     assert.equal(fs.readFileSync(join(dir,name),'utf8'),text)
+    assert.equal(notes().target.node,'db')
   }
   const snapshot=()=>page.locator('#drawing > svg').evaluate(svg=>({
     nodes:[...svg.d2.nodes].map(([id,node])=>[id,node.pos]),

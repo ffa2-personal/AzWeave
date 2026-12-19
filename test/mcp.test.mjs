@@ -40,6 +40,59 @@ function library(t){
   return {dir,connect}
 }
 
+test('private documentation in MCP is revision-checked, follows renames and stays out of exports',async t=>{
+  const {connect,dir}=library(t),client=await connect(),reader=await connect('--read-only')
+  const listed=(await reader.listTools()).tools.map(t=>t.name)
+  assert.ok(!listed.includes('set_documentation')&&!listed.includes('remove_documentation'))
+  for(const ext of ['d2','azweave']){
+    const name='Docs.'+ext,az=ext==='azweave'
+    const text=(az?'# azweave: 0.4\n':'')+'# @layout elk\ncloud: {db: Orders}\napi -> cloud.db: Read\n'+
+      (az?'api -> cloud.db: Write {operation: write-order}\n':'')
+    const path=join(dir,name)
+    fs.writeFileSync(path,text)
+    async function call(tool,args={},session=reader){
+      const result=await session.callTool({name:tool,arguments:{name,...args}})
+      assert.ok(!result.isError,result.content[0].text)
+      return result.structuredContent
+    }
+    const list=()=>call('list_documentation')
+    const versions=({revision,documentationRevision})=>({revision,documentationRevision})
+    const initial=versions(await list())
+    assert.equal(initial.documentationRevision,'none')
+    const set=(state,item)=>call('set_documentation',{...versions(state),item},client)
+    const target=az?{operation:'write-order'}:{src:'api',dst:'cloud.db'}
+    const note={id:'plan',title:'Design',target:{node:'cloud.db'},kind:'markdown',content:'**PRIVATE_PLAN**'}
+    const query={kind:'code',id:'query',title:'Query',target,language:'sql',content:'SELECT PRIVATE_QUERY'}
+    let state=await set(initial,note)
+    state=await set(state,query)
+    state=await set(state,{...query,id:'other',content:'SELECT PRIVATE_OTHER'})
+    assert.equal(state.revision,initial.revision)
+    assert.equal(state.items.length,3)
+    assert.ok(state.items.every(i=>i.resolved&&!Object.hasOwn(i,'content')))
+    const stale=await client.callTool({name:'set_documentation',arguments:{name,...initial,item:note}})
+    assert.ok(stale.isError)
+    assert.match(stale.content[0].text,/list_documentation/)
+    state=await set(state,{...query,content:'SELECT PRIVATE_CHANGED'})
+    assert.equal((await call('get_documentation',{id:'other'})).items[0].content,'SELECT PRIVATE_OTHER')
+    const selection=await call('export_documentation',{...versions(state),ids:['query']})
+    assert.equal(selection.items.length,1)
+    assert.equal(selection.items[0].content,'SELECT PRIVATE_CHANGED')
+    assert.equal(fs.readFileSync(path,'utf8'),text)
+    for(const tool of ['read_diagram','inspect_diagram','render_diagram','export_offline_viewer']){
+      const r=await reader.callTool({name:tool,arguments:{name}})
+      assert.ok(!r.isError,r.content[0].text)
+      assert.doesNotMatch(JSON.stringify(r),/PRIVATE_|\.docs\.json/)
+    }
+    await call('rename_node',{revision:initial.revision,id:'cloud',to:'store'},client)
+    state=await list()
+    assert.ok(state.items.every(i=>i.resolved))
+    assert.equal(state.items[0].target.node,'store.db')
+    assert.deepEqual(state.items[1].target,az?target:{src:'api',dst:'store.db'})
+    const removed=await call('remove_documentation',{...versions(state),id:'query'},client)
+    assert.deepEqual(removed.items.map(i=>i.id),['plan','other'])
+  }
+})
+
 test('journeys use the same operation order in MCP and the Studio editor',async t=>{
   const {connect,dir}=library(t),viewer=await connect('--read-only'),client=await connect()
   const name='Checkout.azweave',path=join(dir,name)

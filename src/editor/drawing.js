@@ -1,0 +1,61 @@
+import createDOMPurify from 'dompurify'
+import {webLink} from '../core/references.mjs'
+import {escapeId} from '../core/svg-xml.mjs'
+
+const safeId=/^[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*$/
+const encode=id=>btoa(String.fromCharCode(...new TextEncoder().encode(escapeId(id))))
+const svgNamespace='http://www.w3.org/2000/svg'
+const embeddedImage=/^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,/i
+
+// The editor supplies its icon catalog; the viewer has only the artwork used
+// by this particular graph. Both sanitize before adopting any SVG into HTML.
+export function buildDrawing(result,icon){
+  // Parse directly into a sanitized SVG fragment. Resolve catalog IDs before
+  // the URI check, so only embedded images ever reach the live document.
+  const purifier=createDOMPurify(window)
+  purifier.addHook('beforeSanitizeAttributes',image=>{
+    if(image.localName!=='image')return
+    const code=image.getAttribute('href')
+    image.removeAttribute('xlink:href')
+    const item=icon(code)
+    if(item&&embeddedImage.test(item.src)){
+      image.setAttribute('href',item.src)
+      image.setAttribute('aria-label',item.title)
+    }else if(!embeddedImage.test(code)){
+      result.warnings.push(`Offline icon unavailable: ${code?.slice(0,70)}`)
+      image.removeAttribute('href')
+    }
+  })
+  const fragment=purifier.sanitize(result.svg.replace(/^\s*<\?xml\s[^?]*\?>/,''),{
+    NAMESPACE:svgNamespace,RETURN_DOM_FRAGMENT:true,USE_PROFILES:{svg:true,svgFilters:true},
+    FORBID_TAGS:['foreignObject','animate','set']
+  })
+  const root=fragment?.firstElementChild
+  if(root?.localName!=='svg'||root.namespaceURI!==svgNamespace||root.nextElementSibling)throw Error('Invalid D2 SVG output.')
+  for(const image of root.querySelectorAll('image:not([href])'))image.remove()
+  for(const link of root.querySelectorAll('a')){
+    const url=webLink(link.getAttribute('href')||link.getAttribute('xlink:href'))
+    link.removeAttribute('xlink:href')
+    if(url){
+      link.setAttribute('href',url)
+      link.setAttribute('target','_blank')
+      link.setAttribute('rel','noopener noreferrer')
+    }else link.removeAttribute('href')
+  }
+  const svg=document.adoptNode(root)
+  const groups=new Map([...svg.querySelectorAll('g[class]')].map(g=>[g.classList[0],g]))
+  const nodes=new Map()
+  for(const shape of result.shapes){
+    const g=groups.get(encode(shape.id))
+    if(!g)continue
+    g.dataset.id=shape.id
+    g.dataset.editable=String(safeId.test(shape.id)&&!shape.language&&shape.type!=='sql-table')
+    g.classList.add(shape.group?'cluster':'node')
+    if(shape.group)g.querySelector('text')?.classList.add('cluster-label')
+    g.d2Shape=shape
+    nodes.set(shape.id,shape)
+  }
+  svg.d2={nodes,edges:result.edges.map(e=>({...e,group:groups.get(encode(e.id))})),world:svg.querySelector('.d2-svg')||svg}
+  svg.d2.routing=result.routing
+  return svg
+}

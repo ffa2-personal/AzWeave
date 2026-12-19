@@ -1,14 +1,12 @@
 import {collisions,pathPoints} from './collisions.mjs'
 import {pins} from './d2-source.mjs'
 import {d2Icon} from './azure.js'
+import {escapeId,decodeXml as decode} from './svg-xml.mjs'
 
 // Node has no DOM, so read geometry from the SVG text D2 just rendered.
 // Everything stays in the nested <svg>'s viewBox units, which are the same
 // units as runD2's shape positions, so no offset is applied anywhere.
-const entities={'&':'&amp;','>':'&gt;','<':'&lt;','"':'&#34;',"'":'&#39;'}
-const encode=id=>Buffer.from(id.replace(/[&><"']/g,c=>entities[c])).toString('base64')
-const decode=s=>s.replace(/&(?:#(\d+)|#x([\da-f]+)|(\w+));/gi,(all,dec,hex,name)=>
-  dec?String.fromCodePoint(+dec):hex?String.fromCodePoint(parseInt(hex,16)):{amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"}[name]??all)
+const encode=id=>Buffer.from(escapeId(id)).toString('base64')
 const tag=/<(\/?)([A-Za-z][\w:-]*)((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/g
 function attributes(source){
   const out={}

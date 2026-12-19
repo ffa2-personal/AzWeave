@@ -1,3 +1,9 @@
+// The ordered pair a connection was declared with: `b <- a` runs a → b, while
+// <-> and -- keep the order they were written in, as model.connections does.
+export function endpoints({src,dst,srcArrow,dstArrow}){
+  return srcArrow&&srcArrow!=='none'&&dstArrow==='none'?[dst,src]:[src,dst]
+}
+
 // Quoted IDs can contain dots. Only an actual group ID can be an ancestor.
 export function hierarchy(nodes){
   const parents=new Map()
@@ -10,6 +16,24 @@ export function hierarchy(nodes){
     parents.set(id,path)
   }
   return parents
+}
+
+// Search can reveal additional components and their parents in any preset.
+export function resolveView(nodes,evidence,extra=[]){
+  const direct=new Map(evidence.direct),context=new Map(evidence.context),reasons=new Map()
+  let ancestors
+  for(const id of extra){
+    if(!nodes.has(id))continue
+    ancestors??=hierarchy(nodes)
+    for(const parent of ancestors.get(id))if(!context.has(parent))context.set(parent,`${parent} contains ${id}`)
+    const reason=`${id} manually included`
+    if(!direct.get(id)?.includes(reason))direct.set(id,[...(direct.get(id)??[]),reason])
+  }
+  for(const id of nodes.keys()){
+    if(direct.has(id))reasons.set(id,direct.get(id))
+    else if(context.has(id))reasons.set(id,[context.get(id)])
+  }
+  return {included:new Set(reasons.keys()),reasons,collapsed:new Set(evidence.collapsed),omitted:nodes.size-reasons.size,notice:evidence.notice}
 }
 
 export function visibleGraph({nodes,edges},collapsed=new Set(),included=new Set(nodes.keys())){

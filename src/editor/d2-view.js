@@ -1,4 +1,4 @@
-import DOMPurify from 'dompurify'
+import {buildDrawing} from './drawing.js'
 import {d2Icon} from '../core/azure.js'
 import {append,layoutOf,pin,pins,setRouting,snippets,unique,unpin} from '../core/d2-source.mjs'
 import {route} from '../core/routing.mjs'
@@ -8,10 +8,6 @@ import {layoutSignature} from '../core/layout-options.mjs'
 import {isolateHistory} from '@codemirror/commands'
 
 const $=s=>document.querySelector(s)
-const safeId=/^[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*$/
-// D2 escapes the full scoped ID before base64 encoding its SVG class.
-const entities={'&':'&amp;','>':'&gt;','<':'&lt;','"':'&#34;',"'":'&#39;'}
-const encode=id=>btoa(String.fromCharCode(...new TextEncoder().encode(id.replace(/[&><"']/g,c=>entities[c]))))
 export function portableD2(code){
   return code.replace(/(\bicon:\s*)(["']?)([\w-]+:[\w-]+)\2/g,(all,prefix,quote,id)=>{
     const item=d2Icon(id)
@@ -20,49 +16,13 @@ export function portableD2(code){
 }
 
 export function buildD2(result){
-  const xml=new DOMParser().parseFromString(result.svg,'image/svg+xml')
-  const root=xml.documentElement
-  if(root.localName!=='svg')throw Error('Invalid D2 SVG output.')
-  for(const image of root.querySelectorAll('image')){
-    const code=image.getAttribute('href')
-    const item=d2Icon(code)
-    if(item){
-      image.setAttribute('href',item.src)
-      image.setAttribute('aria-label',item.title)
-    }else if(!/^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,/i.test(code)){
-      result.warnings.push(`Offline icon unavailable: ${code?.slice(0,70)}`)
-      image.remove()
-    }
-  }
-  DOMPurify.sanitize(root,{IN_PLACE:true,USE_PROFILES:{svg:true,svgFilters:true},FORBID_TAGS:['foreignObject','animate','set']})
-  for(const link of root.querySelectorAll('a')){
-    const url=link.getAttribute('href')||link.getAttribute('xlink:href')
-    link.removeAttribute('xlink:href')
-    if(/^https?:\/\//i.test(url)){
-      link.setAttribute('href',url)
-      link.setAttribute('target','_blank')
-      link.setAttribute('rel','noopener noreferrer')
-    }else link.removeAttribute('href')
-  }
-  const svg=document.adoptNode(root)
-  const groups=new Map([...svg.querySelectorAll('g[class]')].map(g=>[g.classList[0],g]))
-  const nodes=new Map()
-  for(const shape of result.shapes){
-    const g=groups.get(encode(shape.id))
-    if(!g)continue
-    g.dataset.id=shape.id
-    g.dataset.editable=String(safeId.test(shape.id)&&!shape.language&&shape.type!=='sql-table')
-    g.classList.add(shape.group?'cluster':'node')
-    if(shape.group)g.querySelector('text')?.classList.add('cluster-label')
-    g.d2Shape=shape
-    nodes.set(shape.id,shape)
-  }
-  svg.d2={nodes,edges:result.edges.map(e=>({...e,group:groups.get(encode(e.id))})),world:svg.querySelector('.d2-svg')||svg}
+  const svg=buildDrawing(result,d2Icon)
   svg.d2.fragments=result.fragments
-  svg.d2.routing=result.routing
   svg.d2.model=result.model
   svg.d2.compiledD2=result.compiledD2
   svg.d2.sequence=result.sequence
+  svg.d2.baseRefs=result.baseRefs
+  svg.d2.markdownEdges=result.markdownEdges
   svg.d2.boards=new Map((result.boards||[]).map(({key,title,kind,svg,unrouted})=>[
     key,{title,kind,unrouted,root:buildD2({svg,shapes:[],edges:[],warnings:result.warnings})}
   ]))

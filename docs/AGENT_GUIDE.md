@@ -214,6 +214,7 @@ Call `validate_d2` with that object. Inspect `expectationsMet`, `warnings`, `sha
 | Explain what changed | `compare_designs` with `before` and `after`, each a saved `name` or draft `text` → report `summary`. With the companion inline as `spec` on a side, also report `impact`. See [say what changed](#say-what-changed) |
 | Attach documentation | `inspect_diagram` → `add_reference` with the dotted node ID and current revision |
 | Present | `read_diagram` + `inspect_diagram` → draft scenes → `set_story` with the complete ordered story and current revision |
+| Share interactive Explore | Before exporting, explain that recipients can reveal the whole base architecture, including folded and filtered content, references and view inclusion reasons. Call `export_offline_viewer` with a saved `name` or draft `text` and `format`. Return the embedded `text/html` resource unchanged as one `.html` file. Both session modes are read-only for this tool; it writes nothing. For a subset, use Explore's SVG or PNG export. |
 | Import | `list_mermaid_files` → `convert_mermaid` → check warnings and `idMap` → `validate_d2` → `create_diagram` with a new `.d2` name |
 | Export | `export_mermaid` with either `name` or `text` → deliver returned text as `.mmd` and summarize losses |
 | Summarize for handoff | `design_summary` with either `name` or `text`, and the companion inline as `spec` when the user has one → deliver the returned `markdown` unchanged. See [summarize a design](#summarize-a-design) |

@@ -20,7 +20,7 @@ function link(el,ref){
 // Links are built from validated metadata, never Mermaid callback code.
 export function attachLinks(svg,code){
   const ns=svg.namespaceURI
-  const refs=references(code)
+  const refs=svg.d2?.baseRefs??references(code)
   for(const group of svg.querySelectorAll('g.node[data-id]')){
     const links=refs.filter(ref=>ref.node===group.dataset.id)
     if(!links.length)continue

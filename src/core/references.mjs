@@ -1,12 +1,37 @@
 // Plain Mermaid comments keep links portable across editors and diagram types.
+export function webLink(url){
+  try{
+    const parsed=new URL(url)
+    if(['http:','https:'].includes(parsed.protocol)&&!parsed.username&&!parsed.password)return parsed.href
+  }catch{}
+}
 export function reference({url,title,node}){
-  let parsed
-  try{parsed=new URL(url)}catch{}
-  if(!parsed||!['http:','https:'].includes(parsed.protocol)||parsed.username||parsed.password)
-    throw Error('Enter an HTTP or HTTPS address without embedded credentials.')
+  const href=webLink(url)
+  if(!href)throw Error('Enter an HTTP or HTTPS address without embedded credentials.')
   if(typeof title!=='string'||!title.trim()||title.length>160)throw Error('Provide a short link title.')
   if(node!=null&&typeof node!=='string')throw Error('Invalid node ID.')
-  return {title:title.trim(),url:parsed.href,...(node?{node}:{})}
+  return {title:title.trim(),url:href,...(node?{node}:{})}
+}
+
+// D2 groups consecutive comment lines. Walk only base-board maps so a
+// reference inside a child board cannot attach to a same-named base node.
+export function baseReferences(ast,nodes){
+  const refs=[]
+  function visit(map){
+    for(const {comment,map_key:key} of map.nodes||[]){
+      if(comment)for(const line of comment.value.split('\n')){
+        if(!line.startsWith('@ref '))continue
+        try{
+          const ref=reference(JSON.parse(line.slice(5)))
+          if(!ref.node||nodes.has(ref.node))refs.push(ref)
+        }catch{/* Ignore invalid or incomplete metadata. */}
+      }
+      if(key?.value?.map&&!key.key?.path?.some(p=>/^(layers|scenarios|steps)$/i.test(p.unquoted_string?.value?.[0]?.string)))
+        visit(key.value.map)
+    }
+  }
+  visit(ast)
+  return refs
 }
 
 export function references(text){

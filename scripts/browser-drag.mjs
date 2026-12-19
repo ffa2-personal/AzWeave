@@ -8,6 +8,7 @@ import net from 'node:net'
 import {once} from 'node:events'
 import {spawn} from 'node:child_process'
 import {chromium} from 'playwright-core'
+import {checkOffline,richLabels} from './browser-offline.mjs'
 import {prepareBaseline,approve,verifyBaseline,readBaseline,baselineText} from '../src/core/baseline.mjs'
 import {parseSpec} from '../src/core/architecture-spec.mjs'
 import {checkReport} from '../src/intelligence/fitness.mjs'
@@ -198,6 +199,7 @@ try{
   assert.equal(await page.locator('#layoutBadge').innerText(),'D2 · Manual')
   const downloadFile=async format=>{
     await page.locator('#export').click()
+    if(format==='html')page.once('dialog',dialog=>dialog.accept())
     const done=page.waitForEvent('download')
     await page.locator(`[data-format=${format}]`).click()
     return done
@@ -207,13 +209,14 @@ try{
   assert.equal((portableText.match(/data:image\/svg\+xml;base64,/g)||[]).length,5)
   const check=await page.request.post(base+'/api/d2',{data:{text:portableText}})
   assert.ok(check.ok(),(await check.text()).slice(0,160))
-  const html=await downloadFile('html')
-  const offline=await browser.newPage()
-  await offline.context().setOffline(true)
-  await offline.setContent(fs.readFileSync(await html.path(),'utf8'))
-  await offline.locator('img').evaluate(el=>el.decode())
-  assert.equal(await offline.locator('a[href^="https://learn.microsoft.com"]').count(),1)
-  await offline.close()
+  let warning
+  page.once('dialog',dialog=>{warning=dialog.message();return dialog.dismiss()})
+  await page.locator('#export').click()
+  await page.locator('[data-format=html]').click()
+  assert.match(warning,/entire base diagram.*collapsed groups and filtered content/)
+  const exportViewer=async file=>(await downloadFile('html')).saveAs(join(dir,file+'.html'))
+  const iconLabels=await page.locator('#drawing image[href^="data:"]').evaluateAll(images=>images.map(el=>el.getAttribute('aria-label')))
+  await exportViewer('icons')
   for(const layout of ['elk','dagre','tala']){
     await page.locator('#d2Layout').selectOption(layout)
     await page.waitForFunction(key=>document.querySelector('#layoutBadge').textContent==='D2 · '+key.toUpperCase(),layout)
@@ -1286,8 +1289,8 @@ try{
   await page.getByRole('button',{name:'Apply to preview'}).click()
   assert.deepEqual(await geometry('#drawing'),improved)
   assert.deepEqual(await geometry(await downloadText('svg')),improved)
-  const embedded=(await downloadText('html')).match(/data:image\/svg\+xml;charset=utf-8,([^"]+)/)
-  assert.deepEqual(await geometry(decodeURIComponent(embedded[1])),improved)
+  const embedded=(await downloadText('html')).match(/id="viewerGraph">([^<]+)<\/script>/)
+  assert.deepEqual(await geometry(JSON.parse(embedded[1]).svg),improved)
   assert.equal(await downloadText('d2'),parallel)
   await page.locator('#exploreBtn').click()
   await page.getByRole('button',{name:'Restore original preview'}).click()
@@ -1539,6 +1542,9 @@ api -> db: Read`
     if(r.url().endsWith('/api/compareLayout')||r.url().endsWith('/api/d2')&&/@layout tala/.test(r.postDataJSON()?.text))
       talaRequests.push(r.url())
   })
+  await loadWorkshop('Rich labels.d2',richLabels)
+  assert.equal(await page.locator('#drawing .azweave-link').count(),1)
+  await exportViewer('rich-editor')
   const sparse=`# @layout elk
 region0: { "east.zone": Apps {a; b; a -> b: internal} }
 region0."east.zone".a -> client: first
@@ -1546,6 +1552,7 @@ region0."east.zone".b -> client: second
 region0."east.zone".b <- client: reply
 west: { apps: Apps { c } }`
   await loadWorkshop('Sparse.azweave',sparse)
+  await exportViewer('sparse')
   const beforeSparse=await snapshot()
   const sparseState=['Sparse.azweave',sparse,await revisionOf('Sparse.azweave'),await graphIds()]
   await untouched(...sparseState)
@@ -1618,6 +1625,7 @@ west: { apps: Apps { c } }`
     `# @azweave ${JSON.stringify({version:1,positions:{[id(0)]:[80,140]}})}`
   ].join('\n')
   await loadWorkshop('Nested.d2',fixture)
+  await exportViewer('nested')
   const beforeDense=await snapshot()
   assert.equal(beforeDense.ports.length,1)
   const denseRevision=await revisionOf('Nested.d2')
@@ -1822,6 +1830,7 @@ west: { apps: Apps { c } }`
     for(const word of captions)assert.equal(text.includes(word),shown.includes(word),`${view}: ${word}`)
   }
   await loadWorkshop('Views.azweave',design(true))
+  await exportViewer('views')
   const viewState=['Views.azweave',design(true),await revisionOf('Views.azweave'),await graphIds()]
   assert.deepEqual(viewState[3][0],Object.keys(words))
   const pinned=await snapshot()
@@ -2202,6 +2211,11 @@ west: { apps: Apps { c } }`
   assert.equal(fs.readFileSync(join(dir,existing+'.azweave'),'utf8'),existingText)
   await page.locator('dialog[open] form .outline').click()
   assert.deepEqual(errors,[])
+  await page.close()
+  const stopped=once(server,'exit')
+  server.kill()
+  await stopped
+  await checkOffline(browser,dir,{presets,design:design(true),fullRoutes,iconLabels})
   console.log('PASS: Mermaid migration; D2 templates, references, canvas, stories and exports; AzWeave editing, model, exports, reimport and rename.')
 }finally{
   await browser?.close()

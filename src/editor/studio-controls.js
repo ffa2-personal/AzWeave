@@ -1,7 +1,7 @@
 import {createElement,ArrowUpRight,ChevronRight,CircleHelp,CheckCircle2,ArrowLeft,ArrowRight,ArrowLeftRight,Minus,
   MoveRight,FileCode,Plus,Pencil,LocateFixed,Box,BookOpen,FileText,Network,Download,PanelRight,
   ClipboardCheck,ListChecks,PackageCheck,Ellipsis,Search,Trash2,Settings,Blocks,Link,FolderOpen,Plug,Scan,Play} from 'lucide'
-import {endpoints} from '../core/traceability.mjs'
+import {endpoints} from '../core/visibility.mjs'
 
 export const $=s=>document.querySelector(s)
 // Different scopes often reuse labels such as "API service". Show the

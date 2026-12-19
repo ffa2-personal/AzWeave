@@ -551,6 +551,14 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
         box.dataset.finding=f.id
         add(box,'p',`${f.evidence} ${f.ids.join(', ')}`).className='fine'
         add(box,'p',`Applies when: ${f.appliesWhen}`)
+        if(f.operation){
+          box.dataset.operation=f.operation
+          const inspect=add(box,'button','Inspect operation · '+f.operation)
+          inspect.onclick=()=>{
+            dialog.close()
+            locate({operation:f.operation})
+          }
+        }
         explain(box,f)
         if(isAzWeave(file))track(box,f,flows)
       }

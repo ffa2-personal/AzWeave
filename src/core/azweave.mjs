@@ -13,8 +13,12 @@ export const boundaryFields=[...original.boundaryFields,'owner']
 export const edgeFields=[...original.edgeFields,'data','encryption']
 export const goals=[...original.goals,'latency','throughput']
 const conversation={serviceFields,boundaryFields,edgeFields,goals}
-const current={...conversation,edgeFields:[...edgeFields,'operation']}
-const versions=['0.1','0.2','0.3','0.4','0.5']
+const named={...conversation,edgeFields:[...edgeFields,'operation']}
+const interactionFields=['interaction','delivery']
+const current={...named,edgeFields:[...named.edgeFields,...interactionFields]}
+const versions=['0.1','0.2','0.3','0.4','0.5','0.6']
+export const interactionValues=['request','event','batch']
+export const deliveryValues=['at-most-once','at-least-once','exactly-once']
 export const operationId=/^[a-z][a-z0-9-]{0,63}$/
 const validOperationId=value=>typeof value==='string'&&operationId.test(value)&&value!=='null'
 export const maxJourneySteps=128
@@ -22,7 +26,7 @@ export function since(version,minimum){
   const index=versions.indexOf(minimum)
   return index>=0&&versions.indexOf(version)>=index
 }
-export const fieldsFor=version=>since(version,'0.3')?current:since(version,'0.2')?conversation:original
+export const fieldsFor=version=>since(version,'0.6')?current:since(version,'0.3')?named:since(version,'0.2')?conversation:original
 const d2Keywords=new Set(['label','icon','shape','style','tooltip','link','near','width','height','direction','class','constraint','grid-rows','grid-columns','top','left'])
 const reservedMaps=['vars','classes','layers','steps','scenarios','style','label','source-arrowhead','target-arrowhead']
 // Top-level record maps, active from 0.2. `label` is the model key of the D2 label.
@@ -96,7 +100,7 @@ function parse(text){
         if(/^#\s*azweave\b/i.test(header)){
           version=header.match(/^#\s*azweave:\s*(\S+)$/i)?.[1]
           if(!versions.includes(version))
-            fail(i,'Unsupported AzWeave version or malformed header. Use # azweave: 0.1, 0.2, 0.3, 0.4 or 0.5.')
+            fail(i,`Unsupported AzWeave version or malformed header. Use # azweave: ${versions.slice(0,-1).join(', ')} or ${versions.at(-1)}.`)
         }
       }
       if(!arrayDepth)start=end+1
@@ -210,6 +214,8 @@ const classifications=['public','internal','confidential','restricted']
 const durations=['recovery-time','recovery-point','latency']
 const duration=/^(?:0|(?:\d+(?:\.\d+)?\s*(?:ms|s|m|h|d|seconds?|minutes?|hours?|days?)\s*)+|PT(?:\d+[HMS])+)$/i
 function validate(key,value){
+  if(key==='interaction'&&!interactionValues.includes(value))return `use one of ${interactionValues.join(', ')}`
+  if(key==='delivery'&&!deliveryValues.includes(value))return `use one of ${deliveryValues.join(', ')}`
   if(key==='operation'&&!validOperationId(value))
     return 'use an operation ID of 1–64 lowercase letters, digits and hyphens starting with a letter, e.g. write-order'
   if(!value.trim()||/^(null$|\[)/.test(value)||(value.startsWith('|')&&!blockFields.includes(key)))return 'provide a non-empty scalar value'
@@ -225,6 +231,19 @@ function validate(key,value){
     if(!match||match[1].split('.').some(n=>Number(n)>255)||Number(match[2])>32)
       return 'use an IPv4 CIDR such as 10.0.0.0/16'
   }
+}
+
+// Delivery is declared intent. The protocol and service type imply no default.
+export function interactionIssue(connection){
+  if(!connection||!interactionFields.some(key=>Object.hasOwn(connection,key)))return
+  if(!['->','<-'].includes(connection.arrow))return 'Use one explicit directed connection (-> or <-) for interaction and delivery.'
+  for(const key of interactionFields){
+    if(!Object.hasOwn(connection,key))continue
+    const issue=validate(key,connection[key])
+    if(issue)return `${key}: ${issue}.`
+  }
+  if(connection.delivery&&!['event','batch'].includes(connection.interaction))
+    return 'delivery requires interaction: event or interaction: batch on the same connection.'
 }
 
 // Recovery goals retain their original units; only latency accepts ms.
@@ -379,6 +398,7 @@ export function compileAzWeave(text){
   const {root,comments,version,line}=parse(text)
   const {serviceFields,boundaryFields,edgeFields,goals}=fieldsFor(version)
   const operations=since(version,'0.3')?new Map():null
+  const interactions=since(version,'0.6')
   const semanticFields=[...new Set([...serviceFields,...boundaryFields,...edgeFields])]
   const model={version,catalog:catalogRevision,services:[],connections:[],boundaries:[],requirements:{}}
   const warnings=[],edits=[]
@@ -471,6 +491,10 @@ export function compileAzWeave(text){
         if(issue)semanticError(entry,`operation: ${issue}.`)
         if(seen.has(key))semanticError(entry,'Declare only one operation ID per connection.')
         if(operations.has(value))semanticError(entry,`Duplicate operation "${value}". Give each operation a unique ID in this file.`)
+      }
+      if(interactionFields.includes(key)){
+        if(issue)semanticError(entry,`${key}: ${issue}.`)
+        if(seen.has(key))semanticError(entry,`Declare only one ${key} per connection.`)
       }
       if(issue)warn('invalid-field',id,entry,`${key}: ${issue}.`)
       if(seen.has(key))warn('duplicate-field',id,entry,`Keep only one ${key}; the last value wins.`)
@@ -575,9 +599,14 @@ export function compileAzWeave(text){
       }
       const prefix=key.split('.',1)[0].trim()
       if(operations&&arrows.length){
-        const operation=children.find(c=>c.key==='operation')
-        if(operation&&(entry.indexed||entry.wildcard||wildcardScope||arrows.length!==1||!['->','<-'].includes(arrows[0][2])))
-          semanticError(operation,'Declare an operation on one explicit directed connection (-> or <-), outside chains, wildcards and indexed overrides.')
+        if(entry.indexed||entry.wildcard||wildcardScope||arrows.length!==1||!['->','<-'].includes(arrows[0][2])){
+          const field=children.find(c=>c.key==='operation'||interactions&&interactionFields.includes(c.key))
+          const indexedField=interactions&&entry.indexed&&key.match(/\.\s*(interaction|delivery)$/)?.[1]
+          if(field||indexedField){
+            const name=field?.key==='operation'?'an operation':field?.key||indexedField
+            semanticError(field||entry,`Declare ${name} on one explicit directed connection (-> or <-), outside chains, wildcards and indexed overrides.`)
+          }
+        }
       }
       if(reservedMaps.includes(prefix)||entry.indexed){
         checkScope(entry,entry.indexed?'in an indexed override':`inside "${prefix}"`)
@@ -596,6 +625,10 @@ export function compileAzWeave(text){
         endpoints.push(resolve(scope,text.slice(from,entry.keyEnd).trim()).join('.'))
         declarations.edges.push({endpoints,arrows:arrows.map(([,,arrow])=>arrow),entry,connection:model.connections.length})
         const fields=readFields(children,edgeFields,key)
+        if(fields.delivery){
+          const issue=interactionIssue({arrow:arrows[0][2],...fields})
+          if(issue)semanticError(children.find(child=>child.key==='delivery'),issue)
+        }
         charge(arrows.length*Object.values(fields).reduce((size,value)=>size+value.length,0))
         for(const [i,[,,arrow]] of arrows.entries()){
           const [src,dst]=arrow==='<-'?[endpoints[i+1],endpoints[i]]:[endpoints[i],endpoints[i+1]]

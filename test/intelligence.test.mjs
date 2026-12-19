@@ -267,7 +267,7 @@ files -> db: {authentication: managed-identity}`
   assert.ok(drawn.nodes.some(n=>n.id==='db.region')&&drawn.nodes.some(n=>n.id==='db'&&n.service.role==='Storage'))
   assert.deepEqual(drawn.findings.filter(f=>modelIds.includes(f.id)),[])
   assert.deepEqual(await declared(text,'d2'),[])
-  const expected=[...modelIds,'backup-target','sensitive-public']
+  const expected=[...modelIds,'backup-target','sensitive-public','repeat-delivery']
   assert.deepEqual(modelChecks.map(r=>r.id),expected)
   for(const id of expected){
     const [rule]=guidance(id)

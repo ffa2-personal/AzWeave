@@ -1,6 +1,6 @@
 import {inspectArchitecture} from './inspect.mjs'
 import {readStory} from './story-source.mjs'
-import {serviceFields,boundaryFields,edgeFields} from './azweave.mjs'
+import {serviceFields,boundaryFields,fieldsFor} from './azweave.mjs'
 import {targetLabel} from './records.mjs'
 import {catalogEntry} from '../intelligence/services.mjs'
 import {parseSpec} from './architecture-spec.mjs'
@@ -14,6 +14,9 @@ import {resolvePolicies,policySections} from '../intelligence/policy-packs.mjs'
 // A side can carry `spec`, the content of its requirements companion; the
 // result then names the requirements to review again (traceability.mjs).
 
+// Compare the union of connection attributes across supported versions.
+// Operation is already the identity used by numbered().
+const edgeFields=fieldsFor('0.6').edgeFields.filter(field=>field!=='operation')
 const order=(a,b)=>a<b?-1:a>b?1:0
 // Key order and source line numbers are not architecture.
 const stable=value=>JSON.stringify(value,(key,v)=>key==='line'?undefined:

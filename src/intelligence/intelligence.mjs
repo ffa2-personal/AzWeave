@@ -3,7 +3,7 @@ import {profile,serviceProperty} from './services.mjs'
 
 import {checks,patterns,modelChecks,recoveryServices} from './guidance.mjs'
 import {geographyOf,residencyCode} from './regions.mjs'
-import {durationSeconds,validateField} from '../core/azweave.mjs'
+import {durationSeconds,validateField,since} from '../core/azweave.mjs'
 import {trackedBy} from '../core/records.mjs'
 import {dependencyReport} from './dependencies.mjs'
 
@@ -61,7 +61,7 @@ function compare({services,connections,requirements},shielded){
   }
   const findings=[]
   for(const {match,...rule} of modelChecks){
-    const add=(ids,found,values)=>findings.push({...rule,ids,evidence:found,question:rule.question.replace(/\{(\w+)\}/g,(_,key)=>values[key])})
+    const add=(ids,found,values,operation)=>findings.push({...rule,ids,...(operation&&{operation}),evidence:found,question:rule.question.replace(/\{(\w+)\}/g,(_,key)=>values[key])})
     if(rule.id==='auth-without-identity'){
       const seen=new Set()
       for(const {src,dst,arrow,authentication} of connections){
@@ -70,6 +70,17 @@ function compare({services,connections,requirements},shielded){
         if(authentication!=='managed-identity'||arrow==='--'||seen.has(pair)||!callers.every(id=>identities.has(id)&&!identities.get(id)))continue
         seen.add(pair)
         add([src,dst],`Declared: managed-identity authentication from ${src} to ${dst}, no identity.`,{src,dst})
+      }
+    }else if(rule.id==='repeat-delivery'){
+      const seen=new Set()
+      for(const {src,dst,interaction,delivery,operation} of connections){
+        if(delivery!=='at-least-once')continue
+        const key=JSON.stringify([src,dst,interaction,operation])
+        if(seen.has(key))continue
+        seen.add(key)
+        const call=operation?' ('+operation+')':''
+        add([src,dst],`Declared: ${interaction} from ${src} to ${dst}${call}, delivery ${delivery}.`,
+          {src:src+call,dst},operation)
       }
     }else if(rule.id==='sensitive-public'){
       const seen=new Set()
@@ -111,6 +122,11 @@ export async function review(text,options={}){
         ((c.src===f.ids[0]&&c.dst===f.ids[1])||(c.arrow==='<->'&&c.src===f.ids[1]&&c.dst===f.ids[0])))){
         f.evidence+=' Managed identity is specified.'
         f.question='Which database permissions does the managed identity need, and how will you verify them?'
+      }
+      // A messaging icon alone says nothing about delivery semantics.
+      if(f.id==='delivery'&&since(model.version,'0.6')){
+        f.question='Which failures are transient, and what happens when retries are exhausted?'
+        f.rationale='Define a retry limit and how operators can investigate unsuccessful processing.'
       }
       if(f.id==='landing-zone'){
         const owners=model.boundaries.filter(b=>b.owner&&!validateField('owner',b.owner)&&f.ids.includes(b.id))

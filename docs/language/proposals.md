@@ -2,7 +2,7 @@
 
 [Language roadmap](../LANGUAGE_ROADMAP.md#proposed-language-backlog) · [Current language reference](../AZWEAVE.md) · [Compatibility and migration](../specs/AW-31-compatibility.md)
 
-LANG-01, LANG-02 and LANG-03 are available in the [v0.5 preview](../AZWEAVE.md#scoped-latency-objectives). LANG-09 uses a [versioned companion](../AZWEAVE.md#attached-documentation). The remaining examples are design sketches. Earlier headers retain their meanings. Each proposal needs an explicit future header, a model schema change, a working consumer and a migration preview before release. Keep plain D2 and earlier headers unchanged.
+LANG-01 through LANG-04 are available in the [v0.6 preview](../AZWEAVE.md#interaction-and-delivery). LANG-09 uses a [versioned companion](../AZWEAVE.md#attached-documentation). The remaining examples are design sketches. Earlier headers retain their meanings. Each proposal needs an explicit future header, a model schema change, a working consumer and a migration preview before release. Keep plain D2 and earlier headers unchanged.
 
 ## LANG-01 — Stable connection IDs (0.3 preview)
 
@@ -68,6 +68,8 @@ Keep workload-wide `requirements` intact. Introduce separately identified target
 Example edge fields include `interaction: event` and `delivery: at-least-once`. Keep transport in the existing `protocol` field. Review can ask how repeated deliveries are handled.
 
 **Acceptance.** Changing the interaction while retaining the same protocol appears in the diff. Flag unsupported combinations. Omitted delivery stays unknown even when a service profile suggests a common default.
+
+**Implemented in 0.6.** [Order interactions](../../examples/Order%20interactions.azweave) keeps HTTPS constant across a request, an event and a batch transfer. [Studio](../../scripts/browser-interactions.mjs) and [MCP](../MCP.md#interaction-and-delivery) edit explicit directed calls. [Review tests](../../test/interaction-review.test.mjs) cover duplicate handling for declared `at-least-once` delivery and tracking on parallel operations. Delivery remains a design target.
 
 ## LANG-05 — Data assets and lineage
 

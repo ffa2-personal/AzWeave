@@ -14,7 +14,7 @@ import {snippets,starters} from './src/core/d2-source.mjs'
 import {appendRef,references,learnUrl} from './src/core/references.mjs'
 import {searchIcons} from './src/core/azure.js'
 import {inspect,inspectArchitecture} from './src/core/inspect.mjs'
-import {compileAzWeave} from './src/core/azweave.mjs'
+import {compileAzWeave,interactionValues,deliveryValues} from './src/core/azweave.mjs'
 import {setField,semanticFields} from './src/core/azweave-edit.mjs'
 import {describeJourneys} from './src/core/journeys.mjs'
 import {upsertRecord,editJourney,editObjective} from './src/core/azweave-records.mjs'
@@ -296,7 +296,7 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
     true,({query,...options})=>searchResources(query,options))
   tool('architecture_guidance','Search local architecture patterns, Well-Architected and Cloud Adoption guidance by keyword, service or rule ID. Returns applicability, rationale and Microsoft source URLs. No diagram required.',
     {query:z.string().trim().min(1).max(200).optional()},true,({query})=>guidance(query))
-  tool('review_design','Review a D2 or AzWeave architecture by name OR draft text. Returns diagram evidence, conditional questions and suggestions with rationale and Microsoft source URLs. In an .azweave file, a finding that a decision or question already covers (same rule, and on its node or connection or on nothing) carries tracked {kind,id,status}; raise only untracked findings as new questions. No writes.',
+  tool('review_design','Review a D2 or AzWeave architecture by name OR draft text. Returns diagram evidence, conditional questions and suggestions with rationale and Microsoft source URLs. In an .azweave file, a finding that a decision or question already covers (same rule, and on its node or connection or on nothing) carries tracked {kind,id,status}; raise only untracked findings as new questions. For repeat-delivery, preserve the named operation when recording the question. No writes.',
     source,true,async args=>{
       const {text,format,revision}=documentSource(args)
       return {...await review(text,{format}),revision}
@@ -475,13 +475,13 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
       const {model}=await inspect(text,{format})
       return {revision,version:model.version,journeys:describeJourneys(model)}
     })
-  tool('migrate_azweave','Preview a header-only upgrade of AzWeave source to 0.5. Supply name or inline text. Reports topology, changes, warnings, optional companion impact and blockers. Returns candidate text only when compatible. Never saves.',
+  tool('migrate_azweave','Preview a header-only upgrade of AzWeave source to 0.6. Supply name or inline text. Reports topology, changes, warnings, optional companion impact and blockers. Returns candidate text only when compatible. Never saves.',
     {name:name.optional(),text:text.optional(),spec:companion.optional(),policies},true,async args=>{
       const {text,revision,format}=documentSource({...args,format:'azweave'})
       if(format!=='azweave')throw Error('Use an .azweave source. Plain D2 adoption needs a separate file.')
       return {revision,...await previewMigration({text,spec:args.spec,policies:args.policies})}
     })
-  tool('compile_azweave','Compile a .azweave draft to D2 with catalog icon IDs (d2) and a semantic model. Model services include catalogId and resourceType; 0.2+ supports decisions and questions. In 0.3+ operation IDs distinguish parallel calls. Version 0.4 adds ordered journeys and 0.5 adds scoped latency targets. Check expectationsMet and warnings (e.g. unknown-service, alias-service, shared-resource-type, unknown-rule, unknown-decision, missing_decision_target, missing_question_target) for expected dotted node IDs and directed edges. No writes.',
+  tool('compile_azweave','Compile a .azweave draft to D2 with catalog icon IDs (d2) and a semantic model. Model services include catalogId and resourceType; 0.2+ supports decisions and questions. In 0.3+ operation IDs distinguish parallel calls. Version 0.4 adds ordered journeys and 0.5 adds scoped latency targets. Version 0.6 adds interaction and delivery on directed calls. Check expectationsMet and warnings (e.g. unknown-service, alias-service, shared-resource-type, unknown-rule, unknown-decision, missing_decision_target, missing_question_target) for expected dotted node IDs and directed edges. No writes.',
     draft,true,async({text,...options})=>{
       const {compiledD2:d2,...result}=await inspect(text,{...options,format:'azweave',includeD2:true})
       return {...result,d2}
@@ -593,21 +593,33 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
   tool('set_journey','Create or replace one 0.4 journey. Supply its full title and ordered operation IDs. Each call must start where the previous call ends. Never adds connections.',
     {...journeyKey,title:z.string().trim().min(1).max(500),steps:z.array(z.string().min(1).max(64)).min(1).max(128)},false,changeJourney(false))
   tool('remove_journey','Remove one journey by ID without changing its operations.',journeyKey,false,changeJourney(true))
-  tool('set_field','Set or remove one .azweave field without resending the file: a service or boundary field on node, a connection field on edge, or a requirement with neither. Owner, environment, tier, data, encryption, latency and throughput require version 0.2 or later. In 0.3 assign operation by endpoints and index, then address a named call by edge.operation. Edits only the affected lines and rejects invalid values. Use the revision from read_diagram or inspect_diagram.',
-    {name,revision,node:z.string().min(1).optional().describe('Dotted node ID for service or boundary fields.'),
-      edge:z.union([z.object({operation:z.string().min(1)}).strict(),z.object({src:z.string().min(1),dst:z.string().min(1),
-        index:z.number().int().nonnegative().optional().describe('Zero-based index for this ordered pair in compiled order. Required for parallel connections.')}).strict()],{error:'Use edge.operation alone or src and dst with an optional non-negative integer index.'}).optional().describe('Connection addressed by operation ID in 0.3 or by directed endpoints and optional index.'),
-      field:z.enum(semanticFields),value:z.string().min(1).max(500).nullable().describe('New value, or null to remove the field.')},false,async args=>{
-      if(sourceFormat(args.name)!=='azweave')throw Error('set_field edits .azweave files. Use update_diagram for .d2.')
-      const doc=api('read',args)
-      const before=await inspect(doc.text,{format:'azweave'})
-      if(args.node&&!before.shapes.some(s=>s.id===args.node))throw Error('Unknown node. Use inspect_diagram to find its dotted ID.')
-      const {text}=setField(doc.text,args,before)
-      const after=await inspect(text,{format:'azweave'})
-      const ids=diagram=>JSON.stringify([diagram.shapes.map(s=>s.id).sort(),diagram.edges.map(e=>e.id).sort()])
-      if(ids(before)!==ids(after))throw Error('This edit would change the diagram topology. Edit the source in Code.')
-      return {...await write('save',{...args,text},after),field:args.field,value:args.value}
+  const edgeAddress=z.union([z.object({operation:z.string().min(1)}).strict(),z.object({src:z.string().min(1),dst:z.string().min(1),
+        index:z.number().int().nonnegative().optional().describe('Zero-based index for this ordered pair in compiled order. Required for parallel connections.')}).strict()],{error:'Use edge.operation alone or src and dst with an optional non-negative integer index.'}).describe('Use an operation ID in 0.3+ or directed endpoints with an optional index.')
+  // Build and inspect the entire candidate before one revision-checked save.
+  async function editFields(args,edits){
+    if(sourceFormat(args.name)!=='azweave')throw Error('Semantic field edits require an .azweave file. Use update_diagram for .d2.')
+    const doc=api('read',args)
+    const before=await inspect(doc.text,{format:'azweave'})
+    if(args.node&&!before.shapes.some(s=>s.id===args.node))throw Error('Unknown node. Use inspect_diagram to find its dotted ID.')
+    let text=doc.text
+    for(const [field,value] of edits)text=setField(text,{node:args.node,edge:args.edge,field,value},before).text
+    const after=await inspect(text,{format:'azweave'})
+    const ids=diagram=>JSON.stringify([diagram.shapes.map(s=>s.id).sort(),diagram.edges.map(e=>e.id).sort()])
+    if(ids(before)!==ids(after))throw Error('This edit would change the diagram topology. Edit the source in Code.')
+    return write('save',{name:args.name,revision:args.revision,text},after)
+  }
+  tool('set_interaction','Set both 0.6 connection fields in one save. Choose request, event or batch. Only event and batch accept delivery. Pass null for unknown or to remove a declaration. A delivery target is design intent only. Protocol is independent.',
+    {name,revision,edge:edgeAddress,interaction:z.enum(interactionValues).nullable(),delivery:z.enum(deliveryValues).nullable()},false,async args=>{
+      const {interaction,delivery}=args
+      // A request cannot retain a delivery declaration, even transiently.
+      const edits=[['interaction',interaction],['delivery',delivery]]
+      if(delivery===null)edits.reverse()
+      return {...await editFields(args,edits),interaction,delivery}
     })
+  tool('set_field','Set or remove one .azweave service or boundary field on node, a connection field on edge, or a workload requirement with neither. Owner, environment, tier, data, encryption, latency and throughput require 0.2+. In 0.3+ assign operation by endpoints and index, then target edge.operation. In 0.6+ set interaction before delivery or use set_interaction to change both. Use the current revision.',
+    {name,revision,node:z.string().min(1).optional().describe('Dotted node ID for service or boundary fields.'),
+      edge:edgeAddress.optional(),field:z.enum(semanticFields),value:z.string().min(1).max(500).nullable().describe('New value, or null to remove the field.')},false,
+    async args=>({...await editFields(args,[[args.field,args.value]]),field:args.field,value:args.value}))
   // Both record tools share one handler; label names the argument holding the record's text.
   const record=(kind,label)=>async({name,revision,id,[label]:value,...fields})=>{
     if(sourceFormat(name)!=='azweave')throw Error('Decision and question records require an .azweave file.')
@@ -620,7 +632,7 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
   const recordId=z.string().regex(/^[a-z0-9-]+$/,'Use lowercase letters, digits and hyphens.').max(80).optional()
   const shared={on:line.optional().describe('One dotted node ID such as db, one connection as "api -> db", or "operation:write-order" in 0.3. Omit for the whole diagram.'),
     rule:line.optional().describe('Guidance ID that raised it, e.g. the id of a review_design finding.')}
-  tool('record_question','Add or update one open question in an .azweave file without resending it, e.g. from a review_design finding: copy the finding id to rule and its node or "src -> dst" pair to on. New targeted review questions default to the service or caller owner when declared. Omit id to create a question; pass an existing id to update it, such as status answered with the answer, or decision once a decision settles it. Omitted fields are unchanged. Edits only the affected lines; a 0.1 file is upgraded to # azweave: 0.2 and upgraded is true. Use the revision from read_diagram or inspect_diagram.',
+  tool('record_question','Add or update one open question in an .azweave file without resending it, e.g. from a review_design finding: copy the finding id to rule and use "operation:<id>" for a named finding, otherwise its node or "src -> dst" pair to on. New targeted review questions default to the service or caller owner when declared. Omit id to create a question; pass an existing id to update it, such as status answered with the answer, or decision once a decision settles it. Omitted fields are unchanged. Edits only the affected lines; a 0.1 file is upgraded to # azweave: 0.2 and upgraded is true. Use the revision from read_diagram or inspect_diagram.',
     {name,revision,id:recordId.describe('Existing question to update, or the ID for a new one. Omit to derive one from rule or text.'),
       text:line.describe('The question, one answerable sentence.'),...shared,owner:line.optional().describe('Who must answer. Only when stated.'),due:day,
       status:z.enum(['open','answered','dropped']).optional().describe('Defaults to open.'),answer:prose.describe('The answer in the user\'s words; set status answered with it.'),

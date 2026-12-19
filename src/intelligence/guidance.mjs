@@ -137,7 +137,10 @@ export const modelChecks=[
     'A recovery target needs an owner for backups and restores. Many data services include built-in backups, so a vault is not always required. Test restores against the target.'),
   check(undefined,'Security','Is public network access acceptable for {data} data between {src} and {dst}?',
     'sensitive-public','Review public access for sensitive data','networkSecurity','A connection declares confidential or restricted data and public connectivity.',
-    'Public endpoints can expose a service to unexpected callers. Check whether the flow can stay private and which controls restrict access if it must be public.')
+    'Public endpoints can expose a service to unexpected callers. Check whether the flow can stay private and which controls restrict access if it must be public.'),
+  check(undefined,'Reliability','How does {dst} handle duplicate deliveries from {src} without repeating side effects?',
+    'repeat-delivery','Handle repeated deliveries','consumers retry','An event or batch explicitly declares at-least-once delivery.',
+    'A receiver may see the same item more than once. Identify the key used to recognize a repeat and decide how to handle partial processing.')
 ]
 const normalize=text=>text.toLowerCase().replace(/[-_:./]+/g,' ')
 // A lookup has no finding to fill the braces from, so it reads generically.

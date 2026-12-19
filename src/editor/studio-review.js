@@ -244,12 +244,15 @@ export function setupReview({exportDiagram,current,editor,source,intelligence,di
     if(!cards.length)return
     $('#ideaBody').classList.add('masterDetail')
     for(const h of list.querySelectorAll(':scope > h3'))h.hidden=true
+    // Tracking a finding refreshes Review. Keep the same operation selected
+    // even when several calls on the same route triggered this rule.
+    const key=({dataset:d})=>d.question||d.decision||(d.operation&&d.finding+'@'+d.operation)
     function select(card,scroll=false){
       for(const [i,el] of cards.entries()){
         el.hidden=el!==card
         index.children[i].setAttribute('aria-pressed',String(el===card))
       }
-      selectedId=card.dataset.question||card.dataset.decision
+      selectedId=key(card)
       if(scroll&&matchMedia('(max-width:959px)').matches)card.scrollIntoView({block:'nearest'})
     }
     for(const card of cards){
@@ -270,7 +273,7 @@ export function setupReview({exportDiagram,current,editor,source,intelligence,di
       }
       if(q?.decision)link(card,'Linked decision',q.decision,()=>openView('decisions',q.decision),'ClipboardCheck')
     }
-    select((selectedId&&cards.find(c=>c.dataset.question===selectedId||c.dataset.decision===selectedId))||cards[0])
+    select((selectedId&&cards.find(c=>key(c)===selectedId))||cards[0])
   }
   function viewReady(view,{model,findings},result){
     if(view!==activeView)return

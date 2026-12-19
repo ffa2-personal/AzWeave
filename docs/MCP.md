@@ -124,6 +124,7 @@ Tools that evaluate or compare a `spec` also accept a sibling `policies?` argume
 | `update_diagram` | `name`, `text`, `revision` | Full replacement; preserve unaffected source |
 | `add_reference` | `name`, `revision`, `title`, `url`, `node?` | Append one HTTP(S) reference |
 | `set_story` | `name`, `revision`, `scenes` | Replace the entire ordered story. In `.azweave`, a scene can set `openQuestions: true` to include open questions in the visible caption and presentation export. See [scene schema and example](AGENT_GUIDE.md#presenting). |
+| [`set_interaction`](#interaction-and-delivery) | `name`, `revision`, `edge`, `interaction`, `delivery` | Sets or clears both fields on a 0.6 connection in one save. Use `null` for unknown values. |
 | `set_field` | `name`, `revision`, `field`, `value` (string or `null` to remove), `node?` **or** `edge?` (`{src,dst,index?}`) | `.azweave` only. Sets or removes one service or boundary field on `node`, one connection field on `edge`, or a requirement when both are omitted. [Parallel connections require `edge.index`](#targeted-edits). Rejects invalid values, chained edges and edits that would change topology |
 | `set_node_label` | `name`, `id`, `revision`, `format`, `content`, `language?` | Replace a visible node label in either format. See [rich labels](#rich-node-labels). |
 | `remove_node_label` | `name`, `id`, `revision` | Set the label to an empty string and keep the node. |
@@ -195,9 +196,29 @@ Use `"kind":"markdown"` without `language` for notes. Target exactly one of `{"n
 
 ## Language upgrades
 
-Call `migrate_azweave` with a saved `.azweave` name or inline AzWeave text. Optionally pass an inline requirements companion and its policy packs. The preview compares the current header with 0.5, including graph IDs, semantic changes, diagnostics and companion impact. `headerEdit` describes the source replacement in UTF-16 offsets. A current file returns `changed: false`. A blocked preview omits candidate text. Invalid input or a compilation failure returns an error.
+Call `migrate_azweave` with a saved `.azweave` name or inline AzWeave text. Optionally pass an inline requirements companion and its policy packs. The preview compares the current header with 0.6, including graph IDs, semantic changes, diagnostics and companion impact. `headerEdit` describes the source replacement in UTF-16 offsets. A current file returns `changed: false`. A blocked preview omits candidate text. Invalid input or a compilation failure returns an error.
 
 The tool never writes. When the user chooses a compatible upgrade, pass the returned `text` and `revision` with the original name to `update_diagram`. On conflict preview the latest revision again. Check the new model before targeting a connection. Plain D2 adoption and automatic companion edits are outside this preview.
+
+## Interaction and delivery
+
+Use `inspect_diagram` for a saved file or `compile_azweave` for a draft. Inspect `model.connections` for the [0.6 declarations](AZWEAVE.md#interaction-and-delivery). Missing values are unknown. Use the current revision and an operation ID, or `edge: {src,dst,index}` with a zero-based index for parallel calls.
+
+For example, change the stock check in [Order interactions](../examples/Order%20interactions.azweave) to a batch transfer while keeping HTTPS.
+
+```json
+{
+  "name": "Order interactions.azweave",
+  "revision": "<from inspect_diagram>",
+  "edge": {"operation": "check-stock"},
+  "interaction": "batch",
+  "delivery": "at-most-once"
+}
+```
+
+`set_interaction` requires both keys. Use `request` with `delivery: null` to restore the request, or pass two nulls to clear both declarations. Only `event` and `batch` allow `at-most-once`, `at-least-once` or `exactly-once`. To change one field use `set_field` with `field` and `value`. Each save validates the combination. Neither setter is listed in read-only sessions.
+
+`review_design` raises `repeat-delivery` for declared `at-least-once` calls. For an untracked finding, pass the question text, `rule: "repeat-delivery"` and `on: "operation:order-confirmed"` to `record_question` with the latest name and revision. Use the finding's own operation ID or, for unnamed calls, the directed pair such as `orders -> stock`. Delivery expresses intent only.
 
 ## Scoped latency objectives
 
@@ -697,7 +718,7 @@ For the Orders API example with `recovery-point` changed to `5m` and `connectivi
 | `edges` | `operation:<id>` for named calls, otherwise `src arrow dst`, with ` #2` and up for parallel connections; `index` counts from 0 | `label` |
 | `services` | Shape ID | `service`, `identity`, `region`, `sku`, `redundancy` |
 | `boundaries` | Shape ID | `boundary`, `address-space`, `region` |
-| `connections` | Same as `edges` | `src`, `dst`, `authentication`, `connectivity`, `protocol`, `data`, `encryption` |
+| `connections` | Same as `edges` | `src`, `dst`, `authentication`, `connectivity`, `protocol`, `data`, `encryption`, `interaction`, `delivery` |
 | `requirements` | Requirement key | `value`; `added` and `removed` hold `{key, value}` |
 | `decisions`, `questions` | Record `id` | Every field except the source `line` |
 

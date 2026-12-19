@@ -138,7 +138,7 @@ export function setupWorkshop({editor,source,api,conflicted},showCode){
       cards.push({key:'q-'+q.id,title:q.text,ids,q})
     }
     for(const f of findings.filter(f=>!f.tracked))
-      cards.push({key:JSON.stringify([f.id,f.ids,f.edge]),title:f.question,ids:f.ids,f})
+      cards.push({key:JSON.stringify([f.id,f.ids,f.edge,f.operation]),title:f.question,ids:f.ids,f})
     const visible=cards.filter(c=>!skipped.has(c.key))
     const card=visible.find(c=>c.key===focusedQuestion)||visible[0]
     const tracked=findings.filter(f=>f.tracked)
@@ -148,7 +148,7 @@ export function setupWorkshop({editor,source,api,conflicted},showCode){
       for(const c of visible)select.add(new Option((c.q?'Open · ':'Review · ')+c.title,c.key))
       select.value=card.key
       select.onchange=()=>{focusedQuestion=select.value;go(2)}
-      const operation=card.q?.on?.operation
+      const operation=card.q?.on?.operation||card.f?.operation
       const edge=operation&&root.d2.edges.find(e=>e.operation===operation)
       highlight(operation?(edge?[edge.id]:[]):card.ids)
       add(panel,'h3','',card.title)

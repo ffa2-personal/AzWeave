@@ -27,7 +27,8 @@ const connectionRules=new Set([...checks.filter(({match})=>match==='unlabeled'||
 
 // Where a record about a finding points, in `on` syntax: its only node, or the
 // drawn src -> dst connection of a connection rule. Undefined means the whole diagram.
-export function findingTarget({id,ids},flows){
+export function findingTarget({id,ids,operation},flows){
+  if(operation)return 'operation:'+operation
   if(dependencyRules.some(r=>r.id===id)&&flows.some(e=>joins(e,ids[0],ids[1])))return `${ids[0]} -> ${ids[1]}`
   if(ids.length===1)return ids[0]
   if(connectionRules.has(id)&&flows.some(e=>joins(e,ids[0],ids[1])))return `${ids[0]} -> ${ids[1]}`

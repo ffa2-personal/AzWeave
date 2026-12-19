@@ -5,7 +5,7 @@
   "type": "object",
   "required": ["version", "catalog", "services", "boundaries", "connections", "requirements"],
   "properties": {
-    "version": {"type": "string", "enum": ["0.1", "0.2", "0.3", "0.4", "0.5"]},
+    "version": {"type": "string", "enum": ["0.1", "0.2", "0.3", "0.4", "0.5", "0.6"]},
     "catalog": {"type": "string", "description": "Revision of the local service catalog."},
     "services": {
       "type": "array",
@@ -47,13 +47,20 @@
       "items": {
         "type": "object",
         "required": ["src", "dst", "arrow"],
-        "if": {"required": ["operation"]},
-        "then": {"properties": {"arrow": {"enum": ["->", "<-"]}}},
+        "allOf": [{
+          "if": {"anyOf": [{"required": ["operation"]}, {"required": ["interaction"]}]},
+          "then": {"properties": {"arrow": {"enum": ["->", "<-"]}}}
+        }, {
+          "if": {"required": ["delivery"]},
+          "then": {"required": ["interaction"], "properties": {"interaction": {"enum": ["event", "batch"]}}}
+        }],
         "properties": {
           "src": {"type": "string"},
           "dst": {"type": "string"},
           "arrow": {"type": "string"},
           "operation": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "not": {"const": "null"}, "description": "Unique ID for an explicit directed operation in this model, from 0.3."},
+          "interaction": {"type": "string", "enum": ["request", "event", "batch"], "description": "Declared interaction on one directed connection, from 0.6."},
+          "delivery": {"type": "string", "enum": ["at-most-once", "at-least-once", "exactly-once"], "description": "Intended delivery semantics for an event or batch. Omitted when unknown."},
           "authentication": {"type": "string"},
           "connectivity": {"type": "string"},
           "protocol": {"type": "string"},
@@ -185,6 +192,11 @@
     }
   },
   "allOf": [{
+    "if": {"properties": {"version": {"enum": ["0.1", "0.2", "0.3", "0.4", "0.5"]}}},
+    "then": {"properties": {
+      "connections": {"type": "array", "items": {"type": "object", "properties": {"interaction": false, "delivery": false}}}
+    }}
+  }, {
     "if": {"properties": {"version": {"enum": ["0.1", "0.2", "0.3", "0.4"]}}},
     "then": {"properties": {"objectives": false}}
   }, {

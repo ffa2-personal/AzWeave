@@ -57,12 +57,12 @@ function reconcile(current,previous,isRequirement){
 
 // Compare the obligation and its linked design, independently of export time,
 // evidence outcome and unrelated edits. Match parallel connections as trace does.
-function obligations({spec,model,traceability,records,report}){
+function obligations({spec,model,traceability,records,report},recordFingerprint){
   const edges=model.edges.map(edge=>({...edge,srcArrow:edge.direction.includes('<')?'triangle':'none',dstArrow:edge.direction.includes('>')?'triangle':'none'}))
   const {links}=trace({requirements:spec.requirements,links:traceability.links},{shapes:model.nodes,edges},{...records,connections:model.connections})
   const facts=new Map()
   for(const [kind,items] of [['node',model.nodes],['decision',records.decisions],['question',records.questions]]){
-    for(const item of items)facts.set(targetKey({[kind]:item.id}),digest(item))
+    for(const item of items)facts.set(targetKey({[kind]:item.id}),recordFingerprint(item))
   }
   for(const item of [...model.services,...model.boundaries]){
     const key=targetKey({node:item.id})
@@ -162,13 +162,20 @@ function markdown({manifest,records,model,report,spec},items,mapping){
 /** Verify the whole package before reading any previous mapping or emitting files. */
 export function prepareSpecKitContext(contract,{previousMapping,expectedDigest,baselineDigest}={}){
   const verified=verifyContract(contract,{expectedDigest,baselineDigest})
-  const previous=readMapping(previousMapping),items=obligations(verified)
+  // A record can depend on one of several calls sharing a protocol and pair.
+  // Keep legacy fingerprints when the call has no interaction declaration.
+  const calls=new Map(verified.model.connections.filter(c=>c.operation&&c.interaction).map(c=>[c.operation,c]))
+  const recordFingerprint=item=>{
+    const call=calls.get(item.on?.operation)
+    return call?digest([item,{interaction:call.interaction,delivery:call.delivery??null}]):digest(item)
+  }
+  const previous=readMapping(previousMapping),items=obligations(verified,recordFingerprint)
   const {contractDigest,manifest,records}=verified
   const stamp={state:manifest.state,contractDigest,baselineDigest:manifest.baselineDigest}
   const requirements=items.map(({requirement:{id,status,priority,verification},fingerprint,plan})=>({
     id,status,priority,verification,targets:plan.targets,goal:plan.goal,checks:plan.checks.map(check=>check.id),fingerprint
   }))
-  const decisions=records.decisions.map(d=>({id:d.id,status:d.status,fingerprint:digest(d)}))
+  const decisions=records.decisions.map(d=>({id:d.id,status:d.status,fingerprint:recordFingerprint(d)}))
   const mapping={schemaVersion:1,...stamp,
     requirements:reconcile(requirements,previous.requirements,true),
     decisions:reconcile(decisions,previous.decisions,false)}

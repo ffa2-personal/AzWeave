@@ -93,6 +93,54 @@ test('private documentation in MCP is revision-checked, follows renames and stay
   }
 })
 
+test('LANG-04 edits a single operation atomically, preserves protocol, tracks a repeat and rejects incompatible writes',async t=>{
+  const {dir,connect}=library(t),client=await connect(),reader=await connect('--read-only')
+  const name='Order interactions.azweave',path=join(dir,name)
+  const original=fs.readFileSync(join(examples,name),'utf8').replace(/\r?\n/g,'\r\n').replace('interaction: request','interaction: request # keep')
+  fs.writeFileSync(path,original)
+  const tools=(await reader.listTools()).tools.map(t=>t.name)
+  for(const id of ['set_interaction','set_field'])assert.ok(!tools.includes(id))
+  const call=async(tool,args={},session=client)=>{
+    const result=await session.callTool({name:tool,arguments:{name,...args}})
+    assert.ok(!result.isError,result.content[0].text)
+    return result.structuredContent
+  }
+  const inspect=()=>call('inspect_diagram',{},reader)
+  const {revision}=await inspect()
+  const edge={operation:'check-stock'},pair={src:'orders',dst:'stock'}
+  const target={interaction:'event',delivery:'at-least-once'}
+  const plain=await client.callTool({name:'set_interaction',arguments:{name:'Plain.d2',edge,revision,...target}})
+  assert.ok(plain.isError)
+  assert.match(plain.content[0].text,/require an \.azweave file/)
+  const event=await call('set_interaction',{edge,revision,...target})
+  const disk=()=>fs.readFileSync(path,'utf8')
+  const expected=disk()
+  assert.match(expected,/interaction: event # keep/)
+  assert.doesNotMatch(expected,/(?<!\r)\n/)
+  assert.deepEqual((await inspect()).model.connections.map(c=>[c.operation,c.protocol,c.delivery]),[
+    ['check-stock','HTTPS','at-least-once'],['order-confirmed','HTTPS','at-least-once'],['inventory-snapshot','HTTPS',undefined]])
+  for(const change of [{revision,delivery:null},{interaction:'request'},{interaction:null},{delivery:'unknown'},{edge:pair}]){
+    const r=await client.callTool({name:'set_interaction',arguments:{name,edge,revision:event.revision,...target,...change}})
+    assert.ok(r.isError)
+    assert.equal(disk(),expected)
+  }
+  const findings=async()=>(await call('review_design',{},reader)).findings.filter(f=>f.id==='repeat-delivery')
+  const first=(await findings()).find(f=>f.operation==='check-stock')
+  const q=await call('record_question',{rule:first.id,on:'operation:'+first.operation,text:first.question,revision:event.revision})
+  assert.deepEqual((await findings()).filter(f=>f.tracked).map(f=>f.operation),['check-stock'])
+  const request=await call('set_interaction',{revision:q.revision,edge,interaction:'request',delivery:null})
+  assert.deepEqual((await findings()).map(f=>f.operation),['order-confirmed'])
+  const corrected=await call('set_field',{revision:request.revision,edge:{...pair,index:1},field:'delivery',value:'at-most-once'})
+  assert.deepEqual(await findings(),[])
+  const batch=await call('set_field',{revision:corrected.revision,edge,field:'interaction',value:'batch'})
+  await call('set_interaction',{revision:batch.revision,edge,interaction:null,delivery:null})
+  const {model}=await inspect()
+  assert.equal(model.connections[0].interaction,undefined)
+  assert.equal(model.connections[0].protocol,'HTTPS')
+  assert.equal(model.connections[1].delivery,'at-most-once')
+  assert.match(disk(),/# keep/)
+})
+
 test('scoped latency targets round-trip through MCP and link to the intended requirement only',async t=>{
   const {dir,connect}=library(t),reader=await connect('--read-only'),client=await connect()
   const name='Checkout objectives.azweave',path=join(dir,name)
@@ -171,7 +219,7 @@ test('journeys use the same operation order in MCP and the Studio editor',async 
   assert.equal(removed.structuredContent.connections,3)
 })
 
-test('0.5 migration preview and named operations use revisions and preserve parallel calls',async t=>{
+test('0.6 migration preview and named operations use revisions and preserve parallel calls',async t=>{
   const {connect,dir}=library(t),viewer=await connect('--read-only'),client=await connect()
   const name='Parallel calls.azweave',path=join(dir,name)
   const original='# azweave: 0.2\n# @layout elk\napi -> db: Read\napi -> db: Write\n'
@@ -182,7 +230,7 @@ test('0.5 migration preview and named operations use revisions and preserve para
     return r.structuredContent
   }
   const preview=await call('migrate_azweave',{},viewer)
-  assert.equal(preview.to,'0.5')
+  assert.equal(preview.to,'0.6')
   assert.deepEqual(preview.blockers,[])
   assert.equal(fs.readFileSync(path,'utf8'),original)
   const updated=await call('update_diagram',{text:preview.text,revision:preview.revision})

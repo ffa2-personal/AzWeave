@@ -2,7 +2,7 @@ import {editLabel} from './node-label.js'
 import {journeysForOperation} from './studio-journeys.js'
 import {isolateHistory} from '@codemirror/commands'
 import {setField} from '../core/azweave-edit.mjs'
-import {fieldsFor} from '../core/azweave.mjs'
+import {fieldsFor,interactionValues,deliveryValues} from '../core/azweave.mjs'
 import {endpoints} from '../core/traceability.mjs'
 import {edgeSelection} from '../core/workshop.mjs'
 import {joins} from '../core/records.mjs'
@@ -14,7 +14,8 @@ const titles={environment:'Environment',region:'Region',identity:'Identity',owne
   redundancy:'Redundancy',boundary:'Boundary','address-space':'Address space',protocol:'Protocol',connectivity:'Network',
   authentication:'Auth',data:'Data',encryption:'Encryption',operation:'Operation ID',service:'Service',availability:'Availability',
   'recovery-time':'Recovery time','recovery-point':'Recovery point','data-residency':'Data residency',
-  latency:'Latency',throughput:'Throughput'}
+  latency:'Latency',throughput:'Throughput',interaction:'Interaction',delivery:'Delivery'}
+const closedChoices={interaction:interactionValues,delivery:deliveryValues}
 const choices={
   environment:{prod:'Production',staging:'Staging',test:'Test',dev:'Development'},
   region:{westeurope:'West Europe',northeurope:'North Europe',eastus:'East US',eastus2:'East US 2',centralus:'Central US',uksouth:'UK South',global:'Global'},
@@ -86,10 +87,28 @@ export function setupInspector({source,api,current,editor,visual,notify,openView
     editor.dispatch({changes:{from:0,to:code.length,insert:next},annotations:isolateHistory.of('full')})
   }
   function field(parent,key,data,target){
-    const value=data[key]??'',options=choices[key]
-    const el=input(parent,titles[key],value,options?'select':'input')
+    const value=data[key]??'',options=choices[key],allowed=closedChoices[key]
+    const el=input(parent,titles[key],value,options||allowed?'select':'input')
     el.dataset.field=key
-    if(options){
+    if(allowed){
+      const locked=key==='interaction'&&!!data.delivery
+      for(const id of ['',...allowed]){
+        const label=id?id[0].toUpperCase()+id.slice(1).replaceAll('-',' '):'Unknown'
+        const option=new Option(label,id)
+        option.disabled=locked&&(!id||id==='request')
+        el.add(option)
+      }
+      el.value=value
+      if(key==='delivery'){
+        el.disabled=!['event','batch'].includes(data.interaction)
+        const hint=add(parent,'p','fine',el.disabled?'Choose Event or Batch to set delivery.':
+          data.delivery?'Clear delivery to Unknown before switching to Request or clearing interaction.':
+          'Leave delivery unknown unless the design specifies it.')
+        hint.id='deliveryHint'
+        el.setAttribute('aria-describedby',hint.id)
+        parent.querySelector('[data-field=interaction]')?.setAttribute('aria-describedby',hint.id)
+      }
+    }else if(options){
       el.add(new Option('Not set',''))
       for(const [id,title] of Object.entries(options))el.add(new Option(title,id))
       if(value&&!Object.hasOwn(options,value))el.add(new Option(value,value))
@@ -193,7 +212,7 @@ export function setupInspector({source,api,current,editor,visual,notify,openView
       const selected=model&&edgeSelection(svg.d2,n)
       if(selected){
         for(const key of fieldsFor(model.version).edgeFields){
-          if(key==='operation'&&!['->','<-'].includes(selected.fields.arrow))continue
+          if((key==='operation'||closedChoices[key])&&!['->','<-'].includes(selected.fields.arrow))continue
           field(piece,key,selected.fields,selected.target)
         }
       }else if(model)add(piece,'p','','Edit this connection in Code. Its source declaration is ambiguous.')

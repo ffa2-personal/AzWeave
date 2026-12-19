@@ -1,4 +1,4 @@
-# AzWeave language previews v0.1 through v0.5
+# AzWeave language previews v0.1 through v0.6
 
 Use `.azweave` to keep architecture decisions and requirements beside the diagram they describe. Start with [D2 keys, labels, maps and arrows](D2.md#basics--keys-labels-maps-and-comments). Add fields to the object or connection they describe. The compiler derives service icons and renders the diagram through D2. Keep the `.azweave` source for editing; a picture alone cannot preserve the decisions.
 
@@ -22,7 +22,7 @@ Expect one shape, `api`, with an App Service icon and no edges. If you see `api.
 
 ## Version header
 
-Use `# azweave: 0.5` for [scoped latency objectives](#scoped-latency-objectives). It includes 0.4 [journeys](#named-journeys), 0.3 [named operations](#named-operations) and all 0.2 fields. Open an older diagram in **Design → … → Preview language upgrade** or call [`migrate_azweave`](MCP.md#language-upgrades). Compare the header, model, graph IDs, diagnostics and any selected requirements companion. Resolve blockers in Code first. Applying a compatible header edit changes the revision and can invalidate baselines. Opening a file never upgrades it.
+Use `# azweave: 0.6` for [interaction and delivery](#interaction-and-delivery). It includes 0.5 [scoped latency objectives](#scoped-latency-objectives), 0.4 [journeys](#named-journeys), 0.3 [named operations](#named-operations) and all 0.2 fields. Open an older diagram in **Design → … → Preview language upgrade** or call [`migrate_azweave`](MCP.md#language-upgrades). Compare the header, model, graph IDs, diagnostics and any selected requirements companion. Resolve blockers in Code first. Applying a compatible header edit changes the revision and can invalidate baselines. Opening a file never upgrades it.
 
 Use the `.azweave` extension. Start the file with `# azweave: 0.2` to opt into version 0.2. The header `# azweave: 0.1` and files without a header select version 0.1. The compiler reports the selected version in `model.version` and rejects malformed headers and unsupported versions. The `# @azweave` editor position metadata is separate.
 
@@ -80,12 +80,41 @@ The model records each segment of a chain separately. `arrow` keeps the source o
 | `connectivity` | Which network access path is intended? |
 | `operation` **0.3** | Stable ID of one directed call. See [named operations](#named-operations). |
 | `protocol` | Which protocol carries the operation, such as `TDS` for SQL? |
+| `interaction` **0.6** | Is this a `request`, `event` or `batch` transfer? |
+| `delivery` **0.6** | What delivery behavior is intended for an event or batch? |
 | `data` **0.2** | Which classification applies: `public`, `internal`, `confidential` or `restricted`? |
 | `encryption` **0.2** | Which protection is intended, for example `"TLS 1.2"`? |
 
 The edge label describes the operation. For example, `Insert order` explains why the database is needed; `protocol: TDS` describes how the request travels. Keep the authentication method on the connection even when the caller has an `identity`.
 
 For [MCP `set_field`](MCP.md#targeted-edits), count connections from 0 in compiled order for the same `(src, dst)` pair. For unnamed parallel connections, include `edge.index` to set or remove a field on just one of them. For example, `{"src":"api","dst":"db","index":1}` selects the second `api -> db` connection, including one written `db <- api`. Chain segments count, but split a chain before editing one segment. Value replacements preserve existing single or double quotes, surrounding spacing, trailing comments and LF or CRLF line endings.
+
+### Interaction and delivery
+
+In [Order interactions](../examples/Order%20interactions.azweave), two calls share endpoints and a protocol. Only the second declares that deliveries may repeat.
+
+```d2
+# azweave: 0.6
+orders -> stock: "Check available stock" {
+  operation: check-stock
+  protocol: HTTPS
+  interaction: request
+}
+orders -> stock: "Order confirmed" {
+  operation: order-confirmed
+  protocol: HTTPS
+  interaction: event
+  delivery: at-least-once
+}
+```
+
+Use `request` to ask for work or a response, `event` to announce something that happened, and `batch` for grouped transfers. Declare these fields on a single explicit `->` or `<-` connection. Split chains first. Wildcards, indexed overrides, bidirectional and undirected connections cannot carry them. An operation ID is optional and lets Review track parallel calls independently.
+
+For an event or batch, choose `at-most-once` (a delivery may be missed), `at-least-once` (delivery may repeat) or `exactly-once` (one delivery intended). Omit unknown fields. Neither protocol nor service type supplies a default. A declaration provides no runtime evidence of delivery or processing.
+
+In Studio **Design**, select a connection and choose **Interaction** and **Delivery** in **Properties**. Choose **Unknown** to clear a field. Clear delivery before switching to Request or removing the interaction. [MCP](MCP.md#interaction-and-delivery) can change both fields in one save.
+
+Review asks how to prevent repeated side effects for explicit `at-least-once` delivery. In the example, tracking the question links it to `operation:order-confirmed` independently of the stock check. Summaries and comparisons preserve the declared fields.
 
 ### Named operations
 
@@ -689,7 +718,7 @@ The router changes the drawing only. The model, IDs and compiled D2 are the same
 
 ## Compatibility and scope
 
-Versions 0.1 through 0.5 describe explicit base-view maps. Wildcards, indexed overrides and D2 boards can affect the rendered diagram without generating corresponding model records. Use the compiled shape and edge inventory for rendered topology. For future breaking changes, use a new header version and migrate an explicit copy; unknown versions are rejected.
+Versions 0.1 through 0.6 describe explicit base-view maps. Wildcards, indexed overrides and D2 boards can affect the rendered diagram without generating corresponding model records. Use the compiled shape and edge inventory for rendered topology. For future breaking changes, use a new header version and migrate an explicit copy; unknown versions are rejected.
 
 ## Workshop: Orders API
 

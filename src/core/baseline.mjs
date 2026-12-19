@@ -13,7 +13,7 @@
 // baseline it replaces in `supersedes`; chain() reads that back.
 import pkg from '../../package.json' with {type:'json'}
 import {parseSpec} from './architecture-spec.mjs'
-import {trace,impact,describe} from './traceability.mjs'
+import {trace,impact,describe,operationEdges} from './traceability.mjs'
 import {canonicalJson,byCodePoint,digest,sourceDigest,utcTime,designInput,candidateDigest,baselineDigest,evaluatorVersion} from './digest.mjs'
 import {evaluateObservations,reportEnvelope} from '../intelligence/evidence.mjs'
 import {checkReport} from '../intelligence/fitness.mjs'
@@ -310,10 +310,11 @@ export function verifyBaseline(baseline,inputs={},others=[]){
 }
 
 const arrows={'->':['none','triangle'],'<-':['triangle','none'],'<->':['triangle','triangle'],'--':['none','none']}
+const drawn=graph=>graph.edges.map(({src,dst,direction,label})=>({src,dst,label,srcArrow:arrows[direction][0],dstArrow:arrows[direction][1]}))
 // The trace index of a design input, so a stored design and the current one
 // are compared in the same normalized form.
 function indexOf(design,spec=design.companion){
-  const edges=design.graph.edges.map(({src,dst,direction,label})=>({src,dst,label,srcArrow:arrows[direction][0],dstArrow:arrows[direction][1]}))
+  const edges=drawn(design.graph)
   return trace({requirements:[],links:[],...spec},{shapes:design.graph.nodes,edges},{connections:design.graph.connections,decisions:design.decisions,questions:design.questions})
 }
 
@@ -338,8 +339,10 @@ function keyed(items){
 }
 // Every part of a design input as records with an ID, so nothing the design
 // digest covers can change without a line in the diff.
-function sectionsOf(design){
+function sectionsOf(design,matchOperations){
   const {graph,companion}=design,flow=({src,dst,arrow})=>`${src} ${arrow==='<-'?'->':arrow} ${dst}`
+  const edges=matchOperations?drawn(graph):[],names=new Map()
+  if(matchOperations)for(const [operation,edge] of operationEdges(edges,graph.connections))names.set(edge,'operation:'+operation)
   const sections={goals:Object.entries(design.goals).map(([id,value])=>({id,value})),requirements:companion?.requirements??[]}
   for(const [name,value] of Object.entries(companion??{})){
     if(name==='requirements')continue
@@ -347,14 +350,18 @@ function sectionsOf(design){
       name==='links'?{id:`${item.requirement} → ${describe(item.target)}`,...item}:{id:show(item)})
   }
   return {...sections,...policySections(companion),decisions:design.decisions,questions:design.questions,
-    edges:graph.edges.map(edge=>({id:flow(written(edge)),...edge})),connections:graph.connections.map(connection=>({id:flow(connection),...connection})),
+    edges:graph.edges.map((edge,i)=>({id:names.get(edges[i])??flow(written(edge)),...edge})),
+    connections:graph.connections.map(c=>({id:matchOperations&&c.operation?'operation:'+c.operation:flow(c),...c})),
     journeys:graph.journeys,objectives:graph.objectives,services:graph.services,boundaries:graph.boundaries,nodes:graph.nodes,
     environment:[['language',graph.language],['catalogRevision',design.catalogRevision],['evaluatorVersion',design.evaluatorVersion],['policyDigests',design.policyDigests],
       ['companion',companion?'supplied':'none']].map(([id,value])=>({id,value}))}
 }
 
 function compare(before,after){
-  const was=sectionsOf(before),now=sectionsOf(after),changes={},summary=[],targets=[],edited=new Set()
+  // Comparing interactions by pair position would assign edits to the wrong
+  // call after a reorder. Keep the existing IDs for designs without them.
+  const matchOperations=[before,after].some(side=>side.graph.connections.some(c=>c.interaction))
+  const was=sectionsOf(before,matchOperations),now=sectionsOf(after,matchOperations),changes={},summary=[],targets=[],edited=new Set()
   const order=[...new Set([...Object.keys(names),...Object.keys(was),...Object.keys(now)])]
   const ids=(...sections)=>new Set(sections.flatMap(name=>[...changes[name]?.added??[],...changes[name]?.removed??[]].map(item=>item.id)))
   const stays=id=>[before,after].every(side=>side.graph.nodes.some(node=>node.id===id))
@@ -395,8 +402,8 @@ function compare(before,after){
       else if(name==='objectives')changedGoals.add('objective:'+id)
       else if(name==='journeys'&&field==='steps')changedPaths.add(id)
       else if(flows&&field){
-        const {src,dst}=name==='edges'?written(item(id)):item(id)
-        targets.push({target:{edge:{src,dst}}})
+        const {src,dst,operation}=name==='edges'?written(item(id)):item(id)
+        targets.push({target:{edge:{src,dst,...(matchOperations&&operation&&{operation})}}})
       }else if(((name==='services'||name==='boundaries')&&stays(id))||(name==='nodes'&&field))targets.push({target:{node:id}})
       else if((name==='decisions'||name==='questions')&&field&&field!=='status')targets.push({target:{[word]:id}})
     }

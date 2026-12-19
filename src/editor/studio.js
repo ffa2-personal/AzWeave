@@ -499,7 +499,7 @@ export function setupStudio(app){
       if(active==='design'&&body.dataset.mode==='canvas')mode('split')
     },
     render(root,code,xml,warningCount){
-      $('#upgradeLanguage').hidden=!['0.1','0.2','0.3','0.4'].includes(root.d2.model?.version)
+      $('#upgradeLanguage').hidden=!['0.1','0.2','0.3','0.4','0.5'].includes(root.d2.model?.version)
       workshop.render(root,code,warningCount)
       svg=root
       const {nodes,edges}=svg.d2

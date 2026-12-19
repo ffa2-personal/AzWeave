@@ -186,7 +186,7 @@ export function summarySections({nodes,flows,findings=[],model,traced,policy}){
   // verifiable position before attaching its ID or properties to a label.
   const declared=new Map()
   for(const {members,found,matched} of connectionPairs(flows,model?.connections??[]).values()){
-    if(!matched&&found.some(item=>item.connection.operation))continue
+    if(!matched&&found.some(item=>item.connection.operation||item.connection.interaction))continue
     members.forEach((edge,i)=>declared.set(edge,found[i]?.connection))
   }
   const connections=flows.map(e=>{
@@ -194,7 +194,8 @@ export function summarySections({nodes,flows,findings=[],model,traced,policy}){
     return {...declared.get(e),from,to,label:e.label}
   })
   if(connections.length)add('Connections',table([['From','from'],['To','to'],['Operation ID','operation',true],['Operation','label'],['Authentication','authentication',true],
-    ['Protocol','protocol',true],['Connectivity','connectivity',true],['Data','data',true],['Encryption','encryption',true]],connections))
+    ['Protocol','protocol',true],['Interaction','interaction',true],['Delivery target','delivery',true],
+    ['Connectivity','connectivity',true],['Data','data',true],['Encryption','encryption',true]],connections))
 
   return sections
 }

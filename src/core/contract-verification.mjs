@@ -1,9 +1,9 @@
 // Browser-safe reader for SDA-09/10. Contract v1 has a closed set of paths.
 // Never extract a file, interpret Markdown, resolve a reference or execute data.
 import {canonicalJson,sha256,utcTime} from './digest.mjs'
-import {fieldsFor,since,validateField,journeyIssue,objectiveValidator} from './azweave.mjs'
+import {fieldsFor,since,validateField,journeyIssue,objectiveValidator,interactionIssue} from './azweave.mjs'
 import {parseSpec,validateComparison} from './architecture-spec.mjs'
-import {trace,targetKey,operationEdges,endpoints} from './traceability.mjs'
+import {trace,targetKey,operationEdges,endpoints,connectionPairs} from './traceability.mjs'
 import {evaluateChecks,outcomeCounts,outcomes} from '../intelligence/fitness.mjs'
 import {evaluateObservations} from '../intelligence/evidence.mjs'
 import {policyCheckId} from '../intelligence/policy-packs.mjs'
@@ -110,12 +110,17 @@ function verifyModelFields(model){
   check(model.services,serviceFields,['id','catalogId','resourceType'])
   check(model.boundaries,boundaryFields,['id'])
   check(model.connections,edgeFields,['src','dst','arrow'])
+  for(const connection of model.connections)requireThat(!interactionIssue(connection),'invalid interaction or delivery')
   check([model.goals],goals)
 }
 
 // An imported decision or question must refer to the same directed call
 // as the model, even when no requirement links to that record.
 function verifyOperations(model,records,edges){
+  if(model.connections.some(c=>c.interaction)){
+    for(const {found,matched} of connectionPairs(edges,model.connections).values())
+      requireThat(matched||!found.some(item=>item.connection.interaction),'unmatched interaction')
+  }
   const named=model.connections.filter(c=>Object.hasOwn(c,'operation'))
   const calls=named.length?operationEdges(edges,model.connections):new Map()
   requireThat(calls.size===named.length&&named.every(c=>c.arrow==='->'||c.arrow==='<-'),

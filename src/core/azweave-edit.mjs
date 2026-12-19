@@ -2,7 +2,7 @@ import {compileAzWeave,fieldsFor,validateField} from './azweave.mjs'
 import {connectionPairs,pairKey} from './traceability.mjs'
 import {joins} from './records.mjs'
 
-export const semanticFields=[...new Set(Object.values(fieldsFor('0.3')).flat())]
+export const semanticFields=[...new Set(Object.values(fieldsFor('0.6')).flat())]
 const bare=/^[A-Za-z0-9][\w.%/:+-]*$/
 const same=(a,b)=>a.toLowerCase()===b.toLowerCase()
 export const splice=(text,from,to,value)=>text.slice(0,from)+value+text.slice(to)
@@ -68,6 +68,8 @@ export function setField(text,{node,edge,field,value=null},inventory){
   const before=compileAzWeave(text)
   const {declarations}=before
   const {serviceFields,boundaryFields,edgeFields,goals}=fieldsFor(before.model.version)
+  if(['interaction','delivery'].includes(field)&&!edgeFields.includes(field))
+    throw Error(`${field} requires # azweave: 0.6. Preview the language upgrade first.`)
   if(field==='operation'&&!edgeFields.includes(field))throw Error('operation requires # azweave: 0.3. Review the header in Code first.')
   if(![serviceFields,boundaryFields,edgeFields,goals].some(keys=>keys.includes(field)))
     throw Error(`${field} requires # azweave: 0.2. Review the existing D2 children before changing the header in Code.`)

@@ -1,6 +1,6 @@
 # AW-11 Compare alternatives
 
-**Priority** P2 · **Size** M · **Depends on** AW-06
+**Priority** P0 · **Size** M · **Wave** 2B · **Depends on** AW-06, AW-16 wave A
 
 ## Why
 
@@ -25,11 +25,13 @@ export async function compareAlternatives(a,b) // {text,format,name}
 
 ### Editor
 
-Add **Intelligence → Compare…** to pick another `.azweave` or `.d2` file from the library. The view has two columns of Preview thumbnails (reuse the existing SVG export render at a small scale), the diff summary lines, and then three lists: "Only in A", "Only in B" and "Both", each with "Why this matters" from guidance.
+Add **Compare alternatives** alongside Studio’s existing semantic changes view to pick another `.azweave` or `.d2` file from the library. The view has two columns of Preview thumbnails (reuse the existing SVG export render at a small scale), the diff summary lines, and then three lists: "Only in A", "Only in B" and "Both", each with "Why this matters" from guidance.
+
+Allow each side to supply an optional inline requirements companion. Compare shared IDs and acceptance criteria separately from inline workload goals. Flag different inputs or missing companions before interpreting findings. A D2 comparison is limited to graph and review information. Reuse the comparison function for [AW-26](AW-26-what-if.md) without requiring an on-disk candidate.
 
 ### MCP
 
-`compare_alternatives {a:{name?|text?,format?}, b:{...}}` is read-only.
+`compare_alternatives {a:{name?|text?,format?,spec?}, b:{...}}` is read-only. Each side supplies exactly one of `name` and `text`. Validate inline companions independently and identify the side of any input error.
 
 ## Files
 
@@ -44,6 +46,7 @@ Add **Intelligence → Compare…** to pick another `.azweave` or `.d2` file fro
 2. `diff.summary` mentions the service change on the API node.
 3. With different `recovery-point` values, `requirements.differs` is `['recovery-point']`.
 4. Comparing a file with itself gives empty `onlyA`, `onlyB` and `diff.summary`.
+5. Change only a companion acceptance criterion. The comparison warns that the targets differ even when the inline goals match. Comparing D2 files shows no claim about requirement coverage.
 
 ## Out of scope
 

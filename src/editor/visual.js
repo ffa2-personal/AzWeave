@@ -117,7 +117,6 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
   function updateBar(){
     bar.hidden=!editMode
     preview.classList.toggle('editing',editMode)
-    $('#editMode').setAttribute('aria-pressed',String(editMode))
     tools.hidden=!selected||selection.size>1
     actions.hidden=!selected&&!clipboard
     for(const opt of actions.options)if(opt.value)opt.disabled=opt.value==='paste'?clipboard?.d2!==!!svg?.d2:!selected
@@ -293,7 +292,6 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
       anchor=null
     }
     const editable=canEdit(code)
-    $('#editMode').hidden=!editable
     if(!editable){if(editMode)exit();return}
     if(editMode){
       edgeTargets()
@@ -301,18 +299,12 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     }
     updateBar()
   }
-  function toggle(){
-    if(!editMode){
-      if(!svg?.isConnected||!canEdit(source())){
-        notify('Visual editing is available for D2 architecture diagrams.')
-        return
-      }
-      editMode=true
-      edgeTargets()
-      updateBar()
-      return
-    }
-    exit()
+  function enter(){
+    if(editMode)return
+    if(!svg?.isConnected||!canEdit(source()))return notify('Visual editing is available for D2 architecture diagrams.')
+    editMode=true
+    edgeTargets()
+    updateBar()
   }
 
   function startDrag(e,g){
@@ -497,7 +489,6 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     canvas.addEventListener('pointermove',move)
     canvas.addEventListener('lostpointercapture',done)
   })
-  $('#editMode').onclick=toggle
   $('#addNodeBtn').onclick=()=>{
     const code=source()
     try{
@@ -546,6 +537,6 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
       select(null)
     }
   })
-  return {beforeRender,afterRender,exit,canEdit,select,connect,editPorts,insertGroup:groups.insert,get selected(){return selected},
+  return {beforeRender,afterRender,enter,exit,canEdit,select,connect,editPorts,insertGroup:groups.insert,get selected(){return selected},
     get active(){return editMode},get busy(){return !!(drag||link)}}
 }

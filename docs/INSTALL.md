@@ -45,7 +45,7 @@ For a restricted network, obtain the exact archives linked in [scripts/icons.mjs
 
 ## Update and troubleshoot
 
-- **After upgrading to Studio:** use **Home → New diagram** to try Orders platform or Commerce landing zone in an existing library. For the previous interface, choose **Settings → Switch to Classic**. Switching layouts reloads the saved file and resets undo history.
+- **After upgrading to Studio:** use **Home → New diagram** to try Orders platform or Commerce landing zone in an existing library.
 - **Upgrade:** wait for saves, stop AzWeave, back up your library and pull with `git pull --ff-only`. For ZIP installs, extract into a new folder and point `AZWEAVE_DIR` at the existing library. Run `npm ci`, `npm run build` and `npm start`. Restart MCP clients. If the checkout moved, register the new path in **Settings → Connect assistant**.
 - **Missing `generated/*.json`, blank page or missing fonts:** run the build from the repository root, check that it completes and refresh the browser. The MCP process also needs generated catalogs.
 - **Offline viewer unavailable:** run `npm run build` to create `public/offline.html`, restart AzWeave and any MCP clients, then refresh the editor. Share the exported HTML file with your diagram in it. The build template alone is empty.

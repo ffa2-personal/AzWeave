@@ -1,6 +1,6 @@
 # AW-22 Visual sequence diagrams
 
-**Proposed** · **Priority** P1 · **Size** M per milestone · **Dependency** B follows A
+**Planned** · **Wave** 2A · **Priority** P1 · **Size** M per milestone · **Dependency** B follows A
 
 ## Why
 

@@ -1,6 +1,6 @@
 # AW-23 Visual flowchart designer
 
-**Proposed** · **Priority** P1 · **Size** M per milestone · **Dependencies** Existing D2 graph editor. B follows A. Independent of [AW-22](AW-22-visual-sequences.md).
+**Planned** · **Wave** 2A · **Priority** P0 · **Size** M per milestone · **Dependencies** Existing D2 graph editor. B follows A. Independent of [AW-22](AW-22-visual-sequences.md).
 
 ## Why
 

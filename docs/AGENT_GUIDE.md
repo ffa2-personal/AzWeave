@@ -18,6 +18,14 @@ For new designs and changes to services or connections, **research before choosi
 
 **Example:** For an App Service API querying Azure SQL, the database call is required by the brief. Managed identity is an authentication choice; if selected, verify the database principal and grants. If private access is required, verify the outbound network path and DNS resolution. A queue is optional and changes completion semantics. Don't draw SQL traffic passing through an identity provider, DNS server or queue just because those services appeared in research.
 
+### Orders pilot from requirements
+
+After research, use `propose_design` only when the brief fits a synchronous Orders API on App Service writing to Azure SQL. Supply the v1 companion inline as `spec`. Preserve IDs, wording, acceptance criteria and explicit status. Use proposed for unconfirmed requirements, place incomplete notes in `clarifications` and supply `goals` only for stated values. An exact equality check can set a field. Free text alone never sets a region, grants permission or establishes agreement.
+
+Show the returned `map`, `source`, `assumptions`, `requirements`, `clarifications`, `checks`, `findings`, `issues` and `warnings`. Compare `shapeIds` and `edgeIds` with the independently researched path. For changes, call again with the returned `companion` as `spec` and revised `text`. Resolve errors before proposing creation. A question alone leaves a requirement untraced. Return the complete source and companion separately. The tool never writes either file.
+
+For semantic designs inspect `review_design.dependencies` and its [coverage limits](MCP.md#dependency-coverage). Cite the checked article and distinguish declared identity from verified permissions. Do not count unsupported services as passing or a missing diagram element as proof of an outage.
+
 ## Draft and check an AzWeave preview file
 
 Use `get_template` with `{"template":"azweave"}` for a complete working starter. `service_catalog` returns the `service` identifiers for supported profiles. For other Azure services, use the exact `type` from `azure_resource_types`; it compiles without an icon or role-based review.

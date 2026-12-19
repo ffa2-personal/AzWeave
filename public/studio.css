@@ -1,11 +1,9 @@
-/* The classic editor shares the same controls. Studio adds a rail and docks
-   the existing views alongside the current document. */
 body.studio{
   --ink:#182436;--muted:#627189;--line:#e2e7ef;--accent:#205edc;--selected:#e8f0ff;--soft:#f6f8fc;
   --rail:205px;--panel:304px;--bar:62px;--subbar:53px;--shadow:0 2px 5px #16295408,0 4px 16px #1d35600b;
   color:var(--ink);font:13px/1.5 Inter,system-ui,sans-serif;letter-spacing:-.012em;
 }
-.studio :is(aside,main>header,#preview>.bar,#empty,#exploreBtn),.studio:not(.moreTools) #visualBar{display:none!important}
+.studio:not(.moreTools) #visualBar{display:none!important}
 .studio .primary{background:var(--accent);border-color:#1b56cc;color:white;box-shadow:0 1px 2px #123d9a20}
 .studio .primary:hover{background:#154fc7}
 .studio .outline{border-color:#d9e0ea;box-shadow:0 1px 2px #10244c08}
@@ -51,7 +49,6 @@ body.studio{
 #studioTop #status{font-size:11.5px;padding-left:5px}
 #studioTop #quick{color:#687891;font-size:12px;background:#f6f8fb;border:1px solid #e7ebf3;padding:5px 8px;gap:7px}
 #studioTop :is(#export,#createDiagram){font-size:13px}
-#studioTop #formats{right:124px;top:calc(var(--bar) - 6px)}
 .studio:not([data-page=home]) :is(#homePage,#createDiagram),.studio[data-page=home] #studioTop :is(#status,#fileSwitch,#presentNow,#export,.separator,svg.lucide-chevron-right){display:none}
 .studio[data-page=home] #studioTop .breadcrumb{font-size:17px;font-weight:640;color:var(--ink)}
 .studio[data-page=home] #studioTop .breadcrumb .lucide{display:none}
@@ -316,7 +313,6 @@ body.studio{
   #inspector{position:absolute;top:var(--bar);bottom:0;right:0;z-index:2;box-shadow:-8px 0 30px #12326214;width:min(310px,88vw)}
   .studio #ideas[open],#homePage{padding:18px 12px}
   .studio[data-mode=canvas] #preview{height:100%}
-  #studioTop #formats{right:10px;top:var(--bar)}
   .studio #exploreSide{width:100%;height:34%;border:0;border-top:1px solid var(--line)}
   .studio #explorer .panelHead .iconButton:first-of-type{display:none}
   .studio #explorer .panelHead [aria-pressed]{margin-left:auto}

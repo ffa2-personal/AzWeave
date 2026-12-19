@@ -1,5 +1,6 @@
 import {resolveService,catalogRevision} from '../intelligence/services.mjs'
 import {checks,patterns,modelChecks} from '../intelligence/guidance.mjs'
+import {dependencyRules} from '../intelligence/dependency-rules.mjs'
 
 const original={
   serviceFields:['service','identity','region','sku','redundancy'],
@@ -28,7 +29,7 @@ const records={
     fields:['status','on','owner','due','answer','rule','decision']}
 }
 const blockFields=['rationale','answer'],dateFields=['date','due']
-const guidanceIds=new Set([...checks,...modelChecks,...patterns].map(rule=>rule.id))
+const guidanceIds=new Set([...checks,...modelChecks,...patterns,...dependencyRules].map(rule=>rule.id))
 
 // Bound both parsing and expansion (one long scope or annotation can be
 // repeated across thousands of short edges in the serialized model).

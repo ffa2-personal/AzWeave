@@ -1,7 +1,8 @@
 import {isolateHistory} from '@codemirror/commands'
 import {setField} from '../core/azweave-edit.mjs'
 import {fieldsFor} from '../core/azweave.mjs'
-import {connectionPairs,endpoints,pairKey} from '../core/traceability.mjs'
+import {endpoints} from '../core/traceability.mjs'
+import {edgeSelection} from '../core/workshop.mjs'
 import {joins} from '../core/records.mjs'
 import {d2Icon} from '../core/azure.js'
 import {catalogEntry} from '../intelligence/services.mjs'
@@ -76,7 +77,7 @@ export function styleCards(svg){
 
 export function setupInspector({source,editor,visual,notify,openView,ask,dialog,showPanel,mode}){
   const body=$('#inspectorBody')
-  let svg,code,selected,tab='properties',pairs,declared,name
+  let svg,code,selected,tab='properties',declared,name
   function commit(next){
     if(!svg||source()!==code)throw Error('Wait for the latest preview before editing.')
     if(next===code)return
@@ -192,11 +193,10 @@ export function setupInspector({source,editor,visual,notify,openView,ask,dialog,
     const piece=section(body,edge?'Connection':'Configuration')
     if(edge){
       add(piece,'p','pathLabel',connectionLabel(n,name))
-      const [src,dst]=endpoints(n),pair=pairs.get(pairKey(src,dst))
-      if(model&&pair?.matched){
-        const index=pair.members.indexOf(n)
+      const selected=model&&edgeSelection(svg.d2,n)
+      if(selected){
         for(const key of fieldsFor(model.version).edgeFields)
-          field(piece,key,pair.found[index].connection,{edge:{src,dst,index}})
+          field(piece,key,selected.fields,selected.target)
       }else if(model)add(piece,'p','','Edit this connection in Code. Its source declaration is ambiguous.')
       if(visual.active)button(piece,'Connection points',()=>visual.editPorts(n.id),'MoveRight','textButton')
     }else{
@@ -266,7 +266,6 @@ export function setupInspector({source,editor,visual,notify,openView,ask,dialog,
       svg=next;code=text;body.inert=false
       const {model,edges,nodes}=svg.d2
       name=nodeNames(nodes)
-      pairs=connectionPairs(edges,model?.connections||[])
       declared=new Map([...(model?.services||[]),...(model?.boundaries||[])].map(s=>[s.id,s]))
       const keep=selected?.src?edges.find(e=>e.id===selected.id):nodes.get(selected?.id)
       const initial=nodes.get(visual.selected)||keep||nodes.get(model?.services.find(s=>s.owner&&s.identity&&s.sku)?.id)||

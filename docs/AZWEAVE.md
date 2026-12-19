@@ -4,7 +4,7 @@ Use `.azweave` to keep architecture decisions and requirements beside the diagra
 
 ## First compile
 
-In Studio, choose **Home → New diagram → AzWeave · API + SQL**. The file extension selects the compiler. Use **Design → Service** to browse catalog IDs and add services. Open **Design → … → Model** to check the declarations and **Review → Findings** for questions about those decisions. Change the values in Code and reopen Review to refresh the report. To keep a question, choose **Track question** on a finding; see [From Review to a decision](#from-review-to-a-decision). Classic keeps these views under **Intelligence**.
+In Studio, choose **Home → New diagram → AzWeave · API + SQL**. The file extension selects the compiler. Use **Design → Service** to browse catalog IDs and add services. Open **Design → … → Model** to check the declarations and **Review → Findings** for questions about those decisions. Change the values in Code and reopen Review to refresh the report. To keep a question, choose **Track question** on a finding; see [From Review to a decision](#from-review-to-a-decision).
 
 To start from a Microsoft baseline instead, choose one of the [reference architectures](../knowledge/README.md#reference-architecture-starters) in the same list. Each is a 0.2 file with open questions and commented requirement placeholders.
 

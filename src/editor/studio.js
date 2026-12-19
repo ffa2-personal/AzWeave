@@ -5,6 +5,7 @@ import {append,pin,pins} from '../core/d2-source.mjs'
 import {setupInspector,styleCards} from './studio-inspector.js'
 import {buildD2} from './d2-view.js'
 import {setupReview} from './studio-review.js'
+import {setupWorkshop} from './workshop.js'
 import {setupOutline} from './studio-outline.js'
 import {d2Icon} from '../core/azure.js'
 import {catalogEntry} from '../intelligence/services.mjs'
@@ -18,34 +19,17 @@ const body=document.body
 
 export function setupStudio(app){
   const {current,editor,visual,notify,load,iconize,options,storySlides}=app
-  const main=$('main'),canvas=$('#canvas'),drawing=$('#drawing')
+  const canvas=$('#canvas'),drawing=$('#drawing')
   const ideas=$('#ideas'),explorer=$('#explorer'),story=$('#story')
   const docked=[ideas,explorer,story]
   let svg,active='design',names=[],toolMode='select',from=null,pendingService
   const previews=new Map()
-  body.classList.add('studio')
-  body.prepend($('#studioShell').content.cloneNode(true))
-  // Keep the live editor and its handlers mounted across all workspaces.
-  main.prepend($('#studioTop'))
-  main.append($('#homePage'),$('#designArea'))
-  $('#work').append($('article'))
-  canvas.append($('#floatBar'))
+  const workshop=setupWorkshop(app,()=>mode('code'))
   const legend=add(canvas,'div','legend')
   const hint=add(canvas,'div','connectionHint')
   hint.hidden=true
   $('#floatBar').append($('#undo'),$('#redo'))
-  $('#fileSwitch').after($('#status'))
-  $('#presentNow').before($('#export'),$('#formats'))
-  $('#export').className='outline'
-  $('#export').setAttribute('aria-label','Export')
-  $('#export').childNodes[1].replaceWith(Object.assign(document.createElement('span'),{textContent:'Export'}))
-  $('#export [data-lucide="chevron-down"]')?.remove()
-  $('#librarySearch').append($('#search'))
-  $('.pageHead').append($('#legacy'))
-  $('#workspaces [data-page=review]').append($('#questionCount'))
   for(const btn of all('#workspaces button[title]'))btn.setAttribute('aria-label',btn.title)
-  $('#designTools').append($('#layoutBadge'),$('#groups'))
-  for(const el of docked)el.dataset.docked='true'
   const editStory=button($('#storyTop'),'Edit story',()=>{
     const show=story.classList.toggle('editingStory')
     editStory.setAttribute('aria-pressed',String(show))
@@ -89,15 +73,22 @@ export function setupStudio(app){
       link(panel,'View (.svg)',title,run($('#saveViewSvg')),'Network').disabled=$('#saveViewSvg').disabled
       link(panel,'View (.png)',title,run($('#saveViewPng')),'Download').disabled=$('#saveViewPng').disabled
     }
-    link(panel,'Diagram (.svg)','Full diagram',run($('[data-format=svg]')),'Network')
+    const download=format=>()=>{popup.close();app.exportDiagram(format)}
+    link(panel,'Diagram (.svg)','Full diagram',download('svg'),'Network').dataset.format='svg'
     const format=sourceFormat(current())
-    link(panel,`Source (.${format})`,current(),run($(`[data-format=${format}]`)),'FileCode')
-    link(panel,'Design summary (.md)','Preview before download',review.summary,'FileText')
+    link(panel,`Source (.${format})`,current(),download(format),'FileCode').dataset.format=format
+    link(panel,'Design summary (.md)','Preview before download',review.summary,'FileText').dataset.format='md'
     const more=add(panel,'div','otherExports')
-    for(const el of all('#formats button:not([hidden])')){
-      if(['md','svg',format].includes(el.dataset.format))continue
-      button(more,el.textContent,run(el),'Download')
+    const option=(key,label)=>button(more,label,download(key),'Download').dataset.format=key
+    option('html','Offline viewer (.html)')
+    if(app.hasStory())option('story','Presentation (.html)')
+    option('png','PNG image')
+    option('mmd','Mermaid (.mmd)')
+    if(format==='azweave'){
+      option('json','Model (.json)')
+      option('d2','Compiled D2 (.d2)')
     }
+    option('portable','Portable D2')
   }
   function dialog(title){
     popup.querySelector('h2').textContent=title
@@ -157,7 +148,7 @@ export function setupStudio(app){
       const panel=dialog(view==='baseline'?'Handoff':'Requirements')
       add(panel,'p','','Structured requirements and baseline approval need an .azweave file. Your D2 diagram supports source, image and design summary exports.')
       link(panel,'Export this diagram','Choose a file format',()=>{popup.close();$('#export').click()},'Download')
-      link(panel,'New diagram','Choose an AzWeave template',()=>{popup.close();$('#new').click()},'Plus')
+      link(panel,'New diagram','Choose an AzWeave template',()=>{popup.close();$('#createDiagram').click()},'Plus')
       return
     }
     if(!ideas.open&&!leave())return
@@ -173,12 +164,13 @@ export function setupStudio(app){
     if(next==='requirements'||next==='handoff')return openView(next==='handoff'?'baseline':'requirements')
     const el=next==='explore'?explorer:story
     if(el.open)return
-    if(!svg||el===explorer&&$('#exploreBtn').hidden)return notify('This view needs a valid architecture preview.')
+    if(!svg||el===explorer&&(!svg.d2.nodes.size||svg.d2.sequence))return notify('This view needs a valid architecture preview.')
     if(!leave())return
     if(body.dataset.mode==='code')mode('canvas')
     page('design')
     if(el===story&&story.classList.contains('editingStory'))editStory.click()
-    $(el===story?'#storyBtn':'#exploreBtn').click()
+    if(el===story)storySlides.open()
+    else app.explorer.open()
     if(el.open)page(next)
   }
   for(const el of docked)el.addEventListener('close',()=>{
@@ -196,7 +188,7 @@ export function setupStudio(app){
     toolMode=value
     canvas.dataset.tool=value
     if(value==='pan'&&visual.active)visual.exit()
-    if(value!=='pan'&&!visual.active)$('#editMode').click()
+    if(value!=='pan'&&!visual.active)visual.enter()
     for(const btn of all('#floatBar [data-tool]'))btn.setAttribute('aria-pressed',String(btn.dataset.tool===value))
     hint.hidden=value!=='connect'
     if(value==='connect')hint.textContent='Select the starting service · Esc to stop'
@@ -386,9 +378,8 @@ export function setupStudio(app){
         else notify('Card style will apply on the next render.')
       }
     }
-    link(panel,'Connect assistant','MCP and plugin setup',()=>{popup.close();$('#connect').click()},'Plug')
+    link(panel,'Connect assistant','MCP and plugin setup',()=>{popup.close();app.connectAssistant()},'Plug')
     link(panel,'Open local folder','Diagram library',()=>$('#folder').click(),'FolderOpen')
-    link(panel,'Switch to Classic','Original split editor and Intelligence panel',()=>{popup.close();app.classic()},'PanelRight')
   }
   function shortcuts(){
     const panel=dialog('Keyboard shortcuts')
@@ -400,6 +391,7 @@ export function setupStudio(app){
   const actions={
     rail:()=>localStorage.setItem('studio.rail',body.classList.toggle('folded')?'folded':'open'),
     inspector:()=>showPanel($('#inspector').hidden),
+    fit:()=>$('#fit').click(),
     tools:()=>tools($('#designTools').hidden),
     outline:()=>{mode('split');$('#treeTab').click()},
     switch:()=>picker(true),find:()=>picker(false),settings,shortcuts,
@@ -408,12 +400,11 @@ export function setupStudio(app){
   document.addEventListener('click',e=>{
     const target=e.target.closest('button')
     if(!target)return
-    const {page:next,tool,action,mode:layout,command,viewLink}=target.dataset
+    const {page:next,tool,action,mode:layout,viewLink}=target.dataset
     if(next)navigate(next)
     if(tool)setTool(tool)
     if(layout)mode(layout)
     if(action&&Object.hasOwn(actions,action))actions[action]()
-    if(command)document.getElementById(command).click()
     if(viewLink)openView(viewLink)
   })
   document.addEventListener('keydown',e=>{
@@ -450,16 +441,19 @@ export function setupStudio(app){
       showPanel(!narrow.matches)
     },
     invalidate(reset){
+      workshop.invalidate(reset)
       svg=null;inspector.reset(reset)
       $('#presentNow').disabled=true
       if(reset){toolMode='select';from=null;pendingService=null;legend.textContent='';hint.hidden=true}
     },
     invalid(){
+      workshop.invalid()
       from=null
       hint.hidden=true
       if(active==='design'&&body.dataset.mode==='canvas')mode('split')
     },
-    render(root,code,xml){
+    render(root,code,xml,warningCount){
+      workshop.render(root,code,warningCount)
       svg=root
       const {nodes,edges}=svg.d2
       $('#presentNow').disabled=false

@@ -1,6 +1,8 @@
 # AzWeave language roadmap
 
-How the `.azweave` language should evolve from the [v0.1 preview](AZWEAVE.md) to a stable 1.0. Feature work for the editor and MCP is in [specs/](specs/README.md). This document covers only the language: syntax, meaning, compatibility and how changes are made.
+How the `.azweave` language should evolve from the [v0.1 and v0.2 previews](AZWEAVE.md) to a stable 1.0. Feature work for the editor and MCP is in [specs/](specs/README.md). This document covers only the language: syntax, meaning, compatibility and how changes are made.
+
+[AW-31](specs/AW-31-compatibility.md) starts conformance work in the next preview and carries it through Wave 5. Product waves and language versions advance independently. Studio workflows use current headers unless a new syntax proposal passes the process below.
 
 ## Design principles
 
@@ -103,7 +105,7 @@ Under this proposal, Review rules and exports would match only recognized values
 | Feature | Detail |
 | --- | --- |
 | Semantic classes | Semantic fields allowed in D2 `classes`, e.g. `classes: {web: {service: azure.app-service; identity: system-assigned}}`. A node with `class: web` inherits them. Fields on the node override the class |
-| Board-aware model | Each D2 layer or scenario produces its own model, so `scenarios: {container-apps: {...}}` describes an alternative. The base model plus a per-board diff is exported. This lets AW-11 work within a single file |
+| Board-aware model | Each D2 layer or scenario produces its own model, so `scenarios: {container-apps: {...}}` describes an alternative. The base model plus a per-board diff is exported. AW-11 initially compares separate files. A future extension could compare boards after target resolution is defined |
 | Environments | A top-level `environments: {dev: {...}; prod: {...}}` that overrides `sku`, `redundancy` and `region` per environment, without duplicating topology. Exports take an environment argument |
 | Versioned catalog IDs | `azure.app-service@2` is allowed when a profile changes meaning. Stable IDs and aliases arrive earlier, through AW-15 |
 | Wildcards | `*.identity: system-assigned` expands into the model like D2 does, or produces a clear `unsupported-scope` diagnostic, never a silent gap |
@@ -130,9 +132,9 @@ expect: {
 
 - Each expectation selects targets (reference syntax plus `role:` and `service:` selectors) and lists the field values it expects.
 - Unmet expectations appear in Review as findings that link to the expectation.
-- Open: whether expectations belong in the file or in a shared policy file used across designs (customer standards). Cross-file reuse needs a file import story, which D2.js doesn't support in AzWeave today.
+- Open question — would inline selectors simplify a recurring task enough to justify another syntax?
 
-Ship this only if 0.2 and 0.3 usage shows SEs actually write recurring rules by hand.
+Use [companion checks](AZWEAVE.md#checks) and [policy packs](AZWEAVE.md#policy-packs) today. Revisit inline expectations only if pilots demonstrate a recurring need that neither covers. Any proposal must define how selectors reuse the existing evaluator, resolve conflicts with packs and preserve baseline replay.
 
 ## 1.0: Stable
 

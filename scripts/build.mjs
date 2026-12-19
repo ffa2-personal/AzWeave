@@ -4,6 +4,8 @@ import {buildPlugin} from '../src/server/plugin.mjs'
 import {buildViewer} from './build-viewer.mjs'
 
 if(!existsSync('generated/azure.json')||!existsSync('generated/microsoft.json'))await import('./icons.mjs')
+// Catalog validation loads the icon indexes generated above on a clean install.
+await import('../src/intelligence/dependency-rules.mjs')
 
 for(const [from,to] of Object.entries({
   '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2':'inter.woff2',

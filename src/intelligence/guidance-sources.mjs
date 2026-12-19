@@ -1,5 +1,7 @@
 // Editorial source registry. Only the maintenance command fetches these pages.
 const articles={
+  appSql:['Service documentation','App Service and Azure SQL managed identity','azure/app-service/tutorial-connect-msi-azure-database'],
+  gatewayVault:['Service documentation','Application Gateway certificates in Key Vault','azure/application-gateway/key-vault-certs'],
   flows:['Well-Architected','Create architecture design diagrams','azure/well-architected/architect-role/design-diagrams'],
   queue:['Architecture pattern','Queue-Based Load Leveling','azure/architecture/patterns/queue-based-load-leveling'],
   consumers:['Architecture pattern','Competing Consumers','azure/architecture/patterns/competing-consumers'],

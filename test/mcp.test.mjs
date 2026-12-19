@@ -40,6 +40,20 @@ function library(t){
   return {dir,connect}
 }
 
+test('read-only Orders proposal and review use the same dependency evidence without creating files',async t=>{
+  const {connect,dir}=library(t),client=await connect('--read-only')
+  const spec=fs.readFileSync(join(import.meta.dirname,'../examples/Orders API.spec.json'),'utf8')
+  const before=fs.readdirSync(dir)
+  assert.equal((await client.listTools()).tools.find(tool=>tool.name==='propose_design').annotations.readOnlyHint,true)
+  const p=await client.callTool({name:'propose_design',arguments:{spec,clarifications:['Who owns audit?']}})
+  assert.equal(p.structuredContent?.canCreate,true,p.content[0].text)
+  const {text,dependencies}=p.structuredContent
+  const result=await client.callTool({name:'review_design',arguments:{text,format:'azweave'}})
+  assert.deepEqual(result.structuredContent.dependencies,dependencies)
+  assert.equal(dependencies.results[0].state,'unconfirmed')
+  assert.deepEqual(fs.readdirSync(dir),before)
+})
+
 function checkModel(value,rule=schema){
   const type=value===null?'null':Array.isArray(value)?'array':typeof value
   assert.ok([rule.type].flat().includes(Number.isInteger(value)&&rule.type==='integer'?'integer':type),`Expected ${rule.type}, got ${type}`)

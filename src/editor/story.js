@@ -99,10 +99,8 @@ export function setupStory(editor,{source,rendered,notify}){
     $('#sceneEditor').querySelectorAll('input,textarea,select,button:not(#sceneAdd)').forEach(el=>el.disabled=!s)
     $('#scenePrev').disabled=$('#sceneUp').disabled=!s||index===0
     $('#sceneNext').disabled=$('#sceneDown').disabled=!s||index===scenes.length-1
-    if(dialog.dataset.docked){
-      $('#sceneNext').disabled=!s||scenes.length===1
-      $('#sceneNext').textContent=scenes.length>1&&index===scenes.length-1?'Restart':'Next →'
-    }
+    $('#sceneNext').disabled=!s||scenes.length===1
+    $('#sceneNext').textContent=scenes.length>1&&index===scenes.length-1?'Restart':'Next →'
     $('#storyPlay').disabled=!s
     $('#sceneSelection').disabled=!selection.length||!s
     $('#scenePicker').hidden=!s||s.mode==='all'
@@ -142,7 +140,7 @@ export function setupStory(editor,{source,rendered,notify}){
       ids:[...selection],mode:selection.length?'focus':'all',flow:false})
     show(at)
   }
-  $('#storyBtn').onclick=()=>{
+  function open(){
     if(!rendered())return notify('Wait for a valid preview.')
     original=source()
     try{scenes=readStory(original)}catch{return notify('Check the @story comment in Code.')}
@@ -172,8 +170,8 @@ export function setupStory(editor,{source,rendered,notify}){
       if(model.boards.size)show(0)
     }
     openedScenes=JSON.stringify(scenes)
-    if(dialog.dataset.docked){dialog.show();$('#storyPlay').focus({preventScroll:true})}
-    else dialog.showModal()
+    dialog.show()
+    $('#storyPlay').focus({preventScroll:true})
   }
   $('#sceneEditor').oninput=e=>{
     if(e.target===picker)return
@@ -216,7 +214,7 @@ export function setupStory(editor,{source,rendered,notify}){
   $('#sceneUp').onclick=()=>move(-1)
   $('#sceneDown').onclick=()=>move(1)
   $('#scenePrev').onclick=()=>show(index-1)
-  $('#sceneNext').onclick=()=>show(dialog.dataset.docked&&index===scenes.length-1?0:index+1)
+  $('#sceneNext').onclick=()=>show(index===scenes.length-1?0:index+1)
   function play(on){
     dialog.classList.toggle('playing',on)
     $('#scenePrompt').hidden=true
@@ -242,7 +240,7 @@ export function setupStory(editor,{source,rendered,notify}){
       return
     }
     if(!playing()){
-      if(dialog.dataset.docked&&!e.target.closest('input,textarea,select')){
+      if(!e.target.closest('input,textarea,select')){
         if(e.key==='Escape')$('#storyClose').click()
         if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
           e.preventDefault()
@@ -259,7 +257,7 @@ export function setupStory(editor,{source,rendered,notify}){
   }
   dialog.oncancel=e=>{if(playing()){e.preventDefault();play(false)}}
   const discard=()=>JSON.stringify(scenes)===openedScenes||confirm('Discard unsaved story changes?')
-  $('#storyClose').onclick=()=>{if(!dialog.dataset.docked||discard())dialog.close()}
+  $('#storyClose').onclick=()=>{if(discard())dialog.close()}
   $('#storySave').onclick=()=>{
     if(original!==source())return notify('The diagram changed. Reopen Story.')
     const next=writeStory(original,true,scenes)
@@ -270,6 +268,7 @@ export function setupStory(editor,{source,rendered,notify}){
     const story=readStory(source()),drawing=drawingModel($('#drawing svg'),rendered())
     return story.map((scene,i)=>({title:scene.title,caption:sceneCaption(scene,drawing),image:sceneImage(drawing,story,i)}))
   }
+  slides.open=open
   slides.discard=discard
   return slides
 }

@@ -2,10 +2,14 @@
 
 ## Unreleased
 
-- Studio opens by default with Home, Design, Explore, Review, Requirements, Handoff and Present. Use **Settings → Switch to Classic** for the original split editor. Switching editors reloads the saved file and starts a new undo history.
+- Wave 1 (AW-34, AW-35 and AW-10) adds the [Orders proposal and guided Studio workshop](docs/WORKSHOP.md#guided-orders-workshop), read-only MCP `propose_design` and [two source-backed dependency checks](docs/MCP.md#dependency-coverage) for SQL and Key Vault identity declarations. Drafts, questions and review findings remain separate from approval.
+
+- Updated the [roadmap](docs/ROADMAP.md) and [engineering backlog](docs/specs/README.md#planned-work) with five delivery waves, pilot criteria and 16 planned items. Wave 2A prioritizes flowcharts and swimlanes (AW-23), followed by sequence editing (AW-22). Architecture decisions move to Wave 2B.
+
+- Studio is the only editor and opens with Home, Design, Explore, Review, Requirements, Handoff and Present. Older layout preferences and URL fragments now open Studio.
 - Try **Orders platform** for a workshop with linked questions, decisions, requirements and five presentation scenes. An `.azweave` scene with `openQuestions: true` includes the current open questions in the presentation and its HTML export. The editor and MCP `set_story` support this option.
 - Explore **Commerce landing zone** with 34 components and 55 connections. Quick find zooms to a selected component or connection. Scoped IDs distinguish repeated component labels in connection lists.
-- Studio and Classic now export interactive Explore as a single offline HTML file for `.d2` and `.azweave` base architectures. The read-only `export_offline_viewer` MCP tool returns the same standalone viewer. Recipients can reveal all folded and filtered content.
+- Studio now exports interactive Explore as a single offline HTML file for `.d2` and `.azweave` base architectures. The read-only `export_offline_viewer` MCP tool returns the same standalone viewer. Recipients can reveal all folded and filtered content.
 - Intelligence reuses the compiled preview and shares a review across tabs and reopens. Architecture checks run separately from drawing. For unpinned TALA diagrams, Review, Changes, summaries and handoffs can use ELK to read the graph while TALA arranges the preview.
 - AzWeave 0.2 adds owner, environment, tier, data classification, encryption, latency and throughput. Review highlights sensitive data on public connections and asks how performance targets were tested. Check existing 0.2 diagrams for children using the new field names.
 - MCP adds `prepare_customer_meeting`, `notes_to_azweave` and `whats_undecided`. Editor and MCP review questions default to the declared service or caller owner.

@@ -1,0 +1,51 @@
+{
+  "revision": 1,
+  "rules": [
+    {
+      "id": "app-sql-identity",
+      "title": "App Service identity for Azure SQL",
+      "from": "azure.app-service",
+      "to": "azure.sql-database",
+      "direction": "caller-to-target",
+      "purpose": "Runtime SQL access",
+      "trigger": "authentication",
+      "classification": "conditional",
+      "evidence": "caller.identity",
+      "alternatives": [
+        "system-assigned",
+        "user-assigned"
+      ],
+      "conflicts": [
+        "none"
+      ],
+      "source": "appSql",
+      "checked": "2026-12-19",
+      "appliesWhen": "App Service connects to Azure SQL with managed identity.",
+      "question": "Which managed identity will the app use, and who will verify the SQL principal and grants?",
+      "rationale": "The app needs an assigned identity for this authentication method. Confirm database access, network routing and DNS separately."
+    },
+    {
+      "id": "gateway-vault-identity",
+      "title": "Gateway certificate identity",
+      "from": "azure.application-gateway",
+      "to": "azure.key-vault",
+      "direction": "caller-to-target",
+      "purpose": "Retrieve an HTTPS listener certificate",
+      "trigger": "certificate",
+      "classification": "conditional",
+      "evidence": "caller.identity",
+      "alternatives": [
+        "user-assigned"
+      ],
+      "conflicts": [
+        "system-assigned",
+        "none"
+      ],
+      "source": "gatewayVault",
+      "checked": "2026-12-19",
+      "appliesWhen": "Application Gateway retrieves a TLS listener certificate from Key Vault.",
+      "question": "Which user-assigned identity retrieves the certificate, and how will you verify access?",
+      "rationale": "Check the v2 gateway SKU, user-assigned identity, secret read permission and vault network access. Verify DNS separately for private access."
+    }
+  ]
+}

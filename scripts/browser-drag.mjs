@@ -10,6 +10,7 @@ import {spawn} from 'node:child_process'
 import {chromium} from 'playwright-core'
 import {checkOffline,richLabels} from './browser-offline.mjs'
 import {prepareBaseline,approve,verifyBaseline,readBaseline,baselineText} from '../src/core/baseline.mjs'
+import {compileAzWeave} from '../src/core/azweave.mjs'
 import {parseSpec} from '../src/core/architecture-spec.mjs'
 import {checkReport} from '../src/intelligence/fitness.mjs'
 import {parsePolicy} from '../src/intelligence/policy-packs.mjs'
@@ -57,9 +58,60 @@ try{
     if(r.url().startsWith(base+'/api/')&&r.failure()?.errorText!=='net::ERR_ABORTED')
       console.warn(r.url(),r.failure()?.errorText)
   })
-  // Keep exercising every Classic control as well as the default Studio UI.
-  await page.goto(base+'/#classic')
-  await page.locator('#connect').click()
+  await page.goto(base)
+  page.setDefaultTimeout(8000)
+  const go=name=>page.locator(`#workspaces [data-page="${name}"]`).click()
+  const settings=async()=>{
+    await page.locator('#workspaces [data-action=settings]').click()
+    await page.locator('#studioDialog .studioLink').filter({hasText:'Connect assistant'}).click()
+  }
+  const newDiagram=async()=>{await go('home');await page.locator('#createDiagram').click()}
+  async function tools(){
+    if(await page.locator('#designTools').isHidden())await page.locator('[data-action=tools]').click()
+  }
+  async function view(name){
+    if(await page.locator('#ideas:modal').count())await page.locator('#ideas [data-close]').click()
+    if(name==='requirements'||name==='baseline')return go(name==='baseline'?'handoff':name)
+    if(['model','guidance','catalog'].includes(name)){
+      await go('design')
+      await tools()
+      return page.locator(`[data-view-link="${name}"]`).click()
+    }
+    if(!await page.locator(`[data-review-tab="${name}"]`).isVisible())await go('review')
+    await page.locator(`[data-review-tab="${name}"]`).click()
+  }
+  async function showCard(selector){
+    const card=page.locator('#ideaList '+selector)
+    await card.waitFor({state:'attached'})
+    if(!await card.isVisible()){
+      const i=await card.evaluate(el=>[...el.parentElement.children].filter(e=>e.tagName==='DIV').indexOf(el))
+      await page.locator('#ideaBody > .reviewIndex .studioLink').nth(i).click()
+    }
+    await card.waitFor()
+  }
+  async function editing(){
+    await tools()
+    if(!await page.locator('#preview.editing').count())await page.locator('button[data-tool=select]').click()
+  }
+  async function present(){
+    await go('present')
+    await page.getByRole('button',{name:'Edit story',exact:true}).click()
+  }
+  async function split(){
+    await page.locator('button[data-mode=split]').click()
+  }
+  const downloadFile=async(format,warning)=>{
+    await page.locator('#export').click()
+    if(format==='html')page.once('dialog',dialog=>dialog.accept())
+    const done=page.waitForEvent('download')
+    await page.locator(`#studioDialog [data-format=${format}]`).click()
+    if(warning)await page.locator('#studioDialog .error').filter({hasText:warning}).waitFor()
+    if(format==='md')await page.locator('#studioDialog .primary').click()
+    return done
+  }
+  const exportViewer=async file=>(await downloadFile('html')).saveAs(join(dir,file+'.html'))
+  await settings()
+
   await page.locator('#client').selectOption('codex')
   assert.match(await page.locator('#config').textContent(),/--read-only/)
   await page.locator('#testAssistant').click()
@@ -82,7 +134,7 @@ try{
     registrations.push(route.request().postDataJSON())
     await route.fulfill({json:{message:'Test registration complete'}})
   })
-  await page.locator('#connect').click()
+  await settings()
   await page.locator('#client').selectOption('claude')
   assert.equal(await page.locator('#writeAccess').isChecked(),false)
   assert.equal(await page.locator('#installAssistant').textContent(),'Add MCP only')
@@ -101,26 +153,27 @@ try{
   // The previous SVG stays mounted during a render, which can outlast autosave.
   // Story is enabled only when the preview matches the current source.
   const waitForReady=async()=>page.waitForFunction(()=>
-    document.querySelector('#drawing svg')&&document.querySelector('#storyBtn:enabled')&&document.querySelector('#syntaxError').hidden&&
+    document.querySelector('#drawing svg')&&document.querySelector('#presentNow:enabled')&&document.querySelector('#syntaxError').hidden&&
     document.querySelector('#status span')?.textContent==='Saved locally')
+  await go('home')
   await page.locator('#legacy').click()
   await page.locator('#legacyFiles button').first().click()
   await page.locator('dialog[open] form button.primary:text-is("Import")').click()
   await waitForReady()
-  assert.equal(await page.locator('strong').textContent(),'Icons.d2')
+  assert.equal(await page.locator('#fileSwitch').getAttribute('data-filename'),'Icons.d2')
   assert.ok(fs.existsSync(file))
   assert.equal(await page.locator('#drawing .node image').count(),6)
   assert.equal(await page.locator('#starter option[value="mermaid"]').count(),0)
-  await page.locator('#intelligence').click()
-  await page.locator('#ideaList').getByText(/Reliability/).first().waitFor()
-  assert.equal(await page.locator('[data-view=requirements]').isVisible(),false)
-  assert.equal(await page.locator('[data-view=baseline]').isVisible(),false)
-  await page.locator('#ideaList summary').first().click()
-  await page.locator('#ideaList .guidanceNote a').first().waitFor()
-  await page.locator('[data-view="guidance"]').click()
+  await view('review')
+  await page.locator('.reviewIndex button').filter({hasText:'Reliability'}).first().click()
+  assert.equal(await page.locator('[data-review-tab=questions]').count(),0)
+
+  await page.locator('#ideaList div:visible > details summary').first().click()
+  await page.locator('#ideaList .guidanceNote a:visible').first().waitFor()
+  await view('guidance')
   await page.locator('#findGuidance').fill('landing zone')
   await page.locator('#ideaList a[href*="/cloud-adoption-framework/ready/landing-zone/"]').first().waitFor()
-  await page.locator('[data-view="catalog"]').click()
+  await view('catalog')
   await page.locator('#findService').fill('Microsoft.Web/sites')
   const schemas=page.getByText('Bicep · Microsoft.Web/sites',{exact:true})
   assert.equal(await schemas.count(),2)
@@ -130,30 +183,31 @@ try{
   await page.getByText('Microsoft.Compute/virtualMachines',{exact:true}).waitFor()
   await page.locator('#findService').fill('APIM')
   assert.match(await page.locator('#ideaList a').first().getAttribute('href'),/api-management/)
-  await page.locator('[data-view="suggest"]').click()
+  await view('suggest')
+  await showCard('div:has(> button:text-is("Attach Learn link")) >> nth=0')
   await page.getByText('Attach Learn link').first().click()
   await page.locator('#drawing .azweave-link').nth(2).waitFor()
   await waitForReady()
   assert.equal(await page.locator('#drawing .azweave-link').count(),3)
-  await page.locator('#intelligence').click()
-  await page.locator('[data-view="catalog"]').click()
+
+  await view('catalog')
   await page.locator('#findService').fill('APIM')
   await page.getByText('Add to diagram',{exact:true}).click()
   await page.locator('#drawing [data-id="api_management_services"]').first().waitFor()
   await waitForReady()
   const create=async(key,title)=>{
-    await page.locator('#new').click()
+    await newDiagram()
     assert.equal(await page.locator('#starter').inputValue(),'d2')
     await page.locator('#starter').selectOption(key)
     await page.getByLabel('Diagram name').fill(title)
     await page.getByRole('button',{name:'Create',exact:true}).click()
-    await page.waitForFunction(n=>document.querySelector('strong').textContent===n+'.d2',title)
+    await page.waitForFunction(n=>document.querySelector('#fileSwitch').dataset.filename===n+'.d2',title)
     await page.waitForSelector('#drawing [data-d2-version],#syntaxError:not([hidden])')
     assert.equal(await page.locator('#syntaxError').isVisible(),false,await page.locator('#syntaxError').textContent())
     await waitForReady()
   }
   await create('fabric','Analytics')
-  await page.locator('#exploreBtn').click()
+  await go('explore')
   await page.locator('#exploreCanvas svg').first().waitFor()
   await page.locator('#foldAll').click()
   await page.locator('#exploreCanvas svg').first().waitFor({timeout:5000})
@@ -162,10 +216,10 @@ try{
   await page.locator('#exploreCanvas .located').waitFor()
   await page.locator('#geometryDetails summary').first().click()
   await page.locator('#geometryDetails p').waitFor()
-  await page.locator('#closeExplore').click()
+  await go('design')
   assert.equal(await page.locator('#drawing image[href^="data:"]').count(),4)
   assert.equal(await page.locator('#drawing .azweave-link').count(),1)
-  await page.locator('#editMode').click()
+  await editing()
   const lake=page.locator('#drawing [data-id="platform.curated"] image')
   const rect=await lake.boundingBox()
   const path=page.locator('#drawing path.connection').first()
@@ -198,14 +252,9 @@ try{
   await waitForReady()
   await page.reload()
   await waitForReady()
+  await tools()
   assert.equal(await page.locator('#layoutBadge').innerText(),'D2 · Manual')
-  const downloadFile=async format=>{
-    await page.locator('#export').click()
-    if(format==='html')page.once('dialog',dialog=>dialog.accept())
-    const done=page.waitForEvent('download')
-    await page.locator(`[data-format=${format}]`).click()
-    return done
-  }
+
   const portable=await downloadFile('portable')
   const portableText=fs.readFileSync(await portable.path(),'utf8')
   assert.equal((portableText.match(/data:image\/svg\+xml;base64,/g)||[]).length,5)
@@ -216,10 +265,11 @@ try{
   await page.locator('#export').click()
   await page.locator('[data-format=html]').click()
   assert.match(warning,/entire base diagram.*collapsed groups and filtered content/)
-  const exportViewer=async file=>(await downloadFile('html')).saveAs(join(dir,file+'.html'))
+
   const iconLabels=await page.locator('#drawing image[href^="data:"]').evaluateAll(images=>images.map(el=>el.getAttribute('aria-label')))
   await exportViewer('icons')
   for(const layout of ['elk','dagre','tala']){
+    await split()
     await page.locator('#d2Layout').selectOption(layout)
     await page.waitForFunction(key=>document.querySelector('#layoutBadge').textContent==='D2 · '+key.toUpperCase(),layout)
   }
@@ -227,6 +277,7 @@ try{
   await page.waitForFunction(()=>document.querySelector('#drawing image')&&document.querySelector('#syntaxError').hidden)
   await create('workshop','Workshop')
   assert.equal(await page.locator('#drawing .node').count(),4)
+  await split()
   await page.locator('#d2Insert').selectOption('Python')
   await page.waitForFunction(()=>document.querySelectorAll('#drawing .node').length===5)
   await waitForReady()
@@ -235,9 +286,10 @@ try{
     assert.equal(download.suggestedFilename(),'Workshop.'+format)
     assert.ok(fs.statSync(await download.path()).size>100)
   }
+  await split()
   await page.locator('#d2Insert').selectOption('Story boards')
   await waitForReady()
-  await page.locator('#storyBtn').click()
+  await present()
   assert.equal(await page.locator('#sceneMode optgroup option').count(),4)
   await page.locator('#sceneList').selectOption('4')
   const finalStep=await page.locator('#sceneImage').evaluate(async img=>{
@@ -247,17 +299,17 @@ try{
   assert.ok(finalStep.includes('Ingest')&&finalStep.includes('Report')&&finalStep.includes('data:image/svg+xml;base64,'))
   await page.locator('#storySave').click()
   await waitForReady()
-  await page.waitForSelector('#storyBtn:enabled')
+  await waitForReady()
   const boardDeck=await downloadFile('story')
   assert.match(fs.readFileSync(await boardDeck.path(),'utf8'),/story_report/)
   {
     const title='Canvas.d2'
-    await page.locator('#new').click()
+    await newDiagram()
     await page.getByLabel('Diagram name').fill('Canvas')
     await page.getByRole('button',{name:'Create',exact:true}).click()
-    await page.waitForFunction(n=>document.querySelector('strong').textContent===n,title)
+    await page.waitForFunction(n=>document.querySelector('#fileSwitch').dataset.filename===n,title)
     await waitForReady()
-    await page.locator('#editMode').click()
+    await editing()
     await page.locator('#paletteBtn').click()
     const canvas=page.locator('#canvas')
     const rect=await canvas.boundingBox()
@@ -294,11 +346,13 @@ try{
     await page.mouse.up()
     await page.keyboard.up('Shift')
     assert.equal(await page.locator('g.node.selected').count(),2)
+    await tools()
     await page.locator('#arrange').selectOption('y0')
     await waitForReady()
     const top=await icons.first().boundingBox()
     assert.ok(Math.abs(top.y-(await icons.last().boundingBox()).y)<2)
     await page.keyboard.press('Escape')
+    await tools()
     await page.locator('#snapMode').selectOption('guides')
     await page.mouse.move(top.x+8,top.y+8)
     await page.mouse.down()
@@ -307,6 +361,7 @@ try{
     await page.mouse.up()
     await waitForReady()
     assert.ok(Math.abs(top.y-(await icons.first().boundingBox()).y)<2)
+    await tools()
     await page.locator('#snapMode').selectOption('grid')
     const startIcon=await icons.first().boundingBox()
     await page.mouse.move(startIcon.x+8,startIcon.y+8)
@@ -317,6 +372,7 @@ try{
     const manualText=fs.readFileSync(join(dir,title),'utf8')
     const gridPos=JSON.parse(manualText.match(/@azweave (.*)/)[1]).positions
     assert.ok(Object.entries(gridPos).some(([key,p])=>key.startsWith('svc_')&&p.every(n=>n%16===0)))
+    await tools()
     await page.locator('#snapMode').selectOption('off')
     await page.locator('#portsBtn').click()
     await page.locator('#portFrom').selectOption('left')
@@ -325,7 +381,7 @@ try{
     await waitForReady()
     await page.reload()
     await waitForReady()
-    await page.locator('#editMode').click()
+    await editing()
     const ends=await page.locator('.edge-hit').first().evaluate(p=>{
       const len=p.getTotalLength()
       return [p.getPointAtLength(1).x-p.getPointAtLength(0).x,p.getPointAtLength(len).x-p.getPointAtLength(len-1).x]
@@ -350,7 +406,8 @@ try{
     await waitGroup()
     const titleLabel=page.locator('#drawing .cluster-label').first()
     assert.equal(await titleLabel.textContent(),'Analytics')
-    await titleLabel.click()
+    await page.locator('#groupBtn').click()
+    await page.locator('#groupTarget').selectOption('group_1')
     await page.locator('#groupName').fill('Sales')
     await page.locator('#groupFill').selectOption('#E4F7F1')
     await page.locator('#groupWidth').fill('520')
@@ -373,7 +430,7 @@ try{
     assert.ok(size[0]>=520&&size[1]>=240,`Expected minimum group dimensions, got ${size}`)
     const file=fs.readFileSync(join(dir,title),'utf8')
     assert.match(file,/group_1\.svc_lakehouse:/)
-    await page.locator('#editMode').click()
+    await editing()
     await page.locator('#groupBtn').click()
     await page.locator('#groupTarget').selectOption('')
     await page.locator('#groupMembers input[value$="svc_lakehouse"]').check({timeout:2000})
@@ -416,7 +473,7 @@ try{
     await waitForReady()
     await page.reload()
     await waitForReady()
-    await page.locator('#editMode').click()
+    await editing()
     const fixed=page.locator('#drawing .position-locked image')
     await fixed.click({timeout:3000})
     const lockedPos=await fixed.boundingBox()
@@ -431,7 +488,7 @@ try{
     await page.keyboard.press('Control+z')
     await waitForReady()
     assert.equal(await icons.count(),5)
-    await page.locator('#storyBtn').click()
+    await present()
     await page.locator('#sceneTitle').fill('Source <systems>')
     await page.locator('#sceneNotes').fill('Internal talking point 574')
     await page.locator('#sceneMode').selectOption('only')
@@ -474,25 +531,26 @@ try{
   const records=fs.readFileSync(new URL('../examples/Orders API decisions.azweave',import.meta.url),'utf8')
   await page.locator('#file').setInputFiles({name:'Records.azweave',mimeType:'text/plain',buffer:Buffer.from(records)})
   await page.locator('dialog[open] form button.primary:text-is("Import")').click()
-  await page.waitForFunction(()=>document.querySelector('strong').textContent==='Records.azweave')
+  await page.waitForFunction(()=>document.querySelector('#fileSwitch').dataset.filename==='Records.azweave')
   await waitForReady()
   assert.equal(await page.locator('#drawing g.node[data-id]').count(),2)
   // Click several tabs in the same turn, before a server response is possible.
-  // Only Model may paint. A failed review can be retried on the same source.
+  // Only Decisions may paint. A failed review can be retried on the same source.
   const reviewCalls=[]
   const countReviews=r=>{if(r.url().endsWith('/api/review'))reviewCalls.push(r.postDataJSON().text)}
   page.on('request',countReviews)
   await page.route('**/api/review',route=>route.fulfill({status:503,body:'Review unavailable'}),{times:1})
-  await page.locator('#intelligence').click()
+  await go('review')
   await page.locator('#ideaStatus.error:text-is("Review unavailable")').waitFor()
   await page.evaluate(()=>{
-    for(const tab of ['review','questions','requirements','model'])document.querySelector(`[data-view=${tab}]`).click()
+    for(const id of ['review','questions','changes','decisions'])document.querySelector(`[data-review-tab=${id}]`).click()
   })
+
   await page.locator('#ideaList [data-decision]').first().waitFor()
   assert.deepEqual(reviewCalls,[records,records])
   assert.deepEqual(await page.locator('#ideaList h3').allTextContents(),['Decisions · agreed (1)','Decisions · proposed (1)'])
   assert.deepEqual(await page.locator('#ideaList [data-decision]').evaluateAll(cards=>cards.map(card=>[card.dataset.decision,
-    card.querySelector('b').textContent,card.querySelector('.fine')?.textContent,card.querySelector('button').textContent])),[
+    card.querySelector('b').textContent,card.querySelector('.fine')?.textContent,card.querySelector('.locateTarget').title])),[
     ['sql-auth','Use managed identity from the API to SQL','Data platform team · 2026-12-10 · Guidance: managed-sql','api → db'],
     ['sql-network','Keep SQL public during the pilot',undefined,'db']])
   const rationale=page.locator('#ideaList [data-decision=sql-auth] details')
@@ -502,87 +560,70 @@ try{
   await page.locator('#ideaList [data-decision=sql-auth] button').click()
   assert.equal(await page.locator('#ideas').evaluate(el=>el.open),false)
   assert.equal(await page.locator('#drawing .located').evaluate(el=>el===document.querySelector('#drawing svg').d2.edges[0].group),true)
-  await page.locator('#intelligence').click()
-  await page.locator('[data-view=model]').click()
-  await page.locator('#ideaList [data-decision=sql-network] button').click()
+
+  await view('decisions')
+  await showCard('[data-decision=sql-network]')
+  await page.locator('#ideaList [data-decision=sql-network] .locateTarget').click()
   assert.deepEqual(await page.locator('#drawing .located').evaluateAll(found=>found.map(el=>el.dataset.id)),['db'])
   assert.equal(await page.locator('#questionCount').textContent(),'1')
   assert.equal(await page.locator('#questionCount').isVisible(),true)
-  await page.locator('#intelligence').click()
-  await page.locator('[data-view=questions]').click()
+
+  await view('questions')
   await page.locator('#ideaList [data-question]').first().waitFor()
   assert.deepEqual(await page.locator('#ideaList h3').allTextContents(),['open (1)','answered (1)'])
   assert.deepEqual(await page.locator('#ideaList [data-question]').evaluateAll(cards=>cards.map(card=>[card.dataset.question,
-    card.querySelector('.fine')?.textContent,card.querySelector('button').textContent,card.querySelectorAll('.overdue').length])),[
+    card.querySelector('.fine')?.textContent,card.querySelector('.locateTarget').title,card.querySelectorAll('.overdue').length])),[
     ['private-access','Customer network team · Guidance: private-dns','api → db',0],
     ['sql-grants','Decision: sql-auth','db',0]])
   await page.locator('#ideaList [data-question=private-access] button').first().click()
   assert.equal(await page.locator('#drawing .located').evaluate(el=>el===document.querySelector('#drawing svg').d2.edges[0].group),true)
   // Question → decision: each action is one undo step in Code and is saved by the normal flow.
   const questionsView=async()=>{
-    await page.locator('#intelligence').click()
-    await page.locator('[data-view=questions]').click()
+
+    await view('questions')
     await page.locator('#ideaList [data-question]').first().waitFor()
   }
   const savedRecords=()=>fs.readFileSync(join(dir,'Records.azweave'),'utf8')
   await questionsView()
   assert.equal(reviewCalls.length,2,'the same file can reopen Intelligence without a request')
   const access=page.locator('#ideaList [data-question=private-access]')
-  assert.deepEqual(await access.locator('button').allTextContents(),['api → db','Answer','Drop','Promote to decision'])
-  assert.deepEqual(await page.locator('#ideaList [data-question=sql-grants] button').allTextContents(),['db'])
-  await access.getByRole('button',{name:'Promote to decision'}).click()
-  assert.equal(await access.getByLabel('Decision title').inputValue(),'Will the API reach SQL over a private endpoint?')
-  assert.equal(await access.getByLabel('Status').inputValue(),'proposed')
-  await access.getByLabel('Decision title').fill('')
-  await access.getByRole('button',{name:'Save decision'}).click()
-  await page.locator('#ideaStatus.error').filter({hasText:'title: provide non-empty text.'}).waitFor()
-  await access.getByLabel('Decision title').fill('Reach SQL over a private endpoint')
-  await access.getByLabel('Status').selectOption('agreed')
-  await access.getByLabel('Rationale (optional)').fill('Keeps order data off the public network.')
-  await access.getByRole('button',{name:'Save decision'}).click()
+  assert.equal(await access.locator('.locateTarget').getAttribute('title'),'api → db')
+  assert.equal(await page.locator('#ideaList [data-question=sql-grants] .locateTarget').getAttribute('title'),'db')
+  await access.getByRole('button',{name:'Record decision'}).click()
+  await page.locator('#ideaStatus.error').filter({hasText:'Enter an answer'}).waitFor()
+  await access.locator('textarea').fill('Reach SQL over a private endpoint')
+  await access.getByRole('button',{name:'Record decision'}).click()
   await access.locator('.fine').filter({hasText:'Decision: private-access'}).waitFor()
   page.off('request',countReviews)
   assert.equal(reviewCalls.length,3,'the changed decision must invalidate the report')
   assert.match(reviewCalls[2],/Reach SQL over a private endpoint/)
-  assert.equal(await page.locator('#ideas').evaluate(el=>el.open),true)
-  assert.deepEqual(await access.locator('button').allTextContents(),['api → db','Answer','Drop'])
-  await page.locator('[data-view=model]').click()
+  await view('decisions')
+  await showCard('[data-decision=private-access]')
   assert.deepEqual(await page.locator('#ideaList [data-decision]').evaluateAll(cards=>cards.map(card=>card.dataset.decision)),['sql-auth','private-access','sql-network'])
-  await page.keyboard.press('Escape')
+  await go('design')
   await waitForReady()
-  const promoted=records
-    .replace('    on: db\n  }\n}','    on: db\n  }\n  private-access: "Reach SQL over a private endpoint" {\n    status: agreed\n    on: "api -> db"\n    rationale: "Keeps order data off the public network."\n    rule: private-dns\n  }\n}')
-    .replace('    rule: private-dns\n  }\n  sql-grants','    rule: private-dns\n    decision: private-access\n  }\n  sql-grants')
-  assert.equal(savedRecords(),promoted)
-  await questionsView()
-  await access.getByRole('button',{name:'Answer',exact:true}).click()
-  await access.locator('textarea').fill('Yes, through the hub network.')
-  await access.getByRole('button',{name:'Save answer'}).click()
-  await page.locator('#ideaList h3:text-is("answered (2)")').waitFor()
-  assert.deepEqual(await page.locator('#ideaList h3').allTextContents(),['answered (2)'])
-  assert.deepEqual(await access.locator('button').allTextContents(),['api → db'])
-  await page.keyboard.press('Escape')
-  await waitForReady()
-  await page.waitForFunction(()=>document.querySelector('#questionCount').hidden)
-  assert.equal(savedRecords(),promoted.replace('    decision: private-access\n','    decision: private-access\n    status: answered\n    answer: "Yes, through the hub network."\n'))
-  await page.locator('#undo').click()
-  await waitForReady()
-  await page.waitForFunction(()=>document.querySelector('#questionCount').textContent==='1')
-  assert.equal(savedRecords(),promoted)
-  await questionsView()
-  await access.getByRole('button',{name:'Drop'}).click()
-  await page.locator('#ideaList h3:text-is("dropped (1)")').waitFor()
-  assert.deepEqual(await access.locator('button').allTextContents(),['api → db'])
-  await page.keyboard.press('Escape')
-  await waitForReady()
-  assert.equal(savedRecords(),promoted.replace('    decision: private-access\n','    decision: private-access\n    status: dropped\n'))
-  await page.locator('#undo').click()
+  assert.match(savedRecords(),/decision: private-access/)
   await page.locator('#undo').click()
   await waitForReady()
   assert.equal(savedRecords(),records)
+  for(const action of ['Save answer','Drop']){
+    await questionsView()
+    if(action==='Save answer')await access.locator('textarea').fill('Yes, through the hub network.')
+    await access.getByRole('button',{name:action}).click()
+    await access.getByRole('button',{name:'Reopen question'}).waitFor()
+    await go('design')
+    await waitForReady()
+    assert.equal(await page.locator('#questionCount').isHidden(),true)
+    const q=compileAzWeave(savedRecords()).model.questions.find(q=>q.id==='private-access')
+    assert.equal(q.status,action==='Drop'?'dropped':'answered')
+    if(action==='Save answer')assert.equal(q.answer,'Yes, through the hub network.')
+    await page.locator('#undo').click()
+    await waitForReady()
+    assert.equal(savedRecords(),records)
+  }
   // Same synthetic inputs as the strict CI workflow and evaluate_architecture.
-  await page.locator('#intelligence').click()
-  await page.locator('[data-view=requirements]').click()
+
+  await view('requirements')
   await page.locator('#specFile').setInputFiles({name:'Records.spec.json',mimeType:'application/json',
     buffer:fs.readFileSync(new URL('../examples/ci/Orders API decisions.spec.json',import.meta.url))})
   const readiness=page.locator('#ideaList [data-readiness]')
@@ -595,11 +636,11 @@ try{
   const dated=records.replace('rule: private-dns','rule: private-dns\n    due: 2020-01-31')+'questions: {capacity: "Which SKU covers the peak?" {due: 2999-01-01}; cache: "Do we need a cache?" {status: dropped}}\n'
   await page.locator('#file').setInputFiles({name:'Dated.azweave',mimeType:'text/plain',buffer:Buffer.from(dated)})
   await page.locator('dialog[open] form button.primary:text-is("Import")').click()
-  await page.waitForFunction(()=>document.querySelector('strong').textContent==='Dated.azweave')
+  await page.waitForFunction(()=>document.querySelector('#fileSwitch').dataset.filename==='Dated.azweave')
   await waitForReady()
   await page.waitForFunction(()=>document.querySelector('#questionCount').textContent==='2')
-  await page.locator('#intelligence').click()
-  await page.locator('[data-view=questions]').click()
+
+  await view('questions')
   await page.locator('#ideaList [data-question]').first().waitFor()
   assert.deepEqual(await page.locator('#ideaList h3').allTextContents(),['open (2)','answered (1)','dropped (1)'])
   assert.deepEqual(await page.locator('#ideaList [data-question]').evaluateAll(cards=>cards.map(card=>[card.dataset.question,card.querySelectorAll('.overdue').length])),
@@ -615,19 +656,19 @@ try{
   // The example links sql-private to the connection. A proposed decision and a question are context only.
   spec.links.push({requirement:'audit-owner',target:{decision:'sql-network'}},{requirement:'order-loss',target:{question:'private-access'}})
   const selectSpec=value=>page.locator('#specFile').setInputFiles({name:'Dated.spec.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))})
-  await page.locator('#intelligence').click()
-  await page.locator('[data-view=requirements]').click()
-  await page.locator('#ideaList button:text-is("Select companion file")').waitFor()
-  assert.equal(await page.locator('#ideaList [data-requirement]').count(),0)
+
+  await view('requirements')
+  await page.locator('#ideaBody button:text-is("Select companion file")').waitFor()
+  assert.equal(await page.locator('#ideaBody [data-requirement]').count(),0)
   await selectSpec(spec)
-  await page.locator('#ideaList [data-requirement]').first().waitFor()
+  await page.locator('#ideaBody [data-requirement]').first().waitFor()
   assert.equal(await page.locator('#ideaStatus').textContent(),'Requirements: 4 · Agreed: 2 · Proposed: 1 · Retired: 1')
-  assert.deepEqual(await page.locator('#ideaList h3').allTextContents(),['agreed (2)','proposed (1)','retired (1)'])
-  assert.deepEqual(await page.locator('#ideaList [data-requirement]').evaluateAll(cards=>cards.map(card=>[card.dataset.requirement,
-    card.querySelector('b').textContent,...Array.from(card.querySelectorAll('p'),p=>p.textContent)])),[
-    ['sql-private','The Orders API must use a private endpoint for SQL.','sql-private · constraint · mandatory','Acceptance: The API to SQL connection declares private-endpoint.',
+  assert.deepEqual(await page.locator('.requirementDetail [data-requirement]').evaluateAll(rows=>rows.map(r=>r.dataset.status)),['agreed','agreed','proposed','retired'])
+  assert.deepEqual(await page.locator('#ideaBody [data-requirement]').evaluateAll(cards=>cards.map(card=>[card.dataset.requirement,
+    card.querySelector('b').textContent,...Array.from(card.querySelectorAll('p'),p=>p.querySelector('button')?.title||p.textContent)])),[
+    ['sql-private','The Orders API must use a private endpoint for SQL.','sql-private · constraint · mandatory','The API to SQL connection declares private-endpoint.',
       'Linked: connection api → db [0]'],
-    ['audit-owner','Assign responsibility for reviewing order audit logs.','audit-owner · functional · mandatory','Acceptance: Record an agreed decision naming the responsible team.',
+    ['audit-owner','Assign responsibility for reviewing order audit logs.','audit-owner · functional · mandatory','Record an agreed decision naming the responsible team.',
       'Context: decision sql-network (proposed)'],
     ['order-loss','Lose at most the agreed window of orders.','order-loss · quality · recommended · Business owner','Goal recovery-point: 15m','Source: Workshop notes, https://example.com/notes',
       'Context: question private-access (open)'],
@@ -639,13 +680,13 @@ try{
   assert.deepEqual(await page.locator('#ideaList [data-orphans]').evaluate(card=>[card.dataset.orphans,...Array.from(card.querySelectorAll('dt,dd'),el=>el.textContent)]),
     ['1','sql-auth','Use managed identity from the API to SQL · agreed'])
   // A cited source stays text: nothing in a requirement can be followed or fetched.
-  assert.equal(await page.locator('#ideaList [data-requirement] a').count(),0)
+  assert.equal(await page.locator('#ideaBody [data-requirement] a').count(),0)
   assert.deepEqual(await page.locator('#ideaList [data-unlinked] dt').allTextContents(),['recovery-time'])
   // The selection lasts while this diagram stays open.
   await page.keyboard.press('Escape')
-  await page.locator('#intelligence').click()
-  await page.locator('[data-view=requirements]').click()
-  await page.locator('#ideaList [data-requirement=order-loss]').waitFor()
+
+  await view('requirements')
+  await page.locator('#ideaBody [data-requirement=order-loss]').waitFor({state:'attached'})
   // A link names an ID. A label is reported as a broken link, never matched.
   spec.links.push({requirement:'order-loss',target:{node:'Orders database'}})
   await selectSpec(spec)
@@ -653,7 +694,7 @@ try{
   assert.deepEqual(await page.locator('#ideaList [data-diagnostic]').evaluateAll(cards=>cards.map(card=>[card.dataset.diagnostic,card.querySelector('b').textContent])),
     [['missing-target','/links/3/target']])
   assert.match(await page.locator('#ideaStatus.error').textContent(),/^1 broken link in Dated\.spec\.json\./)
-  assert.deepEqual(await page.locator('#ideaList [data-requirement=order-loss] [data-link]').evaluateAll(lines=>lines.map(line=>[line.dataset.link,line.textContent])),
+  assert.deepEqual(await page.locator('#ideaBody [data-requirement=order-loss] [data-link]').evaluateAll(lines=>lines.map(line=>[line.dataset.link,line.querySelector('button')?.title||line.textContent])),
     [['Context','Context: question private-access (open)'],['Broken link','Broken link: node Orders database']])
   assert.equal((await coverage())[0],'1/2')
   // Linking audit-owner to an agreed decision completes coverage.
@@ -664,19 +705,21 @@ try{
   assert.deepEqual(await coverage(),['2/2','Traced: 2/2 (100%)'])
   assert.equal(await page.locator('#ideaList [data-diagnostic]').count(),0)
   assert.equal(await page.locator('#ideaStatus').textContent(),'Requirements: 4 · Agreed: 2 · Proposed: 1 · Retired: 1')
-  assert.equal(await page.locator('#ideaList [data-requirement=audit-owner] [data-link]').textContent(),'Linked: decision sql-auth (agreed)')
+  assert.equal(await page.locator('#ideaBody [data-requirement=audit-owner] [data-link] button').getAttribute('title'),'Linked: decision sql-auth (agreed)')
   assert.deepEqual(await page.locator('#ideaList [data-orphans] dt').allTextContents(),['sql-network'])
   // With a companion selected, Changes names the requirements to review again and the summary lists them.
   const reviewAgain=async()=>{
-    await page.locator('#intelligence').click()
+    await go('review')
     await page.evaluate(()=>{
-      for(const tab of ['changes','model','changes'])document.querySelector(`[data-view=${tab}]`).click()
+      for(const id of ['changes','questions','changes'])document.querySelector(`[data-review-tab=${id}]`).click()
     })
+
     await page.locator('#ideaStatus:text-matches("rchitecture changes since")').waitFor()
     return page.locator('#ideaList [data-impact]').evaluateAll(cards=>cards.map(card=>[card.dataset.impact,card.querySelector('b').textContent,...Array.from(card.querySelectorAll('p'),p=>p.textContent)]))
   }
   const retype=async next=>{
     await page.keyboard.press('Escape')
+    await split()
     await page.locator('#editor .cm-content').fill(next)
     await waitForReady()
     assert.equal(fs.readFileSync(join(dir,'Dated.azweave'),'utf8'),next)
@@ -698,22 +741,21 @@ try{
   assert.match(traced,/\n## Requirements\n\n\| ID \| Requirement \| Status \| Priority \| Acceptance \| Goal \| Linked to \|\n.+\n\| sql-private \| .+ \| connection api → db \[0\] \|\n\| audit-owner \| .+ \| decision sql-auth \(agreed\) \|\n\| order-loss \| .+ \| recovery-point: 5m \| question private-access \(open, context only\) \|\n\nTraced: 2\/2 \(100%\)\. .+ not that the design meets it\.\n\n### Goals\n/)
   assert.doesNotMatch(traced,/one-region/)
   // A companion that cannot be read compares nothing and is left out of the summary.
-  await page.locator('#intelligence').click()
-  await page.locator('[data-view=requirements]').click()
-  await page.locator('#ideaList [data-requirement]').first().waitFor()
+
+  await view('requirements')
+  await page.locator('#ideaBody [data-requirement]').first().waitFor()
   await selectSpec('{')
   await page.locator('#ideaList [data-diagnostic]').waitFor()
-  await page.locator('[data-view=changes]').click()
+  await view('changes')
   await page.locator('#ideaList [data-impact=unread] b:text-is("Dated.spec.json was not read")').waitFor()
   page.off('request',countComparisons)
   assert.equal(comparisons,2,'share pending comparisons but refresh when the companion changes')
   assert.equal(await page.locator('#ideaList [data-change]').count(),2)
   await page.keyboard.press('Escape')
-  assert.doesNotMatch(fs.readFileSync(await (await downloadFile('md')).path(),'utf8'),/\| ID \| Requirement \|/)
-  assert.match(await page.locator('output').textContent(),/^The companion has 1 problem, so the summary lists no requirement from it\./)
+  assert.doesNotMatch(fs.readFileSync(await (await downloadFile('md',/^The companion has 1 problem, so the summary lists no requirement from it\./)).path(),'utf8'),/\| ID \| Requirement \|/)
   await retype(dated)
   assert.deepEqual(await reviewAgain(),[])
-  await page.locator('[data-view=requirements]').click()
+  await view('requirements')
   await selectSpec(spec)
   await page.locator('#ideaList [data-coverage="2/2"]').waitFor()
   spec.requirements[0].priority='urgent'
@@ -725,8 +767,8 @@ try{
   assert.match(await page.locator('#ideaStatus.error').textContent(),/^2 problems in Dated\.spec\.json\./)
   // Nothing is traced from a companion that did not read cleanly.
   assert.equal(await page.locator('#ideaList [data-coverage],#ideaList [data-link],#ideaList [data-orphans]').count(),0)
-  assert.deepEqual(await page.locator('#ideaList [data-requirement]').evaluateAll(cards=>cards.map(card=>card.dataset.requirement)),['audit-owner','order-loss','one-region'])
-  assert.match(await page.locator('#ideaList [data-requirement=order-loss]').textContent(),/Goal availability is not declared in this file\./)
+  assert.deepEqual(await page.locator('#ideaBody [data-requirement]').evaluateAll(cards=>cards.map(card=>card.dataset.requirement)),['audit-owner','order-loss','one-region'])
+  assert.match(await page.locator('#ideaBody [data-requirement=order-loss]').textContent(),/Goal availability is not declared in this file\./)
   assert.equal(await page.locator('#ideaList [data-checks],#ideaList [data-check]').count(),0)
   // Checks compare declared model fields under their requirement. This file declares no connectivity, so sql-path is unknown, never a pass.
   const checked=JSON.parse(fs.readFileSync(new URL('../examples/Orders API private.spec.json',import.meta.url),'utf8')),sqlEdge=checked.links[0].target
@@ -742,7 +784,7 @@ try{
   assert.deepEqual(await page.locator('#ideaList [data-checks]').evaluate(card=>[card.dataset.checks,card.querySelector('b').textContent,...Array.from(card.querySelectorAll('p'),p=>p.textContent).slice(1)]),
     ['3','Checks: 1 satisfied · 1 violated · 1 unknown','Not verified: sql-private, api-region'])
   assert.match(await page.locator('#ideaList [data-checks] p').first().textContent(),/^Declared model fields only: 3 checks were compared[\s\S]+not the deployed system, and unknown is not a pass\. Nothing was deployed, measured or certified as compliant\.$/)
-  const checkLines=id=>page.locator(`#ideaList [data-requirement=${id}] [data-check],#ideaList [data-requirement=${id}] [data-check]+.fine`).evaluateAll(lines=>lines.map(line=>[line.dataset.check,line.textContent]))
+  const checkLines=id=>page.locator(`#ideaBody [data-requirement=${id}] [data-check],#ideaBody [data-requirement=${id}] [data-check]+.fine`).evaluateAll(lines=>lines.map(line=>[line.dataset.check,line.textContent]))
   assert.deepEqual(await checkLines('sql-private'),[
     ['satisfied','Check sql-auth: satisfied · expected authentication managed-identity · observed managed-identity'],
     ['unknown','Check sql-path: unknown · expected connectivity private-endpoint · observed no value'],
@@ -775,7 +817,7 @@ try{
   const blockers=()=>page.locator('#ideaList [data-blocker]').evaluateAll(cards=>cards.map(card=>[card.dataset.blocker,card.querySelector('b').textContent]))
   const candidateFields=()=>page.locator('#ideaList [data-baseline]').evaluate(card=>Object.fromEntries(Array.from(card.querySelectorAll('dt'),dt=>[dt.textContent,dt.nextElementSibling.textContent])))
   const baselineView=async state=>{
-    await page.locator('[data-view=baseline]').click()
+    await view('baseline')
     await page.locator(`#ideaList [data-baseline=${state}]`).waitFor()
   }
   const evaluatedAt='2026-12-18T09:30:00Z',approvedAt='2026-12-18T10:00:00Z'
@@ -784,7 +826,7 @@ try{
   // The clock is never read: the evaluation time is typed and set.
   await page.getByLabel('Evaluated at (UTC)').fill(evaluatedAt)
   await page.locator('#ideaList button:text-is("Set time")').click()
-  await page.locator('#ideaStatus:text-is("Draft · 2 blockers")').waitFor()
+  await page.locator('#ideaStatus:text-is("Draft · 2 blockers")').waitFor({state:'attached'})
   assert.deepEqual(await blockers(),[['invalid-companion','/requirements/0/priority'],['invalid-companion','/requirements/2/goalRef']])
   assert.equal(await page.locator('#ideaList button:text-is("Submit for review"),#ideaList [data-review]').count(),0)
   // An agreed mandatory requirement without coverage blocks approval and is named.
@@ -827,7 +869,7 @@ try{
   assert.equal(await page.locator('#ideaStatus').textContent(),'Approved by A. Reviewer · 2026-12-18T10:00:00.000Z. Export the record to keep it.')
   const exportBaseline=async()=>{
     const done=page.waitForEvent('download')
-    await page.locator('#ideaList button:text-is("Export approved baseline")').click()
+    await page.locator('#ideaBody button:text-is("Export approved baseline")').click()
     const download=await done
     return [download.suggestedFilename(),fs.readFileSync(await download.path(),'utf8')]
   }
@@ -935,17 +977,17 @@ try{
     sourceRef:'https://example.invalid/<img src="never">',capturedAt:'2026-12-01T10:00:00Z',expiresAt:'2027-01-01T00:00:00Z',measuredMs:3600000}
   const selectProof=record=>page.locator('#evidenceFile').setInputFiles({name:'Dated.evidence.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify({schemaVersion:1,records:[record]}))})
-  await page.locator('[data-view=requirements]').click()
+  await view('requirements')
   await selectProof({...drill,measuredMs:-1})
   await page.locator('[data-evidence-diagnostic=invalid-field]').waitFor()
   await selectProof(drill)
-  await page.locator('[data-requirement=restore-time] p:text-matches("No evaluation time")').waitFor()
+  await page.locator('[data-requirement=restore-time] p:text-matches("No evaluation time")').waitFor({state:'attached'})
   const asOfProof=async value=>{
     await page.getByLabel('As of (UTC)').fill(value)
     await page.locator('[data-evidence=selected] button:text-is("Set time")').click()
   }
   await asOfProof(drill.expiresAt)
-  await page.locator('[data-evidence-ref=expired]').waitFor()
+  await page.locator('[data-evidence-ref=expired]').waitFor({state:'attached'})
   assert.match(await readiness.textContent(),/Default: 0 · Strict: 1.*restore-time: evidence-unknown/)
   assert.match(await page.locator('[data-observation=unknown]').textContent(),/user-supplied/)
   await baselineView('draft')
@@ -955,9 +997,9 @@ try{
   assert.match(proven.Observations,/1 satisfied · 0 violated · 0 unknown · user-supplied/)
   const draftContract=await previewContract('draft',drill.expiresAt)
   assert.match(verifyContract(draftContract).brief,/DRAFT[\s\S]+restore-time: unknown.*expired/)
-  await page.locator('[data-view=requirements]').click()
+  await view('requirements')
   await asOfProof(evaluatedAt)
-  await page.locator('[data-evidence-ref=selected]').waitFor()
+  await page.locator('[data-evidence-ref=selected]').waitFor({state:'attached'})
   assert.match(await readiness.textContent(),/Review readiness: ready.*Default: 0 · Strict: 0/)
   assert.deepEqual(await readiness.locator('details p').allTextContents(),['model sql-auth: satisfied','observation restore-time: satisfied'])
   assert.match(await page.locator('[data-observation=satisfied]').textContent(),/expected at most 3600000 ms · observed 3600000 ms/)
@@ -967,8 +1009,8 @@ try{
   const provenSummary=fs.readFileSync(await (await downloadFile('md')).path(),'utf8')
   assert.match(provenSummary,/Observations \(user-supplied\) as of 2026-12-18T09:30:00\.000Z:[\s\S]+`restore-time`: \*\*satisfied\*\*/)
   assert.doesNotMatch(provenSummary,/example\.invalid|Restore drill/)
-  await page.locator('#intelligence').click()
-  await page.locator('[data-view=requirements]').click()
+
+  await view('requirements')
   await page.locator('[data-evidence=selected] button:text-is("Remove")').click()
   await page.locator('[data-evidence=none]').waitFor()
   await baselineView('draft')
@@ -981,7 +1023,7 @@ try{
     exclusions:[{...policyPin(ordersPolicy),rule:'api-identity',rationale:'Reviewed separately.'}]}
   const choosePacks=(...packs)=>page.locator('#policyFiles').setInputFiles(packs.map(pack=>({
     name:pack.id+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(pack))})))
-  await page.locator('[data-view=requirements]').click()
+  await view('requirements')
   await selectSpec(policySpec)
   await page.locator('[data-diagnostic=missing-pack]').first().waitFor()
   await choosePacks(ordersPolicy,{...otherPolicy,source:'edited'})
@@ -1008,26 +1050,26 @@ try{
   const policyMarkdown=fs.readFileSync(await (await downloadFile('md')).path(),'utf8')
   assert.ok(policyMarkdown.includes(policyCandidate.designDigest))
   assert.match(policyMarkdown,/Reviewed separately[\s\S]+Policy conflict[\s\S]+orders:sql-private:orders/)
-  await page.locator('#intelligence').click()
-  await page.locator('[data-view=requirements]').click()
+
+  await view('requirements')
   await page.locator('button:text-is("Remove packs")').click()
   await page.locator('[data-diagnostic=missing-pack]').first().waitFor()
   await page.keyboard.press('Escape')
   assert.equal(fs.readFileSync(join(dir,'Dated.azweave'),'utf8'),dated)
   assert.deepEqual(fs.readdirSync(dir,{recursive:true}).filter(name=>/(spec|baseline|candidate).*\.json$/i.test(name)),[])
-  await page.locator('#new').click()
+  await newDiagram()
   await page.locator('#starter').selectOption('azweave')
   await page.getByLabel('Diagram name').fill('Workshop')
   await page.getByRole('button',{name:'Create',exact:true}).click()
-  await page.waitForFunction(()=>document.querySelector('strong').textContent==='Workshop.azweave')
+  await page.waitForFunction(()=>document.querySelector('#fileSwitch').dataset.filename==='Workshop.azweave')
   await waitForReady()
   assert.equal(await page.locator('#questionCount').isVisible(),false)
   // Review → question: Track question adds the record to Code, upgrades the 0.1 header and Undo removes both.
   const workshop=fs.readFileSync(join(dir,'Workshop.azweave'),'utf8')
   assert.match(workshop,/^# azweave: 0\.1\n/)
-  await page.locator('#intelligence').click()
+  await view('review')
   const finding=page.locator('#ideaList [data-finding=managed-sql]')
-  await finding.waitFor()
+  await showCard('[data-finding=managed-sql]')
   assert.deepEqual(await finding.locator('button').allTextContents(),['Track question','Record decision'])
   await finding.getByRole('button',{name:'Track question'}).click()
   await page.locator('#ideaList [data-finding=managed-sql].tracked').waitFor()
@@ -1048,7 +1090,7 @@ try{
   await page.waitForFunction(()=>document.querySelector('#questionCount').hidden)
   assert.equal(fs.readFileSync(join(dir,'Workshop.azweave'),'utf8'),workshop)
   // Record decision opens a form prefilled from the finding; Cancel leaves Code alone.
-  await page.locator('#intelligence').click()
+  await view('review')
   await finding.getByRole('button',{name:'Record decision'}).click()
   assert.equal(await finding.getByLabel('Decision title').inputValue(),'Review App Service authentication to SQL')
   await finding.getByRole('button',{name:'Cancel'}).click()
@@ -1063,7 +1105,7 @@ try{
   await page.locator('#undo').click()
   await waitForReady()
   assert.equal(fs.readFileSync(join(dir,'Workshop.azweave'),'utf8'),workshop)
-  await page.locator('#exploreBtn').click()
+  await go('explore')
   await page.locator('#perspective').selectOption('security')
   await page.locator('#saveViewSvg:enabled').waitFor()
   const viewDownload=page.waitForEvent('download')
@@ -1076,12 +1118,12 @@ try{
   assert.equal(fs.readFileSync(await (await pngView).path()).subarray(1,4).toString(),'PNG')
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('#drawing g.node[data-id]').count(),2)
-  await page.locator('#intelligence').click()
-  await page.locator('[data-view=model]').click()
+
+  await view('model')
   await page.locator('#ideaList dd:text-is("managed-identity")').waitFor()
   // A companion belongs to the diagram it was selected for.
-  await page.locator('[data-view=requirements]').click()
-  await page.locator('#ideaList b:text-is("No companion selected")').waitFor()
+  await view('requirements')
+  await page.locator('#ideaBody b:text-is("No companion selected")').waitFor()
   // Compare two explicitly selected files even with no companion. Links must
   // resolve in the contract, independent of the open Workshop source.
   {
@@ -1175,8 +1217,8 @@ try{
   await page.keyboard.press('Escape')
   // Changes compares the buffer with the text the file had when it was opened.
   const changeLines=async()=>{
-    await page.locator('#intelligence').click()
-    await page.locator('[data-view=changes]').click()
+
+    await view('changes')
     await page.locator('#ideaStatus:text-matches("rchitecture changes since")').waitFor()
     const shown=[await page.locator('#ideaStatus').textContent(),...await page.locator('#ideaList [data-change] b').allTextContents()]
     await page.keyboard.press('Escape')
@@ -1185,6 +1227,7 @@ try{
   const workshopFile=join(dir,'Workshop.azweave'),workshopSource=fs.readFileSync(workshopFile,'utf8')
   const replaceSource=async edit=>{
     const next=edit(fs.readFileSync(workshopFile,'utf8'))
+    await split()
     await page.locator('#editor .cm-content').fill(next)
     await waitForReady()
     assert.equal(fs.readFileSync(workshopFile,'utf8'),next)
@@ -1197,7 +1240,7 @@ try{
   assert.deepEqual(await changeLines(),['Architecture changes since this file was opened: 2','Recovery point: 15m → 5m','api → db: connectivity added (private)'])
   await replaceSource(()=>workshopSource)
   assert.deepEqual(await changeLines(),[unchanged])
-  await page.locator('#editMode').click()
+  await editing()
   await page.locator('#drawing [data-id="api"] image').click()
   await page.keyboard.press('Control+d')
   await page.waitForSelector('#drawing [data-id="api_copy"]')
@@ -1216,20 +1259,23 @@ try{
   assert.equal((await compiled.json()).shapes.length,3)
   await page.locator('#file').setInputFiles({name:'Workshop.azweave',mimeType:'text/plain',buffer:Buffer.from(raw)})
   await page.locator('dialog[open] form button.primary:text-is("Import")').click()
-  await page.waitForFunction(()=>document.querySelector('strong').textContent==='Workshop 2.azweave')
+  await page.waitForFunction(()=>document.querySelector('#fileSwitch').dataset.filename==='Workshop 2.azweave')
   await waitForReady()
   assert.deepEqual(JSON.parse(await downloadText('json')),model)
+  await tools()
   await page.locator('#rename').click()
   await page.getByLabel('Diagram name').fill('Renamed')
   await page.locator('dialog[open] form button.primary:text-is("Rename")').click()
-  await page.waitForFunction(()=>document.querySelector('strong').textContent==='Renamed.azweave')
+  await page.waitForFunction(()=>document.querySelector('#fileSwitch').dataset.filename==='Renamed.azweave')
   assert.equal(fs.readFileSync(join(dir,'Renamed.azweave'),'utf8'),raw)
   await waitForReady()
+  await split()
   await page.locator('#treeTab').click()
   await page.getByLabel('Search outline').fill('api_copy')
   assert.equal(await page.locator('#tree .leaf:visible').count(),1)
   await page.locator('#tree .leaf:visible').click()
   await page.locator('#codeTab').click()
+  await split()
   await page.locator('#d2Layout').selectOption('compare')
   await page.locator('#layoutCards button:enabled').first().waitFor()
   assert.equal(await page.locator('#layoutCards img').count(),7)
@@ -1244,9 +1290,10 @@ try{
   const dense=Array.from({length:30},(_,i)=>`node${i}: "Component ${i} with a longer description"`).join('\n')
   await page.locator('#file').setInputFiles({name:'Dense.d2',mimeType:'text/plain',buffer:Buffer.from('# @layout elk\ndirection: right\n'+dense)})
   await page.locator('dialog[open] form button.primary:text-is("Import")').click()
-  await page.waitForFunction(()=>document.querySelector('strong').textContent==='Dense.d2')
+  await page.waitForFunction(()=>document.querySelector('#fileSwitch').dataset.filename==='Dense.d2')
   await waitForReady()
   const comparison=page.waitForResponse(r=>r.url().endsWith('/api/compareLayout'))
+  await split()
   await page.locator('#d2Layout').selectOption('compare')
   await page.getByText('Also compare TALA (slower)').waitFor()
   assert.equal(await page.locator('#layoutCards button:enabled').count(),4)
@@ -1259,7 +1306,7 @@ try{
   await page.getByText('Also compare TALA (slower)').click()
   assert.match((await optional).postDataJSON().text,/# @layout tala/)
   await page.keyboard.press('Escape')
-  await page.locator('#exploreBtn').click()
+  await go('explore')
   await page.locator('#exploreCanvas svg').first().waitFor()
   await page.keyboard.press('Escape')
   assert.equal(await downloadText('d2'),'# @layout elk\ndirection: right\n'+dense)
@@ -1267,7 +1314,7 @@ try{
     JSON.stringify({version:1,positions:{a:[0,0],b:[400,0],c:[400,300]}})
   await page.locator('#file').setInputFiles({name:'Parallel.d2',mimeType:'text/plain',buffer:Buffer.from(parallel)})
   await page.locator('dialog[open] form button.primary:text-is("Import")').click()
-  await page.waitForFunction(()=>document.querySelector('strong').textContent==='Parallel.d2')
+  await page.waitForFunction(()=>document.querySelector('#fileSwitch').dataset.filename==='Parallel.d2')
   await waitForReady()
   const delivered=page.waitForResponse(r=>r.url().endsWith('/api/compareLayout'))
   await held.fulfill({json:lateGraph})
@@ -1280,7 +1327,7 @@ try{
       .map(el=>[el.textContent,el.getAttribute('d'),el.getAttribute('transform')])
   },root)
   const initialRoutes=await geometry('#drawing')
-  await page.locator('#exploreBtn').click()
+  await go('explore')
   if(!await page.locator('#geometryDetails').evaluate(el=>el.open))await page.locator('#geometryDetails summary').first().click()
   await page.getByRole('button',{name:'Improve connectors'}).click()
   await page.getByRole('button',{name:'Apply to preview'}).waitFor()
@@ -1294,7 +1341,7 @@ try{
   const embedded=(await downloadText('html')).match(/id="viewerGraph">([^<]+)<\/script>/)
   assert.deepEqual(await geometry(JSON.parse(embedded[1]).svg),improved)
   assert.equal(await downloadText('d2'),parallel)
-  await page.locator('#exploreBtn').click()
+  await go('explore')
   await page.getByRole('button',{name:'Restore original preview'}).click()
   await page.locator('#geometryDetails summary').first().click()
   await page.keyboard.press('Escape')
@@ -1315,19 +1362,19 @@ try{
   })
   await page.locator('#file').setInputFiles({name:'Slow.d2',mimeType:'text/plain',buffer:Buffer.from(slow)})
   await page.locator('dialog[open] form button.primary:text-is("Import")').click()
-  await page.waitForFunction(()=>document.querySelector('strong').textContent==='Slow.d2')
+  await page.waitForFunction(()=>document.querySelector('#fileSwitch').dataset.filename==='Slow.d2')
   await waitForReady()
   assert.equal(await page.locator('#layoutBadge').textContent(),'D2 · ELK')
   assert.match(await page.locator('#notice').textContent(),/TALA is still arranging/)
   while(!releaseTala)await page.waitForTimeout(20)
-  await page.locator('#exploreBtn').click()
+  await go('explore')
   await page.locator('#exploreCanvas svg').first().waitFor()
   const arranged=page.waitForResponse(r=>r.url().endsWith('/api/d2')&&r.request().postDataJSON().wait===true)
   releaseTala()
   await (await arranged).finished()
   await page.waitForTimeout(400)
   assert.equal(await page.locator('#layoutBadge').textContent(),'D2 · ELK')
-  await page.keyboard.press('Escape')
+  await go('design')
   await page.waitForFunction(()=>document.querySelector('#layoutBadge').textContent==='D2 · TALA')
   assert.equal(await page.locator('#notice').isHidden(),true)
   assert.equal(await page.locator('#drawing g.node[data-id]').count(),2)
@@ -1341,11 +1388,11 @@ try{
   async function openFlow(name,text){
     await page.locator('#file').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(text)})
     await page.locator('dialog[open] form button.primary:text-is("Import")').click()
-    await page.waitForFunction(n=>document.querySelector('strong').textContent===n,name)
+    await page.waitForFunction(n=>document.querySelector('#fileSwitch').dataset.filename===n,name)
     await waitForReady()
   }
   async function openChecks(){
-    await page.locator('#exploreBtn').click()
+    await go('explore')
     await page.locator('#saveViewSvg:enabled').waitFor()
     if(!await page.locator('#geometryDetails').evaluate(el=>el.open))await page.locator('#geometryDetails summary').first().click()
     await page.locator('#geometryDetails p').first().waitFor()
@@ -1423,7 +1470,7 @@ try{
   await page.getByRole('button',{name:'Apply to preview'}).click()
   assert.deepEqual(await geometry('#drawing'),tightRoutes)
   // A drag is an edit: routes come from the new graph and conflicts are measured again.
-  await page.locator('#editMode').click()
+  await editing()
   const moving=await page.locator('#drawing [data-id="azure.db"]').boundingBox()
   await page.mouse.move(moving.x+moving.width/2,moving.y+moving.height/2)
   await page.mouse.down()
@@ -1431,7 +1478,7 @@ try{
   await page.mouse.up()
   await page.waitForFunction(()=>document.querySelector('#layoutBadge').textContent==='D2 · Manual')
   await waitForReady()
-  await page.locator('#editMode').click()
+  await page.locator('button[data-tool=pan]').click()
   const dragged=await geometry('#drawing')
   assert.ok(dragged.every(([,,shift])=>!shift))
   assert.notDeepEqual(dragged,tightRoutes)
@@ -1446,7 +1493,7 @@ try{
     await page.locator('#file').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(text)})
     const start=Date.now()
     await page.locator('dialog[open] form button.primary:text-is("Import")').click()
-    await page.waitForFunction(n=>document.querySelector('strong').textContent===n,name)
+    await page.waitForFunction(n=>document.querySelector('#fileSwitch').dataset.filename===n,name)
     await waitForReady()
     console.log(`${name}: import through first preview ${Date.now()-start} ms`)
   }
@@ -1465,13 +1512,13 @@ zone: {
   api -> db: Read {data: confidential; encryption: "TLS 1.2"; connectivity: public}
 }`
     await loadWorkshop(name,text)
-    await page.locator('#intelligence').click()
+    await view('review')
     const rule=id=>page.locator(`#ideaList [data-finding="${id}"]`)
-    await rule('capacity').waitFor()
+    await showCard('[data-finding=capacity]')
     assert.equal(await rule('capacity').locator('p').first().textContent(),'How was 500/s at 200ms validated?')
     assert.match(await rule('landing-zone').textContent(),/zone: Platform/)
     assert.match(await rule('sensitive-public').textContent(),/confidential data between zone\.api and zone\.db/)
-    await page.locator('[data-view=model]').click()
+    await view('model')
     const properties=await page.locator('#ideaList dl').evaluateAll(tables=>Object.fromEntries(tables.map(dl=>[
       dl.previousElementSibling.textContent,Object.fromEntries(Array.from(dl.querySelectorAll('dt'),dt=>[dt.textContent,dt.nextElementSibling.textContent]))
     ])))
@@ -1479,16 +1526,17 @@ zone: {
     assert.equal(properties['Boundary · zone'].owner,'Platform')
     const api=properties['Service · zone.api'],edge=properties['Connection · zone.api → zone.db']
     assert.deepEqual([api.owner,api.environment,api.tier,edge.data,edge.encryption],['App team','prod','Premium v3','confidential','TLS 1.2'])
-    await page.locator('[data-view=review]').click()
+    await view('review')
     for(const id of ['capacity','sensitive-public']){
+      await showCard('[data-finding="'+id+'"]')
       await rule(id).getByRole('button',{name:'Track question'}).click()
-      await page.locator(`#ideaList [data-finding="${id}"].tracked`).waitFor()
+      await page.locator(`#ideaList [data-finding="${id}"].tracked`).waitFor({state:'attached'})
     }
-    await page.locator('[data-view=questions]').click()
+    await view('questions')
     for(const [id,target] of [['capacity','zone.api'],['sensitive-public','zone.api → zone.db']]){
       const card=page.locator(`#ideaList [data-question="${id}"]`)
       assert.match(await card.locator('.fine').textContent(),/^App team · /)
-      assert.equal(await card.locator('button').first().textContent(),target)
+      assert.equal(await card.locator('.locateTarget').getAttribute('title'),target)
     }
     await page.keyboard.press('Escape')
     await waitForReady()
@@ -1505,7 +1553,7 @@ cloud: {api: API {service: azure.app-service}}
 db: DB {service: azure.sql-database}
 api -> db: Read`
     await loadWorkshop(name,text)
-    await page.locator('#editMode').click()
+    await editing()
     await page.locator('#groupBtn').click()
     await page.locator('#groupTarget').selectOption('cloud')
     await page.locator('#groupMembers input[value="db"]').check()
@@ -1517,7 +1565,7 @@ api -> db: Read`
     const changed=fs.readFileSync(join(dir,name),'utf8')
     assert.ok(changed.includes('"Keep db" {status: agreed; on: cloud.db}'))
     assert.ok(changed.includes('"Use db?" {on: "api -> cloud.db"}'))
-    await page.locator('#editMode').click()
+  await page.locator('button[data-tool=pan]').click()
     await page.locator('#undo').click()
     await waitForReady()
     assert.equal(fs.readFileSync(join(dir,name),'utf8'),text)
@@ -1561,7 +1609,7 @@ west: { apps: Apps { c } }`
   const nested='region0."east.zone"'
   const fold=id=>page.locator(`#exploreList [data-group='${id}']`)
   const settled=()=>page.locator('#saveViewSvg:enabled').waitFor({timeout:6000})
-  await page.locator('#exploreBtn').click()
+  await go('explore')
   await settled()
   await untouched(...sparseState)
   await fold(nested).press('Enter')
@@ -1608,7 +1656,7 @@ west: { apps: Apps { c } }`
   assert.equal(await parent.evaluate(el=>el===document.activeElement),true)
   await page.keyboard.press('Escape')
   await untouched(...sparseState)
-  await page.locator('#exploreBtn').click()
+  await go('explore')
   await settled()
   assert.equal(await fold('region0').getAttribute('aria-expanded'),'false')
   await page.keyboard.press('Escape')
@@ -1628,6 +1676,7 @@ west: { apps: Apps { c } }`
   ].join('\n')
   await loadWorkshop('Nested.d2',fixture)
   await exportViewer('nested')
+  await page.locator('button[data-tool=pan]').click()
   const beforeDense=await snapshot()
   assert.equal(beforeDense.ports.length,1)
   const denseRevision=await revisionOf('Nested.d2')
@@ -1636,7 +1685,7 @@ west: { apps: Apps { c } }`
   const requests=[]
   page.on('request',r=>{if(r.url().endsWith('/api/d2'))requests.push(r.postDataJSON().text)})
   const originalDrawing=await page.locator('#drawing').innerHTML()
-  await page.locator('#exploreBtn').click()
+  await go('explore')
   await page.locator('#exploreCanvas svg').first().waitFor()
   await untouched(...denseState)
   assert.equal(await fold('region0').getAttribute('aria-expanded'),'true')
@@ -1730,7 +1779,7 @@ west: { apps: Apps { c } }`
   // Repeated toggles, then Expand all: Explore shows the original drawing again.
   const fullShapes=await shapeBoxes('#drawing'),fullRoutes=await geometry('#drawing')
   assert.equal(fullShapes.length,denseState[3][0].length)
-  await page.locator('#exploreBtn').click()
+  await go('explore')
   await settled()
   assertBoxes(await shapeBoxes('#exploreCanvas'),fullShapes)
   for(const group of ['region0','region1.tier','region0','region2.tier.apps','region1.tier']){
@@ -1753,21 +1802,21 @@ west: { apps: Apps { c } }`
   const foldedShapes=await shapeBoxes('#exploreCanvas')
   assert.equal(foldedShapes.length<fullShapes.length,true)
   await page.keyboard.press('Escape')
-  await page.locator('#editMode').click()
-  assert.equal(await page.locator('#editMode').getAttribute('aria-pressed'),'true')
-  assertBoxes(await shapeBoxes('#drawing'),fullShapes)
+  await editing()
+  assert.equal(await page.locator('button[data-tool=select]').getAttribute('aria-pressed'),'true')
   assert.deepEqual(await snapshot(),beforeDense)
-  await page.locator('#editMode').click()
-  assert.equal(await page.locator('#editMode').getAttribute('aria-pressed'),'false')
+  await page.locator('button[data-tool=pan]').click()
+  assertBoxes(await shapeBoxes('#drawing'),fullShapes)
+  assert.equal(await page.locator('button[data-tool=select]').getAttribute('aria-pressed'),'false')
   await untouched(...denseState)
-  await page.locator('#storyBtn').click()
+  await present()
   await page.locator('#story[open]').waitFor()
   const storyNodes=await page.locator('#sceneNodes input').evaluateAll(els=>els.map(el=>el.value))
   for(let i=0;i<36;i++)assert.ok(storyNodes.includes(id(i)),`Story lost ${id(i)}`)
   assertBoxes(await shapeBoxes('#drawing'),fullShapes)
   await page.locator('#storyClose').click()
   await untouched(...denseState)
-  await page.locator('#exploreBtn').click()
+  await go('explore')
   await settled()
   assert.equal(await fold('region0').getAttribute('aria-expanded'),'false')
   assert.equal(await fold('region1.tier').getAttribute('aria-expanded'),'false')
@@ -1794,7 +1843,7 @@ west: { apps: Apps { c } }`
   console.log(`Nested preview: 20 warm view changes, p95 feedback ${viewTimings[0]} ms, settled ${viewTimings[1]} ms`)
   await choose('full')
   await untouched(...denseState)
-  await page.keyboard.press('Escape')
+  await go('design')
   assert.equal(await page.locator('#drawing').innerHTML(),originalDrawing)
   // One design for every preset: a user, an API, a store, a network boundary,
   // an authenticated call, an unrelated worker and a note.
@@ -1836,7 +1885,7 @@ west: { apps: Apps { c } }`
   const viewState=['Views.azweave',design(true),await revisionOf('Views.azweave'),await graphIds()]
   assert.deepEqual(viewState[3][0],Object.keys(words))
   const pinned=await snapshot()
-  await page.locator('#exploreBtn').click()
+  await go('explore')
   await settled()
   const images={}
   for(const [view,preset] of Object.entries(presets)){
@@ -1913,7 +1962,7 @@ west: { apps: Apps { c } }`
   await settled()
   assert.deepEqual(await listed(),presets.security.ids)
   // Source exports ignore the selected view.
-  await page.keyboard.press('Escape')
+  await go('design')
   await untouched(...viewState)
   assert.equal(await downloadText('azweave'),design(true))
   const fullModel=JSON.parse(await downloadText('json'))
@@ -1923,7 +1972,7 @@ west: { apps: Apps { c } }`
   assertOnlyVisible(mainText,presets.full,'preview export')
   assert.doesNotMatch(mainMarkup,/view-label|Security view/)
   // Another process removes the worker. No view may keep its ID.
-  await page.locator('#exploreBtn').click()
+  await go('explore')
   await settled()
   assert.equal(await page.locator('#perspective').inputValue(),'security')
   await page.locator('#findComponent').fill('worker')
@@ -1938,6 +1987,7 @@ west: { apps: Apps { c } }`
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')))
   await page.waitForFunction(()=>document.querySelector('#drawing > svg')?.d2.nodes.size===5)
   await waitForReady()
+  await page.locator('button[data-tool=pan]').click()
   const editedState=['Views.azweave',design(false),await revisionOf('Views.azweave'),await graphIds()]
   assert.notEqual(editedState[2],viewState[2])
   await untouched(...editedState)
@@ -1945,7 +1995,7 @@ west: { apps: Apps { c } }`
   assert.deepEqual(editedState[3][0],remaining)
   const afterEdit=await snapshot()
   assert.deepEqual(afterEdit.nodes,pinned.nodes.filter(([key])=>key!=='worker'))
-  await page.locator('#exploreBtn').click()
+  await go('explore')
   await settled()
   assert.equal(await page.locator('#perspective').inputValue(),'security')
   assert.equal(await fold('zone').getAttribute('aria-expanded'),'false')
@@ -1984,8 +2034,9 @@ west: { apps: Apps { c } }`
   // Plain D2 has no declared fields, and a label is not evidence.
   const plain='# @layout elk\nsecure: "Secure network identity firewall"\napp: "Secure app"\nsecure -> app: "authenticated HTTPS"'
   await loadWorkshop('Plain.d2',plain)
+  await page.locator('button[data-tool=pan]').click()
   const plainState=['Plain.d2',plain,await revisionOf('Plain.d2'),await graphIds()]
-  await page.locator('#exploreBtn').click()
+  await go('explore')
   await settled()
   assert.equal(await page.locator('#perspective').inputValue(),'full')
   for(const view of ['network','security']){
@@ -2009,10 +2060,12 @@ west: { apps: Apps { c } }`
   assert.match(await downloadText('md'),/^# Plain\n\nPrepared \d{4}-\d\d-\d\d\n\n## Connections\n[\s\S]+Generated by AzWeave from Plain\.d2\./)
   // VIS-04: the routing choice only adds or removes its own line.
   assert.equal(await page.locator('#d2Routing').inputValue(),'engine')
+  await split()
   await page.locator('#d2Routing').selectOption('clear')
   await page.waitForFunction(()=>document.querySelector('#drawing > svg')?.d2.routing?.engine==='clear')
   await waitForReady()
   assert.equal(await downloadText('d2'),'# @routing clear\n'+plain)
+  await split()
   await page.locator('#d2Routing').selectOption('engine')
   await page.waitForFunction(()=>!document.querySelector('#drawing > svg')?.d2.routing)
   await waitForReady()
@@ -2085,7 +2138,7 @@ west: { apps: Apps { c } }`
   // While a box moves only its own connectors are routed again; release routes them all.
   const mover=id(7),lineOf=()=>routedSvg().evaluate(svg=>svg.d2.edges.map(e=>[e.id,e.src,e.dst,e.group.querySelector('path.connection').getAttribute('d')]))
   const still=await lineOf()
-  await page.locator('#editMode').click()
+  await editing()
   // D2 draws lines that leave a box from one point as a single shape and
   // hides each line under it. With every end in its own place that no longer
   // happens here, so the test builds what D2 emits for two of the mover's lines.
@@ -2145,6 +2198,7 @@ west: { apps: Apps { c } }`
   await page.mouse.up()
   await page.waitForFunction(([mover,x])=>document.querySelector('#drawing > svg')?.d2.nodes.get(mover)?.pos.x>x,[mover,startX])
   await waitForReady()
+  await tools()
   assert.equal(await page.locator('#layoutBadge').innerText(),'AzWeave · Manual')
   assert.deepEqual(await routedSvg().evaluate(svg=>[svg.d2.routing.engine,svg.d2.routing.unrouted]),['clear',[]])
   // The drag is the only edit: the positions line, nothing else.
@@ -2152,13 +2206,14 @@ west: { apps: Apps { c } }`
   const kept=text=>text.split('\n').filter(line=>line&&!line.startsWith('# @azweave '))
   assert.deepEqual(kept(released),kept(fixture))
   assert.notEqual(released,fixture)
-  await page.locator('#editMode').click()
+  await page.locator('button[data-tool=pan]').click()
   await openChecks()
   assert.match(await conflicts(),/^0 potential conflicts/)
   assert.deepEqual(await intrusions(),[])
   await page.locator('#geometryDetails summary').first().click()
   await page.keyboard.press('Escape')
   // Turning the router off is one line, and the engine's drawing and Improve connectors return.
+  await split()
   await page.locator('#d2Routing').selectOption('engine')
   await page.waitForFunction(()=>!document.querySelector('#drawing > svg')?.d2.routing)
   await waitForReady()
@@ -2176,7 +2231,7 @@ west: { apps: Apps { c } }`
   await page.keyboard.press('Escape')
   await page.locator('#file').setInputFiles({name:'Orders API.azweave',mimeType:'text/plain',buffer:Buffer.from(records)})
   await page.locator('dialog[open] form button.primary:text-is("Import")').click()
-  await page.waitForFunction(()=>document.querySelector('strong').textContent==='Orders API.azweave')
+  await page.waitForFunction(()=>document.querySelector('#fileSwitch').dataset.filename==='Orders API.azweave')
   await waitForReady()
   const summary=await downloadFile('md')
   assert.equal(summary.suggestedFilename(),'Orders API-summary.md')
@@ -2190,14 +2245,14 @@ west: { apps: Apps { c } }`
   const starters=fs.readdirSync(folder).sort().map(file=>[file.slice(0,-8),fs.readFileSync(new URL(file,folder),'utf8')])
   assert.deepEqual(await page.locator('#starter optgroup option').evaluateAll(options=>options.map(o=>o.value)),starters.map(([id])=>'reference:'+id))
   const startFrom=async(id,title)=>{
-    await page.locator('#new').click()
+    await newDiagram()
     await page.locator('#starter').selectOption('reference:'+id)
     await page.getByLabel('Diagram name').fill(title)
     await page.getByRole('button',{name:'Create',exact:true}).click()
   }
   for(const [id,text] of starters){
     await startFrom(id,id)
-    await page.waitForFunction(n=>document.querySelector('strong').textContent===n+'.azweave',id)
+    await page.waitForFunction(n=>document.querySelector('#fileSwitch').dataset.filename===n+'.azweave',id)
     await page.waitForSelector('#drawing [data-d2-version],#syntaxError:not([hidden])')
     assert.equal(await page.locator('#syntaxError').isVisible(),false,await page.locator('#syntaxError').textContent())
     await waitForReady()
@@ -2209,7 +2264,7 @@ west: { apps: Apps { c } }`
   const [existing,existingText]=starters[0]
   await startFrom(starters[1][0],existing)
   await page.locator('dialog[open] form p').filter({hasText:/\S/}).waitFor()
-  assert.equal(await page.locator('strong').textContent(),starters.at(-1)[0]+'.azweave')
+  assert.equal(await page.locator('#fileSwitch').getAttribute('data-filename'),starters.at(-1)[0]+'.azweave')
   assert.equal(fs.readFileSync(join(dir,existing+'.azweave'),'utf8'),existingText)
   await page.locator('dialog[open] form .outline').click()
   assert.deepEqual(errors,[])

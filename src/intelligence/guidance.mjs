@@ -1,4 +1,5 @@
 import {sources} from './guidance-sources.mjs'
+import {dependencyRules} from './dependency-rules.mjs'
 import {services} from './services.mjs'
 
 // AzWeave editorial interpretations, not Microsoft policy. Match exact catalog
@@ -143,7 +144,7 @@ const normalize=text=>text.toLowerCase().replace(/[-_:./]+/g,' ')
 const generic={id:'this service',region:'its region',residency:'declared',availability:'declared availability',rpo:'declared',
   identity:'declared',src:'the caller',dst:'the target',data:'sensitive'}
 const general=modelChecks.map(item=>({...item,question:item.question.replace(/\{(\w+)\}/g,(_,key)=>generic[key])}))
-const entries=[...checks,...general,...patterns].map(item=>{
+const entries=[...checks,...general,...patterns,...dependencyRules].map(item=>{
   const keys=[item.from,item.to,...[item.match].flatMap(m=>m?.src?[m.src,m.dst]:m)].flat().filter(Boolean)
   const names=services.filter(s=>keys.includes(s.icon)||keys.includes(s.role)).map(s=>s.title+' '+s.icon)
   const refs=item.sources.map(s=>s.collection+' '+s.title)

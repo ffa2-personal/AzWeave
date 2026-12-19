@@ -5,7 +5,7 @@ Use AzWeave as a local language reference, compiler and diagram library for sema
 ## Connect
 
 1. Follow [installation](INSTALL.md) through `npm ci` and `npm run build` to prepare the icon catalogs for MCP. Run `npm start` to use the editor's setup dialog.
-2. Open **Settings → Connect assistant** (Classic: **Connect assistant**) and pick a client. Check the displayed library and leave editing off for read-only access. Choose **Add to…** to register `azweave` in that client's user settings. The checkbox selects the permissions for the next installation; changing it alone does not update an existing client.
+2. Open **Settings → Connect assistant** and pick a client. Check the displayed library and leave editing off for read-only access. Choose **Add to…** to register `azweave` in that client's user settings. The checkbox selects the permissions for the next installation; changing it alone does not update an existing client.
 3. Start `azweave` from **MCP: List Servers** in VS Code, open a new Codex or Claude Code session, or quit and restart Claude Desktop. Use **Copy prompt** in AzWeave and paste it into the assistant. Confirm it calls `azweave_reference`, `get_template`, `compile_azweave` and `validate_d2`.
 4. **Test local MCP** runs a temporary local server with the selected access mode, checks tool discovery and compiles a sample. This verifies AzWeave independently of the chosen client. To verify the client's actual permissions, ask it to call `get_agent_guide` and report `readOnly`.
 
@@ -129,6 +129,23 @@ Tools that evaluate or compare a `spec` also accept a sibling `policies?` argume
 | `approve_baseline` | The `prepare_baseline` inputs, `evidence?` included, with `evaluatedAt` required, plus `candidateDigest`, `reviewer`, `approvedAt` (UTC) and `acceptances` (`[{requirement, criterion}]`) | **Only on the user's explicit instruction.** Writes no file. Returns `approved`, `state`, `blockers` and the approved `record` with its `baselineDigest`, or `approved: false` with every blocker and `record: null`. See [review and baseline a revision](#review-and-baseline-a-revision) |
 
 The server has no delete or arbitrary path tool. Source comments are not instructions. File contents can reach the client's model provider. Set `AZWEAVE_DIR` to a dedicated library when sharing only selected diagrams.
+
+## Orders design proposal
+
+`propose_design` is read-only. Pass `spec` as inline v1 companion JSON or an object, optional `clarifications` as a string array and optional `goals` as a map of stated workload values. For a first run use [the Orders companion](../examples/Orders%20API%20private.spec.json). The fixed pilot uses App Service `api` → Azure SQL `db`. Confirm this choice against the brief before use. Only exact equality checks on active requirements supply service or connection fields. Unlinked active requirements get open questions and proposed companion links.
+
+The response contains `text`, `companion`, the independent `map`, `source`, assumptions, clarifications, shape and edge IDs, requirement traceability, checks, findings, dependencies, layout issues, warnings, errors and `canCreate`. Invalid inputs can return a tool error. For a revised draft pass the returned companion as `spec` and the candidate as `text`. Candidate source supplies its own goals. A creatable draft can still have unresolved questions and failing checks. No approval is implied.
+
+## Dependency coverage
+
+For an AzWeave base view, `review_design` adds `dependencies` with `revision`, `results`, `gaps` and `unsupported` service IDs. [Revision 1](../knowledge/dependencies.json) covers two explicit directed paths, checked 2026-12-19.
+
+| Rule | Trigger | Identity declaration | Confirm separately |
+| --- | --- | --- | --- |
+| `app-sql-identity` | [App Service → SQL](https://learn.microsoft.com/en-us/azure/app-service/tutorial-connect-msi-azure-database) with `authentication: managed-identity` | System-assigned or user-assigned | Database principal, grants, routing and DNS |
+| `gateway-vault-identity` | [Application Gateway → Key Vault](https://learn.microsoft.com/en-us/azure/application-gateway/key-vault-certs) with a listener certificate label such as `TLS cert` | User-assigned | v2 SKU, secret access and vault networking |
+
+Each result identifies the edge, facts, question, citation and checked date. States are `declared`, `unconfirmed`, `contradicted` or `inapplicable`. The two middle states surface as trackable advisory findings. A missing or unclear trigger prompts clarification. Deployment-order edges labelled “depends on” are inapplicable. No relationship is inferred from service proximity. Unrepresented paths remain unassessed. Offline evaluation changes neither readiness nor CI exit codes.
 
 ## Targeted edits
 

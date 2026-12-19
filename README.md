@@ -6,6 +6,8 @@ Turn a customer conversation into an architecture your team can check. Start wit
 
 **[Start with an agent](docs/HOW_IT_WORKS.md#from-a-customer-call-to-a-design-you-can-check)** · **[Start in Studio](#quick-start)** · **[Plan implementation with GitHub Spec Kit](docs/SPEC_KIT.md)**
 
+Try the [guided Orders workshop](docs/WORKSHOP.md#guided-orders-workshop) to preview a design from requirements, check identity prerequisites, capture decisions and export a Markdown summary.
+
 AzWeave runs locally. Its Model Context Protocol (MCP) server lets a connected agent draft and check designs. Studio lets you edit and present them in your browser. Use plain D2 for drawings or the [AzWeave language preview](docs/AZWEAVE.md) for requirements, decisions and open questions. Import and export Mermaid for interoperability.
 
 **New to architecture?** Imagine telling an architect, “I want solar panels and enough battery power to keep the house running for a day.” A blueprint shows where the battery goes. The plan also needs to record how long it must last. AzWeave lets you keep both kinds of information together for a technology project. [See how AzWeave works in plain English →](docs/HOW_IT_WORKS.md)
@@ -46,7 +48,7 @@ To choose another library, set `AZWEAVE_DIR` to an absolute path before starting
 | Handoff | Inspect blockers, review a baseline, export a candidate or approved record, and prepare delivery files. |
 | Present | Preview scenes, edit and save a story, or start a full-screen presentation. |
 
-Use **Ctrl+K** for Quick find. On the canvas use **V** to select, **H** to pan, **C** to connect and **F** to fit. **Settings** controls the dot grid and service cards, opens **Connect assistant**, and switches to **Classic**. To open the original split editor once, load `http://127.0.0.1:3789/#classic`. Classic keeps the Intelligence tabs. **Switch to Studio** restores the workspace layout. Switching layouts reloads the saved file and starts a new undo history.
+Use **Ctrl+K** for Quick find. On the canvas use **V** to select, **H** to pan, **C** to connect and **F** to fit. In **Settings**, adjust the dot grid, service cards and open question markers or open **Connect assistant**.
 
 ## D2 for customer workshops
 
@@ -103,7 +105,7 @@ Intelligence runs locally without an AI account or API key. For AI-assisted desi
 
 ## Architecture storytelling
 
-Open **Present → Edit story** (Classic: **Story** in Preview). Try the five-scene [Fabric sales intelligence](examples/Fabric%20sales%20intelligence.d2) example, or select components on the canvas before opening Present to start with that selection.
+Open **Present → Edit story**. Try the five-scene [Fabric sales intelligence](examples/Fabric%20sales%20intelligence.d2) example, or select components on the canvas before opening Present to start with that selection.
 
 **Native D2 boards:** choose **Insert snippet → Story boards** to try a layer, a proposed scenario and two cumulative steps. When the file has no saved story, AzWeave adds each board as a scene automatically. For an existing story, add a scene and select a board under **Diagram view → D2 boards**. Board contents are edited in Code.
 
@@ -152,13 +154,13 @@ Use search to include additional components. Plain D2 has no declared fields, so
 
 Use **Export view SVG** or **PNG** inside Explore to share the current view. The image contains only what the view shows, with the view name in a strip below the drawing. In **Full** with every group expanded, **Apply to preview** also updates the main drawing and its SVG, PNG and offline HTML exports. To undo this, reopen **Full → Check layout → Restore original preview**. Editing the source or reloading also resets these adjustments.
 
-**Slow previews:** TALA can take from seconds to minutes on a large diagram. If it takes more than 2.5 seconds, the editor shows an ELK preview with a notice and TALA carries on in the background. The preview switches to TALA when it finishes, once dialogs are closed and canvas edits are complete. In Classic, exit **Edit** first. An edit starts the layout again, and a layout that exceeds three minutes is abandoned with a notice (set `AZWEAVE_TALA_SECONDS` to change the limit). Finished layouts are stored in a hidden `.azweave-cache` folder beside your diagrams, so reopening an unchanged diagram is immediate; you can delete the folder at any time. Your saved layout stays unchanged. Visual exports use the displayed preview, so wait for the TALA badge before exporting.
+**Slow previews:** TALA can take from seconds to minutes on a large diagram. If it takes more than 2.5 seconds, the editor shows an ELK preview with a notice and TALA carries on in the background. The preview switches to TALA when it finishes, once dialogs are closed and canvas edits are complete. An edit starts the layout again, and a layout that exceeds three minutes is abandoned with a notice (set `AZWEAVE_TALA_SECONDS` to change the limit). Finished layouts are stored in a hidden `.azweave-cache` folder beside your diagrams, so reopening an unchanged diagram is immediate; you can delete the folder at any time. Your saved layout stays unchanged. Visual exports use the displayed preview, so wait for the TALA badge before exporting.
 
 **Large diagrams:** select **Compare layouts…** in the layout menu above Code. It previews ELK and Dagre in two directions, wrapping long plain captions. TALA is included automatically for small diagrams and available separately for larger ones. The first alternative gives the largest fit on a 16:9 screen. Check crossings and labels before applying. Close to keep your original, or use Undo after applying. Applying resets manual positions. Locked diagrams, sequences and boards are excluded.
 
 Use **Outline** to search labels, dotted IDs or icon codes and click a result to zoom to it. **Fit** returns to the whole design.
 
-Studio opens editable diagrams in **Design → Canvas**. Choose **…** for the editing toolbar. Hide the inspector and collapse the sidebar for more room. In Classic, click **Edit** in Preview.
+Studio opens editable diagrams in **Design → Canvas**. Choose **…** for the editing toolbar. Hide the inspector and collapse the sidebar for more room.
 
 - **Snap**: choose **Guides** to line up edges and centers with nearby nodes, or **Grid** for 16-unit steps. Hold **Alt** while dragging to bypass snapping. The setting starts off and is remembered on this browser.
 - **Arrange**: select two or more nodes to align their edges or centers. With three or more, choose **Space horizontally** or **Space vertically** to equalize gaps. Undo reverses the whole operation.

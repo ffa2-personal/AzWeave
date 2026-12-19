@@ -1,6 +1,6 @@
-# Feature specs: next wave
+# AzWeave feature backlog
 
-These specs strengthen what sets AzWeave apart: **architecture decisions, customer workshops and handoff**. Drawing is left to D2. Each spec is sized so that one agent session can implement, test and document it.
+Start with the [planned work](#planned-work) and the [roadmap](../ROADMAP.md). Split large specs into independently testable changes. Follow the [shared rules](#rules-for-every-spec) for every change.
 
 ## Spec-driven Architecture
 
@@ -12,12 +12,14 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 
 | Track | Done | In progress | Next up |
 | --- | --- | --- | --- |
+| Guided workshops | AW-34 Orders proposals, AW-35 dependency review and AW-10 Studio workshop | — | Rehearse with a presenter. Coverage is limited to the Orders pilot and [two dependency rules](../MCP.md#dependency-coverage). |
+| Visual flowcharts | — | AW-23A on `codex/aw-23a-flowcharts` | [AW-23](AW-23-visual-flowcharts.md) A process editing, then B swimlanes |
 | Visual sequences | — | — | [AW-22](AW-22-visual-sequences.md) A ordered exchanges, then B alternate outcomes |
-| Visual flowcharts | — | — | [AW-23](AW-23-visual-flowcharts.md) A process editing, then B swimlanes |
 | Group navigation | VIS-01 and VIS-03: nested folding, search, keyboard focus; five views with sourced inclusion reasons; labelled SVG and PNG exports; source, revision, undo history and graph IDs checked per interaction; no TALA requests. [VIS-05](VIS-05-offline-explore.md): standalone interactive Explore export from the editor and MCP. | — | — |
 | Connector routing | VIS-02: diagnostics, detours on straight spans and caption adjustments. VIS-04: clear connector router, on by default for `.azweave` and opt-in for `.d2` with `# @routing clear`; crossings reported separately from conflicts | — | Decide the `.d2` default after a release of use. Very large or dense boards can exhaust the routing budget; the remaining lines keep the engine route and are listed. Fully curved routes are out of scope |
 | Service catalog | AW-15a, AW-15b, AW-16 waves A, B and C (81 profiles, 55 resource mappings); shared resource types need an explicit catalog ID | — | Gaps: Private DNS zone, Fabric Activator, Site Recovery and managed Prometheus lack distinct icons; catalog titles come from icon files. Unverified `kind` values: `FormRecognizer`, `ContentSafety`, Machine Learning `Default` |
 | Language | AW-01, AW-02 decision records, AW-03 open questions, AW-04 review loop, AW-08 ownership, environment, tier, data, encryption and performance goals. Targeted edits preserve line endings and trailing comments. Renames and group moves carry inline `on` targets. | — | Review external companion links separately after a rename. |
+| Studio | Default editor on main with Design, Explore, Review, Requirements, Handoff and Present. See [unreleased changes](../../CHANGELOG.md#unreleased). | — | AW-23, then AW-22 |
 | Review | AW-07 requirement checks, AW-05 design summary and AW-06 semantic diff | — | AW-11 |
 | MCP and plugin | AW-09 customer meeting prompts, AW-17, AW-18, AW-19 `render_diagram` (SVG) and `check_layout`, AW-20 five reference architecture starters, [AW-21 local plugin and skills](AW-21-plugin-and-skills.md) | — | PNG rendering still needs the editor |
 | Spec-driven Architecture | [SDA-01](SDA-01-requirements.md) companion, [SDA-02](SDA-02-traceability.md) traceability, [SDA-03](SDA-03-baselines.md) baselines, [SDA-04](SDA-04-fitness-functions.md) checks, [SDA-05](SDA-05-evidence.md) recovery-time evidence, [SDA-06](SDA-06-policy-packs.md) policies, [SDA-07](SDA-07-cli-ci.md) CLI, [SDA-08](SDA-08-implementation-contract.md) contracts, [SDA-09](SDA-09-spec-kit.md) Spec Kit and [SDA-10](SDA-10-architecture-drift.md) offline comparison. [Automated handoff tests](../../test/reference-handoff.test.mjs) cover the AW-20 Fabric and Foundry starters. | — | Pilot the handoff with a delivery engineer. ARM import depends on AW-13. Only the base diagram is evaluated. `evaluatorVersion` stays 1 until a release has produced baselines |
@@ -25,12 +27,42 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 Sprint 2 was integrated on `integration/sprint-2` from `main` at `0ea15e7`.
 Sprint 3 (VIS-04, AW-05, AW-06, AW-16 wave C, AW-20) was integrated on `integration/sprint-3` from `main` at `2a2a2c9`.
 SDA-01 through SDA-10 and AW-04 were merged into `main` at `2186f04`.
-Claim further work here before starting.
+Use the planned work table below for the next waves.
 
-## Priority and relevance
+## Planned work
+
+Follow the [roadmap](../ROADMAP.md) for wave exit tests. Of the 16 planned items, start with AW-23 process editing and swimlanes, then AW-22 sequences. Architecture decisions follow in Wave 2B. When starting a spec, add the branch to **In progress** in the status table. On completion move the row to the implemented index and record any remaining limitations above.
+
+| Wave | ID | Spec | Priority | Size | Depends on | Outcome |
+| --- | --- | --- | --- | --- | --- | --- |
+| Preview–5 | [AW-31](AW-31-compatibility.md) | Language compatibility and migration | P1 | L | AW-01, AW-06, AW-18 | Detect changes in meaning and preview safe upgrades. |
+| 2A | [AW-23](AW-23-visual-flowcharts.md) | Flowchart palette, decisions and swimlanes | P0 | M per milestone | D2 graph editor, B follows A | Trace business paths and ownership in a workshop |
+| 2A | [AW-22](AW-22-visual-sequences.md) | Visual sequence editor and guarded branches | P1 | M per milestone | B follows A | Sketch and correct a login without Code or MCP |
+| 2B | [AW-11](AW-11-alternatives.md) | Compare alternatives | P0 | M | AW-06, AW-16 wave A | Compare saved designs and their findings. |
+| 2B | [AW-24](AW-24-health.md) | Architecture health dashboard | P0 | M | SDA-07, AW-04 | Find review blockers and the next action in Studio. |
+| 2B | [AW-26](AW-26-what-if.md) | What-if analysis | P1 | M | AW-11, AW-17, AW-35, SDA-07 | Preview the consequences of one proposed edit. |
+| 2B | [AW-30](AW-30-lifecycle.md) | Architecture lifecycle | P1 | M | AW-06, SDA-03, SDA-10 | Track current, proposed, approved and observed revisions. |
+| 3 | [AW-25](AW-25-review-package.md) | Customer review package | P0 | M | AW-05, SDA-08, AW-24 | Share a reviewed selection of diagrams, decisions and evidence gaps. |
+| 3 | [AW-27](AW-27-patterns.md) | Reusable architecture patterns | P1 | L | AW-20, AW-35 | Compose researched fragments without breaking existing IDs. |
+| 3 | [AW-32](AW-32-visual-quality.md) | Diagram quality standards | P1 | M | AW-19, VIS-04 | Check legibility at presentation size. |
+| 4 | [AW-13](AW-13-bicep-import.md) | Bicep and ARM import | P1 | L | AW-15, SDA-10 | Import a draft and prepare a mapped IaC snapshot. |
+| 4 | [AW-12](AW-12-bicep-draft.md) | Bicep draft export | P1 | L | AW-08 | Hand off a starter template with explicit gaps. |
+| 4 | [AW-28](AW-28-drift.md) | Expanded implementation comparison | P1 | L | SDA-10, SDA-08 | Compare SKU, redundancy, identity and network declarations. |
+| 4 | [AW-29](AW-29-measurements.md) | Verification of service objectives | P1 | L | SDA-05, SDA-07 | Evaluate availability, recovery point, latency and throughput evidence. |
+| 4 | [AW-14](AW-14-pricing-export.md) | Pricing worksheet | P2 | M | AW-08 | Prepare a rough estimate with explicit assumptions. |
+| 5 | [AW-33](AW-33-distribution.md) | Installation and upgrades | P2 | M | AW-21 | Verify local setup, upgrades and rollback. |
+
+AW-31 starts with conformance fixtures in the next preview and runs through Wave 5. AW-11 builds on Studio’s existing semantic comparison. AW-28 can use normalized fixtures while AW-13 is in development.
+
+## Implemented feature index
+
+Priorities below describe the original implementation order. See the [SDA index](SDA.md#delivery-order) for SDA-01 through SDA-10.
 
 | ID | Spec | Priority | Size | Depends on | Relevance |
 | --- | --- | --- | --- | --- | --- |
+| [AW-34](AW-34-discovery.md) | Requirement-driven design | P0 | L | AW-09, AW-20, SDA-02 | Turn a brief into a checked draft with traceable choices. |
+| [AW-35](AW-35-dependencies.md) | Dependency validation | P0 | L | AW-15, AW-16, AW-04 | Explain service prerequisites and gaps using cited rules. |
+| [AW-10](AW-10-workshop-mode.md) | Guided workshop | P0 | L | AW-04, AW-05, AW-17 | Join existing Studio actions in a guided flow. |
 | [AW-01](AW-01-language-v02-gate.md) | Language v0.2 header and typo diagnostics | P0 | S | – | Foundation. Lets new keys arrive without changing v0.1 meaning |
 | [AW-15](AW-15-service-catalog.md) | Service catalog as data, stable IDs, resource-type services | P0 | L | – | Accepts indexed Azure resource types alongside curated profiles |
 | [AW-02](AW-02-decision-records.md) | Decision records | P0 | M | AW-01 | Core differentiator. Records *why* in the source |
@@ -42,11 +74,6 @@ Claim further work here before starting.
 | [AW-16](AW-16-service-coverage.md) | Service coverage waves A, B, C | P1 / P2 | S per wave | AW-15a | Curated profiles for the services customers actually name |
 | [AW-08](AW-08-language-fields.md) | More language fields | P2 | M | AW-01 | Covers more of a real design conversation |
 | [AW-09](AW-09-se-prompts.md) | SE workflow MCP prompts | P2 | S | AW-03, AW-05 | Lets any AI assistant run these workflows |
-| [AW-10](AW-10-workshop-mode.md) | Workshop mode | P2 | L | AW-04, AW-05, AW-17 | Guided customer session in the editor |
-| [AW-11](AW-11-alternatives.md) | Compare alternatives | P2 | M | AW-06, AW-16 wave A | Shows trade-offs between two designs |
-| [AW-12](AW-12-bicep-draft.md) | Bicep draft export | P3 | L | AW-08 | Links the design to delivery |
-| [AW-13](AW-13-bicep-import.md) | Bicep import | P3 | L | – | Turns "someone built a visualizer" into an import path |
-| [AW-14](AW-14-pricing-export.md) | Pricing estimate export | P3 | M | AW-08 | Rough cost signal |
 
 ### Large diagram delivery order
 
@@ -67,12 +94,10 @@ Claim further work here before starting.
 | [AW-18](AW-18-mcp-protocol-features.md) | Completions, diagram resources, model schema | P1 | M | – | Better behavior in every MCP client at low cost |
 | [AW-20](AW-20-reference-architectures.md) | Reference architecture starters | P1 | M | AW-16 wave A | Start a workshop from a validated baseline |
 | [AW-21](AW-21-plugin-and-skills.md) | Plugin, design and workshop skills, slash commands | P1 | M | – | One install; SE workshop know-how as a skill |
-| [AW-22](AW-22-visual-sequences.md) | Visual sequence editor and guarded branches | P1 | M per milestone | B follows A | Sketch and correct a login without Code or MCP |
-| [AW-23](AW-23-visual-flowcharts.md) | Flowchart palette, decisions and swimlanes | P1 | M per milestone | B follows A | Trace business paths and ownership in a workshop |
 
-### Language and service catalog delivery
+### Delivery example
 
-AW-01 through AW-07 and AW-15 through AW-16 wave C are implemented. The worked [Orders API example](SDA.md) connects decisions and open questions to requirements, review and handoff.
+The worked [Orders API example](SDA.md) connects decisions and open questions to requirements, review and handoff.
 
 **Deliberately not planned:** real-time collaboration, hosted accounts, more layout engines, and AWS/GCP icon packs. These conflict with the local-first approach or compete on drawing.
 
@@ -130,7 +155,8 @@ Follow [AGENTS.md](../../AGENTS.md). In particular:
 4. **Language docs**: update `docs/AZWEAVE.md`, add a synthetic example under `examples/` when useful, and update `docs/ROADMAP.md`.
 5. **Guidance content**: every new rule cites a Microsoft source in `src/intelligence/guidance-sources.mjs`. Phrase rules as questions, not verdicts. Run `npm run check:guidance` when adding URLs.
 6. **Tests**: use `node:test` with synthetic fixtures and an isolated `AZWEAVE_DIR`. Never use `Diagrams/` as a fixture.
-7. **Done when:** `npm run build` and `npm test` pass. Editor changes must also pass `npm run test:browser`. Add a `CHANGELOG.md` entry.
+7. **Shared evaluation**. Reuse SDA readiness and versioned inputs. Keep Studio and MCP results consistent. Treat external companions as user-supplied data and make any proposed changes explicit. No diagram, manifest or evidence content may trigger automatic file or network reads.
+8. **Done when:** `npm run build` and `npm test` pass. Editor changes must also pass `npm run test:browser`. Add a `CHANGELOG.md` entry.
 
 ## Spec template
 

@@ -30,6 +30,12 @@ const server = http.createServer(async(req,res)=>{
       const action=req.url.slice(5)
       let result={}
       if(action==='folder')open(dir)
+      else if(action==='proposal')result=await (await import('./src/core/design-proposal.mjs')).designProposal(JSON.parse(body))
+      else if(action==='workshopSummary'){
+        const {text}=JSON.parse(body)
+        const {markdown}=await (await import('./src/core/summary.mjs')).designSummary(text,{format:'azweave',workshop:true})
+        result={markdown}
+      }
       else if(action==='d2')result=await (await import('./src/server/preview.mjs')).preview(JSON.parse(body),tala)
       // A slow optional comparison must not occupy the editor's compiler queue.
       else if(action==='compareLayout')result=await (await import('./src/core/d2-engine.mjs?comparison')).runD2(JSON.parse(body))

@@ -7,6 +7,7 @@ import {guidance} from '../intelligence/guidance.mjs'
 import {resourceCount,searchResources} from '../intelligence/azure-resources.mjs'
 import {byStatus,overdue,targetLabel,findingTarget} from '../core/records.mjs'
 import {upsertRecord} from '../core/azweave-records.mjs'
+import {trackFinding,answerQuestion} from '../core/workshop.mjs'
 import {parseSpec,maxSpecSource} from '../core/architecture-spec.mjs'
 import {trace,coverageText,describe} from '../core/traceability.mjs'
 import {verificationSummary,checksText,fitnessScope} from '../intelligence/fitness.mjs'
@@ -119,7 +120,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
       return add(box,'p',[`Tracked by ${kind} ${id}`,status].filter(Boolean).join(' · ')).className='fine'
     }
     const fields={on:findingTarget(f,flows),rule:f.id}
-    action(box,'Track question',token=>edit(upsertRecord(original,{kind:'question',base:f.id,label:f.question,fields:{...fields,status:'open'}}).text,token,'review'))
+    action(box,'Track question',token=>edit(trackFinding(original,f,flows).text,token,'review'))
     decide(box,'Record decision',{label:f.title,base:f.id,fields},(decision,token)=>edit(upsertRecord(original,decision).text,token,'review'))
   }
   function resolve(box,q){
@@ -128,7 +129,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
       drafts.delete(q.id)
       return edit(next,token,'questions')
     }
-    if(workspace&&q.status==='open'){
+    if(q.status==='open'){
       const panel=add(box,'div','')
       panel.className='recordForm'
       add(panel,'b','Workshop answer')
@@ -136,24 +137,17 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
       const reply=field(panel,'textarea','Answer',draft?.text===q.text?draft.value:q.answer)
       reply.oninput=()=>drafts.set(q.id,{text:q.text,value:reply.value})
       reply.placeholder='Record what the team agreed…'
-      action(panel,'Save answer',token=>set({answer:reply.value,status:'answered'},token)).className='saveAnswer'
-      if(!q.decision)action(panel,'Record decision',token=>{
-        const answer=reply.value.trim()
-        const decision=upsertRecord(original,{kind:'decision',base:q.id,label:answer.split('\n')[0],
-          fields:{on:q.on,rule:q.rule,owner:q.owner,status:'agreed',rationale:q.text}})
-        return set({answer,status:'answered',decision:decision.id},token,decision.text)
-      }).title='Save this answer and record it as an agreed decision'
+      const submit=(token,decide)=>{
+        const next=answerQuestion(original,q,reply.value,decide)
+        drafts.delete(q.id)
+        return edit(next,token,'questions')
+      }
+      action(panel,'Save answer',token=>submit(token,false)).className='saveAnswer'
+      if(!q.decision)action(panel,'Record decision',token=>submit(token,true)).title='Save this answer and record it as an agreed decision'
       action(panel,'Drop',token=>set({status:'dropped'},token))
       return
     }
-    if(workspace)action(box,'Reopen question',token=>set({status:'open'},token))
-    if(q.status==='open'){
-      form(box,'Answer','Save answer',panel=>{
-        const reply=field(panel,'textarea','Answer')
-        return token=>set({answer:reply.value,status:'answered'},token)
-      })
-      action(box,'Drop',token=>set({status:'dropped'},token))
-    }
+    action(box,'Reopen question',token=>set({status:'open'},token))
     if(q.status!=='dropped'&&!q.decision)decide(box,'Promote to decision',{label:q.text,rationale:q.answer,base:q.id,fields:{on:q.on,rule:q.rule}},(decision,token)=>{
       const made=upsertRecord(original,decision)
       return set({decision:made.id},token,made.text)
@@ -165,13 +159,11 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
     message(`Service profiles: ${items.length} · Azure resource types indexed: ${resourceCount}`)
     for(const s of items){
       const box=card(`${s.title} · ${s.role}`,s.description)
-      if(workspace){
-        box.dataset.icon=s.icon
-        const image=new Image()
-        image.alt=''
-        image.src=d2Icon(s.icon).src
-        box.prepend(image)
-      }
+      box.dataset.icon=s.icon
+      const image=new Image()
+      image.alt=''
+      image.src=d2Icon(s.icon).src
+      box.prepend(image)
       if(isAzWeave(file))add(box,'code',`service: ${s.service}`)
       learn(box,s)
       if(s.resource){
@@ -190,10 +182,10 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
       while(original.toLowerCase().includes(id))id=key+'_'+(++i)
       action(box,'Add to diagram',async token=>{
         const declaration=`${id}: ${JSON.stringify(s.title)} {${serviceProperty(s.icon,isAzWeave(file))}}`
-        const next=workspace?workspace.insert(original,id,declaration):original+'\n'+declaration+'\n'
+        const next=workspace.insert(original,id,declaration)
         const result=await api('checkDraft',{text:next})
         if(!result.shapes.some(n=>n.id===id&&n.icon===s.icon))throw Error('Could not add this service at the root.')
-        if(token===version&&dialog.open&&original===source())workspace?.added(id)
+        if(token===version&&dialog.open&&original===source())workspace.added(id)
         apply(next,token)
       })
     }
@@ -395,19 +387,19 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
         box.dataset.verification=verified.get(r.id)?.status||'not-checked'
         add(box,'p',[r.id,r.kind,r.priority,r.owner].filter(Boolean).join(' · ')).className='fine'
         if(r.acceptance){
-          if(workspace)add(box,'h4','Acceptance criteria')
-          add(box,'p',workspace?r.acceptance:`Acceptance: ${r.acceptance}`)
+          add(box,'h4','Acceptance criteria')
+          add(box,'p',r.acceptance)
         }
         if(r.goalRef)add(box,'p',values.has(r.goalRef)?`Goal ${r.goalRef}: ${values.get(r.goalRef)}`:`Goal ${r.goalRef} is not declared in this file.`)
         if(r.source)add(box,'p',`Source: ${r.source}`).className='fine'
         // A question or a decision that is not agreed is context and supplies no coverage.
-        if(workspace&&traced.get(r.id)?.length)add(box,'h4','Traceability')
+        if(traced.get(r.id)?.length)add(box,'h4','Traceability')
         for(const link of traced.get(r.id)??[]){
           const state=link.resolved?link.covers?'Linked':'Context':'Broken link'
           const text=`${state}: ${describe(link.target)}${link.status?` (${link.status})`:''}`
           const row=add(box,'p',text)
           row.dataset.link=state
-          if(workspace&&link.resolved){
+          if(link.resolved){
             row.replaceChildren()
             const {node,question,decision}=link.target
             workspace.trace(row,link,text,()=>{
@@ -556,6 +548,15 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
         if(isAzWeave(file))track(box,f,flows)
       }
       if(!findings.length&&!warnings.length)card('No matching review rules','Add service icons for targeted questions. This is not a deployment assessment.')
+      if(data.dependencies){
+        const {revision,results,gaps,unsupported}=data.dependencies
+        const box=card('Dependency coverage · v'+revision,gaps+' paths to clarify · '+results.length+' evaluated. Declarations only.')
+        for(const r of results){
+          add(box,'p',r.evidence+' · checked '+r.checked)
+          explain(box,r)
+        }
+        if(unsupported.length)add(box,'p','Outside dependency coverage · '+unsupported.join(', '))
+      }
       for(const n of known){
         const box=card(`${n.id} · ${n.service.title}`,n.service.description)
         learn(box,n.service)
@@ -614,8 +615,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
   }
   async function show(view){
     const token=++version
-    workspace?.show(view)
-    for(const tab of document.querySelectorAll('#ideaTabs button'))tab.setAttribute('aria-pressed',String(view===tab.dataset.view))
+    workspace.show(view)
     $('#ideaBody').scrollTop=0
     list.replaceChildren()
     search.hidden=view!=='catalog'
@@ -650,10 +650,9 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
       const data=await report
       if(token!==version)return
       const result=showReview(data,view)
-      workspace?.ready(view,data,result)
+      workspace.ready(view,data,result)
     }catch(e){if(token===version)message(e.message,true)}
   }
-  for(const tab of document.querySelectorAll('#ideaTabs button'))tab.onclick=()=>show(tab.dataset.view)
   dialog.onclose=()=>{if(!dialog.open)version++}
   function open(view){
     const text=source()
@@ -661,22 +660,19 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
     if(file!==current()||original!==text)report=changes=null
     original=text
     file=current()
-    $('[data-view=model]').hidden=$('[data-view=questions]').hidden=$('[data-view=requirements]').hidden=!isAzWeave(file)
-    $('[data-view=baseline]').hidden=!isAzWeave(file)
     if(companion?.file!==file)companion=null
     if(evidence?.file!==file)evidence=null
     if(selection?.file!==file)selection=null
     opened=baseline()
     lookup.value=search.value=''
     if(!dialog.open){
-      if(workspace&&view!=='catalog')dialog.show()
+      if(view!=='catalog')dialog.show()
       else dialog.showModal()
     }
     return show(view||(original.trim()?'review':'catalog'))
   }
-  $('#intelligence').onclick=()=>open()
   // Count from the model of the current preview; nothing is stored.
-  return {open,show,selectCompanion,questions(model){
+  return {open,show,selectCompanion,attachCompanion(name,text){companion={file:current(),name,text}},questions(model){
     const badge=$('#questionCount'),open=model?.questions?.filter(q=>q.status==='open').length||0
     badge.hidden=!open
     badge.textContent=open

@@ -1,6 +1,6 @@
 # AW-12 Bicep draft export
 
-**Priority** P3 · **Size** L · **Depends on** AW-08 (`environment`), the existing Bicep index
+**Priority** P1 · **Size** L · **Depends on** AW-08 (`environment`), the existing Bicep index
 
 ## Why
 

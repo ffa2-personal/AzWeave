@@ -16,8 +16,8 @@ const quantity=(n,label)=>`${n} ${label}${n===1?'':'s'}`
 
 // The existing review controller owns all analysis, evidence, comparison and
 // baseline state. Organize its live controls without copying form state.
-export function setupReview({current,editor,source,intelligence,dialog,notify,openView,page,graph,api}){
-  const ideas=$('#ideas'),list=$('#ideaList'),tabs=$('#ideaTabs'),status=$('#ideaStatus')
+export function setupReview({exportDiagram,current,editor,source,intelligence,dialog,notify,openView,page,graph,api}){
+  const ideas=$('#ideas'),list=$('#ideaList'),status=$('#ideaStatus')
   const heading=add(ideas.querySelector('.panelHead'),'div','stretch')
   heading.append($('#ideasTitle'))
   const description=add(heading,'p')
@@ -32,7 +32,7 @@ export function setupReview({current,editor,source,intelligence,dialog,notify,op
   const index=add($('#ideaBody'),'div','reviewIndex')
   list.before(index)
   const tools=add(ideas,'div','reviewTools')
-  tabs.before(tools)
+  $('#ideaBody').before(tools)
   let selectedId,activeView
   function targetName(on){
     if(!on||!graph())return targetLabel(on)
@@ -56,7 +56,6 @@ export function setupReview({current,editor,source,intelligence,dialog,notify,op
     $('#ideasTitle').textContent=review?'Review':labels[view]
     description.textContent=stem(current())
     askButton.hidden=!review||!az
-    tabs.hidden=true
     tools.hidden=!review
     tools.replaceChildren()
     if(review)for(const id of reviewTabs){
@@ -157,8 +156,8 @@ export function setupReview({current,editor,source,intelligence,dialog,notify,op
     add(files,'h3','','Delivery files')
     add(files,'p','','Preview the customer summary or take a copy of the design.')
     link(files,'Design summary','Preview and download Markdown',summary,'FileText')
-    link(files,'Architecture source','AzWeave · .azweave',()=>$('[data-format=azweave]').click(),'FileCode')
-    link(files,'Diagram','Vector image · .svg',()=>$('[data-format=svg]').click(),'Network')
+    link(files,'Architecture source','AzWeave · .azweave',()=>exportDiagram('azweave'),'FileCode')
+    link(files,'Diagram','Vector image · .svg',()=>exportDiagram('svg'),'Network')
     add(files,'p','','Baseline details and implementation handoff tools are below.')
   }
   function requirements(model,result){

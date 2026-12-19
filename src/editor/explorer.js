@@ -378,7 +378,6 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
       graph=root?.d2
       original=xml
       applied=null
-      if($('#exploreBtn'))$('#exploreBtn').hidden=!graph?.nodes.size||!!graph.sequence
       if(!graph){
         if(dialog.open)dialog.close()
         nodeElements.clear()
@@ -403,7 +402,7 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
         for(const parent of ancestors.get(group)||[])collapsed.delete(parent)
         collapsed.add(group)
       }
-      if(dialog.dataset.docked)dialog.show()
+      if(actions)dialog.show()
       else dialog.showModal()
       render(group||selected)
     }

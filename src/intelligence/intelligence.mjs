@@ -5,6 +5,7 @@ import {checks,patterns,modelChecks,recoveryServices} from './guidance.mjs'
 import {geographyOf,residencyCode} from './regions.mjs'
 import {durationSeconds,validateField} from '../core/azweave.mjs'
 import {trackedBy} from '../core/records.mjs'
+import {dependencyReport} from './dependencies.mjs'
 
 function evaluate(nodes,flows,sequence){
   const findings=[],paths=[]
@@ -99,6 +100,7 @@ export async function review(text,options={}){
   const ids=new Set(nodes.map(n=>n.id))
   const flows=edges.filter(e=>ids.has(e.src)&&ids.has(e.dst))
   const findings=evaluate(nodes,flows,sequence)
+  const dependencies=model?dependencyReport(model,shapes,flows):undefined
   if(model){
     const goals=Object.entries(model.requirements)
     const recovery=goals.filter(([key])=>['recovery-time','recovery-point','availability'].includes(key))
@@ -126,6 +128,7 @@ export async function review(text,options={}){
       }
     }
     findings.push(...compare(model,nodes.some(n=>recoveryServices.includes(n.service?.icon))))
+    findings.push(...dependencies.results.filter(r=>r.state==='unconfirmed'||r.state==='contradicted'))
     // Findings a decision or question already covers stay listed, marked for dimming or filtering.
     for(const f of findings){
       const tracked=trackedBy(f,model)
@@ -149,5 +152,5 @@ export async function review(text,options={}){
       suggestions.push({...rule,src:id,dst,target,evidence:`${id} uses ${service.title}.`,create:!targets.length,d2:`${declaration}${id} -> ${dst}: "${label}"`})
     }
   }
-  return {nodes,flows,suggestions,findings,warnings,boards,model,scope:'Base diagram only. Questions describe design decisions to verify, not deployment failures.'}
+  return {nodes,flows,suggestions,findings,warnings,boards,model,dependencies,scope:'Base diagram only. Questions describe design decisions to verify, not deployment failures.'}
 }

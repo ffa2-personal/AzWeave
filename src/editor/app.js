@@ -16,8 +16,8 @@ import {setupAzure} from '../core/azure.js'
 import {setupVisual} from './visual.js'
 import {setupD2,portableD2,buildD2} from './d2-view.js'
 import {viewer} from './viewer.js'
-import {setupStory} from './story.js'
 import {readStory} from '../core/story-source.mjs'
+import {setupStory} from './story.js'
 import {Presentation} from 'lucide'
 import {starters,layoutOf,routingOf} from '../core/d2-source.mjs'
 import {isAzWeave,nativeName,stem,sourceFormat} from '../core/formats.mjs'
@@ -26,7 +26,7 @@ import platformStarter from '../../examples/Orders platform.azweave'
 import commerceStarter from '../../examples/Commerce landing zone.d2'
 import {setupStudio,studioIcons} from './studio.js'
 import {styleCards} from './studio-inspector.js'
-import {referenceStarters} from './reference-starters.js'
+import {referenceStarters,previewProposal} from './reference-starters.js'
 import {readPorts} from '../core/routing.mjs'
 import {joins} from '../core/records.mjs'
 import {defaultKeymap,history,historyKeymap,undo,redo,undoDepth,redoDepth,indentWithTab,isolateHistory} from '@codemirror/commands'
@@ -34,8 +34,6 @@ import {defaultKeymap,history,historyKeymap,undo,redo,undoDepth,redoDepth,indent
 const $=s=>document.querySelector(s)
 const icons={Plus,Search,FolderOpen,ArrowUpRight,PanelLeft,Pencil,CircleCheck,Upload,Download,ChevronDown,CodeXml,Undo2,Redo2,Copy,Eye,Maximize,Minus,Scan,FileCode,Ellipsis}
 const iconize=()=>createIcons({icons:{...icons,...studioIcons,Blocks,X,Sparkles,Plug,Link,Trash2,LayoutTemplate,Map:MapIcon,Presentation}})
-const useStudio=location.hash!=='#classic'&&localStorage.getItem('layout')!=='classic'
-let studio
 iconize()
 let toastTimer
 function notify(message){
@@ -115,7 +113,7 @@ historyButtons(editor.state)
 const d2=setupD2(editor,api,notify,()=>{auto=true;focused=null},()=>isAzWeave(name))
 const explorer=setupExplorer({
   project:text=>api('d2',{text,sourceFormat:'d2'}),selectView,buildD2,actions:routeActions,notify,
-  outline:useStudio?(...args)=>studio.outline(...args):null,applyGeometry(xml){
+  outline:(...args)=>studio.outline(...args),applyGeometry(xml){
   const from=new DOMParser().parseFromString(xml,'image/svg+xml')
   const clean=new DOMParser().parseFromString(rendered,'image/svg+xml')
   copyGeometry(from,clean)
@@ -123,15 +121,14 @@ const explorer=setupExplorer({
   rendered=new XMLSerializer().serializeToString(clean)
   minimap.render(rendered)
 }})
-$('#exploreBtn').onclick=()=>explorer.open()
 const iconLibrary=setupAzure(editor,d2.icon,(...args)=>visual.insertGroup(...args))
-setupPanels(editor,api)
+const connectAssistant=setupPanels(editor,api)
 const intelligence=setupIntelligence({editor,api,source,current:()=>name,locate,baseline:()=>opened,
-  workspace:useStudio?{
+  workspace:{
     show:(...args)=>studio.showView(...args),ready:(...args)=>studio.viewReady(...args),
     insert:(...args)=>studio.insertService(...args),added:id=>studio.added(id),
     record:(view,id)=>studio.openView(view,id),trace:(...args)=>studio.trace(...args)
-  }:null})
+  }})
 function status(text){
   $('#status span').textContent=text||'Saved locally'
   $('#status').classList.toggle('busy',!!text)
@@ -145,6 +142,7 @@ conflictDialog.addEventListener('close',()=>requestAnimationFrame(()=>{
 }))
 function showConflict(){
   $('#conflictName').textContent=name
+  if($('#workshop')?.open)return
   if(!conflictDialog.open)conflictDialog.showModal()
 }
 async function flush(){
@@ -229,7 +227,7 @@ const minimap=setupMinimap(canvas,drawing,(dx,dy)=>{
 })
 const visual=setupVisual(editor,{
   notify,api,openIcons:id=>iconLibrary.open(id),getCanvas:()=>canvas,
-  onSelect:id=>studio?.selectNode(id),onEdge:useStudio?id=>studio.selectEdge(id):null,
+  onSelect:id=>studio.selectNode(id),onEdge:id=>studio.selectEdge(id),
   holdViewport:()=>{auto=false;focused=null},
   refit:()=>{auto=true;focused=null},
   panBy:(dx,dy)=>{x+=dx;y+=dy;transform()}
@@ -254,7 +252,7 @@ function fit(){
   $('#tree .chosen')?.classList.remove('chosen')
   auto=true
   x=y=0
-  scale=Math.max(.01,Math.min(1.35,(canvas.clientWidth-(studio?10:48))/w,(canvas.clientHeight-(studio?80:110))/h))||1
+  scale=Math.max(.01,Math.min(1.35,(canvas.clientWidth-10)/w,(canvas.clientHeight-80)/h))||1
   transform()
 }
 let focused=null,outlined=[]
@@ -280,12 +278,12 @@ function focusItem(item){
 }
 // Show a decision or question target in Preview: a node, or the first matching connection.
 function locate({node,src,dst,edge}){
-  if(studio&&!studio.design())return
+  if(!studio.design())return
   const svg=drawing.firstElementChild
   const element=node?[...drawing.querySelectorAll('g[data-id]')].find(g=>g.dataset.id===node):
     svg?.d2?.edges.find(e=>edge?e.id===edge:joins(e,src,dst))?.group
   if(!element)return notify('This target is not in the current preview.')
-  studio?.inspect(element)
+  studio.inspect(element)
   drawing.querySelector('.located')?.classList.remove('located')
   element.classList.add('located')
   focusItem(outlined.find(item=>item.element===element)||{element})
@@ -344,7 +342,7 @@ function outline(svg){
         fold.title=`Collapse ${item.title} in Explore`
         fold.setAttribute('aria-label',fold.title)
         fold.className='foldPreview'
-        fold.onclick=e=>{e.preventDefault();explorer.open(item.element.dataset.id);studio?.page('explore')}
+        fold.onclick=e=>{e.preventDefault();explorer.open(item.element.dataset.id);studio.page('explore')}
         item.row.firstChild.append(fold)
       }
       item.row.open=true
@@ -390,10 +388,8 @@ function schedule(reset=false){
   const id=++sequence
   clearTimeout(renderTimer)
   rendered=null
-  studio?.invalidate(reset)
+  studio.invalidate(reset)
   explorer.update(name,null,null)
-  $('#storyBtn').disabled=true
-  $('[data-format=story]').hidden=true
   if(reset){
     focused=null
     visual?.exit()
@@ -409,7 +405,7 @@ function schedule(reset=false){
   renderTimer=setTimeout(async()=>{
     const code=source()
     try{
-      if(!code.trim()) {visual.exit();$('#editMode').hidden=true;focused=null;intelligence.questions();drawing.replaceChildren();$('#treeTab').hidden=$('#groups').hidden=true;$('#syntaxError').hidden=true;showLayoutInfo(null);studio?.invalid();return}
+      if(!code.trim()) {visual.exit();focused=null;intelligence.questions();drawing.replaceChildren();$('#treeTab').hidden=$('#groups').hidden=true;$('#syntaxError').hidden=true;showLayoutInfo(null);studio.invalid();return}
       if(!drawing.firstElementChild)showLayoutInfo(null,null,[`Rendering ${layoutOf(code).toUpperCase()} preview…`])
       const show=async result=>{
         while(id===sequence&&visual.busy)await new Promise(requestAnimationFrame)
@@ -426,17 +422,15 @@ function schedule(reset=false){
         svg.style.maxWidth='none'
         svg.setAttribute('width',w)
         svg.setAttribute('height',h)
-        if(studio&&studio.cards)styleCards(svg)
+        if(studio.cards)styleCards(svg)
         outline(svg)
         attachLinks(svg,code)
         $('#syntaxError').hidden=true
         rendered=new XMLSerializer().serializeToString(svg)
         explorer.update(name,svg,rendered)
-        $('#storyBtn').disabled=false
-        try{$('[data-format=story]').hidden=!readStory(code).length}catch{}
         minimap.render(rendered)
         visual.afterRender(svg,code)
-        studio?.render(svg,code,rendered)
+        studio.render(svg,code,rendered,result.warnings?.length||0)
         if(auto)fit()
       }
       const result=await d2.render(code)
@@ -446,7 +440,7 @@ function schedule(reset=false){
       if(result.pending&&id===sequence)d2.render(code,true).then(async final=>{
         // Don't rearrange the drawing under an open dialog or a visual edit.
         while(id===sequence&&(document.querySelector('dialog[open]')||visual.busy||
-          (!studio&&visual.active)||$('#inspector')?.contains(document.activeElement)))
+          $('#inspector')?.contains(document.activeElement)))
           await new Promise(resolve=>setTimeout(resolve,250))
         if(id!==sequence)return
         if(final.arranged==='tala')return show(final)
@@ -458,12 +452,11 @@ function schedule(reset=false){
       focused=null
       rendered=null
       visual?.exit()
-      $('#editMode').hidden=true
       $('#treeTab').hidden=$('#groups').hidden=true
       $('#codeTab').click()
       $('#syntaxError').textContent=(drawing.firstElementChild?'Last valid preview · ':'')+e.message
       $('#syntaxError').hidden=false
-      studio?.invalid()
+      studio.invalid()
     }
   },reset||visual.active?0:280)
 }
@@ -478,7 +471,7 @@ canvas.onwheel=e=>{
   const old=scale,rect=canvas.getBoundingClientRect()
   zoom(scale*Math.exp(-e.deltaY*.001))
   x+=(e.clientX-rect.left-rect.width/2+0)*(1-scale/old)
-  y+=(e.clientY-rect.top-rect.height/2+(studio?0:25))*(1-scale/old)
+  y+=(e.clientY-rect.top-rect.height/2)*(1-scale/old)
   transform()
 }
 canvas.onpointerdown=e=>{
@@ -494,47 +487,18 @@ $('#split').onpointerdown=e=>{
   split.onpointermove=m=>$('#source').style.width=Math.max(20,Math.min(80,100*(m.clientX-rect.left)/rect.width))+'%'
   split.onlostpointercapture=()=>split.onpointermove=null
 }
-$('#expand').onclick=()=>document.body.classList.toggle('full')
-$('#sidebar').onclick=()=>{
-  if(document.body.classList.contains('full'))document.body.classList.remove('full','closed')
-  else document.body.classList.toggle('closed')
-}
 $('#copy').onclick=async()=>{await navigator.clipboard.writeText(source());notify('Code copied')}
 $('#undo').onclick=()=>undo(editor)
 $('#redo').onclick=()=>redo(editor)
 $('#folder').onclick=()=>api('folder')
-const small=()=>innerWidth<=760
-if(small())document.body.classList.add('closed')
 let target
 function list(){
-  $('#count').textContent=names.length
-  const nav=$('nav')
-  nav.replaceChildren()
-  for(const n of names.filter(n=>n.toLowerCase().includes($('#search').value.toLowerCase()))){
-    const row=document.createElement('div')
-    row.className='row'+(n===name?' active':'')
-    row.innerHTML='<button><i data-lucide="file-code"></i><span></span></button><button title="Diagram options"><i data-lucide="ellipsis"></i></button>'
-    row.querySelector('span').textContent=n
-    row.firstChild.title=n
-    row.firstChild.onclick=()=>load(n)
-    row.lastChild.onclick=e=>{
-      target=n
-      const rect=e.currentTarget.getBoundingClientRect()
-      const menu=$('#actions')
-      menu.style.top=Math.min(innerHeight-132,rect.bottom)+'px'
-      menu.style.left=rect.left+'px'
-      menu.hidden=false
-    }
-    nav.append(row)
-  }
-  if(!nav.children.length)nav.textContent=names.length?'No matches':'No diagrams yet'
-  studio?.list(names,name)
-  iconize()
+  studio.list(names,name)
 }
 $('#search').oninput=list
 let request=0
 async function load(n){
-  if(studio&&!studio.leave())return
+  if(!studio.leave())return
   const id=++request
   // Switching files waits until a save conflict is resolved; flush shows it.
   try{await flush()}catch(e){if(conflict)return;throw e}
@@ -549,18 +513,14 @@ async function load(n){
   position(editor.state)
   historyButtons(editor.state)
   localStorage.setItem('last',name)
-  $('#rename strong').textContent=name
   $('#language').textContent=isAzWeave(name)?'AzWeave · Preview':'D2'
   $('#semanticSnippets').hidden=!isAzWeave(name)
-  $('[data-format=azweave]').hidden=$('[data-format=json]').hidden=!isAzWeave(name)
-  $('[data-format=d2]').textContent=isAzWeave(name)?'Compiled D2 (.d2)':'D2 source (.d2)'
-  $('#rename').hidden=$('#status').hidden=$('article').hidden=!name
+  $('#status').hidden=$('article').hidden=!name
   $('#export').disabled=!name
+  $('#fileSwitch').dataset.filename=name||''
   $('#azure').disabled=!name
   $('#refs').disabled=!name
-  $('#empty').hidden=!!name
-  if(small())document.body.classList.add('closed')
-  studio?.loaded(name)
+  studio.loaded(name)
   list()
   schedule(true)
 }
@@ -597,12 +557,21 @@ function promptFor(action,n='',text,message=''){
       await flush()
       const typed=input.value.trim()
       const reference=baselines.get(starter.value)
-      const format=creating?(['azweave','platform'].includes(starter.value)||reference?'azweave':'d2'):sourceFormat(n)
+      const format=creating?(['azweave','platform','proposal'].includes(starter.value)||reference?'azweave':'d2'):sourceFormat(n)
       if(!deleting&&nativeName(typed)&&sourceFormat(typed)!==format)
         throw Error(`Use .${format} for this ${creating?'template':'diagram'}.`)
       const base=stem(typed)
       if(!deleting&&!base)throw Error('Enter a name.')
       const next=base+'.'+format
+      if(creating&&starter.value==='proposal'){
+        dialog.close()
+        return previewProposal(api,base,async (text,json)=>{
+          await flush()
+          await api('create',{name:next,text})
+          await refresh(next)
+          if(name===next)intelligence.attachCompanion(base+'.spec.json',json)
+        })
+      }
       if(text!==undefined){
         const template=reference?.text??templates[starter.value]
         await api('create',{name:next,text:creating?template:text})
@@ -621,7 +590,7 @@ function promptFor(action,n='',text,message=''){
   if(!deleting)input.select()
 }
 $('form .outline').onclick=()=>dialog.close()
-$('#new').onclick=$('#empty button').onclick=()=>promptFor('Create','Untitled','')
+$('#createDiagram').onclick=()=>promptFor('Create','Untitled','')
 $('#rename').onclick=()=>promptFor('Rename',name)
 $('#edit').onclick=()=>promptFor('Rename',target)
 $('#duplicate').onclick=async()=>promptFor('Duplicate',`${stem(target)} copy.${sourceFormat(target)}`,target===name?source():(await api('read',{name:target})).text)
@@ -663,21 +632,17 @@ $('#file').onchange=async e=>{
 }
 function closeMenus(){document.querySelectorAll('.menu').forEach(m=>m.hidden=true)}
 document.addEventListener('click',e=>{
-  if(!e.target.closest('#export, .row button:last-child, [data-options]'))closeMenus()
-  if(small() && e.target.closest('main')&&!e.target.closest('#sidebar'))document.body.classList.add('closed')
+  if(!e.target.closest('[data-options]'))closeMenus()
 },true)
 document.onkeydown=e=>{
   if(visual.active&&!$('#designArea')?.inert&&!document.querySelector('dialog[open]')&&(e.ctrlKey||e.metaKey)&&!e.target.closest('input,textarea,[contenteditable=true],dialog')&&/^[zy]$/i.test(e.key)){
     e.preventDefault()
     if(!visual.busy)(e.shiftKey||e.key.toLowerCase()==='y'?redo:undo)(editor)
   }
-  if(e.key==='Escape'){closeMenus();document.body.classList.remove('full')}
+  if(e.key==='Escape')closeMenus()
   if(e.ctrlKey && e.key==='s'){e.preventDefault();flush().then(()=>notify('Saved locally'),e=>conflict||notify(e.message))}
 }
-$('#export').onclick=()=>$('#formats').hidden=!$('#formats').hidden
-$('#formats').onclick=async e=>{
-  const format=e.target.dataset.format
-  if(!format)return
+async function exportDiagram(format){
   const semantic=isAzWeave(name)
   if(!rendered&&format!==sourceFormat(name)&&!(format==='portable'&&!semantic))return notify('Wait for a valid preview before exporting.')
   const link=document.createElement('a')
@@ -687,18 +652,6 @@ $('#formats').onclick=async e=>{
   let blob=new Blob([rendered],{type:'image/svg+xml'})
   if(format==='d2'||format==='azweave')blob=new Blob([format==='azweave'?source():code],{type:'text/plain'})
   if(format==='json')blob=new Blob([JSON.stringify(projection.model,null,2)+'\n'],{type:'application/json'})
-  if(format==='md'){
-    link.download=title+'-summary.md'
-    const now=new Date(),date=[now.getFullYear(),now.getMonth()+1,now.getDate()].map(part=>String(part).padStart(2,'0')).join('-')
-    try{
-      // A companion selected in Intelligence → Requirements adds its requirements and their links,
-      // and the evidence selected with it adds its observations.
-      const {markdown,warnings}=await api('summary',{text:source(),name,date,spec:intelligence.companion(),policies:intelligence.policies(),...intelligence.evidence()})
-      const unread=warnings.find(w=>w.code==='invalid-companion'||w.code==='invalid-evidence')
-      if(unread)notify(unread.message)
-      blob=new Blob([markdown],{type:'text/markdown'})
-    }catch(error){return notify(error.message)}
-  }
   if(format==='mmd'){
     const result=await api('exportMermaid',{text:code})
     if(semantic)result.warnings.unshift('Mermaid omits the AzWeave semantic model.')
@@ -770,21 +723,14 @@ async function syncLibrary(){
 }
 window.addEventListener('focus',syncLibrary)
 setInterval(syncLibrary,5000)
-async function switchLayout(layout){
-  if(studio&&!studio.leave())return
-  await flush()
-  localStorage.setItem('layout',layout)
-  window.history.replaceState(null,'',location.pathname)
-  location.reload()
-}
-$('#useStudio').onclick=()=>switchLayout('studio')
-$('#useStudio').disabled=useStudio
-if(useStudio)studio=setupStudio({editor,visual,intelligence,source,notify,load,api,iconize,schedule,storySlides,locate,
-  current:()=>name,classic:()=>switchLayout('classic'),options(n,button){
+const studio=setupStudio({
+  hasStory(){try{return !!rendered&&readStory(source()).length>0}catch{return false}},
+  exportDiagram,connectAssistant,explorer,editor,visual,intelligence,source,notify,load,api,iconize,schedule,storySlides,locate,conflicted:()=>conflict,
+  current:()=>name,options(n,button){
     target=n
     const rect=button.getBoundingClientRect()
     $('#actions').style.top=Math.min(innerHeight-135,rect.bottom)+'px'
     $('#actions').style.left=Math.min(innerWidth-165,rect.left)+'px'
     $('#actions').hidden=false
   }})
-refresh(localStorage.getItem('last')||(studio?'Orders platform.azweave':'Fabric sales intelligence.d2'))
+refresh(localStorage.getItem('last')||'Orders platform.azweave')

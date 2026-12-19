@@ -1,5 +1,6 @@
 // Decision and question records as inspect and the editor both read them.
 import {checks,modelChecks} from '../intelligence/guidance.mjs'
+import {dependencyRules} from '../intelligence/dependency-rules.mjs'
 
 // Does a rendered edge carry src -> dst? <-> and -- carry both directions.
 export function joins(e,src,dst){
@@ -26,6 +27,7 @@ const connectionRules=new Set([...checks.filter(({match})=>match==='unlabeled'||
 // Where a record about a finding points, in `on` syntax: its only node, or the
 // drawn src -> dst connection of a connection rule. Undefined means the whole diagram.
 export function findingTarget({id,ids},flows){
+  if(dependencyRules.some(r=>r.id===id)&&flows.some(e=>joins(e,ids[0],ids[1])))return `${ids[0]} -> ${ids[1]}`
   if(ids.length===1)return ids[0]
   if(connectionRules.has(id)&&flows.some(e=>joins(e,ids[0],ids[1])))return `${ids[0]} -> ${ids[1]}`
 }

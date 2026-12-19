@@ -2,6 +2,7 @@
 /Exports/
 /node_modules/
 /public/app.js*
+/public/offline.html
 /generated/
 /plugin/
 /Start Knotfin.cmd

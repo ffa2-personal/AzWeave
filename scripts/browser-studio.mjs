@@ -24,6 +24,19 @@ export async function checkStudio(browser,base,dir){
     const [file]=await Promise.all([page.waitForEvent('download'),run()])
     return readFileSync(await file.path(),'utf8')
   }
+  async function exportViewer(file){
+    const view=await loc('#perspective').inputValue()
+    await click('#export')
+    let warning
+    page.once('dialog',d=>{warning=d.message();return d.accept()})
+    const html=await download(()=>loc('#studioDialog button').filter({hasText:'Offline viewer (.html)'}).click())
+    assert.match(warning,/entire base diagram.*collapsed groups and filtered content/)
+    assert.equal(await loc('#perspective').inputValue(),view)
+    const graph=JSON.parse(html.match(/id="viewerGraph">([^<]+)<\/script>/)[1])
+    assert.doesNotMatch(graph.svg,/az-edit-port|questionFlag|edge-hit/)
+    assert.deepEqual(html.match(/When was the last restore drill|Avoid storing database passwords|restore-orders|Platform operations|Receive an order/g),null)
+    writeFileSync(join(dir,file+'.html'),html)
+  }
   try{
     await page.goto(base)
     await go('home')
@@ -171,6 +184,9 @@ export async function checkStudio(browser,base,dir){
     await page.waitForSelector('#saveViewSvg:enabled')
     await click('#export')
     assert.match(await download(()=>loc('#studioDialog .studioLink').filter({hasText:'View (.svg)'}).click()),/Logical view/)
+    const beforeExport=read()
+    await exportViewer('studio-orders')
+    assert.equal(read(),beforeExport)
     await go('present')
     assert.equal(await loc('#sceneProgress').innerText(),'1 / 5')
     await click('#sceneNext')
@@ -319,6 +335,7 @@ export async function checkStudio(browser,base,dir){
     await loc('#perspective').selectOption('executive')
     await page.waitForSelector('#saveViewSvg:enabled')
     assert.match(await loc('#exploreInfo').textContent(),/^8 shapes · 18 connectors · 0 omitted shapes · 0 omitted flows/)
+    await exportViewer('studio-commerce')
     await loc('#findComponent').fill('orders.api')
     await loc('#findComponent').press('Enter')
     await page.waitForSelector('#exploreCanvas .located')

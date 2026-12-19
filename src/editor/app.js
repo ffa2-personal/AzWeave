@@ -4,7 +4,9 @@ import {EditorState} from '@codemirror/state'
 import {foldService,foldGutter,foldKeymap} from '@codemirror/language'
 import {Blocks,X,Sparkles} from 'lucide'
 import {setupIntelligence} from './intelligence.js'
-import {setupExplorer} from './explorer.js'
+import {setupExplorer,routeActions} from './explorer.js'
+import {selectView} from '../core/architecture-views.mjs'
+import {offlineViewer,viewerWarning} from '../core/offline-viewer.mjs'
 import {copyGeometry} from './diagram-checks.js'
 import {Plug,Link,Trash2,LayoutTemplate,Map as MapIcon} from 'lucide'
 import {setupMinimap} from './canvas-tools.js'
@@ -12,7 +14,7 @@ import {attachLinks,setupPanels} from './panels.js'
 import {references} from '../core/references.mjs'
 import {setupAzure} from '../core/azure.js'
 import {setupVisual} from './visual.js'
-import {setupD2,portableD2} from './d2-view.js'
+import {setupD2,portableD2,buildD2} from './d2-view.js'
 import {viewer} from './viewer.js'
 import {setupStory} from './story.js'
 import {readStory} from '../core/story-source.mjs'
@@ -106,7 +108,9 @@ function state(doc){
 const editor=new EditorView({parent:$('#editor'),state:state('')})
 historyButtons(editor.state)
 const d2=setupD2(editor,api,notify,()=>{auto=true;focused=null},()=>isAzWeave(name))
-const explorer=setupExplorer({api,notify,outline:useStudio?(...args)=>studio.outline(...args):null,applyGeometry(xml){
+const explorer=setupExplorer({
+  project:text=>api('d2',{text,sourceFormat:'d2'}),selectView,buildD2,actions:routeActions,notify,
+  outline:useStudio?(...args)=>studio.outline(...args):null,applyGeometry(xml){
   const from=new DOMParser().parseFromString(xml,'image/svg+xml')
   const clean=new DOMParser().parseFromString(rendered,'image/svg+xml')
   copyGeometry(from,clean)
@@ -645,7 +649,20 @@ $('#formats').onclick=async e=>{
     blob=new Blob([result.text],{type:'text/plain'})
     notify(result.warnings.join(' '))
   }
-  if(format==='html')blob=new Blob([viewer(title,source(),rendered)],{type:'text/html'})
+  if(format==='html'){
+    if(projection?.nodes.size&&!projection.sequence){
+      if(!confirm(viewerWarning+'\n\nExport offline viewer?'))return
+      const xml=rendered,file=name
+      try{
+        const response=await fetch('/offline.html')
+        if(!response.ok)throw Error('Offline viewer unavailable. Run npm run build.')
+        const template=await response.text()
+        if(file!==name||xml!==rendered)return notify('Preview changed. Export again.')
+        const html=offlineViewer(template,file,{...projection,svg:xml,shapes:[...projection.nodes.values()]})
+        blob=new Blob([html],{type:'text/html'})
+      }catch(error){return notify(error.message)}
+    }else blob=new Blob([viewer(title,source(),rendered)],{type:'text/html'})
+  }
   if(format==='story'){
     link.download=title+' - Presentation.html'
     try{blob=new Blob([viewer(title,source(),rendered,storySlides())],{type:'text/html'})}

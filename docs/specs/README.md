@@ -12,7 +12,7 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 
 | Track | Done | In progress | Next up |
 | --- | --- | --- | --- |
-| Group navigation | VIS-01 and VIS-03: nested folding, search, keyboard focus; five views with sourced inclusion reasons; labelled SVG and PNG exports; source, revision, undo history and graph IDs checked per interaction; no TALA requests | — | VIS-05 interactive offline viewer |
+| Group navigation | VIS-01 and VIS-03: nested folding, search, keyboard focus; five views with sourced inclusion reasons; labelled SVG and PNG exports; source, revision, undo history and graph IDs checked per interaction; no TALA requests. [VIS-05](VIS-05-offline-explore.md): standalone interactive Explore export from the editor and MCP. | — | — |
 | Connector routing | VIS-02: diagnostics, detours on straight spans and caption adjustments. VIS-04: clear connector router, on by default for `.azweave` and opt-in for `.d2` with `# @routing clear`; crossings reported separately from conflicts | — | Decide the `.d2` default after a release of use. Very large or dense boards can exhaust the routing budget; the remaining lines keep the engine route and are listed. Fully curved routes are out of scope |
 | Service catalog | AW-15a, AW-15b, AW-16 waves A, B and C (81 profiles, 55 resource mappings); shared resource types need an explicit catalog ID | — | Gaps: Private DNS zone, Fabric Activator, Site Recovery and managed Prometheus lack distinct icons; catalog titles come from icon files. Unverified `kind` values: `FormRecognizer`, `ContentSafety`, Machine Learning `Default` |
 | Language | AW-01, AW-02 decision records, AW-03 open questions, AW-04 review loop, AW-08 ownership, environment, tier, data, encryption and performance goals. Targeted edits preserve line endings and trailing comments. Renames and group moves carry inline `on` targets. | — | Review external companion links separately after a rename. |
@@ -107,6 +107,10 @@ The `Routed.azweave` lines use the same fixture with the clear connector router
 requests with the engine's lines and with clear lines, whose difference is
 what routing adds, and the 19th of 20 sorted drag moves from the pointer event
 to the next animation frame.
+
+The `Nested offline` lines repeat the 20 warm folds and view changes on the
+standalone HTML export, after the test server stops. The browser opens local
+files in a fresh context with networking disabled.
 
 There is no shared reference machine. Record the processor, memory, operating
 system, browser version and Node.js version beside any numbers you report,

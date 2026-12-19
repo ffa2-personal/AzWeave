@@ -1400,6 +1400,61 @@ azure: Azure {
 }
 client -> azure.api: HTTPS
 `
+test('export_offline_viewer returns only the shareable base drawing and leaves both session libraries unchanged',async t=>{
+  const {dir,connect}=library(t)
+  const name='Orders & data.azweave',tool='export_offline_viewer'
+  const text='# @layout elk\n'+fs.readFileSync(join(examples,'Orders API decisions.azweave'),'utf8')+`
+# @story [{"title":"Overview","notes":"InternalNote"}]
+# @ref {"title":"</script><script>bad()</script>","url":"https://example.org/info","node":"api"}
+# @ref {"title":"BadLink","url":"file:///private"}
+layers: {detail: {
+  # @ref {"title":"HiddenBoard","url":"https://example.org/child","node":"api"}
+  HiddenBoard
+}}
+`
+  fs.writeFileSync(join(dir,name),text)
+  fs.writeFileSync(join(dir,'Orders & data.spec.json'),'CompanionSecret')
+  const files=fs.readdirSync(dir)
+  for(const flags of [['--read-only'],[]]){
+    const client=await connect(...flags)
+    const {annotations}=(await client.listTools()).tools.find(t=>t.name===tool)
+    assert.deepEqual([annotations.readOnlyHint,annotations.destructiveHint,annotations.openWorldHint],[true,false,false])
+    const result=await client.callTool({name:tool,arguments:flags.length?{name}:{text,format:'azweave'}})
+    assert.ok(!result.isError,result.content[0].text)
+    const {resource}=result.content[1],html=resource.text,info=result.structuredContent
+    assert.deepEqual(JSON.parse(result.content[0].text),info)
+    assert.equal(resource.mimeType,'text/html')
+    assert.equal(resource.uri,`azweave://renders/${flags.length?'Orders%20%26%20data':'Draft'}.azweave.html`)
+    assert.deepEqual([info.layout,info.shapes,info.connections,info.skippedBoards,info.bytes],['elk',2,1,1,Buffer.byteLength(html)])
+    assert.equal(!!info.revision,!!flags.length)
+    assert.match(info.warning,/entire base diagram/)
+    assert.ok(html.startsWith('<!doctype html>'))
+    assert.ok(!html.includes(dir)&&!/InternalNote|CompanionSecret|HiddenBoard|BadLink|Customer network team|stored database passwords|Improve connectors|Apply to preview/.test(html))
+    const payload=JSON.parse(html.match(/id="viewerGraph">([^<]+)<\/script>/)[1])
+    assert.ok(!('compiledD2' in payload||'model' in payload||'fragments' in payload||'boards' in payload))
+    assert.deepEqual(payload.shapes.map(s=>s.id),['api','db'])
+    assert.deepEqual(payload.edges.map(e=>e.id),['(api -> db)[0]'])
+    assert.ok(payload.refs.some(ref=>ref.title==='</script><script>bad()</script>'&&ref.node==='api'))
+    assert.deepEqual(Object.keys(payload.presets),['full','executive','logical','network','security'])
+    assert.equal(payload.icons.length,2)
+    const rich=`# @layout elk
+a: |md
+  [Read](https://o'neil:PasswordSecret@example.org/) <!-- InternalNote -->
+|
+a -> b: |md
+  [Send](./LocalSecret.txt) [info](https://o'neil:PasswordSecret@example.org/)
+|`
+    const markup=await client.callTool({name:tool,arguments:{text:rich,format:flags.length?'d2':'azweave'}})
+    assert.ok(!markup.isError,markup.content[0].text)
+    assert.deepEqual(markup.content[1].resource.text.match(/PasswordSecret|LocalSecret|InternalNote/g),null)
+    for(const args of [{},{text,name},{name:'../Orders.d2'},{text:'# @layout elk\nshape: sequence-diagram\na -> b'}])
+      assert.equal((await client.callTool({name:tool,arguments:args})).isError,true)
+    assert.deepEqual(fs.readdirSync(dir),files)
+    assert.equal(fs.readFileSync(join(dir,name),'utf8'),text)
+    assert.equal(fs.readFileSync(join(dir,'Orders & data.spec.json'),'utf8'),'CompanionSecret')
+  }
+})
+
 test('read-only clients render the HTTPS API to Azure SQL example offline and find its crossed label',async t=>{
   const {dir,connect}=library(t)
   const name='Orders.d2',text=acceptance('down')
@@ -1422,7 +1477,7 @@ require('node:net').Socket.prototype.connect=require('node:dns').lookup=require(
     return result
   }
   const {tools}=await viewer.listTools()
-  for(const id of ['render_diagram','check_layout']){
+  for(const id of ['render_diagram','check_layout','export_offline_viewer']){
     const tool=tools.find(t=>t.name===id)
     assert.equal(tool.annotations.readOnlyHint,true)
     assert.match(tool.description,/as data[\s\S]*No writes/)

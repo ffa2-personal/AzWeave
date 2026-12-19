@@ -1,6 +1,4 @@
 import {visibleGraph,projectionSource,hierarchy} from '../core/visibility.mjs'
-import {selectView} from '../core/architecture-views.mjs'
-import {buildD2} from './d2-view.js'
 import {checkDrawing,copyGeometry} from './diagram-checks.js'
 import {isConflict} from '../core/collisions.mjs'
 
@@ -19,7 +17,17 @@ function button(parent,text,onclick){
 const title=node=>node.label?.replace(/\s+/g,' ')||node.id
 const accessibleName=node=>title(node)===node.id?node.id:`${title(node)} (${node.id})`
 
-export function setupExplorer({api,notify,applyGeometry,outline:studioOutline}){
+// Only the editor imports these actions. The standalone viewer keeps the
+// factual checks but has no preview to mutate or recommendations to apply.
+export function routeActions(checks,{clean,applied,apply,restore,improve}){
+  if(clean.adjusted){
+    if(clean.original)button(checks,'Apply to preview',()=>apply(clean.xml))
+    button(checks,'Restore routes',restore)
+  }else if(clean.original&&applied)button(checks,'Restore original preview',()=>apply(null))
+  else if(improve)button(checks,'Improve connectors',improve)
+}
+
+export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,actions,outline:studioOutline}){
   const dialog=$('#explorer'),canvas=$('#exploreCanvas'),info=$('#exploreInfo'),view=$('#perspective')
   const list=$('#exploreList'),search=$('#findComponent'),flows=$('#flowDetails div'),checks=$('#geometryDetails div')
   let graph,original,ancestors,selection,projection,svg,token=0,scale=1,file,clean,fullCamera,selected
@@ -154,21 +162,16 @@ export function setupExplorer({api,notify,applyGeometry,outline:studioOutline}){
       clean.xml=new XMLSerializer().serializeToString(xml)
       clean.adjusted=true
     }
-    if(clean.adjusted){
-      if(clean.original)button(checks,'Apply to preview',()=>{
-        applyGeometry(clean.xml)
-        applied=clean.xml
+    actions?.(checks,{clean,applied,restore:()=>render(),
+      apply(xml){
+        applyGeometry(xml||original)
+        applied=xml
+        if(!xml)return render()
         dialog.close()
         notify('Preview and visual exports updated until the next edit.')
-      })
-      button(checks,'Restore routes',()=>render())
-    }else if(clean.original&&applied)button(checks,'Restore original preview',()=>{
-      applyGeometry(original)
-      applied=null
-      render()
+      },
+      improve:issues.length&&!graph.routing?()=>diagnose(true):null
     })
-    // The clear router already owns every path; a detour has nothing to add.
-    else if(issues.length&&!graph.routing)button(checks,'Improve connectors',()=>diagnose(true))
     for(const issue of issues){
       const label=issue.ids.map(id=>svg.d2.nodes.get(id)?.label||svg.d2.edges.find(e=>e.id===id)?.label||id)
       button(checks,`${issue.kind}: ${label.join(' / ')}`,()=>{
@@ -215,7 +218,7 @@ export function setupExplorer({api,notify,applyGeometry,outline:studioOutline}){
         byKey=source.byKey
         result=cache.get(source.text)
         if(!result){
-          result=await api('d2',{text:source.text,sourceFormat:'d2'})
+          result=await project(source.text,byKey,!!graph.routing)
           if(!dialog.open||request!==token)return
           if(cache.size>=8)cache.delete(cache.keys().next().value)
           cache.set(source.text,result)
@@ -375,7 +378,7 @@ export function setupExplorer({api,notify,applyGeometry,outline:studioOutline}){
       graph=root?.d2
       original=xml
       applied=null
-      $('#exploreBtn').hidden=!graph?.nodes.size||!!graph.sequence
+      if($('#exploreBtn'))$('#exploreBtn').hidden=!graph?.nodes.size||!!graph.sequence
       if(!graph){
         if(dialog.open)dialog.close()
         nodeElements.clear()

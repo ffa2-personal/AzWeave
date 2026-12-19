@@ -50,7 +50,7 @@ These ideas are open for consideration. Specifications and delivery order are st
 | [VIS-02 · Connector routing](specs/VIS-02-connector-routing.md) | Follow a flow without lines obscuring labels, and identify unresolved collisions. |
 | [VIS-03 · Architecture views](specs/VIS-03-architecture-views.md) | Switch between executive, logical, network and security perspectives on one design. |
 | [VIS-04 · Clear connector routing](specs/VIS-04-clear-connector-router.md) | Follow connections around shapes, titles and captions. |
-| [VIS-05 · Explore in offline HTML](specs/VIS-05-offline-explore.md) (planned) | Share a single HTML file that looks and works like Explore, without suggestions. Recipients can collapse and expand groups, search, inspect connections and switch views offline. |
+| [VIS-05 · Explore in offline HTML](specs/VIS-05-offline-explore.md) | Share one interactive file through **Export → Offline viewer (.html)** or `export_offline_viewer` over MCP. Recipients can collapse and expand groups, search, inspect connections, switch views and download images offline. |
 
 These features share the
 [large diagram performance tests](specs/README.md#large-diagram-performance-tests).

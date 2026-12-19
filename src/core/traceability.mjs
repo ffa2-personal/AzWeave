@@ -3,6 +3,8 @@
 // A link records where a requirement is addressed, never that it is met, and
 // nothing is ever matched by label.
 import {joins,targetLabel} from './records.mjs'
+import {endpoints} from './visibility.mjs'
+export {endpoints}
 
 export const pairKey=(src,dst)=>JSON.stringify([src,dst])
 const kindOf=target=>Object.entries(target)[0]
@@ -14,11 +16,6 @@ export function targetKey(target){
 export function describe(target){
   const [kind,value]=kindOf(target)
   return kind==='edge'?`connection ${value.src} → ${value.dst}${value.index==null?'':` [${value.index}]`}`:`${kind} ${value}`
-}
-// The ordered pair a connection was declared with: `b <- a` runs a → b, while
-// <-> and -- keep the order they were written in, as model.connections does.
-export function endpoints({src,dst,srcArrow,dstArrow}){
-  return srcArrow&&srcArrow!=='none'&&dstArrow==='none'?[dst,src]:[src,dst]
 }
 const arrowOf=({srcArrow,dstArrow})=>dstArrow==='none'?(srcArrow&&srcArrow!=='none'?'<-':'--'):srcArrow&&srcArrow!=='none'?'<->':'->'
 function group(items,key){

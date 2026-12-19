@@ -1,10 +1,8 @@
-import {d2Icon} from '../core/azure.js'
-import {catalogEntry} from '../intelligence/services.mjs'
-import {$,add,button,tool,link,nodeNames,connectionLabel} from './studio-controls.js'
+import {$,add,tool,link,nodeNames,connectionLabel} from './studio-controls.js'
 
 // Keep the original Explorer's folding, search, perspective and export state.
 // The detail panel addresses the base diagram, even in a filtered projection.
-export function setupOutline({locate,selected}){
+export function setupOutline({icon,description,inspect,selected=()=>null}){
   const side=$('#exploreSide'),head=$('#explorer .panelHead')
   const fit=()=>$('#exploreFit').click()
   const fitHeader=tool(head,'Fit view to canvas',fit,'Scan')
@@ -17,7 +15,7 @@ export function setupOutline({locate,selected}){
   const narrow=matchMedia('(max-width:800px)')
   narrow.addEventListener('change',()=>show(!narrow.matches))
   show(!narrow.matches)
-  $('#closeExplore').before(fitHeader,toggle)
+  $('#closeExplore')?.before(fitHeader,toggle)
   const title=add(side,'div','inspectorTop','Outline')
   tool(title,'Hide outline',()=>toggle.click(),'PanelRight')
   side.prepend(title)
@@ -52,7 +50,7 @@ export function setupOutline({locate,selected}){
         edgeElements.get(edge.id)?.classList.add('outlineSelected')
         add(detail,'b','',edge.label||'Connection')
         add(detail,'p','',path(edge))
-        button(detail,'Inspect in Design',()=>locate({edge:edge.id}),'Pencil','outline')
+        inspect?.(detail,{edge:edge.id})
       }
       revealDetail()
     }
@@ -72,7 +70,7 @@ export function setupOutline({locate,selected}){
       const key=item.dataset.component
       item.setAttribute('aria-pressed',String(key===id))
       if(item.querySelector('img'))continue
-      const logo=d2Icon(graph.nodes.get(key)?.icon)
+      const logo=icon(graph.nodes.get(key)?.icon)
       if(!logo)continue
       const img=new Image()
       img.src=logo.src;img.alt=''
@@ -85,14 +83,13 @@ export function setupOutline({locate,selected}){
     if(action==='render'&&!active&&selected()?.src&&edgeElements.has(id))return inspectEdges([selected()])
     if(detail.hidden)return
     add(detail,'b','',node.label||id)
-    const service=graph.model?.services.find(item=>item.id===id)
-    add(detail,'p','',catalogEntry(service?.catalogId)?.description||id)
+    add(detail,'p','',description(graph,node)||id)
     for(const edge of graph.edges){
       if(edge.src!==id&&edge.dst!==id)continue
       if(!projection.visible.has(edge.src)||!projection.visible.has(edge.dst))continue
       link(detail,edge.label||'Connection',path(edge),()=>inspectEdges([edge]),'MoveRight')
     }
-    button(detail,'Inspect in Design',()=>locate({node:id}),'Pencil','outline')
+    inspect?.(detail,{node:id})
     if(action==='select')revealDetail()
   }
 }

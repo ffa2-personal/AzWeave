@@ -1,4 +1,4 @@
-import {hierarchy} from './visibility.mjs'
+import {hierarchy,resolveView} from './visibility.mjs'
 import {d2Icon} from './azure.js'
 import {services,catalogEntry} from '../intelligence/services.mjs'
 
@@ -21,7 +21,13 @@ const arrowOf=e=>{
 }
 
 // Every reason starts with the ID of the node or edge that supplied the evidence.
-export function selectView({nodes,edges,model},view,extra=[]){
+export function selectView(graph,view,extra=[]){
+  return resolveView(graph.nodes,viewEvidence(graph,view),extra)
+}
+
+// Capture just the inclusion reasons needed by a reader, without the full
+// semantic model, service catalog or editor state.
+export function viewEvidence({nodes,edges,model},view){
   const ancestors=hierarchy(nodes),direct=new Map(),context=new Map(),collapsed=new Set()
   function include(id,reason){
     if(!nodes.has(id))return
@@ -78,12 +84,6 @@ export function selectView({nodes,edges,model},view,extra=[]){
       for(const field of fields)if(c[field])for(const id of ends)include(id,`${edge.id} ${field}: ${c[field]}`)
     }
   }
-  for(const id of extra)include(id,`${id} manually included`)
-  const reasons=new Map()
-  for(const id of nodes.keys()){
-    if(direct.has(id))reasons.set(id,direct.get(id))
-    else if(context.has(id))reasons.set(id,[context.get(id)])
-  }
   const notice=fields&&!model?'D2 has no declared semantic fields; only catalog evidence is available.':''
-  return {included:new Set(reasons.keys()),reasons,collapsed,omitted:nodes.size-reasons.size,notice}
+  return {direct:[...direct],context:[...context],collapsed:[...collapsed],notice}
 }

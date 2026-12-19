@@ -104,6 +104,7 @@ Tools that evaluate or compare a `spec` also accept a sibling `policies?` argume
 | `read_diagram` | `name` | Exact source including notes, references, revision |
 | `inspect_diagram` | `name` | Compiled inventory, warnings, revision and (for AzWeave) `model`, without the whole source |
 | `render_diagram` | `name` **or** `text` with `format?`, `scale?` (0.1–4, default 1) | The drawing as an embedded `image/svg+xml` resource with bundled icons inlined, after the JSON text. Structured `width` and `height` in pixels (long side capped at 1600), `shapes`, `edges`, `layout`, `warnings` and, for saved files, `revision`. See [visual feedback](#see-and-check-the-drawing). |
+| `export_offline_viewer` | `name` **or** `text` with `format?` | A complete interactive [offline Explore viewer](#share-offline-explore) as a `text/html` resource, after the JSON text. No library writes. |
 | `check_layout` | `name` **or** `text` with `format?` | `issues`, each with `kind`, real `shapes` and `edges` IDs, `message`, `action` and a suggested `fix`. Also `total`, `crossings` and `crossingTotal` (information, no fix), `routing` and `unrouted` when the clear router drew the file, `notes`, `layout`, shape and connection counts and, for saved files, `revision`. |
 | `compare_designs` | `before` and `after`, each `name` **or** `text` with `format?` and `spec?` (companion JSON text or object, inline only) | `summary` lines in plain English and `changes` per section, ignoring layout metadata. Also `storyChanged`, `warnings` and `revisions`. With a `spec`, also `impact`, the requirements to review again, and `diagnostics`. See [what changed](#say-what-changed). |
 | `prepare_baseline` | `name` **or** `text` with `format?` for an `.azweave` source, `spec?`, `evidence?`, `evaluatedAt?` (UTC), `submit?`, `previous?` (approved record); all inline | A review candidate: `state` (`draft` or `in-review`), `scope`, `candidateDigest`, `designDigest`, `sourceDigests`, `versions`, `evidenceDigests`, `requirements`, `coverage`, the `report` envelope of checks and observations, `questions`, every blocker as `{code, id, message}`, `predecessor`, `diff` and the normalized `design`. For saved files, `revision`. See [review and baseline a revision](#review-and-baseline-a-revision). |
@@ -163,7 +164,7 @@ Call `compile_azweave` with:
 
 Check `expectationsMet`, `warnings` and the actual shape and edge IDs. The `model` records the services, subscription boundary and connection authentication. Each service has a canonical `catalogId` and its Azure `resourceType`. For a service without a profile, write its type from `azure_resource_types`, such as `service: Microsoft.Cache/redis`. The `d2` result uses catalog icon IDs; use the editor's portable D2 export to embed artwork. To keep semantic fields editable, send the **original** `text` to `review_design` with `"format":"azweave"` and save that source as `Orders.azweave` with `create_diagram`.
 
-Saved files always use their extension. For inline `review_design`, `design_summary`, `evaluate_architecture`, the baseline tools, `format_d2`, `export_mermaid`, `render_diagram` and `check_layout`, specify `"format":"azweave"` or `"format":"d2"`. If omitted, a leading `# azweave:` header selects AzWeave; otherwise the default is D2.
+Saved files always use their extension. For inline `review_design`, `design_summary`, `evaluate_architecture`, the baseline tools, `format_d2`, `export_mermaid`, `render_diagram`, `export_offline_viewer` and `check_layout`, specify `"format":"azweave"` or `"format":"d2"`. If omitted, a leading `# azweave:` header selects AzWeave; otherwise the default is D2.
 
 ## Trace requirements
 
@@ -514,6 +515,14 @@ Call `validate_d2` with:
 ```
 
 D2 creates root-level `api` and `db`. Expect `expectationsMet: false` and `missing_expected_edge`. Replace the final line with `cloud.api -> cloud.db: Query`. The corrected graph has three shapes including the container, one edge and `expectationsMet: true`. Expectations are minimum requirements: check for extra shapes too.
+
+## Share offline Explore
+
+Before calling `export_offline_viewer`, tell the user that anyone with the file can reveal **all** base components and flows, including those hidden in a view. Labels, IDs, references and inclusion reasons can contain sensitive information. Use a view SVG or PNG from Explore when sharing only a subset.
+
+Pass `{"name":"Orders API.azweave"}` or a draft such as `{"text":"a -> b","format":"d2"}`. The tool is available in both permission modes. It renders locally, never writes to the library and accepts a non-empty base architecture. Sequence diagrams, layers, scenarios, steps, presenter notes, editable source, companion files and review suggestions are outside the interactive export.
+
+The first block and `structuredContent` give `format`, `mimeType`, `layout`, `shapes` and `connections` counts, `skippedBoards`, `bytes`, `warning` and the saved file's `revision` when applicable. Save the second block's `resource.text` unchanged as UTF-8 `.html` (for example, `azweave://renders/Orders%20API.azweave.html`, MIME type `text/html`). The embedded browser runtime adds about 6 MB. If the client limits large resources, use **Export → Offline viewer (.html)** in the editor. Open the file directly in a browser with JavaScript and WebAssembly enabled. Only opening external links needs network access.
 
 ## See and check the drawing
 

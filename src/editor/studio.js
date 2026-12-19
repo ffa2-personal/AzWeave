@@ -6,6 +6,8 @@ import {setupInspector,styleCards} from './studio-inspector.js'
 import {buildD2} from './d2-view.js'
 import {setupReview} from './studio-review.js'
 import {setupOutline} from './studio-outline.js'
+import {d2Icon} from '../core/azure.js'
+import {catalogEntry} from '../intelligence/services.mjs'
 import {$,add,button,tool,link,icon,connectionLabel} from './studio-controls.js'
 
 export const studioIcons={House,PenTool,Compass,ClipboardCheck,ListChecks,PackageCheck,Keyboard,Settings,HardDrive,
@@ -69,7 +71,11 @@ export function setupStudio(app){
   const helpers={...app,showPanel,openView,dialog,mode,page,graph:()=>svg?.d2}
   const review=setupReview(helpers)
   const inspector=setupInspector({...helpers,ask:review.ask})
-  const outline=setupOutline({locate:app.locate,selected:()=>inspector.selected})
+  const outline=setupOutline({
+    icon:d2Icon,selected:()=>inspector.selected,
+    description:(graph,node)=>catalogEntry(graph.model?.services.find(s=>s.id===node.id)?.catalogId)?.description,
+    inspect:(detail,target)=>button(detail,'Inspect in Design',()=>app.locate(target),'Pencil','outline')
+  })
   const preference=key=>(localStorage.getItem('studio.'+key)??(key==='flags'?'off':'on'))==='on'
   body.classList.toggle('noGrid',!preference('grid'))
   body.classList.toggle('folded',localStorage.getItem('studio.rail')==='folded')

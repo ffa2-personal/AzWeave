@@ -9,7 +9,7 @@ const files=readdirSync(corpus).filter(file=>file.endsWith('.json')).sort()
 after(disposeD2)
 
 test('conformance corpus includes every preview and the headerless default',()=>{
-  for(const name of ['headerless','v01','v02','v03','v04'])assert.ok(files.includes(name+'.json'),name)
+  for(const name of ['headerless','v01','v02','v03','v04','v05'])assert.ok(files.includes(name+'.json'),name)
 })
 
 for(const file of files){

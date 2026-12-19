@@ -675,8 +675,8 @@ last`
 })
 
 test('version syntax is checked on the header and editor metadata passes through',()=>{
-  assert.throws(()=>compileAzWeave('# azweave: 0.5'),{
-    message:'Line 1: Unsupported AzWeave version or malformed header. Use # azweave: 0.1, 0.2, 0.3 or 0.4.'
+  assert.throws(()=>compileAzWeave('# azweave: 0.6'),{
+    message:'Line 1: Unsupported AzWeave version or malformed header. Use # azweave: 0.1, 0.2, 0.3, 0.4 or 0.5.'
   })
   for(const header of ['# azweave:','# azweave 0.1','# azweave: 0.1 extra','# azweave: 7','# azweave = 0.1'])
     assert.throws(()=>compileAzWeave(header+'\na'),/Line 1: .*0\.1/)

@@ -1,7 +1,7 @@
 // Browser-safe reader for SDA-09/10. Contract v1 has a closed set of paths.
 // Never extract a file, interpret Markdown, resolve a reference or execute data.
 import {canonicalJson,sha256,utcTime} from './digest.mjs'
-import {fieldsFor,since,validateField,journeyIssue} from './azweave.mjs'
+import {fieldsFor,since,validateField,journeyIssue,objectiveValidator} from './azweave.mjs'
 import {parseSpec,validateComparison} from './architecture-spec.mjs'
 import {trace,targetKey,operationEdges,endpoints} from './traceability.mjs'
 import {evaluateChecks,outcomeCounts,outcomes} from '../intelligence/fitness.mjs'
@@ -156,15 +156,22 @@ function verifyContents({manifest,model,records,spec,traceability,report,brief})
   requireThat(same(mapped.components,traceability.components)&&same(mapped.connections,traceability.connections),'ID mapping mismatch')
   const edges=model.edges.map(edge=>({...edge,srcArrow:edge.direction.includes('<')?'triangle':'none',dstArrow:edge.direction.includes('>')?'triangle':'none'}))
   verifyOperations(model,records,edges)
+  if(model.objectives!==undefined){
+    requireThat(since(model.language,'0.5')&&Array.isArray(model.objectives),'invalid objectives for language version')
+    const issue=objectiveValidator(model)
+    for(const objective of model.objectives){
+      requireThat(exact(objective,['id','on','latency','percentile','window'])&&!issue(objective)&&
+        (!objective.on.service||ids.has(objective.on.service)),'invalid or duplicate objective')
+    }
+  }
+  const declared={...records,connections:model.connections,services:model.services,requirements:model.goals,objectives:model.objectives}
   const parsed=parseSpec({schemaVersion:1,requirements:spec.requirements,links:traceability.links,blockingQuestions:spec.blockingQuestions,
-    checks:spec.checks.filter(c=>!c.id.includes(':')),policyBindings:spec.policyBindings,exclusions:spec.exclusions},
-    {requirements:model.goals,questions:records.questions})
+    checks:spec.checks.filter(c=>!c.id.includes(':')),policyBindings:spec.policyBindings,exclusions:spec.exclusions},declared)
   // A draft lists broken references apart from the resolved links.
   if(!approved&&traceability.unresolved.length)parsed.diagnostics=parsed.diagnostics.filter(d=>d.code!=='missing-link')
   requireThat(!parsed.diagnostics.length&&same(parsed.requirements,spec.requirements),'invalid requirements')
   verifyPolicies(spec)
   const inventory={shapes:model.nodes,edges}
-  const declared={...records,connections:model.connections,services:model.services,requirements:model.goals}
   const index=trace(parsed,inventory,declared)
   requireThat(!index.diagnostics.length&&same(index.coverage,traceability.coverage),'invalid links or coverage')
   const applicable=verifyResults({...parsed,checks:spec.checks},report,declared,inventory,approved)

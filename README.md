@@ -56,6 +56,8 @@ Use **Ctrl+K** for Quick find. On the canvas use **V** to select, **H** to pan, 
 
 ### Try the `.azweave` preview
 
+Open [Checkout objectives](examples/Checkout%20objectives.azweave) in **Review → Objectives** to compare checkout, order status and API latency targets in the 0.5 preview. Load its [requirements companion](examples/Checkout%20objectives.spec.json) in **Requirements** to trace each journey target. [MCP](docs/MCP.md#scoped-latency-objectives) supports the same scopes.
+
 Open [Checkout journeys](examples/Checkout%20journeys.azweave) in **Review → Journeys** to follow a checkout or status lookup in the 0.4 preview. Choose each numbered call to see its connection. Use [MCP journey tools](docs/MCP.md#journeys) to inspect or edit the same paths.
 
 Open [Order operations](examples/Order%20operations.azweave) to try the [0.3 preview](docs/AZWEAVE.md#named-operations). Swap the two connection lines. The decision still points to the write and the question still points to the read. Studio and MCP both use the operation names.

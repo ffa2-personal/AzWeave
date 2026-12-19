@@ -17,7 +17,7 @@ import {inspect,inspectArchitecture} from './src/core/inspect.mjs'
 import {compileAzWeave} from './src/core/azweave.mjs'
 import {setField,semanticFields} from './src/core/azweave-edit.mjs'
 import {describeJourneys} from './src/core/journeys.mjs'
-import {upsertRecord,editJourney} from './src/core/azweave-records.mjs'
+import {upsertRecord,editJourney,editObjective} from './src/core/azweave-records.mjs'
 import {sourceFormat,isAzWeave,nativeName} from './src/core/formats.mjs'
 import {convertMermaid,exportMermaid} from './src/core/interchange.mjs'
 import {writeStory} from './src/core/story-source.mjs'
@@ -260,7 +260,7 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
   function tool(id,description,inputSchema,readOnlyHint,fn){
     if(readOnly&&!readOnlyHint)return
     server.registerTool(id,{description,inputSchema,annotations:{
-      readOnlyHint,destructiveHint:['update_diagram','set_story','remove_journey','remove_documentation'].includes(id),openWorldHint:false,idempotentHint:readOnlyHint
+      readOnlyHint,destructiveHint:['update_diagram','set_story','remove_journey','remove_documentation','remove_objective'].includes(id),openWorldHint:false,idempotentHint:readOnlyHint
     }},async args=>{
       try{
         const data=await fn(args)
@@ -456,6 +456,18 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
       content:z.string().min(1).max(32768),language:z.string().regex(/^[A-Za-z][A-Za-z0-9#+._-]{0,31}$/).optional()}).strict()},false,docCall('set'))
   tool('remove_documentation','Remove one attached item by ID. Supply both revisions from list_documentation. Leaves the diagram unchanged.',
     {...docVersions,id:docId},false,docCall('remove'))
+  tool('list_objectives','List declared latency targets by exact journey or service in a saved .azweave file or inline source. Optional spec resolves active requirements by goalRef. Targets are design intent only, never measurements. No writes.',
+    {name:name.optional(),text:text.optional(),spec:companion.optional()},true,async args=>{
+      const {text,format,revision}=documentSource({...args,format:'azweave'})
+      if(format!=='azweave')throw Error('Objectives require .azweave source.')
+      const {model}=await inspect(text,{format})
+      const spec=args.spec===undefined?null:parseSpec(args.spec,model)
+      const refs=new Map(spec?.goals.map(goal=>[goal.key,goal.requirements]))
+      const objectives=(model.objectives??[]).map(o=>({
+        ...o,...(spec&&!spec.diagnostics.length&&{requirements:refs.get('objective:'+o.id)})
+      }))
+      return {revision,version:model.version,basis:'declared',objectives,...(spec&&{diagnostics:spec.diagnostics})}
+    })
   tool('list_journeys','Resolve ordered journey steps to named operations, endpoints and declared caller owners. Supply an .azweave name or inline source. No writes.',
     {name:name.optional(),text:text.optional()},true,async args=>{
       const {text,format,revision}=documentSource({...args,format:'azweave'})
@@ -463,13 +475,13 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
       const {model}=await inspect(text,{format})
       return {revision,version:model.version,journeys:describeJourneys(model)}
     })
-  tool('migrate_azweave','Preview a header-only upgrade of AzWeave source to 0.4. Supply name or inline text. Reports topology, changes, warnings, optional companion impact and blockers. Returns candidate text only when compatible. Never saves.',
+  tool('migrate_azweave','Preview a header-only upgrade of AzWeave source to 0.5. Supply name or inline text. Reports topology, changes, warnings, optional companion impact and blockers. Returns candidate text only when compatible. Never saves.',
     {name:name.optional(),text:text.optional(),spec:companion.optional(),policies},true,async args=>{
       const {text,revision,format}=documentSource({...args,format:'azweave'})
       if(format!=='azweave')throw Error('Use an .azweave source. Plain D2 adoption needs a separate file.')
       return {revision,...await previewMigration({text,spec:args.spec,policies:args.policies})}
     })
-  tool('compile_azweave','Compile a .azweave draft to D2 with catalog icon IDs (d2) and a semantic model. Model services include catalogId and resourceType; 0.2+ supports decisions and questions. In 0.3+ operation IDs distinguish parallel calls. Version 0.4 adds ordered journeys. Check expectationsMet and warnings (e.g. unknown-service, alias-service, shared-resource-type, unknown-rule, unknown-decision, missing_decision_target, missing_question_target) for expected dotted node IDs and directed edges. No writes.',
+  tool('compile_azweave','Compile a .azweave draft to D2 with catalog icon IDs (d2) and a semantic model. Model services include catalogId and resourceType; 0.2+ supports decisions and questions. In 0.3+ operation IDs distinguish parallel calls. Version 0.4 adds ordered journeys and 0.5 adds scoped latency targets. Check expectationsMet and warnings (e.g. unknown-service, alias-service, shared-resource-type, unknown-rule, unknown-decision, missing_decision_target, missing_question_target) for expected dotted node IDs and directed edges. No writes.',
     draft,true,async({text,...options})=>{
       const {compiledD2:d2,...result}=await inspect(text,{...options,format:'azweave',includeD2:true})
       return {...result,d2}
@@ -552,6 +564,26 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
       }
       return {...await write('save',{...args,text,nodeMoves},after),...result}
     })
+  const objectiveKey={name,revision,id:z.string().min(1).max(64).describe('Stable objective ID, e.g. checkout-speed.')}
+  const changeObjective=remove=>async args=>{
+    if(!isAzWeave(args.name))throw Error('Objectives require an .azweave file.')
+    const doc=api('read',args)
+    const {text,id}=editObjective(doc.text,{...args,remove})
+    if(remove&&args.spec!==undefined){
+      const parsed=parseSpec(args.spec,compileAzWeave(doc.text).model)
+      if(parsed.diagnostics.length)throw Error('Correct the supplied companion before removing the objective.')
+      if(parsed.requirements.some(r=>r.goalRef==='objective:'+id))
+        throw Error('The supplied companion still references this objective. Update the reference before removal.')
+    }
+    return {...await write('save',{name:args.name,revision:args.revision,text}),id}
+  }
+  tool('set_objective','Create or replace a 0.5 latency target for one journey or declared service. Supply all fields. Leaves workload goals unchanged. A target is not evidence.',
+    {...objectiveKey,on:z.string().min(1).describe('journey:checkout or service:cloud.api'),
+      latency:z.string().min(1).describe('Positive milliseconds or seconds, e.g. 250ms.'),
+      percentile:z.string().min(1).describe('p1 to p100, e.g. p99.9.'),
+      window:z.string().min(1).describe('Whole minutes, hours or days, e.g. 30d.')},false,changeObjective(false))
+  tool('remove_objective','Remove one scoped target without changing the journey, service or global goal. Supply spec to guard against deleting a referenced goal.',
+    {...objectiveKey,spec:companion.optional()},false,changeObjective(true))
   const changeJourney=remove=>async args=>{
     if(!isAzWeave(args.name))throw Error('Journeys require an .azweave file.')
     const {text,id}=editJourney(api('read',args).text,{...args,remove})

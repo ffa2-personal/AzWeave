@@ -176,6 +176,12 @@ export function summarySections({nodes,flows,findings=[],model,traced,policy}){
     return `### ${inline(title)} (${code(id)})\n\n${table(columns,rows)}`
   }).join('\n\n'))
 
+  if(model?.objectives?.length){
+    const rows=model.objectives.map(o=>({...o,scope:o.on.service?'Service '+o.on.service:'Journey '+o.on.journey}))
+    add('Latency objectives','These design targets include no measured results.\n\n'+
+      table([['ID','id'],['Scope','scope'],['Latency limit','latency'],['Percentile','percentile'],['Window','window']],rows))
+  }
+
   // Keep anonymous pairs in source order. A named call must have a
   // verifiable position before attaching its ID or properties to a label.
   const declared=new Map()

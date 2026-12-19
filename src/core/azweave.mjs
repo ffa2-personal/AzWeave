@@ -14,7 +14,7 @@ export const edgeFields=[...original.edgeFields,'data','encryption']
 export const goals=[...original.goals,'latency','throughput']
 const conversation={serviceFields,boundaryFields,edgeFields,goals}
 const current={...conversation,edgeFields:[...edgeFields,'operation']}
-const versions=['0.1','0.2','0.3','0.4']
+const versions=['0.1','0.2','0.3','0.4','0.5']
 export const operationId=/^[a-z][a-z0-9-]{0,63}$/
 const validOperationId=value=>typeof value==='string'&&operationId.test(value)&&value!=='null'
 export const maxJourneySteps=128
@@ -96,7 +96,7 @@ function parse(text){
         if(/^#\s*azweave\b/i.test(header)){
           version=header.match(/^#\s*azweave:\s*(\S+)$/i)?.[1]
           if(!versions.includes(version))
-            fail(i,'Unsupported AzWeave version or malformed header. Use # azweave: 0.1, 0.2, 0.3 or 0.4.')
+            fail(i,'Unsupported AzWeave version or malformed header. Use # azweave: 0.1, 0.2, 0.3, 0.4 or 0.5.')
         }
       }
       if(!arrayDepth)start=end+1
@@ -328,6 +328,51 @@ export function journeyIssue(journey,operationsById){
   }
 }
 
+// Compare decimal targets without rounding a fraction of a second to a
+// floating-point number of milliseconds. Keep the original units in the model.
+function decimalKey(value,shift=0){
+  const [whole,part='']=value.split('.')
+  const digits=(whole+part).replace(/^0+/,'')
+  let end=digits.length
+  while(end&&digits[end-1]==='0')end--
+  return digits.slice(0,end)+'e'+(shift-part.length+digits.length-end)
+}
+
+// One validator per model, shared with contract verification. Check all
+// scopes against declarations, never labels or implicit D2 nodes.
+export function objectiveValidator(model){
+  const services=new Set(model.services.map(s=>s.id)),journeys=new Set((model.journeys??[]).map(j=>j.id))
+  const ids=new Set(),targets=new Map()
+  return (objective,issue=(_,message)=>message)=>{
+    const {id,on,latency,percentile,window}=objective??{}
+    if(!validOperationId(id))return issue('id',`Invalid objective ID "${typeof id==='string'?id:''}". Use 1–64 lowercase letters, digits and hyphens starting with a letter.`)
+    if(ids.has(id))return issue('id',`Duplicate objective "${id}". Give each objective a unique ID.`)
+    const name=`Objective "${id}"`
+    const keys=on&&typeof on==='object'?Object.keys(on):[]
+    const [kind]=keys
+    if(keys.length!==1||!['service','journey'].includes(kind)||typeof on[kind]!=='string'||!on[kind])
+      return issue('on',`${name}: use on: "service:cloud.api" or on: "journey:checkout".`)
+    if(!(kind==='service'?services:journeys).has(on[kind]))
+      return issue('on',`${name}: unknown ${kind} "${on[kind]}". Use the exact declared ID.`)
+    const limit=typeof latency==='string'&&latency.match(/^(\d+(?:\.\d+)?)(ms|s)$/)
+    if(!limit||!/[1-9]/.test(limit[1]))
+      return issue('latency',`${name}: latency must be positive in ms or s, e.g. 250ms.`)
+    if(typeof percentile!=='string'||!/^p(?:[1-9]\d?(?:\.\d+)?|100(?:\.0+)?)$/.test(percentile))
+      return issue('percentile',`${name}: percentile must be p1 through p100, e.g. p99.9.`)
+    const period=typeof window==='string'&&window.match(/^(\d+)([mhd])$/)
+    const minutes=period&&Number(period[1])*({m:1,h:60,d:1440})[period[2]]
+    if(!Number.isSafeInteger(minutes)||minutes<1)
+      return issue('window',`${name}: window must be positive whole minutes, hours or days, e.g. 30d.`)
+    const key=JSON.stringify([kind,on[kind],decimalKey(percentile.slice(1)),minutes])
+    const value=decimalKey(limit[1],limit[2]==='s'?3:0)
+    const prior=targets.get(key)
+    if(prior&&prior.value!==value)
+      return issue('latency',`${name}: latency conflicts with "${prior.id}" for the same scope, percentile and window.`)
+    ids.add(id)
+    if(!prior)targets.set(key,{id,value})
+  }
+}
+
 export function compileAzWeave(text){
   if(typeof text!=='string')throw new TypeError('AzWeave source must be a string.')
   if(text.length>maxSource)throw new RangeError('AzWeave source is too large.')
@@ -340,6 +385,7 @@ export function compileAzWeave(text){
   // Source locations of semantic maps, for structured edits (azweave-edit.mjs).
   const declarations={maps:[],edges:[],requirements:[],targets:[]}
   if(since(version,'0.4'))declarations.journeys=[]
+  if(since(version,'0.5'))declarations.objectives=[]
   const serviceById=new Map(),boundaryById=new Map(),pendingIcons=new Map(),names=new Map(),drafts=new Map()
   let remaining=maxExpansion,hasRequirements=false,nameCount=0
   function charge(size){
@@ -503,6 +549,12 @@ export function compileAzWeave(text){
   function walk(entries,scope,wildcardScope=false){
     for(const entry of entries){
       const {key,children=[],arrows}=entry
+      if(!scope.length&&key==='objectives'&&entry.children&&declarations.objectives){
+        if(entry.value)semanticError(entry,'Use objectives: { ... } without a label.')
+        declarations.objectives.push(entry)
+        replace(entry)
+        continue
+      }
       if(!scope.length&&key==='journeys'&&entry.children&&declarations.journeys){
         declarations.journeys.push(entry)
         replace(entry)
@@ -612,6 +664,31 @@ export function compileAzWeave(text){
   }
   model.services=Array.from(serviceById.values())
   model.boundaries=Array.from(boundaryById.values())
+  if(declarations.objectives?.length){
+    const check=objectiveValidator(model),objectives=[]
+    for(const map of declarations.objectives){
+      for(const item of map.children){
+        const id=item.key,fields=new Map()
+        if(item.value)semanticError(item,`Objective "${id}": use a field map without a label.`)
+        for(const child of item.children??[]){
+          const key=child.key
+          if(!['on','latency','percentile','window'].includes(key))
+            semanticError(child,`Objective "${id}": unknown field "${key}". Use on, latency, percentile and window.`)
+          if(fields.has(key)||child.children)semanticError(child,`Objective "${id}": provide one scalar value for ${key}.`)
+          fields.set(key,child)
+        }
+        const value=key=>scalar(fields.get(key)?.value)
+        const target=value('on'),scope=target.match(/^(journey|service):(.+)$/)
+        const on=scope?{[scope[1]]:scope[2]}:{}
+        const objective={id,on,latency:value('latency'),percentile:value('percentile'),window:value('window'),line:line(item.start)}
+        check(objective,(field,message)=>semanticError(fields.get(field)??item,message))
+        charge(id.length+target.length+objective.latency.length+objective.percentile.length+objective.window.length)
+        if(on.service)declarations.targets.push({entry:fields.get('on'),on})
+        objectives.push(objective)
+      }
+    }
+    if(objectives.length)model.objectives=objectives
+  }
   const known=(name,id)=>drafts.get(name)?.has(id)
   for(const name of Object.keys(records)){
     if(!drafts.has(name))continue

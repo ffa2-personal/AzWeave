@@ -93,6 +93,52 @@ test('private documentation in MCP is revision-checked, follows renames and stay
   }
 })
 
+test('scoped latency targets round-trip through MCP and link to the intended requirement only',async t=>{
+  const {dir,connect}=library(t),reader=await connect('--read-only'),client=await connect()
+  const name='Checkout objectives.azweave',path=join(dir,name)
+  const original=fs.readFileSync(join(examples,name),'utf8')
+  const spec=JSON.parse(fs.readFileSync(join(examples,'Checkout objectives.spec.json'),'utf8'))
+  const listSource=original.slice(0,original.indexOf('# These limits'))
+  fs.writeFileSync(path,listSource)
+  const tools=(await reader.listTools()).tools.map(tool=>tool.name)
+  assert.ok(tools.includes('list_objectives')&&!tools.includes('set_objective')&&!tools.includes('remove_objective'))
+  async function call(tool,args={},session=reader){
+    const r=await session.callTool({name:tool,arguments:{name,...args}})
+    assert.ok(!r.isError,r.content[0].text)
+    return r.structuredContent
+  }
+  const {revision,objectives}=await call('list_objectives')
+  assert.deepEqual(objectives,[])
+  const params={id:'checkout-speed',on:'journey:checkout',latency:'250ms',percentile:'p95',window:'30d'}
+  const first=await call('set_objective',{...params,revision},client)
+  const second=await call('set_objective',{...params,revision:first.revision,id:'status-speed',on:'journey:status',latency:'100ms'},client)
+  const linked=await call('list_objectives',{spec})
+  assert.deepEqual(linked.diagnostics,[])
+  assert.equal(linked.basis,'declared')
+  assert.deepEqual(linked.objectives.map(o=>o.requirements),[['checkout-response'],['status-response']])
+  assert.deepEqual(linked.objectives.map(o=>o.on.journey),['checkout','status'])
+  const evaluation=await call('evaluate_architecture',{spec})
+  assert.match(evaluation.goals.find(g=>g.key==='objective:checkout-speed').value,/journey:checkout.*250ms/)
+  assert.equal(evaluation.goals.find(g=>g.key==='latency').value,'1s')
+  const checked=fs.readFileSync(path,'utf8')
+  for(const overrides of [{revision:first.revision},{id:'clash',latency:'1s',window:'720h'},{latency:'20/s'},{on:'service:db'}]){
+    const r=await client.callTool({name:'set_objective',arguments:{name,...params,revision:second.revision,...overrides}})
+    assert.ok(r.isError)
+    assert.equal(fs.readFileSync(path,'utf8'),checked)
+  }
+  const changed=await call('set_objective',{...params,revision:second.revision,on:'service:api',latency:'110ms'},client)
+  const renamed=await call('rename_node',{id:'api',to:'orders',revision:changed.revision},client)
+  const read=await call('list_objectives')
+  assert.equal(read.objectives[0].on.service,'orders')
+  assert.equal(read.objectives[0].latency,'110ms')
+  const remove={id:params.id,revision:renamed.revision}
+  assert.ok((await client.callTool({name:'remove_objective',arguments:{name,...remove,spec}})).isError)
+  await call('remove_objective',remove,client)
+  const final=await call('list_objectives',{spec})
+  assert.deepEqual(final.objectives.map(o=>o.id),['status-speed'])
+  assert.equal(final.diagnostics[0].code,'broken-goal-ref')
+})
+
 test('journeys use the same operation order in MCP and the Studio editor',async t=>{
   const {connect,dir}=library(t),viewer=await connect('--read-only'),client=await connect()
   const name='Checkout.azweave',path=join(dir,name)
@@ -125,7 +171,7 @@ test('journeys use the same operation order in MCP and the Studio editor',async 
   assert.equal(removed.structuredContent.connections,3)
 })
 
-test('0.4 migration preview and named operations use revisions and preserve parallel calls',async t=>{
+test('0.5 migration preview and named operations use revisions and preserve parallel calls',async t=>{
   const {connect,dir}=library(t),viewer=await connect('--read-only'),client=await connect()
   const name='Parallel calls.azweave',path=join(dir,name)
   const original='# azweave: 0.2\n# @layout elk\napi -> db: Read\napi -> db: Write\n'
@@ -136,7 +182,7 @@ test('0.4 migration preview and named operations use revisions and preserve para
     return r.structuredContent
   }
   const preview=await call('migrate_azweave',{},viewer)
-  assert.equal(preview.to,'0.4')
+  assert.equal(preview.to,'0.5')
   assert.deepEqual(preview.blockers,[])
   assert.equal(fs.readFileSync(path,'utf8'),original)
   const updated=await call('update_diagram',{text:preview.text,revision:preview.revision})

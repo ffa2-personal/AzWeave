@@ -3,7 +3,7 @@
 // evidence for an approval. Only the public projection below leaves this module.
 import {inspectArchitecture} from './inspect.mjs'
 import {validateField} from './azweave.mjs'
-import {parseSpec} from './architecture-spec.mjs'
+import {declaredGoals,parseSpec} from './architecture-spec.mjs'
 import {prepareBaseline,approve,readBaseline,catalogChangeText} from './baseline.mjs'
 import {canonicalJson,sha256,utcTime} from './digest.mjs'
 import {trace} from './traceability.mjs'
@@ -76,14 +76,15 @@ function briefFor({model,records,spec,report}){
   const nodes=model.nodes.map(node=>({...node,declared:declared.get(node.id)}))
   const flows=model.edges.map(e=>({...e,srcArrow:e.direction.includes('<')?'triangle':'none',dstArrow:e.direction.includes('>')?'triangle':'none'}))
   const summary=summarySections({nodes,flows,model:{...records,requirements:model.goals,boundaries:model.boundaries,
-    services:model.services,connections:model.connections,journeys:model.journeys}})
+    services:model.services,connections:model.connections,journeys:model.journeys,objectives:model.objectives}})
+  const goals=declaredGoals({requirements:model.goals,objectives:model.objectives})
   const sections=[state==='draft'?draftWarning+'\n\n# Draft implementation contract':'# Approved implementation contract',
     `Base diagram · ${asOf}${baselineDigest?`\n\nBaseline: \`${baselineDigest}\``:''}`,
     '## Requirements and verification']
   const line=value=>value?.replace(/\s+/g,' ').trim()
   for(const r of spec.requirements)sections.push(`- **${r.id}** · ${r.priority} · ${r.status} · ${r.verification} · Owner: ${line(r.owner)||'unassigned'}\n`+
     `  ${line(r.statement)}\n  Acceptance: ${line(r.acceptance)||'to be agreed'}`+
-    (['latency','throughput'].includes(r.goalRef)?`\n  Goal: ${r.goalRef} = ${line(model.goals[r.goalRef])}`:''))
+    (['latency','throughput'].includes(r.goalRef)||r.goalRef?.startsWith('objective:')?`\n  Goal: ${r.goalRef} = ${line(goals[r.goalRef])}`:''))
   if(spec.policies.length)sections.push('## Organization policies',
     [...spec.policies.map(p=>`- ${p.id} ${p.version} · SHA-256 \`${p.digest}\``),
       ...spec.exclusions.map(e=>`- Excluded ${e.pack}:${e.rule} · ${line(e.rationale)}`)].join('\n'))

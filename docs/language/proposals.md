@@ -2,7 +2,7 @@
 
 [Language roadmap](../LANGUAGE_ROADMAP.md#proposed-language-backlog) · [Current language reference](../AZWEAVE.md) · [Compatibility and migration](../specs/AW-31-compatibility.md)
 
-LANG-01 and LANG-02 are available in the [v0.4 preview](../AZWEAVE.md#named-journeys). LANG-09 uses a [versioned companion](../AZWEAVE.md#attached-documentation). The remaining examples are design sketches. Earlier headers retain their meanings. Each proposal needs an explicit future header, a model schema change, a working consumer and a migration preview before release. Keep plain D2 and earlier headers unchanged.
+LANG-01, LANG-02 and LANG-03 are available in the [v0.5 preview](../AZWEAVE.md#scoped-latency-objectives). LANG-09 uses a [versioned companion](../AZWEAVE.md#attached-documentation). The remaining examples are design sketches. Earlier headers retain their meanings. Each proposal needs an explicit future header, a model schema change, a working consumer and a migration preview before release. Keep plain D2 and earlier headers unchanged.
 
 ## LANG-01 — Stable connection IDs (0.3 preview)
 
@@ -60,6 +60,8 @@ objectives: {
 Keep workload-wide `requirements` intact. Introduce separately identified targets for a journey or service. Start with latency, explicit units, percentile and observation window. Export the scope alongside the target. The requirements companion retains business rationale, acceptance criteria and evidence links.
 
 **Acceptance.** A checkout target and a reporting target coexist without overwriting a workload goal. Reject incompatible units and unresolved scopes. Report conflicting targets for the same scope, metric, percentile and window. A declared target alone never counts as measured performance. Compare the prototype with a companion-only solution before adopting syntax.
+
+**Implemented choice.** The [companion comparison](../../test/objective-edit.test.mjs) shows that two requirements with `goalRef: "latency"` resolve to the same workload value. Keeping two limits in prose would lose unit validation and independent change tracking. The 0.5 source therefore declares each scoped limit once. The companion uses `goalRef: "objective:checkout-speed"` for rationale and acceptance criteria. [Studio](../../scripts/browser-objectives.mjs) and [MCP](../MCP.md#scoped-latency-objectives) can edit a target without replacing its journey. A changed step list flags associated requirements. Rewiring a call while keeping its ID and the step list unchanged is reported as a connection change.
 
 ## LANG-04 — Interaction and delivery semantics
 

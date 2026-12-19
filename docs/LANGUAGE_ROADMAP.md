@@ -1,10 +1,12 @@
 # AzWeave language roadmap
 
-**Next milestone — LANG-03, scoped service objectives.** Try two different latency targets for checkout and order status in a requirements companion. Require Studio and MCP to identify the exact journey and distinguish the declared target from measured performance before considering inline syntax.
+**Next milestone — LANG-04, interaction and delivery semantics.** Try a synchronous request and a repeated event using the same transport. Verify Studio and MCP can distinguish them, and that Review asks about duplicates only for a declared delivery guarantee. Keep omitted delivery behavior unknown.
+
+The [0.5 preview](AZWEAVE.md#scoped-latency-objectives) adds LANG-03. [Checkout objectives](../examples/Checkout%20objectives.azweave) declares a 250ms checkout target, a 100ms order status target and an independent API limit. Both journeys previously shared the same workload goal. The [companion](../examples/Checkout%20objectives.spec.json) now links requirements by objective ID. These are design targets. Measurements, availability objectives and throughput objectives remain open.
 
 The [0.3 language preview](AZWEAVE.md#named-operations) is implemented locally. Name a call once and use that name in decisions, questions and MCP edits. The [Orders example](../examples/Order%20operations.azweave) shows why this matters when two operations share endpoints. Existing files keep their own version.
 
-The [0.4 preview](AZWEAVE.md#named-journeys) adds LANG-02. [Checkout journeys](../examples/Checkout%20journeys.azweave) uses separate read and write paths with parallel calls. Studio and MCP resolve the same steps, even after reordering. Branches and timing remain open.
+The [0.4 preview](AZWEAVE.md#named-journeys) adds LANG-02. [Checkout journeys](../examples/Checkout%20journeys.azweave) uses separate read and write paths with parallel calls. Studio and MCP resolve the same steps, even after reordering. Branching remains open.
 
 [LANG-09](AZWEAVE.md#attached-documentation) adds private Markdown notes and named snippets to both file formats. The companion keeps raw content out of diagram source and public exports. No new header or reserved keyword is needed.
 
@@ -47,6 +49,7 @@ type, use the catalog ID to select a specific profile.
 | 0.2 | Record the conversation | Preview | Decisions, questions, shared targets, typo diagnostics, model JSON Schema, ownership, environments, tiers, connection data and encryption, performance targets |
 | 0.3 | Stable operation references | Local preview | Named directed connections and operation-specific decisions and questions |
 | 0.4 | Ordered journeys | Local preview | Linear paths through named operations |
+| 0.5 | Scoped service objectives | Local preview | Latency limit, percentile and window for a declared service or journey |
 | Future preview | Reuse and variants | Deferred pending reference tests | Semantic classes, environments, D2 boards, versioned catalog IDs |
 | Unassigned | Checkable intent | Exploratory | User-written expectations checked against the model |
 | 1.0 | Stable | Goal | Formal grammar, conformance suite, compatibility promise, deprecation policy, migration tool |
@@ -115,7 +118,7 @@ Under this proposal, Review rules and exports would match only recognized values
 | LANG-01 | Stable connection IDs (implemented in 0.3) | P0 | Decisions and semantic diffs — which operation does this decision cover? |
 | LANG-02 | Named end-to-end journeys (implemented in 0.4) | P0 | Review — which calls make up placing an order, in what order? |
 | LANG-09 | Attached documentation and named code snippets (companion v1) | P0 | Studio and MCP — what details belong to a node or connection without filling the canvas? |
-| LANG-03 | Scoped service objectives | P0 | Summary and requirements trace — does the latency target apply to checkout or reporting? |
+| LANG-03 | Scoped service objectives (latency implemented in 0.5) | P0 | Summary and requirements trace — does the latency target apply to checkout or reporting? |
 | LANG-04 | Interaction and delivery semantics | P1 | Review — is this a request, an event or a batch transfer, and can delivery repeat? |
 | LANG-05 | Data assets and lineage | P1 | Impact analysis — where are customer details read, written and retained? |
 | LANG-06 | Authorization intent | P1 | Handoff — which principal needs which action on which resource? |
@@ -126,11 +129,11 @@ Under this proposal, Review rules and exports would match only recognized values
 
 ### Delivery order and decision points
 
-1. **LANG-03** — compare scoped latency in the existing requirements companion with inline syntax once journeys have stable names. Add a keyword only if an author or evaluator benefits from it.
-2. **LANG-04 through LANG-07** — prototype interaction, lineage, permission and failure scenarios separately. Tie each to a review question. Use existing journey IDs for fallback paths.
+1. **LANG-04** — compare interaction patterns on the same protocol before choosing a syntax. Test the review question, a correction in Studio and a targeted edit over MCP.
+2. **LANG-05 through LANG-07** — prototype lineage, permission and failure scenarios separately. Tie each to a review question. Use existing journey IDs for fallback paths.
 3. **LANG-08** — try question owners and due dates first. Add a distinct assumption record only if the pilot needs dependencies between assumptions and decisions.
 
-See the [proposal examples and acceptance tests](language/proposals.md). LANG-01, LANG-02 and LANG-09 are available locally.
+See the [proposal examples and acceptance tests](language/proposals.md). LANG-01, LANG-02, LANG-03 and LANG-09 are available locally.
 
 ## Future preview — reuse and variants
 

@@ -5,7 +5,7 @@
   "type": "object",
   "required": ["version", "catalog", "services", "boundaries", "connections", "requirements"],
   "properties": {
-    "version": {"type": "string", "enum": ["0.1", "0.2", "0.3", "0.4"]},
+    "version": {"type": "string", "enum": ["0.1", "0.2", "0.3", "0.4", "0.5"]},
     "catalog": {"type": "string", "description": "Revision of the local service catalog."},
     "services": {
       "type": "array",
@@ -80,6 +80,33 @@
             "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "not": {"const": "null"}}
           },
           "line": {"type": "integer", "minimum": 1, "description": "1-based source line of the journey."}
+        }
+      }
+    },
+    "objectives": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Latency goals for declared services or journeys, from 0.5. Values preserve their authored units.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "on", "latency", "percentile", "window", "line"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "not": {"const": "null"}},
+          "on": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 1,
+            "additionalProperties": false,
+            "properties": {
+              "service": {"type": "string", "minLength": 1},
+              "journey": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "not": {"const": "null"}}
+            }
+          },
+          "latency": {"type": "string", "pattern": "^(?=[0-9.]*[1-9])[0-9]+(?:\\.[0-9]+)?(?:ms|s)$"},
+          "percentile": {"type": "string", "pattern": "^p(?:[1-9][0-9]?(?:\\.[0-9]+)?|100(?:\\.0+)?)$"},
+          "window": {"type": "string", "pattern": "^0*[1-9][0-9]*[mhd]$"},
+          "line": {"type": "integer", "minimum": 1, "description": "1-based source line of the objective."}
         }
       }
     },
@@ -158,6 +185,9 @@
     }
   },
   "allOf": [{
+    "if": {"properties": {"version": {"enum": ["0.1", "0.2", "0.3", "0.4"]}}},
+    "then": {"properties": {"objectives": false}}
+  }, {
     "if": {"properties": {"version": {"enum": ["0.1", "0.2", "0.3"]}}},
     "then": {"properties": {"journeys": false}}
   }, {

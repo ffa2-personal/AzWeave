@@ -48,9 +48,10 @@ const server = http.createServer(async(req,res)=>{
           await (await import('./src/core/inspect.mjs')).inspect(text,{format})
       }
       else if(action==='documentation')result=await (await import('./src/server/documentation.mjs')).documentation(JSON.parse(body))
-      else if(action==='journey'){
+      else if(action==='journey'||action==='objective'){
         const {text,...change}=JSON.parse(body)
-        result=(await import('./src/core/azweave-records.mjs')).editJourney(text,change)
+        const {editJourney,editObjective}=await import('./src/core/azweave-records.mjs')
+        result=action==='journey'?editJourney(text,change):editObjective(text,change)
       }
       else if(action==='migration')result=await (await import('./src/core/migration.mjs')).previewMigration(JSON.parse(body))
       else if(action==='compare'){

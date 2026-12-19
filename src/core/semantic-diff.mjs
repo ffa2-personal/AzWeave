@@ -62,7 +62,8 @@ function requirementMap(requirements){
 }
 function normalize({shapes,edges,model={}},rename=id=>id){
   const ids=shapes.map(s=>s.id)
-  const on=target=>target&&Object.fromEntries(Object.entries(target).map(([key,value])=>[key,key!=='operation'&&typeof value==='string'?rename(value):value]))
+  const on=target=>target&&Object.fromEntries(Object.entries(target).map(([key,value])=>
+    [key,['node','src','dst','service'].includes(key)&&typeof value==='string'?rename(value):value]))
   const named=new Map()
   if(model.connections?.some(c=>c.operation)){
     const matched=operationEdges(edges,model.connections)
@@ -93,7 +94,8 @@ function normalize({shapes,edges,model={}},rename=id=>id){
     requirements:requirementMap(model.requirements),
     decisions:records(model.decisions),
     questions:records(model.questions),
-    journeys:records(model.journeys)
+    journeys:records(model.journeys),
+    objectives:records(model.objectives)
   }
 }
 
@@ -182,10 +184,25 @@ export async function compareDesigns(before,after){
     const journeys=changes.journeys=section(a.journeys,b.journeys,['title','steps'])
     for(const j of journeys.added)summary.push(`Added journey ${j.id}: ${quote(j.title)} (${j.steps.join(' → ')})`)
     for(const {id,field,from,to} of journeys.changed){
-      if(field==='steps')summary.push(`Journey ${id}: steps changed from ${from.join(' → ')} to ${to.join(' → ')}`)
+      if(field==='steps'){
+        const text=`Journey ${id}: steps changed from ${from.join(' → ')} to ${to.join(' → ')}`
+        summary.push(text)
+        const affected=new Set()
+        for(const side of [a,b])for(const o of side.objectives.values())if(o.on.journey===id)affected.add(o.id)
+        for(const goal of affected)mark({goal:'objective:'+goal},text)
+      }
       else summary.push(line(`Journey ${id}`,field,from,to,quote))
     }
     for(const j of journeys.removed)summary.push(`Removed journey ${j.id}`)
+  }
+  if(a.objectives.size||b.objectives.size){
+    const objectives=changes.objectives=section(a.objectives,b.objectives,['on','latency','percentile','window'])
+    const scope=on=>on.service?'service '+on.service:'journey '+on.journey
+    const report=(id,text)=>summary.push(mark({goal:'objective:'+id},text))
+    for(const o of objectives.added)report(o.id,`Added objective ${o.id}: ${scope(o.on)}, ${o.percentile} latency target ${o.latency} over ${o.window}`)
+    for(const {id,field,from,to} of objectives.changed)
+      report(id,line(`Objective ${id}`,field,from,to,field==='on'?scope:show))
+    for(const o of objectives.removed)report(o.id,`Removed objective ${o.id}`)
   }
   for(const {key,value} of requirements.added)summary.push(`${title(key)} added: ${show(value)}`)
   for(const {id,from,to} of requirements.changed)summary.push(mark({goal:id},long(from)||long(to)?`${title(id)} changed`:`${title(id)}: ${show(from)} → ${show(to)}`))

@@ -195,13 +195,35 @@ Use `"kind":"markdown"` without `language` for notes. Target exactly one of `{"n
 
 ## Language upgrades
 
-Call `migrate_azweave` with a saved `.azweave` name or inline AzWeave text. Optionally pass an inline requirements companion and its policy packs. The preview compares the current header with 0.4, including graph IDs, semantic changes, diagnostics and companion impact. `headerEdit` describes the source replacement in UTF-16 offsets. A current file returns `changed: false`. A blocked preview omits candidate text. Invalid input or a compilation failure returns an error.
+Call `migrate_azweave` with a saved `.azweave` name or inline AzWeave text. Optionally pass an inline requirements companion and its policy packs. The preview compares the current header with 0.5, including graph IDs, semantic changes, diagnostics and companion impact. `headerEdit` describes the source replacement in UTF-16 offsets. A current file returns `changed: false`. A blocked preview omits candidate text. Invalid input or a compilation failure returns an error.
 
 The tool never writes. When the user chooses a compatible upgrade, pass the returned `text` and `revision` with the original name to `update_diagram`. On conflict preview the latest revision again. Check the new model before targeting a connection. Plain D2 adoption and automatic companion edits are outside this preview.
 
+## Scoped latency objectives
+
+On the [0.5 checkout example](../examples/Checkout%20objectives.azweave), use `list_objectives` with either saved `name` or inline `text`. It returns the model version, objectives and `basis: "declared"`. A saved file also returns its revision. Supplying the [companion](../examples/Checkout%20objectives.spec.json) inline as `spec` adds diagnostics and, for a valid companion, active requirement IDs per objective. A declared target supplies no measurement or pass result.
+
+To create or replace one target call `set_objective` with the full field set. This example tightens the checkout limit without editing the status or workload goals.
+
+```json
+{
+  "name": "Checkout objectives.azweave",
+  "revision": "<current revision>",
+  "id": "checkout-speed",
+  "on": "journey:checkout",
+  "latency": "200ms",
+  "percentile": "p95",
+  "window": "30d"
+}
+```
+
+Use `inspect_diagram` to check service IDs and `list_journeys` for paths. The model returns a structured scope such as `{"journey":"checkout"}` or `{"service":"cloud.api"}`. Supply the string form to the edit tool. See [units and conflict checks](AZWEAVE.md#scoped-latency-objectives).
+
+Call `remove_objective` with `name`, `id` and the latest `revision`. Supplying `spec` blocks removal while the companion has errors or still references the target. Without it, external links cannot be checked. Both edits require write access. Re-read after a revision conflict. The tools never write a companion.
+
 ## Journeys
 
-With a 0.4 diagram, call `list_journeys` with either `name` or inline `text`. Each step reports its operation, endpoints and declared caller owner, in journey order. Saved files also return a revision. Inspect `model.connections` with `inspect_diagram` to find available operation IDs.
+With a 0.4 or later diagram, call `list_journeys` with either `name` or inline `text`. Each step reports its operation, endpoints and declared caller owner, in journey order. Saved files also return a revision. Inspect `model.connections` with `inspect_diagram` to find available operation IDs.
 
 Use `set_journey` to add or replace a path. Send all steps, including repeated visits.
 

@@ -1,5 +1,6 @@
 // One-way, in-memory handoff. Only verified JSON records supply architecture
 // facts. Never copy the implementation brief or interpret a task/test reference.
+import {declaredGoals} from './architecture-spec.mjs'
 import {draftWarning,verifyContract} from './contract-verification.mjs'
 import {byCodePoint,digest} from './digest.mjs'
 import {describe,targetKey,trace} from './traceability.mjs'
@@ -71,10 +72,13 @@ function obligations({spec,model,traceability,records,report}){
   for(const {edge,key,connection} of links)if(edge)facts.set(key,digest([byEdge.get(edge),model.connections[connection]??null]))
   const byRequirement=items=>Map.groupBy(items,item=>item.requirement)
   const targets=byRequirement(links),checks=byRequirement(spec.checks),results=byRequirement(report.results)
+  const goals=declaredGoals({requirements:model.goals,objectives:model.objectives})
+  const paths=new Map((model.journeys??[]).map(j=>[j.id,j.steps]))
+  const scoped=new Map((model.objectives??[]).map(o=>['objective:'+o.id,paths.get(o.on.journey)]))
   const bindings=byRequirement(spec.policyBindings)
   return spec.requirements.map(requirement=>{
     const {id,goalRef}=requirement,own=targets.get(id)??[]
-    const goal=goalRef?{name:goalRef,value:model.goals[goalRef]}:undefined
+    const goal=goalRef?{name:goalRef,value:goals[goalRef],...(scoped.get(goalRef)&&{steps:scoped.get(goalRef)})}:undefined
     const plan={targets:own.map(link=>link.target),goal,checks:checks.get(id)??[]}
     // A new pin can change the rule statement without changing its comparison.
     const fingerprint=digest({requirement,...plan,bindings:bindings.get(id),linked:own.map(link=>facts.get(link.key))})
@@ -128,7 +132,7 @@ function markdown({manifest,records,model,report,spec},items,mapping){
     context.push(`### ${r.id} · ${r.priority} · ${r.verification}`,block((behavior(r)?'':r.statement+'\n')+details(item)))
   }
   context.push('### Agreed decisions',data(records.decisions.filter(d=>d.status==='agreed')),
-    '### Declared components, connections and goals',data([...model.services,...model.boundaries,...model.connections,{goals:model.goals}]))
+    '### Declared components, connections and goals',data([...model.services,...model.boundaries,...model.connections,...(model.journeys??[]).map(journey=>({journey})),...(model.objectives??[]).map(objective=>({objective})),{goals:model.goals}]))
   if(spec.policies.length)context.push('### Applied policies',data([{policies:spec.policies,bindings:spec.policyBindings,exclusions:spec.exclusions}]))
   context.push('## Other records for discussion only',data([
     ...spec.requirements.filter(r=>r.status!=='agreed'),...records.decisions.filter(d=>d.status!=='agreed'),...report.blockers

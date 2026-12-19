@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- AzWeave 0.5 adds [scoped latency objectives](docs/AZWEAVE.md#scoped-latency-objectives) for journeys and services. Edit them in Studio and MCP, link requirements by ID and review changes in summaries, comparisons and handoff files.
+
 - Attach [Markdown notes and code snippets](docs/AZWEAVE.md#attached-documentation) to nodes and directed connections in Studio and MCP. Both formats support selected JSON sharing. Ordinary diagram exports omit attachments.
 
 - AzWeave 0.4 adds [ordered journeys](docs/AZWEAVE.md#named-journeys) in Studio Review, MCP, summaries and semantic diffs. Preview the upgrade before opting in.

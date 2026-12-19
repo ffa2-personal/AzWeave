@@ -1,4 +1,4 @@
-# AzWeave language previews v0.1 through v0.4
+# AzWeave language previews v0.1 through v0.5
 
 Use `.azweave` to keep architecture decisions and requirements beside the diagram they describe. Start with [D2 keys, labels, maps and arrows](D2.md#basics--keys-labels-maps-and-comments). Add fields to the object or connection they describe. The compiler derives service icons and renders the diagram through D2. Keep the `.azweave` source for editing; a picture alone cannot preserve the decisions.
 
@@ -22,7 +22,7 @@ Expect one shape, `api`, with an App Service icon and no edges. If you see `api.
 
 ## Version header
 
-Use `# azweave: 0.4` for [journeys](#named-journeys). It includes 0.3 [named operations](#named-operations) and all 0.2 fields. Open an older diagram in **Design → … → Preview language upgrade** or call [`migrate_azweave`](MCP.md#language-upgrades). Compare the header, model, graph IDs, diagnostics and any selected requirements companion. Resolve blockers in Code first. Applying a compatible header edit changes the revision and can invalidate baselines. Opening a file never upgrades it.
+Use `# azweave: 0.5` for [scoped latency objectives](#scoped-latency-objectives). It includes 0.4 [journeys](#named-journeys), 0.3 [named operations](#named-operations) and all 0.2 fields. Open an older diagram in **Design → … → Preview language upgrade** or call [`migrate_azweave`](MCP.md#language-upgrades). Compare the header, model, graph IDs, diagnostics and any selected requirements companion. Resolve blockers in Code first. Applying a compatible header edit changes the revision and can invalidate baselines. Opening a file never upgrades it.
 
 Use the `.azweave` extension. Start the file with `# azweave: 0.2` to opt into version 0.2. The header `# azweave: 0.1` and files without a header select version 0.1. The compiler reports the selected version in `model.version` and rejects malformed headers and unsupported versions. The `# @azweave` editor position metadata is separate.
 
@@ -145,7 +145,7 @@ For `.azweave` sources, Review also compares requirements with declared fields a
 
 ### Named journeys
 
-In 0.4, a top-level `journeys` map describes ordered paths through existing calls. In earlier versions that map still draws a D2 container.
+In 0.4 and later, a top-level `journeys` map describes ordered paths through existing calls. In earlier versions that map still draws a D2 container.
 
 ```d2
 # azweave: 0.4
@@ -159,6 +159,43 @@ journeys: {
 Use a unique journey ID following the operation ID rules, a title and 1–128 comma-separated operation IDs. Each step must start where the previous one ended. Repeated calls are allowed when the path connects. A missing or disconnected call reports the journey and step number. The order of connection declarations is immaterial. Journeys add no nodes or connections.
 
 Open [Checkout journeys](../examples/Checkout%20journeys.azweave) in **Review → Journeys**. Choose a numbered step to locate that exact call. Add, edit or remove paths in Review. MCP offers [the same operations](MCP.md#journeys). The model stores ordered IDs in `journeys[].steps`. Design summaries include declared caller owners. A journey describes design intent and supplies no execution evidence.
+
+### Scoped latency objectives
+
+Use a 0.5 `objectives` map when a workload goal is too broad. In [Checkout objectives](../examples/Checkout%20objectives.azweave), the overall latency goal is 1s. Checkout targets 250ms and order status targets 100ms at p95 over 30 days. The API has its own service target.
+
+```d2
+# azweave: 0.5
+requirements: {latency: 1s}
+api: Orders {service: azure.app-service}
+cart -> api: Place {operation: submit}
+cart -> api: Check {operation: lookup}
+journeys: {
+  checkout: "Place order" {steps: submit}
+  status: "Check order status" {steps: lookup}
+}
+objectives: {
+  checkout-speed: {on: "journey:checkout"; latency: 250ms; percentile: p95; window: 30d}
+  status-speed: {on: "journey:status"; latency: 100ms; percentile: p95; window: 30d}
+  api-speed: {on: "service:api"; latency: 80ms; percentile: p99; window: 24h}
+}
+```
+
+The checkout target calls for 95th-percentile latency of at most 250 milliseconds over 30 days. The diagram records intent. It contains no measurements.
+
+| Field | Rules |
+| --- | --- |
+| Objective ID | Unique within the file's objectives. Use the [operation ID](#named-operations) format. |
+| `on` | `journey:<id>` or `service:<id>` with the exact journey or full declared service ID. A drawing label or an implicit endpoint cannot serve as a scope. |
+| `latency` | Positive value in `ms` or `s`. A decimal such as `0.25s` is valid. |
+| `percentile` | `p1` through `p100`, including fractional percentiles such as `p99.9`. |
+| `window` | Positive whole minutes, hours or days, such as `15m`, `24h` or `30d`. |
+
+All four fields are required. A second limit for the same scope, percentile and window must agree with the first. For example, `24h` and `1d` are equivalent, as are `0.25s` and `250ms`. Objective edits leave `requirements.latency` unchanged. In earlier versions, a top-level `objectives` map keeps its D2 meaning.
+
+In **Review → Objectives**, select **New objective** or edit an existing target. Follow its scope to the service or journey. Attach the [example companion](../examples/Checkout%20objectives.spec.json) in **Requirements** to see linked requirements. The companion uses `"goalRef": "objective:checkout-speed"`. Use `verification: review` for a human review. The existing observation workflow only accepts recovery time. Changing a target or its journey's step list flags linked requirements for review.
+
+Structured service moves and renames update scoped IDs. When deleting a target, check external companions for references. Studio warns about active links in the selected companion. See [MCP objective tools](MCP.md#scoped-latency-objectives) for revision-checked edits.
 
 ### Decisions
 
@@ -299,7 +336,7 @@ The goals above stay in the source. Customer requirements that need an identity,
 | `status` | Required: `proposed`, `agreed` or `retired`. |
 | `acceptance` | What a reviewer would accept. Required once a mandatory requirement is agreed. |
 | `owner`, `source` | Optional text. A cited source is kept as text and never fetched. |
-| `goalRef` | Optional key of a goal in the source's `requirements` map. The value is read from the source each time, so the companion never holds a copy. |
+| `goalRef` | Optional key of a goal in the source's `requirements` map or `objective:<id>` for a [0.5 scoped target](#scoped-latency-objectives). The value is read from the source each time, so the companion never holds a copy. |
 | `verification` | Optional: `review`, the default, `model` or `observation`. A `model` requirement needs at least one [check](#checks). An `observation` requirement needs `"goalRef": "recovery-time"` and is verified by [evidence](#evidence) that you supply. |
 
 In **Requirements**, choose **Select companion file**. AzWeave reads the file once, lists the requirements by status with each resolved goal, and lists goals that no requirement references. It never changes or stores the file; after editing it, select it again. The selection lasts while the diagram stays open. Requirements can come first: an empty `.azweave` file still lists them.
@@ -652,7 +689,7 @@ The router changes the drawing only. The model, IDs and compiled D2 are the same
 
 ## Compatibility and scope
 
-Versions 0.1 through 0.4 describe explicit base-view maps. Wildcards, indexed overrides and D2 boards can affect the rendered diagram without generating corresponding model records. Use the compiled shape and edge inventory for rendered topology. For future breaking changes, use a new header version and migrate an explicit copy; unknown versions are rejected.
+Versions 0.1 through 0.5 describe explicit base-view maps. Wildcards, indexed overrides and D2 boards can affect the rendered diagram without generating corresponding model records. Use the compiled shape and edge inventory for rendered topology. For future breaking changes, use a new header version and migrate an explicit copy; unknown versions are rejected.
 
 ## Workshop: Orders API
 

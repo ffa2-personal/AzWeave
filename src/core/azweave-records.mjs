@@ -69,6 +69,7 @@ function setValue(text,entry,value,end=entry.end){
 // The compiler resolves `on` after it has seen all shape IDs. Only rewrite
 // those value spans; record IDs, titles, answers and comments are independent.
 export function mapTarget(on,to){
+  if(on.service!==undefined)return {service:to(on.service)}
   if(on.operation)return {...on,src:to(on.src),dst:to(on.dst)}
   return on.node!==undefined?{node:to(on.node)}:{src:to(on.src),dst:to(on.dst)}
 }
@@ -77,6 +78,10 @@ export function targetEdits(text,targets,to){
   for(const {entry,on} of targets){
     if(on.operation)continue // The declaration moves, its stable reference stays literal.
     const mapped=mapTarget(on,to)
+    if(mapped.service!==undefined){
+      if(mapped.service!==on.service)changes.push(valueEdit(text,entry,'service:'+mapped.service,value=>JSON.stringify(value)))
+      continue
+    }
     if(mapped.node===on.node&&mapped.src===on.src&&mapped.dst===on.dst)continue
     changes.push(valueEdit(text,entry,mapped.node??`${mapped.src} -> ${mapped.dst}`))
   }
@@ -228,5 +233,41 @@ export function editJourney(text,{id,title,steps,remove=false}){
   }
   const saved=compileAzWeave(next).model.journeys?.find(j=>j.id===id)
   if(saved?.title!==title||saved.steps.join(', ')!==list)throw Error('Could not preserve the journey. Edit it in Code.')
+  return {text:next,id}
+}
+
+// All objective edits use the compiler's scope, unit and conflict checks.
+// Quote new values so that even invalid input cannot create D2 declarations.
+export function editObjective(text,{id,on,latency,percentile,window,remove=false}){
+  const {model,declarations}=compileAzWeave(text)
+  if(!since(model.version,'0.5'))throw Error('Scoped objectives require # azweave: 0.5. Preview the upgrade first.')
+  if(typeof id!=='string'||!operationId.test(id)||id==='null')throw Error('Use an objective ID like checkout-speed.')
+  const maps=declarations.objectives
+  const entry=maps.flatMap(map=>map.children).find(e=>e.key===id)
+  const values={on,latency,percentile,window}
+  if(remove===true){
+    if(!entry)throw Error('Unknown objective: '+id)
+    if(Object.values(values).some(v=>v!==undefined))throw Error('Remove an objective with its ID only.')
+    const next=removeEntry(text,entry)
+    if(compileAzWeave(next).model.objectives?.some(o=>o.id===id))throw Error('Could not remove objective.')
+    return {text:next,id}
+  }
+  if(remove!==false)throw Error('Use a boolean for remove.')
+  for(const key of Object.keys(values))values[key]=plain(key,values[key])
+  const quote=(value,previous)=>previous?.startsWith('"')||!/^[a-z0-9.]+$/.test(value)?JSON.stringify(value):value
+  let next=text
+  if(!entry){
+    const eol=lineEnd(text),head=id+':',lines=Object.entries(values).map(([key,value])=>key+': '+quote(value))
+    next=maps.length?append(text,maps.at(-1),head,lines,eol):addMap(text,'objectives',head,lines,eol)
+  }else{
+    for(const child of [...entry.children].reverse()){
+      if(readScalar(child.value)!==values[child.key]){
+        const edit=valueEdit(next,child,values[child.key],quote)
+        next=splice(next,edit.from,edit.to,edit.value)
+      }
+    }
+  }
+  const saved=compileAzWeave(next).model.objectives?.find(o=>o.id===id)
+  if(!saved)throw Error('Could not save objective. Edit it in Code.')
   return {text:next,id}
 }

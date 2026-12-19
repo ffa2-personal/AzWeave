@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    {
+      "id": "checkout-response",
+      "statement": "Keep checkout responsive during order submission.",
+      "kind": "quality",
+      "priority": "mandatory",
+      "status": "proposed",
+      "verification": "review",
+      "goalRef": "objective:checkout-speed",
+      "acceptance": "Review end-to-end latency for the checkout journey against its declared target."
+    },
+    {
+      "id": "status-response",
+      "statement": "Return the current order status promptly.",
+      "kind": "quality",
+      "priority": "recommended",
+      "status": "proposed",
+      "verification": "review",
+      "goalRef": "objective:status-speed",
+      "acceptance": "Review the status journey independently from order submissions."
+    }
+  ],
+  "links": [
+    {"requirement": "checkout-response", "target": {"node": "api"}},
+    {"requirement": "status-response", "target": {"node": "api"}}
+  ]
+}

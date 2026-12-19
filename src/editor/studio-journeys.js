@@ -1,5 +1,5 @@
 import {describeJourneys} from '../core/journeys.mjs'
-import {$,add,button,input,link,section} from './studio-controls.js'
+import {add,button,input,link,section} from './studio-controls.js'
 
 function pathLinks(parent,journey,locate,selected){
   parent.dataset.journey=journey.id
@@ -20,8 +20,8 @@ export function journeysForOperation(parent,model,operation,locate){
   }
 }
 
-export function reviewJourneys({model,list,top,api,dialog,save,source,current,openView,locate,conflicted}){
-  const before=source(),file=current(),journeys=describeJourneys(model)
+export function reviewJourneys({model,list,top,dialog,locate,selectedId,controls}){
+  const journeys=describeJourneys(model)
   const operations=model.connections.filter(c=>c.operation)
   const header=add(top,'div','surface')
   add(header,'h3','','Journeys')
@@ -37,10 +37,10 @@ export function reviewJourneys({model,list,top,api,dialog,save,source,current,op
     pathLinks(card,journey,locate)
     button(card,'Edit journey',()=>edit(journey),'Pencil')
     button(card,'Remove journey',()=>edit(journey,true),'Trash2')
+    if(journey.id===selectedId)card.querySelector('button')?.focus()
   }
 
   function edit(journey,remove=false){
-    const popup=$('#studioDialog')
     const panel=dialog(remove?'Remove journey':journey?'Edit journey':'New journey')
     let id,title
     const steps=journey?.steps.map(s=>s.operation)??['']
@@ -76,28 +76,13 @@ export function reviewJourneys({model,list,top,api,dialog,save,source,current,op
       },'Minus','outline')
       renderSteps()
     }
-    const error=add(panel,'div','error')
-    const submit=button(panel,remove?'Confirm removal':'Save journey',async()=>{
-      const fields=[...panel.querySelectorAll('input,select,button')].filter(el=>el!==cancel&&!el.disabled)
-      const request=remove?{id:journey.id,remove:true}:{id:id.value.trim(),title:title.value.trim(),steps}
-      const fresh=()=>file===current()&&source()===before&&!conflicted()
-      try{
-        if(!journey&&journeys.some(j=>j.id===request.id))throw Error('That journey ID is taken. Edit the existing journey or choose a new ID.')
-        if(!remove&&steps.includes(''))throw Error('Choose an operation for each step.')
-        if(!fresh())throw Error('Resolve any save conflict and reopen Journeys before editing.')
-        for(const field of fields)field.disabled=true
-        const {text}=await api('journey',{text:before,...request})
-        if(!popup.open||!submit.isConnected)return
-        if(!fresh()||typeof text!=='string')throw Error('The design changed. Reopen Journeys before editing.')
-        save(before,text)
-        popup.close()
-        await openView('journeys')
-        const target=remove?'.workSummary button':'#ideaBody [data-journey="'+request.id+'"] button'
-        $(target)?.focus()
-      }catch(e){error.textContent=e.message}
-      finally{for(const field of fields)field.disabled=false}
-    },null,'primary')
-    const cancel=button(panel,'Cancel',()=>popup.close(),null,'outline')
-    ;(remove?cancel:journey?title:id).focus()
+    controls(panel,remove,()=>{
+      if(remove)return {id:journey.id,remove:true}
+      const request={id:id.value.trim(),title:title.value.trim(),steps}
+      if(!journey&&journeys.some(j=>j.id===request.id))throw Error('That journey ID is taken. Edit the existing journey or choose a new ID.')
+      if(steps.includes(''))throw Error('Choose an operation for each step.')
+      return request
+    })
+    if(!remove)(journey?title:id).focus()
   }
 }

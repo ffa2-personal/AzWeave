@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AzWeave · Architecture studio</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="studio.css">
 <link rel="icon" href="logo.svg">
 <body>
 <aside>
@@ -16,6 +17,7 @@
   <button id="intelligence"><i data-lucide="sparkles"></i>Intelligence<b id="questionCount" hidden></b></button>
   <button id="connect"><i data-lucide="plug"></i>Connect assistant</button>
   <button id="folder"><i data-lucide="folder-open"></i>Open local folder<i data-lucide="arrow-up-right"></i></button>
+  <button id="useStudio" disabled><i data-lucide="panel-left"></i>Switch to Studio</button>
 </aside>
 <main>
   <header>
@@ -135,6 +137,8 @@
 <dialog><form><h2></h2><select id="starter" aria-label="Diagram template" hidden>
   <option value="d2" selected>D2 · Simple diagram (default)</option>
   <option value="azweave">AzWeave · API + SQL (.azweave preview)</option>
+  <option value="platform">AzWeave · Orders platform (.azweave)</option>
+  <option value="commerce">D2 · Commerce landing zone</option>
   <option value="fabric">D2 · Fabric analytics</option>
   <option value="azure">D2 · Azure application</option>
   <option value="workshop">D2 · Customer workshop</option>
@@ -201,6 +205,7 @@
       </div>
       <p>Scene title</p><input id="sceneTitle" aria-label="Scene title" maxlength="120">
       <p>Customer caption</p><textarea id="sceneCaption" aria-label="Customer caption" rows="2" maxlength="500"></textarea>
+      <label hidden><input type="checkbox" id="sceneQuestions">Include open questions in caption</label>
       <p>Diagram view</p>
       <select id="sceneMode" aria-label="Diagram view">
         <option value="all">Whole architecture</option>
@@ -361,5 +366,81 @@
   </div>
 </dialog>
 <output hidden></output>
+<template id="studioShell">
+  <div id="rail">
+    <div class="brand"><img src="logo.svg" alt="">AzWeave<button data-action="rail" title="Collapse sidebar" aria-label="Collapse sidebar"><i data-lucide="panel-left-close"></i></button></div>
+    <div id="workspaces" role="navigation" aria-label="Workspaces">
+      <button data-page="home" title="Home"><i data-lucide="house"></i><span>Home</span></button>
+      <div class="eyebrow">Workspace</div>
+      <button data-page="design" title="Design"><i data-lucide="pen-tool"></i><span>Design</span></button>
+      <button data-page="explore" title="Explore"><i data-lucide="compass"></i><span>Explore</span></button>
+      <button data-page="review" title="Review"><i data-lucide="clipboard-check"></i><span>Review</span></button>
+      <button data-page="requirements" title="Requirements"><i data-lucide="list-checks"></i><span>Requirements</span></button>
+      <button data-page="handoff" title="Handoff"><i data-lucide="package-check"></i><span>Handoff</span></button>
+      <button data-page="present" title="Present"><i data-lucide="presentation"></i><span>Present</span></button>
+      <div id="recent"><div class="eyebrow">Diagrams</div><div></div></div>
+      <div class="utilities">
+        <button data-action="shortcuts" title="Shortcuts"><i data-lucide="keyboard"></i><span>Shortcuts</span></button>
+        <button data-action="settings" title="Settings"><i data-lucide="settings"></i><span>Settings</span></button>
+        <button class="storage" data-command="folder" title="Open local folder"><i data-lucide="hard-drive"></i><span>Local workspace<small>Open local folder</small></span></button>
+      </div>
+    </div>
+  </div>
+  <div id="studioTop">
+    <button id="openRail" data-action="rail" title="Expand sidebar" aria-label="Expand sidebar"><i data-lucide="panel-left"></i></button>
+    <button data-page="home" class="breadcrumb" title="My diagrams"><i data-lucide="folder-closed"></i><span>My diagrams</span></button>
+    <i data-lucide="chevron-right"></i>
+    <button id="fileSwitch" data-action="switch" title="Switch diagram"><span></span><i data-lucide="chevron-down"></i></button>
+    <div class="stretch"></div>
+    <button id="quick" data-action="find" title="Quick find · Ctrl K"><i data-lucide="search"></i><span>Quick find</span><kbd>Ctrl K</kbd></button>
+    <div class="separator"></div>
+    <button class="primary" id="presentNow" data-action="play" title="Present"><i data-lucide="play"></i><span>Present</span></button>
+    <button class="primary" id="createDiagram" data-command="new" aria-label="New diagram" title="New diagram"><i data-lucide="plus"></i><span>New diagram</span></button>
+  </div>
+  <div id="designArea">
+    <div id="work">
+      <div id="modebar">
+        <b>Design</b>
+        <div class="segments" aria-label="Design mode" role="group">
+          <button data-mode="canvas"><i data-lucide="layout-grid"></i>Canvas</button>
+          <button data-mode="code"><i data-lucide="code-xml"></i>Code</button>
+          <button data-mode="split"><i data-lucide="columns-2"></i>Split</button>
+        </div>
+        <div class="tools">
+          <button data-action="tools" title="More design tools" aria-label="More design tools" aria-expanded="false"><i data-lucide="ellipsis"></i></button>
+          <button data-command="fit" title="Fit to view" aria-label="Fit to view"><i data-lucide="maximize"></i></button>
+          <button data-action="inspector" title="Toggle inspector" aria-label="Toggle inspector"><i data-lucide="panel-right"></i></button>
+        </div>
+      </div>
+      <div id="designTools" hidden>
+        <button data-command="refs">References</button><button data-command="azure">Microsoft icons</button>
+        <button data-view-link="model">Model</button><button data-view-link="guidance">Guidance</button>
+        <button data-command="rename">Rename diagram</button>
+        <button data-action="outline">Outline</button>
+      </div>
+    </div>
+    <div id="inspector" role="region" aria-label="Inspector">
+      <div class="inspectorTop">Inspector<button data-action="inspector" title="Hide inspector" aria-label="Hide inspector"><i data-lucide="panel-right"></i></button></div>
+      <div id="inspectorBody"></div>
+    </div>
+  </div>
+  <div id="floatBar">
+    <button data-tool="select" title="Select and move · V" aria-label="Select and move"><i data-lucide="mouse-pointer-2"></i></button>
+    <button data-tool="pan" title="Pan · H" aria-label="Pan"><i data-lucide="hand"></i></button>
+    <div class="separator"></div>
+    <button data-view-link="catalog" title="Add service"><i data-lucide="plus"></i><span>Service</span></button>
+    <button data-tool="connect" title="Connect services · C" aria-label="Connect services"><i data-lucide="waypoints"></i></button>
+    <div class="separator"></div>
+  </div>
+  <div id="homePage">
+    <div class="pageHead">
+      <div class="stretch"><h1>My diagrams</h1><p>Diagrams saved in your local workspace.</p></div>
+      <button data-command="import" class="outline"><i data-lucide="upload"></i>Import</button>
+    </div>
+    <div id="librarySearch"><i data-lucide="search"></i></div>
+    <div id="gallery"></div>
+  </div>
+  <dialog id="studioDialog"><div class="panelHead"><h2></h2><button title="Close" aria-label="Close"><i data-lucide="x"></i></button></div><div class="dialogContents"></div></dialog>
+</template>
 <script src="app.js"></script>
 </body></html>

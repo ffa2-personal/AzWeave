@@ -5,7 +5,7 @@ Use AzWeave as a local language reference, compiler and diagram library for sema
 ## Connect
 
 1. Follow [installation](INSTALL.md) through `npm ci` and `npm run build` to prepare the icon catalogs for MCP. Run `npm start` to use the editor's setup dialog.
-2. Open **Connect assistant** and pick a client. Check the displayed library and leave editing off for read-only access. Choose **Add to…** to register `azweave` in that client's user settings. The checkbox selects the permissions for the next installation; changing it alone does not update an existing client.
+2. Open **Settings → Connect assistant** (Classic: **Connect assistant**) and pick a client. Check the displayed library and leave editing off for read-only access. Choose **Add to…** to register `azweave` in that client's user settings. The checkbox selects the permissions for the next installation; changing it alone does not update an existing client.
 3. Start `azweave` from **MCP: List Servers** in VS Code, open a new Codex or Claude Code session, or quit and restart Claude Desktop. Use **Copy prompt** in AzWeave and paste it into the assistant. Confirm it calls `azweave_reference`, `get_template`, `compile_azweave` and `validate_d2`.
 4. **Test local MCP** runs a temporary local server with the selected access mode, checks tool discovery and compiles a sample. This verifies AzWeave independently of the chosen client. To verify the client's actual permissions, ask it to call `get_agent_guide` and report `readOnly`.
 
@@ -120,7 +120,7 @@ Tools that evaluate or compare a `spec` also accept a sibling `policies?` argume
 | `create_diagram` | `name`, `text` | New `.d2` or `.azweave` file only; no overwrite |
 | `update_diagram` | `name`, `text`, `revision` | Full replacement; preserve unaffected source |
 | `add_reference` | `name`, `revision`, `title`, `url`, `node?` | Append one HTTP(S) reference |
-| `set_story` | `name`, `revision`, `scenes` | Replace the entire ordered story; see [scene schema and example](AGENT_GUIDE.md#presenting) |
+| `set_story` | `name`, `revision`, `scenes` | Replace the entire ordered story. In `.azweave`, a scene can set `openQuestions: true` to include open questions in the visible caption and presentation export. See [scene schema and example](AGENT_GUIDE.md#presenting). |
 | `set_field` | `name`, `revision`, `field`, `value` (string or `null` to remove), `node?` **or** `edge?` (`{src,dst,index?}`) | `.azweave` only. Sets or removes one service or boundary field on `node`, one connection field on `edge`, or a requirement when both are omitted. [Parallel connections require `edge.index`](#targeted-edits). Rejects invalid values, chained edges and edits that would change topology |
 | `rename_node` | `name`, `revision`, `id`, `to`, `spec?` | Renames the last key segment of `id`, keeping the parent. Updates connections, nested children, `_` references, inline decision and question targets, reference links, positions, locks, ports and story scenes. Returns the new `id` and, with an inline `.azweave` companion, `impact`. Writes nothing if the topology would change or the supplied companion is invalid |
 | `record_question` | `name`, `revision`, `text`, `id?`, `on?`, `owner?`, `due?`, `rule?`, `status?` (`open`, `answered`, `dropped`), `answer?`, `decision?` | `.azweave` only. Adds one question to the top-level `questions` map, or updates the one with `id`. Changes only that record's lines. Returns the write result plus `id` and `upgraded` |
@@ -167,7 +167,7 @@ Saved files always use their extension. For inline `review_design`, `design_summ
 
 ## Trace requirements
 
-`evaluate_architecture` reads a [requirements companion](AZWEAVE.md#requirements-companion) against an `.azweave` architecture, reports which requirements are linked to the design and [evaluates its checks](#evaluate-checks). It is read-only, works in `--read-only` sessions, runs offline and gives the same output for the same inputs. The editor's **Intelligence → Requirements** tab shows the same result.
+`evaluate_architecture` reads a [requirements companion](AZWEAVE.md#requirements-companion) against an `.azweave` architecture, reports which requirements are linked to the design and [evaluates its checks](#evaluate-checks). It is read-only, works in `--read-only` sessions, runs offline and gives the same output for the same inputs. The **Requirements** workspace shows the same result.
 
 Pass the companion as `spec`, either the JSON text of `<stem>.spec.json` or the parsed object. **The companion is inline content only.** The server never reads it from a path, a URL or the library, and resolves nothing named inside it; a filename passed as `spec` is reported as `invalid-json`. Ask the user for the content, or read the file with the client's own file tools. Pass the architecture as a saved `name` or as inline `text` with `"format":"azweave"`. A `.d2` source is an error because it has no model. Omit both to list requirements before a design exists.
 
@@ -201,7 +201,7 @@ Expect `coverage` of `{"traced":1,"eligible":2,"fraction":0.5,"untraced":["audit
 | `checks` | `null` when `evaluated` is `false`. Otherwise `results`, `diagnostics`, `counts` per outcome and `text`, such as `1 satisfied · 0 violated · 0 unknown` or `No checks`. See [evaluate checks](#evaluate-checks). |
 | `observations` | `null` when `evaluated` is `false`. Otherwise one result per requirement verified by observation, with the evidence `diagnostics`. See [evaluate evidence](#evaluate-evidence). |
 | `verification` | One row per requirement, in companion order: how it stands and whether it is `blocking`. |
-| `readiness` | `status` (`ready` for review, `incomplete` or `invalid`), `blockers`, `diagnostics`, `defaultExitCode` and `strictExitCode`. Same decisions as **Intelligence → Requirements** and the [CI command](ARCHITECTURE_CI.md#interpret-the-result). |
+| `readiness` | `status` (`ready` for review, `incomplete` or `invalid`), `blockers`, `diagnostics`, `defaultExitCode` and `strictExitCode`. Same decisions as **Requirements** and the [CI command](ARCHITECTURE_CI.md#interpret-the-result). |
 | `report` | The check and observation results in one envelope, as `azweave://schemas/architecture-report-v1` describes it. |
 | `scope` | What was and was not evaluated. Quote it when reporting. |
 
@@ -211,7 +211,7 @@ Read `readiness` separately from `evaluated`. A companion can be evaluated while
 
 ### Evaluate checks
 
-A companion can also hold [checks](AZWEAVE.md#checks): comparisons of one declared field of a node or a connection with an expected value. The same call evaluates them, and **Intelligence → Requirements** shows the same results. Add to the companion above:
+A companion can also hold [checks](AZWEAVE.md#checks): comparisons of one declared field of a node or a connection with an expected value. The same call evaluates them, and **Requirements** shows the same results. Add to the companion above:
 
 ```json
 "checks": [{"id": "sql-path", "requirement": "sql-private", "target": {"edge": {"src": "api", "dst": "db", "index": 0}}, "field": "connectivity", "op": "eq", "expected": "private-endpoint"}]
@@ -294,7 +294,7 @@ With a `recovery-time` goal of `30m`, `observations.results` for the call above 
 
 ### Review again
 
-`impact` names the requirements that a change touches. `evaluate_architecture` returns it with `previous`, and `compare_designs` returns it when a side carries a `spec`. Both run the same comparison, and the editor's **Intelligence → Changes** tab lists the same targets once a companion is selected. For the Orders API example with `connectivity` changed from `private-endpoint` to `public`:
+`impact` names the requirements that a change touches. `evaluate_architecture` returns it with `previous`, and `compare_designs` returns it when a side carries a `spec`. Both run the same comparison, and the editor's **Review → Changes** tab lists the same targets once a companion is selected. For the Orders API example with `connectivity` changed from `private-endpoint` to `public`:
 
 ```json
 {"requirements":["sql-private"],"targets":[{"target":{"edge":{"src":"api","dst":"db","index":0}},"reason":"changed","message":"api → db: connectivity private-endpoint → public.","requirements":["sql-private"]}]}
@@ -321,7 +321,7 @@ With `evidence` and `asOf`, or when a requirement is verified by observation, th
 
 ## Review and baseline a revision
 
-A [baseline](AZWEAVE.md#baselines) is the record of a design that a named reviewer approved. Three tools prepare, approve and verify one. They give the same records as the editor's **Intelligence → Baseline** tab from the same inputs, run offline and never read the clock.
+A [baseline](AZWEAVE.md#baselines) is the record of a design that a named reviewer approved. Three tools prepare, approve and verify one. They give the same records as **Handoff → Baseline** from the same inputs, run offline and never read the clock.
 
 | Tool | Session | Purpose |
 | --- | --- | --- |
@@ -423,7 +423,7 @@ Supply the expected environment and baseline digest independently. The tool chec
 - `unknown`: missing declarations or fields, unsupported values, unresolved expressions, unknown resource types, absent or ambiguous mappings in either direction, a stale snapshot or an absent resource in a partial inventory.
 - `missing`: an unambiguous expected resource is absent from a fresh inventory explicitly marked complete for this scope. Unmapped inventory entries appear separately in `extras` without a verdict.
 
-**Try it locally.** Review [orders.azweave](../examples/drift/orders.azweave) with [orders.spec.json](../examples/drift/orders.spec.json) and export an approved contract after explicit approval. In **Intelligence → Baseline → Compare implementation**, select that contract and the [IaC snapshot](../examples/drift/orders.iac.json), then repeat with the [observation](../examples/drift/orders.observed.json). Use the example settings above with an export at or before `asOf`. The template matches; the observation reports `westeurope` → `eastus` and `system-assigned` → `none`. Select a linked ID to read its contract record. The open diagram and companion are independent of this comparison. Changing an input clears the displayed report.
+**Try it locally.** Review [orders.azweave](../examples/drift/orders.azweave) with [orders.spec.json](../examples/drift/orders.spec.json) and export an approved contract after explicit approval. In **Handoff → Compare implementation**, select that contract and the [IaC snapshot](../examples/drift/orders.iac.json), then repeat with the [observation](../examples/drift/orders.observed.json). Use the example settings above with an export at or before `asOf`. The template matches; the observation reports `westeurope` → `eastus` and `system-assigned` → `none`. Select a linked ID to read its contract record. The open diagram and companion are independent of this comparison. Changing an input clears the displayed report.
 
 ## Prepare GitHub Spec Kit context
 

@@ -4,7 +4,7 @@ Use `.azweave` to keep architecture decisions and requirements beside the diagra
 
 ## First compile
 
-In the editor, choose **New diagram → AzWeave · API + SQL**. The file extension selects the compiler. Use **Intelligence → Services** to browse catalog IDs and add services. Open **Intelligence → Model** to check the declarations and **Review** for questions about those decisions. Change the values in Code and reopen Intelligence to refresh the report. To keep a Review question, choose **Track question** on it; see [From Review to a decision](#from-review-to-a-decision).
+In Studio, choose **Home → New diagram → AzWeave · API + SQL**. The file extension selects the compiler. Use **Design → Service** to browse catalog IDs and add services. Open **Design → … → Model** to check the declarations and **Review → Findings** for questions about those decisions. Change the values in Code and reopen Review to refresh the report. To keep a question, choose **Track question** on a finding; see [From Review to a decision](#from-review-to-a-decision). Classic keeps these views under **Intelligence**.
 
 To start from a Microsoft baseline instead, choose one of the [reference architectures](../knowledge/README.md#reference-architecture-starters) in the same list. Each is a 0.2 file with open questions and commented requirement placeholders.
 
@@ -35,7 +35,7 @@ Version 0.2 adds the top-level [`decisions`](#decisions) and [`questions`](#ques
 
 **Scope warnings:** `unsupported-scope` identifies a misplaced field or wildcard that the base model cannot expand. For example, put `region` inside `api: {service: azure.app-service; region: eastus}`. A separate `api.region: eastus` can draw a child. Keep indexed overrides for D2 presentation settings.
 
-After rendering, `unmatched-node` means a declared service or boundary has no corresponding base shape. `unmatched-connection` means the drawn and declared connections cannot be paired reliably. Check dotted paths, wildcard expansion and deleted edges. Write each call explicitly before editing or evaluating its fields. These warnings are available in **Intelligence → Model** and via `compile_azweave` and `inspect_diagram`.
+After rendering, `unmatched-node` means a declared service or boundary has no corresponding base shape. `unmatched-connection` means the drawn and declared connections cannot be paired reliably. Check dotted paths, wildcard expansion and deleted edges. Write each call explicitly before editing or evaluating its fields. These warnings are available in **Design → … → Model** and via `compile_azweave` and `inspect_diagram`.
 
 ### Nodes and containers
 
@@ -56,7 +56,7 @@ After rendering, `unmatched-node` means a declared service or boundary has no co
 
 ### Service catalog
 
-Service identifiers come from the reviewed [catalog](../knowledge/catalog.json). Each identifier is named after the product (`azure.service-bus`, `azure.functions`), not its icon file. Identifiers used by earlier releases, such as `azure.azure-service-bus` or `azure.function-apps`, remain valid aliases. They produce the same icon and an `alias-service` hint. Search **Intelligence → Services** or call `service_catalog` for current identifiers.
+Service identifiers come from the reviewed [catalog](../knowledge/catalog.json). Each identifier is named after the product (`azure.service-bus`, `azure.functions`), not its icon file. Identifiers used by earlier releases, such as `azure.azure-service-bus` or `azure.function-apps`, remain valid aliases. They produce the same icon and an `alias-service` hint. Search **Design → Service** or call `service_catalog` for current identifiers.
 
 For a service without a profile, use its Azure resource type from the local Bicep index, matched case-insensitively:
 
@@ -149,12 +149,12 @@ api -> db
 | `owner` | Who made or must confirm the decision. |
 | `date` | `YYYY-MM-DD`. |
 | `rationale` | Why. The only field that also accepts a block string (`\|md ... \|`); the model stores its text without the fence or indentation. |
-| `rule` | The guidance ID that prompted the decision, such as `managed-sql`. Find IDs with `architecture_guidance` or **Intelligence → Guidance**. |
+| `rule` | The guidance ID that prompted the decision, such as `managed-sql`. Find IDs with `architecture_guidance` or **Design → … → Guidance**. |
 | `supersedes` | The ID of the decision in this file that this one replaces. |
 
 The model lists each decision as `{id, title, status, on, owner, date, rationale, rule, supersedes, line}`, omitting absent fields. `on` becomes `{node}` or `{src, dst}` and `line` is the source line of the record. `model.decisions` is present only when the file declares a `decisions` map. A repeated ID replaces the earlier decision.
 
-Write `on` in the `->` direction. It matches the rendered connection, including a `<-`, `<->` or `--` edge between the same endpoints. Inline `on` names an endpoint pair and has no parallel connection index. **Intelligence → Model** lists decisions by status and shows each target in the preview. Write decisions in Code, or [record them from Review](#from-review-to-a-decision).
+Write `on` in the `->` direction. It matches the rendered connection, including a `<-`, `<->` or `--` edge between the same endpoints. Inline `on` names an endpoint pair and has no parallel connection index. **Review → Decisions** lists decisions by status and shows each target in the preview. Write decisions in Code, or [record them from Review](#from-review-to-a-decision).
 
 ### Questions
 
@@ -188,7 +188,7 @@ questions: {
 | `rule` | The guidance ID that raised the question. |
 | `decision` | The ID of the decision in this file that resolved the question. |
 
-The model lists each question as `{id, text, status, on, owner, due, answer, rule, decision, line}`, and `model.questions` is present only when the file declares a `questions` map. **Intelligence → Questions** lists open questions first, then answered and dropped ones. The Intelligence button shows the number of open questions. An open question whose `due` date has passed is marked overdue from the date on your device; nothing about it is saved.
+The model lists each question as `{id, text, status, on, owner, due, answer, rule, decision, line}`, and `model.questions` is present only when the file declares a `questions` map. **Review → Questions** lists open questions first, then answered and dropped ones. The Review button shows the number of open questions. An open question whose `due` date has passed is marked overdue from the date on your device; nothing about it is saved.
 
 ### Renaming and moving targets
 
@@ -198,11 +198,12 @@ If you change IDs by hand in Code, update the affected `on` values yourself. Rev
 
 ### From Review to a decision
 
-You can write both maps in Code, or let Intelligence write them for you. In an `.azweave` file:
+You can write both maps in Code or use **Review** in an `.azweave` file:
 
-- **Review → Track question** turns a finding into an open question. Its text is the finding's question, `rule` is the finding's guidance ID and `on` is the node or connection the finding names. A finding about several services gets no `on`, so the question covers the whole diagram.
-- **Review → Record decision** opens a short form for the title, status and rationale, and records a decision with the same `rule` and `on`.
-- **Questions → Answer** stores the answer and sets `status: answered`. **Drop** sets `status: dropped`. **Promote to decision** records a decision from the question and links it with `decision:`; the question keeps its status.
+- **Findings → Track question** turns a finding into an open question. Its text is the finding's question, `rule` is the finding's guidance ID and `on` is the node or connection the finding names. A finding about several services gets no `on`, so the question covers the whole diagram.
+- **Findings → Record decision** opens a short form for the title, status and rationale, and records a decision with the same `rule` and `on`.
+- In **Questions**, enter a workshop answer. **Save answer** sets `status: answered`. **Record decision** also creates an agreed decision using the first line of your answer as its title and links the question to it. Use this when the team has agreed. **Drop** sets `status: dropped`.
+- For an answered question without a linked decision, **Promote to decision** lets you choose the title, status and rationale. **Reopen question** returns an answered or dropped question to the open list.
 
 Each action edits Code as one step. **Undo** reverts it, and the file is saved the usual way. Only the lines of the record change: comments, field order and indentation stay as you wrote them. New IDs come from the guidance ID or the question, such as `managed-sql`, then `managed-sql-2`.
 
@@ -211,6 +212,8 @@ The first record in a file without a `# azweave: 0.2` header changes the header 
 When you track a new Review question, the editor and MCP copy the targeted service's `owner`, or the caller's `owner` for a connection, unless you supply one. Confirm the assignment with the team. Changing the service later leaves existing questions alone.
 
 Review marks a finding as tracked when a decision or question has the finding's guidance ID in `rule` and its `on` names one of the finding's nodes, names its connection in the same direction, or is absent. Tracked findings stay in the list, dimmed, with the record that covers them. Assistants get the same edits through `record_question` and `record_decision`, and the same mark as `tracked` in `review_design`.
+
+In **Present → Edit story**, **Include open questions in caption** adds the current open questions to that scene. Check the preview before sharing: the exported HTML presentation includes those questions as of export time.
 
 ## Requirements companion
 
@@ -246,7 +249,7 @@ The goals above stay in the source. Customer requirements that need an identity,
 | `goalRef` | Optional key of a goal in the source's `requirements` map. The value is read from the source each time, so the companion never holds a copy. |
 | `verification` | Optional: `review`, the default, `model` or `observation`. A `model` requirement needs at least one [check](#checks). An `observation` requirement needs `"goalRef": "recovery-time"` and is verified by [evidence](#evidence) that you supply. |
 
-In **Intelligence → Requirements**, choose **Select companion file**. AzWeave reads the file once, lists the requirements by status with each resolved goal, and lists goals that no requirement references. It never changes or stores the file; after editing it, select it again. The selection lasts while the diagram stays open. Requirements can come first: an empty `.azweave` file still lists them.
+In **Requirements**, choose **Select companion file**. AzWeave reads the file once, lists the requirements by status with each resolved goal, and lists goals that no requirement references. It never changes or stores the file; after editing it, select it again. The selection lasts while the diagram stays open. Requirements can come first: an empty `.azweave` file still lists them.
 
 A problem is reported with a JSON pointer to the record and field, such as `/requirements/1/priority`, and that record is left out of the list. Unknown keys and a `schemaVersion` other than 1 are rejected. A `goalRef` to a goal the source no longer declares is reported as `broken-goal-ref`. An `observation` requirement without a `goalRef` is reported as `missing-goal-ref`, and one whose `goalRef` is not `recovery-time` as `unsupported-observation`. Listing a requirement does not show that the design meets it.
 
@@ -270,7 +273,7 @@ An optional `links` array records where each requirement is addressed, so a revi
 
 Links are explicit. AzWeave never matches a target by label, never follows a link to neighbouring shapes and never rewrites a companion link. After a rename or group move, review links that use the old IDs and edit them in the companion.
 
-**Intelligence → Requirements** shows **Traced** as counts and a percentage, such as `1/2 (50%)`: the agreed mandatory requirements that have at least one resolved node, connection or *agreed* decision, out of all agreed mandatory requirements. With none to count it shows `N/A`. A question, or a decision that is proposed, rejected or superseded, is listed under the requirement as context and adds no coverage. Decisions that no requirement links to are listed separately. A link shows where a requirement is addressed. It does not show that the design meets it.
+**Requirements** shows **Traced** as counts and a percentage, such as `1/2 (50%)`: the agreed mandatory requirements that have at least one resolved node, connection or *agreed* decision, out of all agreed mandatory requirements. With none to count it shows `N/A`. A question, or a decision that is proposed, rejected or superseded, is listed under the requirement as context and adds no coverage. Decisions that no requirement links to are listed separately. A link shows where a requirement is addressed. It does not show that the design meets it.
 
 | Diagnostic | Action |
 | --- | --- |
@@ -282,7 +285,7 @@ Links are explicit. AzWeave never matches a target by label, never follows a lin
 
 Assistants read the same result with the read-only MCP tool [`evaluate_architecture`](MCP.md#trace-requirements), passing the companion as inline content. With a companion selected, **Export → Design summary (.md)** lists the active requirements with their links, the **Traced** figure, the requirements that are not traced and the broken links; `design_summary` does the same when given the companion. When a requirement is verified by observation or an [evidence](#evidence) file is selected, the summary also names each requirement's verification method and lists each observation with its outcome, labelled user-supplied.
 
-When two revisions are compared, the links also say which requirements to review again, and why. With a companion selected, **Intelligence → Changes** lists them under **Requirements to review again**. Assistants get the same list as `impact` from `evaluate_architecture` with `previous`, or from [`compare_designs`](MCP.md#say-what-changed) with the companion.
+When two revisions are compared, the links also say which requirements to review again, and why. With a companion selected, **Review → Changes** lists them under **Requirements to review again**. Assistants get the same list as `impact` from `evaluate_architecture` with `previous`, or from [`compare_designs`](MCP.md#say-what-changed) with the companion.
 
 | Change | Requirements to review again |
 | --- | --- |
@@ -348,9 +351,9 @@ A check on an agreed mandatory requirement is *gating*. Checks on other requirem
 
 A check reads only what the `.azweave` source declares on the base diagram: the fields of an explicit service map and of an explicit connection. A boundary's `region` is not read for its members. Layers, scenarios and steps are not evaluated, and a base result never applies to them. A satisfied check describes the declared design. It does not deploy, measure or certify anything, and Review keeps asking its questions whatever a check concludes.
 
-**Intelligence → Requirements** shows a **Checks** line such as `1 satisfied · 0 violated · 0 unknown` with the requirements that are not verified, and lists each check under its requirement with its outcome, the expected and observed values and the reason. Assistants read the same results from [`evaluate_architecture`](MCP.md#evaluate-checks).
+**Requirements** shows a **Checks** line such as `1 satisfied · 0 violated · 0 unknown` with the requirements that are not verified, and lists each check under its requirement with its outcome, the expected and observed values and the reason. Assistants read the same results from [`evaluate_architecture`](MCP.md#evaluate-checks).
 
-**Review readiness** shows the blockers and the default and strict exit codes of the [local CI command](ARCHITECTURE_CI.md). Expand **CI results in report order** to compare IDs and outcomes. A default exit of 0 can still leave review incomplete. Approval is a separate step in **Baseline**.
+**Review readiness** shows the blockers and the default and strict exit codes of the [local CI command](ARCHITECTURE_CI.md). Expand **CI results in report order** to compare IDs and outcomes. A default exit of 0 can still leave review incomplete. Approval is a separate step in **Handoff → Baseline**.
 
 | Diagnostic | Action |
 | --- | --- |
@@ -367,7 +370,7 @@ These are problems in the companion, except the last: until they are corrected, 
 
 ### Policy packs
 
-An organization can reuse checks across projects. In **Intelligence → Requirements**, select the companion, then **Select policy packs**. Choose all the local JSON files together; selecting again replaces the set. The editor shows the pack IDs, versions, SHA-256 digests and sources. **Remove packs** clears the selection. The files stay in memory for this diagram. Keep a copy of every reviewed revision.
+An organization can reuse checks across projects. In **Requirements**, select the companion, then **Select policy packs**. Choose all the local JSON files together; selecting again replaces the set. The editor shows the pack IDs, versions, SHA-256 digests and sources. **Remove packs** clears the selection. The files stay in memory for this diagram. Keep a copy of every reviewed revision.
 
 The [Orders example](../examples/policies/orders.json) is a synthetic team's policy, separate from the Microsoft guidance in Review. A [pack](../schemas/architecture-policy-v1.schema.json) has `schemaVersion: 1`, a lowercase kebab-case `id`, an exact `version` (`major.minor.patch`, e.g. `1.0.0`), a `source` citation and a nonempty `rules` array. Each rule has a unique `id`, a `statement`, `targetKind` (`node` or `edge`) and the same `field`, `op` and `expected` as a [check](#checks). Citations are inert text. No imports, scripts, paths or URLs are resolved.
 
@@ -434,7 +437,7 @@ The measurements go in a second JSON file, the evidence bundle, which you keep w
 | --- | --- |
 | `id` | Required. Lowercase letters and digits separated by single hyphens, unique in the bundle. |
 | `requirement` | Required. The `id` of a requirement in the companion whose `verification` is `observation`. |
-| `designDigest` | Required. The design digest the measurement was taken for, as **Intelligence → Requirements** and `evaluate_architecture` show it. |
+| `designDigest` | Required. The design digest the measurement was taken for, as **Requirements** and `evaluate_architecture` show it. |
 | `method` | Required text: how the measurement was taken. |
 | `sourceRef` | Required text: where you keep the proof, such as a ticket or a report title. It is shown as plain text and is never opened, fetched or turned into a link, even when it looks like an address. |
 | `capturedAt` | Required. When the measurement was taken, as a UTC time such as `2026-12-01T10:00:00Z`. |
@@ -452,7 +455,7 @@ Evidence is always evaluated as of a time that you supply, `asOf`. AzWeave never
 
 Only records with the current `designDigest` apply. Among them the newest by `capturedAt` is selected, and older ones are listed as `superseded`. Records captured at the same time count as one observation when they agree on `measuredMs` and give `unknown` when they do not (`tied`). A record is `expired` from its `expiresAt` on, and an older record does not stand in for an expired newest one. A record for another design digest is `mismatched`: after any change to the design, the measurement has to be taken again or recorded again for the new digest. Expired, tied and mismatched records stay listed with the reason and never establish that a goal is met. The order of the records in the file does not matter.
 
-In **Intelligence → Requirements**, once the companion has an observation requirement, the tab shows the design digest to put in a record and **Select evidence file**. Enter the time in **As of (UTC)** and choose **Set time**; **Use current time** fills it from the device clock, and nothing else reads the clock. The tab then shows an **Observations** line, apart from **Checks**, and lists each observation under its requirement with its outcome, the expected and observed milliseconds, the reason and each evidence record with its state, method and reference, labelled *user-supplied*. The file is read once and is never changed or stored; after editing it, select it again.
+In **Requirements**, once the companion has an observation requirement, the workspace shows the design digest to put in a record and **Select evidence file**. Enter the time in **As of (UTC)** and choose **Set time**; **Use current time** fills it from the device clock, and nothing else reads the clock. The workspace then shows an **Observations** line, apart from **Checks**, and lists each observation under its requirement with its outcome, the expected and observed milliseconds, the reason and each evidence record with its state, method and reference, labelled *user-supplied*. The file is read once and is never changed or stored; after editing it, select it again.
 
 A bundle with a problem is rejected whole: every problem is reported with a JSON pointer into the bundle, such as `/records/0/measuredMs`, and no record in it is evaluated.
 
@@ -479,7 +482,7 @@ A baseline is a record of the design a named reviewer approved: the compiled des
 | `approved` | A reviewer approved that exact candidate. The record carries the `approval` and a `baselineDigest`. |
 | `superseded` | A later approved record names this one in `supersedes`. The state is read from the chain and is never written into the earlier record. |
 
-In **Intelligence → Baseline**, with the companion, any [policy packs](#policy-packs) and any [evidence](#evidence) file selected under Requirements:
+In **Handoff → Baseline**, with the companion, any [policy packs](#policy-packs) and any [evidence](#evidence) file selected under Requirements:
 
 1. Resolve each item under **Blockers**. Every blocker names the requirement, link, question or input it is about.
 2. Enter the evaluation time in UTC, such as `2026-12-18T09:30:00Z`, and choose **Set time**. **Use current time** fills it from the device clock; nothing else reads the clock. Evidence is read as of this time, whatever time was entered under Requirements.
@@ -538,8 +541,8 @@ Assistants use the MCP tools [`prepare_baseline`, `verify_baseline` and `approve
 
 ### Implementation contract
 
-1. Open an `.azweave` design. In **Intelligence → Requirements**, select its companion and any evidence bundle.
-2. In **Baseline**, approve a reviewed candidate or select an existing approved record as the previous baseline. Skip this step for a draft.
+1. Open an `.azweave` design. In **Requirements**, select its companion and any evidence bundle.
+2. In **Handoff → Baseline**, approve a reviewed candidate or select an existing approved record as the previous baseline. Skip this step for a draft.
 3. Under **Implementation contract**, enter the UTC export time or choose **Use current export time**. Select **Preview draft contract** for exploration or **Preview approved contract** for handoff. An approved preview requires the reviewed inputs and current mandatory evidence at export. Changing the export time clears the preview.
 4. Check owner names, decision rationale, unresolved items and the contents of each file. Select **Download contract** to keep the [complete JSON package](MCP.md#export-an-implementation-contract). Share the full **Contract SHA-256** from the preview over a trusted channel so recipients can verify the package. AzWeave keeps no copy.
 
@@ -547,11 +550,11 @@ The brief covers the base diagram. The package excludes raw source, comments, st
 
 ### GitHub Spec Kit
 
-Under **Intelligence → Baseline → GitHub Spec Kit**, select a contract and optionally a previous `mapping.json`. Preview the architecture context, acceptance checklist and proposed mapping before downloading them. A changed or removed requirement keeps its task and test references for review. Drafts are for exploration only. See the [planning prompt and worked Orders example](SPEC_KIT.md).
+Under **Handoff → GitHub Spec Kit**, select a contract and optionally a previous `mapping.json`. Preview the architecture context, acceptance checklist and proposed mapping before downloading them. A changed or removed requirement keeps its task and test references for review. Drafts are for exploration only. See the [planning prompt and worked Orders example](SPEC_KIT.md).
 
 ### Compare implementation
 
-In **Intelligence → Baseline → Compare implementation**, select an approved contract and one [normalized snapshot](MCP.md#compare-implementation). Supply the baseline digest from the independent approval record, the expected environment, a UTC comparison time and a maximum snapshot age in milliseconds. Use the contract digest from the reviewer to pin the exact export. The open diagram and its companion are independent of this report.
+In **Handoff → Compare implementation**, select an approved contract and one [normalized snapshot](MCP.md#compare-implementation). Supply the baseline digest from the independent approval record, the expected environment, a UTC comparison time and a maximum snapshot age in milliseconds. Use the contract digest from the reviewer to pin the exact export. The open diagram and its companion are independent of this report.
 
 Run separate comparisons for declared infrastructure (`iac`) and user-supplied observations (`observed`). The report compares region and system-assigned identity for explicitly mapped services. Follow a linked requirement or decision to inspect the approved intent. Stale or ambiguous data yields `unknown`. Only a complete inventory can establish that a mapped resource is missing. See the [synthetic example](../examples/drift/).
 

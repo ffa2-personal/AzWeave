@@ -1,0 +1,476 @@
+import {House,PenTool,Compass,ClipboardCheck,ListChecks,PackageCheck,Keyboard,Settings,HardDrive,
+  PanelLeftClose,FolderClosed,ChevronRight,Play,PanelRight,LayoutGrid,Columns2,MousePointer2,Hand,Waypoints} from 'lucide'
+import {isAzWeave,stem,sourceFormat} from '../core/formats.mjs'
+import {append,pin,pins} from '../core/d2-source.mjs'
+import {setupInspector,styleCards} from './studio-inspector.js'
+import {buildD2} from './d2-view.js'
+import {setupReview} from './studio-review.js'
+import {setupOutline} from './studio-outline.js'
+import {$,add,button,tool,link,icon,connectionLabel} from './studio-controls.js'
+
+export const studioIcons={House,PenTool,Compass,ClipboardCheck,ListChecks,PackageCheck,Keyboard,Settings,HardDrive,
+  PanelLeftClose,FolderClosed,ChevronRight,Play,PanelRight,LayoutGrid,Columns2,MousePointer2,Hand,Waypoints}
+const all=s=>document.querySelectorAll(s)
+const narrow=matchMedia('(max-width:800px)')
+const body=document.body
+
+export function setupStudio(app){
+  const {current,editor,visual,notify,load,iconize,options,storySlides}=app
+  const main=$('main'),canvas=$('#canvas'),drawing=$('#drawing')
+  const ideas=$('#ideas'),explorer=$('#explorer'),story=$('#story')
+  const docked=[ideas,explorer,story]
+  let svg,active='design',names=[],toolMode='select',from=null,pendingService
+  const previews=new Map()
+  body.classList.add('studio')
+  body.prepend($('#studioShell').content.cloneNode(true))
+  // Keep the live editor and its handlers mounted across all workspaces.
+  main.prepend($('#studioTop'))
+  main.append($('#homePage'),$('#designArea'))
+  $('#work').append($('article'))
+  canvas.append($('#floatBar'))
+  const legend=add(canvas,'div','legend')
+  const hint=add(canvas,'div','connectionHint')
+  hint.hidden=true
+  $('#floatBar').append($('#undo'),$('#redo'))
+  $('#fileSwitch').after($('#status'))
+  $('#presentNow').before($('#export'),$('#formats'))
+  $('#export').className='outline'
+  $('#export').setAttribute('aria-label','Export')
+  $('#export').childNodes[1].replaceWith(Object.assign(document.createElement('span'),{textContent:'Export'}))
+  $('#export [data-lucide="chevron-down"]')?.remove()
+  $('#librarySearch').append($('#search'))
+  $('.pageHead').append($('#legacy'))
+  $('#workspaces [data-page=review]').append($('#questionCount'))
+  for(const btn of all('#workspaces button[title]'))btn.setAttribute('aria-label',btn.title)
+  $('#designTools').append($('#layoutBadge'),$('#groups'))
+  for(const el of docked)el.dataset.docked='true'
+  const editStory=button($('#storyTop'),'Edit story',()=>{
+    const show=story.classList.toggle('editingStory')
+    editStory.setAttribute('aria-pressed',String(show))
+    editStory.querySelector('span').textContent=show?'Preview':'Edit story'
+    editStory.setAttribute('aria-label',show?'Preview':'Edit story')
+  },'Pencil','outline')
+  editStory.setAttribute('aria-label','Edit story')
+  $('#storyTop b').textContent='Present'
+  add($('#storyTop'),'span','storyBadge','Story preview')
+  $('#storyPlay').before(editStory)
+  $('#storyPlay').className='outline'
+  $('#storyPlay').replaceChildren()
+  icon($('#storyPlay'),'Play')
+  $('#storyPlay').append('Start presentation')
+  $('#scenePrev').textContent='‹'
+  $('#scenePrev').setAttribute('aria-label','Previous scene')
+  const caption=add($('#sceneControls'),'div','sceneCaption')
+  $('#scenePrev').after(caption)
+  caption.append($('#sceneProgress'),$('#sceneHeading'),$('#sceneDetail'))
+  const popup=$('#studioDialog')
+  popup.querySelector('button').onclick=()=>popup.close()
+  iconize()
+  const helpers={...app,showPanel,openView,dialog,mode,page,graph:()=>svg?.d2}
+  const review=setupReview(helpers)
+  const inspector=setupInspector({...helpers,ask:review.ask})
+  const outline=setupOutline({locate:app.locate,selected:()=>inspector.selected})
+  const preference=key=>(localStorage.getItem('studio.'+key)??(key==='flags'?'off':'on'))==='on'
+  body.classList.toggle('noGrid',!preference('grid'))
+  body.classList.toggle('folded',localStorage.getItem('studio.rail')==='folded')
+  // The header exports the current perspective first, with all existing
+  // formats still available for the full document.
+  $('#export').onclick=()=>{
+    const panel=dialog('Export')
+    const run=el=>()=>{popup.close();el.click()}
+    if(explorer.open){
+      const title=$('#perspective').selectedOptions[0].textContent+' view'
+      link(panel,'View (.svg)',title,run($('#saveViewSvg')),'Network').disabled=$('#saveViewSvg').disabled
+      link(panel,'View (.png)',title,run($('#saveViewPng')),'Download').disabled=$('#saveViewPng').disabled
+    }
+    link(panel,'Diagram (.svg)','Full diagram',run($('[data-format=svg]')),'Network')
+    const format=sourceFormat(current())
+    link(panel,`Source (.${format})`,current(),run($(`[data-format=${format}]`)),'FileCode')
+    link(panel,'Design summary (.md)','Preview before download',review.summary,'FileText')
+    const more=add(panel,'div','otherExports')
+    for(const el of all('#formats button:not([hidden])')){
+      if(['md','svg',format].includes(el.dataset.format))continue
+      button(more,el.textContent,run(el),'Download')
+    }
+  }
+  function dialog(title){
+    popup.querySelector('h2').textContent=title
+    const content=popup.querySelector('.dialogContents')
+    content.replaceChildren()
+    if(!popup.open)popup.showModal()
+    return content
+  }
+  function showPanel(visible){
+    $('#inspector').hidden=!visible
+    $('[data-action=inspector]').setAttribute('aria-pressed',String(visible))
+  }
+  function mode(next){
+    body.dataset.mode=next
+    if(next!=='canvas'&&!$('#palette').hidden)$('#hidePalette').click()
+    if(next==='code'){
+      $('#codeTab').click()
+      $('#copy').before($('#undo'),$('#redo'))
+      $('#source footer').before($('#notice'),$('#syntaxError'))
+    }else{
+      $('#floatBar').append($('#undo'),$('#redo'))
+      $('#visualBar').before($('#notice'))
+      $('#zoom').before($('#syntaxError'))
+    }
+    for(const btn of all('[data-mode]'))if(btn.tagName==='BUTTON')btn.setAttribute('aria-pressed',String(btn.dataset.mode===next))
+    if(next==='split'&&innerWidth<1100)showPanel(false)
+    if(next!=='canvas')editor.requestMeasure()
+  }
+  function page(next){
+    active=next
+    body.dataset.page=next
+    document.title=`${next[0].toUpperCase()+next.slice(1)} · ${current()?stem(current())+' · ':''}AzWeave`
+    for(const btn of all('#workspaces [data-page]')){
+      if(btn.dataset.page===next)btn.setAttribute('aria-current','page')
+      else btn.removeAttribute('aria-current')
+    }
+    $('#designArea').inert=next!=='design'||ideas.open
+    if(next==='design')editor.requestMeasure()
+    if(next==='home')list(names,current())
+  }
+  function leave(){
+    if(visual.busy)return false
+    if(story.open&&!storySlides.discard())return false
+    if(story.classList.contains('playing'))$('#storyStop').click()
+    for(const dialog of docked)if(dialog.open)dialog.close()
+    return true
+  }
+  function design(){
+    if(!leave())return false
+    page(current()?'design':'home')
+    if(body.dataset.mode==='code')mode('canvas')
+    return true
+  }
+  function openView(view,id){
+    if(!current())return notify('Open a diagram first.')
+    if(!isAzWeave(current())&&['model','requirements','baseline','questions','decisions'].includes(view)){
+      const panel=dialog(view==='baseline'?'Handoff':'Requirements')
+      add(panel,'p','','Structured requirements and baseline approval need an .azweave file. Your D2 diagram supports source, image and design summary exports.')
+      link(panel,'Export this diagram','Choose a file format',()=>{popup.close();$('#export').click()},'Download')
+      link(panel,'New diagram','Choose an AzWeave template',()=>{popup.close();$('#new').click()},'Plus')
+      return
+    }
+    if(!ideas.open&&!leave())return
+    return review.open(view,id)
+  }
+  function navigate(next){
+    if(next==='home'||next==='design'){
+      if(leave())page(current()?next:'home')
+      return
+    }
+    if(!current())return notify('Open a diagram first.')
+    if(next==='review')return openView(isAzWeave(current())?'questions':'review')
+    if(next==='requirements'||next==='handoff')return openView(next==='handoff'?'baseline':'requirements')
+    const el=next==='explore'?explorer:story
+    if(el.open)return
+    if(!svg||el===explorer&&$('#exploreBtn').hidden)return notify('This view needs a valid architecture preview.')
+    if(!leave())return
+    if(body.dataset.mode==='code')mode('canvas')
+    page('design')
+    if(el===story&&story.classList.contains('editingStory'))editStory.click()
+    $(el===story?'#storyBtn':'#exploreBtn').click()
+    if(el.open)page(next)
+  }
+  for(const el of docked)el.addEventListener('close',()=>{
+    if(el.open||docked.some(d=>d.open)||active==='home')return
+    page('design')
+  })
+  function tools(show){
+    $('#designTools').hidden=!show
+    body.classList.toggle('moreTools',show)
+    $('[data-action=tools]').setAttribute('aria-expanded',String(show))
+  }
+  function setTool(value){
+    if(value!=='pan'&&(!svg||!visual.canEdit()))return notify('Wait for an editable architecture preview.')
+    from=null
+    toolMode=value
+    canvas.dataset.tool=value
+    if(value==='pan'&&visual.active)visual.exit()
+    if(value!=='pan'&&!visual.active)$('#editMode').click()
+    for(const btn of all('#floatBar [data-tool]'))btn.setAttribute('aria-pressed',String(btn.dataset.tool===value))
+    hint.hidden=value!=='connect'
+    if(value==='connect')hint.textContent='Select the starting service · Esc to stop'
+    if(value==='select'&&inspector.selected&&!inspector.selected.src&&!inspector.selected.group&&!visual.selected)
+      visual.select(inspector.selected.id)
+  }
+  function inspect(el){
+    inspector.inspect(el)
+    showPanel(true)
+  }
+  drawing.addEventListener('pointerdown',e=>{
+    if(!svg||e.button||e.target.closest('a,.az-edit-port')||toolMode==='pan')return
+    if(inspector.finishInput(e.target)){
+      e.stopPropagation()
+      return
+    }
+    const el=e.target.closest('g.node,g.cluster')
+    if(!el)return
+    if(toolMode==='connect'){
+      e.preventDefault()
+      e.stopPropagation()
+      const id=el.dataset.id
+      if(el.d2Shape.group)return notify('Choose a service.')
+      if(!from){
+        from=id;visual.select(id)
+        hint.textContent='Select a destination · Esc to stop'
+        return
+      }
+      if(from===id)return notify('Choose a different destination.')
+      const start=from
+      setTool('select')
+      visual.connect(start,id)
+    }else if(el.d2Shape.group&&!e.altKey){
+      e.stopPropagation()
+      inspect(el)
+    }else if(!narrow.matches)showPanel(true)
+  },true)
+  function insertService(original,id,declaration){
+    if(!svg||!visual.canEdit())return append(original,declaration)
+    const positions=pins(original)
+    const next=append(original,isAzWeave(current())?declaration.slice(0,-1)+'; width: 162; height: 78}':declaration)
+    if(!Object.keys(positions).length)return next
+    // The catalog adds to the root. Stay outside existing containers and keep
+    // every manual position when extending the drawing.
+    const nodes=[...svg.d2.nodes.values()]
+    positions[id]=[Math.round(Math.max(0,...nodes.map(n=>n.pos.x+n.width))+48),Math.round(Math.min(0,...nodes.map(n=>n.pos.y)))]
+    return pin(next,positions)
+  }
+  drawing.addEventListener('click',e=>{
+    if(e.target.closest('g.cluster')&&!e.altKey&&!e.target.closest('a'))e.stopPropagation()
+    if(narrow.matches&&visual.active&&toolMode==='select'&&e.target.closest('g.node'))showPanel(true)
+  },true)
+  // Home shows a bounded set of local thumbnails. Use the isolated comparison
+  // renderer so previews never cancel a pending TALA layout for the open file.
+  let galleryVersion=0
+  function remember(n,graph,xml){
+    const count=[...graph.nodes.values()].filter(n=>!n.group).length
+    const questions=graph.model?.questions?.filter(q=>q.status==='open').length
+    const info=`${count} nodes`+(questions!=null?' · '+questions+' open questions':'')
+    previews.delete(n)
+    if(xml.length<2_000_000)previews.set(n,{info,url:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml)})
+    if(previews.size>12)previews.delete(previews.keys().next().value)
+  }
+  async function thumbnails(version,rows){
+    const visible=()=>version===galleryVersion&&active==='home'
+    for(const {n,open} of rows.slice(0,6)){
+      if(!visible())return
+      try{
+        const {text}=await app.api('read',{name:n})
+        if(!visible()||!text.trim()||text.length>75000)continue
+        const result=await app.api('compareLayout',{text,sourceFormat:sourceFormat(n),previewLayout:'elk',baseOnly:true})
+        if(!visible())return
+        const root=buildD2(result)
+        if(preference('cards'))styleCards(root)
+        remember(n,root.d2,new XMLSerializer().serializeToString(root))
+        const preview=previews.get(n)
+        if(!preview)continue
+        const img=new Image()
+        img.alt='';img.src=preview.url
+        open.firstChild.replaceWith(img)
+        open.querySelector('small').textContent+=` · ${preview.info}`
+      }catch{/* A file can be renamed, empty or incomplete. Keep its Open button. */}
+    }
+  }
+  function list(files,name){
+    names=files
+    const version=++galleryVersion,pending=[]
+    const recent=$('#recent>div:last-child'),gallery=$('#gallery')
+    gallery.replaceChildren();recent.replaceChildren()
+    for(const n of previews.keys())if(!files.includes(n))previews.delete(n)
+    const ordered=[...new Set([name,...files])].filter(Boolean)
+    for(const n of ordered.slice(0,6)){
+      const row=button(recent,stem(n),()=>openFile(n),'FileCode',n===name?'current':'')
+      row.title=n
+    }
+    if(active!=='home')return
+    const query=$('#search').value.toLowerCase()
+    for(const n of ordered.filter(n=>n.toLowerCase().includes(query))){
+      const card=add(gallery,'div','fileCard'),preview=previews.get(n)
+      const open=button(card,'',()=>openFile(n),preview?null:'FileCode')
+      open.setAttribute('aria-label','Open '+n)
+      if(preview){
+        const image=add(open,'img')
+        image.alt=''
+        image.src=preview.url
+      }else if(n!==current())pending.push({n,open})
+      const caption=add(open,'span','caption')
+      add(caption,'b','',stem(n))
+      add(caption,'small','',[isAzWeave(n)?'AzWeave':'D2',preview?.info].filter(Boolean).join(' · '))
+      const menu=tool(card,'Diagram options for '+n,()=>options(n,menu),'Ellipsis')
+      menu.dataset.options=''
+    }
+    if(!gallery.children.length)add(gallery,'p','',query?'No matches.':'Create or import your first diagram.')
+    if(pending.length)thumbnails(version,pending)
+  }
+  function openFile(n){
+    if(n!==current())return load(n)
+    design()
+  }
+  function picker(switching){
+    const panel=dialog(switching?'Switch diagram':'Quick find')
+    const search=add(panel,'input')
+    search.type='search';search.placeholder='Search…';search.setAttribute('aria-label','Search')
+    const results=add(panel,'div','results')
+    const row=(label,sub,run,ic)=>link(results,label,sub,()=>{popup.close();run()},ic)
+    function refresh(){
+      results.replaceChildren()
+      const match=text=>text.toLowerCase().includes(search.value.toLowerCase().trim())
+      if(!switching&&svg){
+        for(const n of svg.d2.nodes.values()){
+          if(!match(n.label+' '+n.id+' '+n.icon))continue
+          row(n.label||n.id,n.id,()=>app.locate({node:n.id}),'Box')
+        }
+        for(const q of svg.d2.model?.questions||[])if(match(q.text+' '+q.owner))
+          row(q.text,'Review · '+q.status,()=>openView('questions',q.id),'CircleHelp')
+        for(const d of svg.d2.model?.decisions||[])if(match(d.title+' '+d.owner))
+          row(d.title,'Decision · '+(d.status||'Recorded'),()=>openView('decisions',d.id),'ClipboardCheck')
+        for(const edge of svg.d2.edges)if(match(edge.label+' '+edge.id))
+          row(edge.label||edge.id,connectionLabel(edge),()=>app.locate({edge:edge.id}),'MoveRight')
+      }
+      for(const n of names)if(match(n))row(n,'Diagram',()=>openFile(n),'FileCode')
+      if(!switching)for(const btn of all('#workspaces [data-page]'))if(match(btn.title))
+        row(btn.title,'Workspace',()=>btn.click(),'PanelRight')
+      if(!results.children.length)add(results,'p','','No matches')
+    }
+    search.oninput=refresh
+    search.onkeydown=e=>{
+      if(e.key!=='Enter')return
+      e.preventDefault()
+      results.querySelector('button')?.click()
+    }
+    refresh();search.focus()
+  }
+  function questionFlags(){
+    if(!svg)return
+    for(const flag of svg.querySelectorAll('.questionFlag'))flag.remove()
+    if(!preference('flags'))return
+    const ids=new Set()
+    for(const q of svg.d2.model?.questions||[]){
+      if(q.status!=='open'||!q.on)continue
+      if(q.on.node)ids.add(q.on.node)
+      else{ids.add(q.on.src);ids.add(q.on.dst)}
+    }
+    for(const el of svg.querySelectorAll('g.node')){
+      if(!ids.has(el.dataset.id))continue
+      const {pos,width,height}=el.d2Shape
+      if(width<30||height<30)continue
+      const mark=document.createElementNS(svg.namespaceURI,'circle')
+      mark.setAttribute('class','questionFlag')
+      mark.setAttribute('cx',pos.x+10);mark.setAttribute('cy',pos.y+10)
+      mark.setAttribute('r',5)
+      el.append(mark)
+    }
+  }
+  function settings(){
+    const panel=dialog('Settings')
+    for(const [key,label] of [['grid','Show canvas grid'],['flags','Mark services with open questions'],['cards','Use Studio service cards for AzWeave diagrams']]){
+      const row=add(panel,'label','checkRow'),input=add(row,'input')
+      input.type='checkbox'
+      input.checked=preference(key)
+      row.append(label)
+      input.onchange=()=>{
+        localStorage.setItem('studio.'+key,input.checked?'on':'off')
+        if(key==='grid')body.classList.toggle('noGrid',!input.checked)
+        else if(key==='flags')questionFlags()
+        else if(current()&&active==='design'&&!ideas.open)app.schedule()
+        else notify('Card style will apply on the next render.')
+      }
+    }
+    link(panel,'Connect assistant','MCP and plugin setup',()=>{popup.close();$('#connect').click()},'Plug')
+    link(panel,'Open local folder','Diagram library',()=>$('#folder').click(),'FolderOpen')
+    link(panel,'Switch to Classic','Original split editor and Intelligence panel',()=>{popup.close();app.classic()},'PanelRight')
+  }
+  function shortcuts(){
+    const panel=dialog('Keyboard shortcuts')
+    for(const [label,key] of [['Quick find','Ctrl K'],['Select and move','V'],['Pan','H'],['Connect services','C'],['Fit diagram','F'],['Undo / redo','Ctrl Z / Ctrl Y'],['Open connection points','Alt + click line'],['Previous / next scene','← / →'],['Close or cancel','Esc']]){
+      const row=add(panel,'div','shortcut',label)
+      add(row,'kbd','',key)
+    }
+  }
+  const actions={
+    rail:()=>localStorage.setItem('studio.rail',body.classList.toggle('folded')?'folded':'open'),
+    inspector:()=>showPanel($('#inspector').hidden),
+    tools:()=>tools($('#designTools').hidden),
+    outline:()=>{mode('split');$('#treeTab').click()},
+    switch:()=>picker(true),find:()=>picker(false),settings,shortcuts,
+    play(){navigate('present');if(story.open)$('#storyPlay').click()}
+  }
+  document.addEventListener('click',e=>{
+    const target=e.target.closest('button')
+    if(!target)return
+    const {page:next,tool,action,mode:layout,command,viewLink}=target.dataset
+    if(next)navigate(next)
+    if(tool)setTool(tool)
+    if(layout)mode(layout)
+    if(action&&Object.hasOwn(actions,action))actions[action]()
+    if(command)document.getElementById(command).click()
+    if(viewLink)openView(viewLink)
+  })
+  document.addEventListener('keydown',e=>{
+    if(e.defaultPrevented||document.querySelector('dialog:modal')||story.classList.contains('playing'))return
+    if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();picker(false);return}
+    if(e.target.closest('input,textarea,select,[contenteditable=true]'))return
+    if(e.key==='Escape'){
+      if(docked.some(el=>el.open))design()
+      else if(toolMode!=='select')setTool('select')
+      else if(!$('#designTools').hidden)tools(false)
+      else if(narrow.matches)showPanel(false)
+    }
+    if(e.ctrlKey||e.metaKey||e.altKey||active!=='design'||ideas.open||body.dataset.mode==='code')return
+    const key=e.key.toLowerCase(),tool={v:'select',h:'pan',c:'connect'}[key]
+    if(tool)setTool(tool)
+    if(key==='f')$('#fit').click()
+  })
+  narrow.addEventListener('change',()=>showPanel(!narrow.matches))
+  mode('canvas')
+  showPanel(!narrow.matches)
+  return {
+    list,design,inspect,leave,page,outline,openView,insertService,added:id=>pendingService=id,
+    showView:review.showView,viewReady:review.viewReady,trace:review.trace,
+    selectNode:id=>inspector.node(id),selectEdge:id=>inspector.edge(id),
+    get cards(){return preference('cards')},
+    loaded(name){
+      body.classList.toggle('noDiagram',!name)
+      $('#fileSwitch span').textContent=stem(name)
+      $('#fileSwitch').title=name+' · Switch diagram'
+      $('[data-view-link=model]').hidden=!isAzWeave(name)
+      $('#search').value=''
+      page(name?'design':'home')
+      tools(false)
+      showPanel(!narrow.matches)
+    },
+    invalidate(reset){
+      svg=null;inspector.reset(reset)
+      $('#presentNow').disabled=true
+      if(reset){toolMode='select';from=null;pendingService=null;legend.textContent='';hint.hidden=true}
+    },
+    invalid(){
+      from=null
+      hint.hidden=true
+      if(active==='design'&&body.dataset.mode==='canvas')mode('split')
+    },
+    render(root,code,xml){
+      svg=root
+      const {nodes,edges}=svg.d2
+      $('#presentNow').disabled=false
+      const count=[...nodes.values()].filter(n=>!n.group).length
+      legend.textContent=`${count} nodes  ·  ${edges.length} connections`
+      remember(current(),svg.d2,xml)
+      if(active==='home')list(names,current())
+      if(visual.canEdit()&&!visual.active&&toolMode!=='pan')setTool('select')
+      inspector.render(svg,code)
+      questionFlags()
+      if(pendingService){
+        setTool('select')
+        visual.select(pendingService)
+        pendingService=null
+        if(!narrow.matches)showPanel(true)
+        $('#fit').click()
+      }
+    }
+  }
+}

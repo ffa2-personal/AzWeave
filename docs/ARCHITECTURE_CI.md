@@ -1,6 +1,6 @@
 # Check an architecture in CI
 
-Run the same base-diagram checks as **Intelligence → Requirements** and the read-only MCP tool [`evaluate_architecture`](MCP.md#trace-requirements). The command needs a local AzWeave checkout, Node.js 22.12 or later and the built catalogs. It runs offline without a server, account or AI provider.
+Run the same base-diagram checks as the **Requirements** workspace and the read-only MCP tool [`evaluate_architecture`](MCP.md#trace-requirements). The command needs a local AzWeave checkout, Node.js 22.12 or later and the built catalogs. It runs offline without a server, account or AI provider.
 
 From the checkout root, try the synthetic [Orders API](../examples/Orders%20API%20decisions.azweave) and [companion](../examples/ci/Orders%20API%20decisions.spec.json):
 
@@ -62,7 +62,7 @@ Readiness concerns the declared design and any supplied evidence. A reviewer sti
 
 Completed evaluations include separate `counts` for each basis, `designDigest`, `policyDigests` and the number of `excludedBoards`. An early error can leave `results` empty. The CLI emits a reduced summary: source text, target names, expected and observed values, measurement details, reviewer names, file paths and exception messages are omitted. Use non-sensitive requirement, check and blocking question IDs. CI systems may log the command line separately. Keep private paths out of workflow commands.
 
-With `--baseline`, `impact.requirements` lists affected requirement IDs and `impact.reasons` gives reasons by ID, such as `target-changed`, `target-removed` or `requirement-or-goal-edited`. Layout-only changes give empty lists. A changed design prompts review without changing the exit code by itself. An invalid or unapproved baseline exits 2. Use **Intelligence → Baseline** or [`verify_baseline`](MCP.md#review-and-baseline-a-revision) for the full diff.
+With `--baseline`, `impact.requirements` lists affected requirement IDs and `impact.reasons` gives reasons by ID, such as `target-changed`, `target-removed` or `requirement-or-goal-edited`. Layout-only changes give empty lists. A changed design prompts review without changing the exit code by itself. An invalid or unapproved baseline exits 2. Use **Handoff → Baseline** or [`verify_baseline`](MCP.md#review-and-baseline-a-revision) for the full diff.
 
 ## GitHub Actions example
 

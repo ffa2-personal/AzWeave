@@ -1,0 +1,282 @@
+import {isolateHistory} from '@codemirror/commands'
+import {setField} from '../core/azweave-edit.mjs'
+import {fieldsFor} from '../core/azweave.mjs'
+import {connectionPairs,endpoints,pairKey} from '../core/traceability.mjs'
+import {joins} from '../core/records.mjs'
+import {d2Icon} from '../core/azure.js'
+import {catalogEntry} from '../intelligence/services.mjs'
+import {$,add,icon,button,link,tool,section,input,nodeNames,connectionLabel} from './studio-controls.js'
+
+const titles={environment:'Environment',region:'Region',identity:'Identity',owner:'Owner',sku:'SKU',tier:'Tier',
+  redundancy:'Redundancy',boundary:'Boundary','address-space':'Address space',protocol:'Protocol',connectivity:'Network',
+  authentication:'Auth',data:'Data',encryption:'Encryption',service:'Service',availability:'Availability',
+  'recovery-time':'Recovery time','recovery-point':'Recovery point','data-residency':'Data residency',
+  latency:'Latency',throughput:'Throughput'}
+const choices={
+  environment:{prod:'Production',staging:'Staging',test:'Test',dev:'Development'},
+  region:{westeurope:'West Europe',northeurope:'North Europe',eastus:'East US',eastus2:'East US 2',centralus:'Central US',uksouth:'UK South',global:'Global'},
+  identity:{'system-assigned':'System-assigned','user-assigned':'User-assigned',none:'None'},
+  connectivity:{'private-endpoint':'Private endpoint',public:'Public',private:'Private'},
+  authentication:{'managed-identity':'Managed identity','openid-connect':'OpenID Connect',anonymous:'Anonymous'}
+}
+const services={'azure.app-service':'App Service','azure.application-gateway':'Application Gateway',
+  'azure.sql-database':'SQL Database','azure.key-vault':'Key Vault','azure.monitor':'Azure Monitor'}
+function serviceName(service){
+  return services[service?.catalogId]||catalogEntry(service?.catalogId)?.title||service?.service
+}
+
+// Restyle only the standard rectangular icon cards. Preserve authored colors,
+// geometry, links, non-rectangular shapes, multi-line labels and routing.
+export function styleCards(svg){
+  const {model,nodes}=svg.d2
+  if(!model||svg.d2.sequence)return
+  const declared=new Map(model.services.map(s=>[s.id,s]))
+  for(const g of svg.querySelectorAll('g.node')){
+    const n=nodes.get(g.dataset.id),rect=g.querySelector(':scope > .shape > rect:is(.fill-B5,.fill-B6).stroke-B1')
+    const image=g.querySelector(':scope > image'),text=g.querySelector(':scope > text')
+    if(!rect||!image||!text||text.children.length||!text.matches('.text-bold.fill-N1')||
+      rect.style.strokeDasharray||rect.style.strokeWidth!=='1.5'||rect.getAttribute('rx')!=='6'||
+      text.style.fontSize!=='16px'||text.style.textAnchor!=='middle'||n.width<125||n.height<48)continue
+    // Explicit label.near and icon.near placements must survive export.
+    const {x,y}=n.pos,mid=x+n.width/2,cy=y+n.height/2
+    if(Math.abs(Number(text.getAttribute('x'))-mid)>1||Math.abs(Number(text.getAttribute('y'))-y-21)>1||
+      Math.abs(Number(image.getAttribute('x'))+Number(image.getAttribute('width'))/2-mid)>1||
+      Math.abs(Number(image.getAttribute('y'))+Number(image.getAttribute('height'))/2-cy)>1)continue
+    const type=serviceName(declared.get(n.id))
+    const compact=n.height<95
+    if(n.label.length*8>n.width-(compact?50:12)||type?.length*6.5>n.width-10)continue
+    const size=compact?24:36
+    rect.style.cssText='fill:white;stroke:#c8d6e7;stroke-width:1.2'
+    rect.setAttribute('rx',compact?String(n.height/2):'11')
+    image.setAttribute('x',compact?x+14:mid-size/2)
+    image.setAttribute('y',compact?cy-12:cy-(type?39:31))
+    image.setAttribute('width',size)
+    image.setAttribute('height',size)
+    text.setAttribute('x',compact?mid+13:mid)
+    text.setAttribute('y',cy+(compact?5:type?20:27))
+    text.style.cssText=`fill:#1a2c45;text-anchor:middle;font:635 ${compact?14:15.6}px Inter,Arial,sans-serif;letter-spacing:-.32px`
+    if(type&&!compact){
+      const subtitle=text.cloneNode(false)
+      subtitle.style.cssText='fill:#5b6e86;text-anchor:middle;font:12.35px Inter,Arial,sans-serif'
+      subtitle.setAttribute('y',cy+39)
+      subtitle.textContent=type
+      g.append(subtitle)
+    }
+    g.classList.add('serviceCard')
+  }
+  if(!svg.querySelector('.serviceCard'))return
+  for(const line of svg.querySelectorAll('path.connection.stroke-B1'))line.style.stroke='#758ba8'
+  for(const arrow of svg.querySelectorAll('marker polygon.connection.fill-B1'))arrow.style.fill='#758ba8'
+  for(const caption of svg.querySelectorAll('.edge-label-wash+text.fill-N2')){
+    caption.style.fontFamily='Inter,Arial,sans-serif'
+    caption.style.fill='#536984'
+    caption.style.fontWeight='510'
+  }
+}
+
+export function setupInspector({source,editor,visual,notify,openView,ask,dialog,showPanel,mode}){
+  const body=$('#inspectorBody')
+  let svg,code,selected,tab='properties',pairs,declared,name
+  function commit(next){
+    if(!svg||source()!==code)throw Error('Wait for the latest preview before editing.')
+    if(next===code)return
+    editor.dispatch({changes:{from:0,to:code.length,insert:next},annotations:isolateHistory.of('full')})
+  }
+  function field(parent,key,data,target){
+    const value=data[key]??'',options=choices[key]
+    const el=input(parent,titles[key],value,options?'select':'input')
+    el.dataset.field=key
+    if(options){
+      el.add(new Option('Not set',''))
+      for(const [id,title] of Object.entries(options))el.add(new Option(title,id))
+      if(value&&!Object.hasOwn(options,value))el.add(new Option(value,value))
+      el.add(new Option('Other…','@custom'))
+      el.value=value
+    }else{
+      el.placeholder='Not set'
+      el.onkeydown=e=>{
+        if(e.key==='Escape')el.value=value
+        if(e.key==='Enter'||e.key==='Escape')el.blur()
+      }
+    }
+    el.onchange=()=>{
+      let next=el.value.trim()
+      if(next==='@custom'){
+        el.value=value
+        next=prompt(titles[key],value)?.trim()
+        if(!next)return
+      }
+      try{commit(setField(code,{...target,field:key,value:next||null},svg.d2).text)}
+      catch(error){el.value=value;notify(error.message)}
+    }
+  }
+  function choose(entity){
+    if(!entity)return
+    if(entity.src||entity.group===true){
+      visual.select(null)
+      select(entity)
+    }else if(visual.active)visual.select(entity.id)
+    else select(entity)
+    showPanel(true)
+  }
+  function rename(node){
+    const panel=dialog('Edit label')
+    const label=input(panel,'Display name',node.label)
+    const save=()=>{
+      if(!svg||code!==source()||visual.selected!==node.id)return notify('Select the service again.')
+      $('#nodeLabel').value=label.value
+      $('#nodeLabel').dispatchEvent(new Event('change'))
+      $('#studioDialog').close()
+    }
+    button(panel,'Save',save,null,'primary')
+    label.onkeydown=e=>{if(e.key==='Enter')save()}
+    label.select()
+  }
+  function select(entity){
+    if(!svg)return
+    if(selected!==entity)tab='properties'
+    selected=entity
+    svg.querySelector('.located')?.classList.remove('located')
+    svg.querySelector('.inspected')?.classList.remove('inspected')
+    if(entity?.src)entity.group?.classList.add('inspected')
+    else if(entity?.group)[...svg.querySelectorAll('.cluster')].find(g=>g.dataset.id===entity.id)?.classList.add('inspected')
+    draw()
+  }
+  function draw(){
+    body.replaceChildren()
+    if(!svg)return
+    body.scrollTop=0
+    const {model,nodes,edges}=svg.d2,n=selected
+    if(!n){
+      const piece=section(body,'Diagram')
+      add(piece,'p','',`${[...nodes.values()].filter(n=>!n.group).length} nodes · ${edges.length} connections`)
+      add(piece,'p','','Select a service or connection to inspect it.')
+      if(model)link(piece,'Architecture model','Declared fields',()=>openView('model'),'Box')
+      link(piece,'Service catalog','Add a service',()=>openView('catalog'),'Plus')
+      link(piece,'References','Manage links',()=>$('#refs').click(),'Link')
+      return
+    }
+    const edge=!!n.src,related=edge?endpoints(n).map(id=>nodes.get(id)).filter(Boolean):edges.filter(e=>e.src===n.id||e.dst===n.id)
+    const service=declared.get(n.id),profile=catalogEntry(service?.catalogId)
+    const title=edge?n.label||connectionLabel(n,name):name(n.id)
+    const entity=add(body,'div','entity')
+    const tile=add(entity,'div','tile'),image=n.icon&&d2Icon(n.icon)
+    if(image){const img=add(tile,'img');img.alt='';img.src=image.src}
+    else icon(tile,edge?'MoveRight':'Box')
+    const caption=add(entity,'div','stretch')
+    add(caption,'h2','',title)
+    add(caption,'small','',edge?'Connection':serviceName(service)||image?.title||(n.group?'Boundary':'Node'))
+    if(!edge&&visual.active&&visual.selected===n.id&&!$('#nodeLabel').disabled)tool(entity,'Edit label',()=>rename(n),'Pencil')
+    const tabs=add(body,'div','inspectorTabs')
+    for(const [key,label] of [['properties','Properties'],['connections',edge?'Endpoints':'Connections']]){
+      const btn=button(tabs,label,()=>{tab=key;draw()})
+      btn.setAttribute('aria-pressed',String(tab===key))
+      if(key==='connections')add(btn,'b','counter',related.length)
+    }
+    if(tab==='connections'){
+      const sectionEl=section(body,edge?'Connected services':'Connections')
+      if(!related.length)add(sectionEl,'p','','No connections yet.')
+      for(const [index,e] of related.entries()){
+        if(edge){
+          const role=(n.srcArrow==='none')===(n.dstArrow==='none')?'Endpoint':index?'Destination':'Source'
+          link(sectionEl,name(e.id),role,()=>choose(e),'Box')
+        }else{
+          const [from,to]=endpoints(e)
+          const left=e.srcArrow!=='none',right=e.dstArrow!=='none'
+          const arrow=left&&right?'ArrowLeftRight':!left&&!right?'Minus':from===n.id?'ArrowRight':'ArrowLeft'
+          link(sectionEl,name(from===n.id?to:from),e.label||e.id,()=>choose(e),arrow)
+        }
+      }
+      return
+    }
+    const piece=section(body,edge?'Connection':'Configuration')
+    if(edge){
+      add(piece,'p','pathLabel',connectionLabel(n,name))
+      const [src,dst]=endpoints(n),pair=pairs.get(pairKey(src,dst))
+      if(model&&pair?.matched){
+        const index=pair.members.indexOf(n)
+        for(const key of fieldsFor(model.version).edgeFields)
+          field(piece,key,pair.found[index].connection,{edge:{src,dst,index}})
+      }else if(model)add(piece,'p','','Edit this connection in Code. Its source declaration is ambiguous.')
+      if(visual.active)button(piece,'Connection points',()=>visual.editPorts(n.id),'MoveRight','textButton')
+    }else{
+      const id=add(piece,'div','studioField')
+      add(id,'span','','Node ID')
+      const full=add(id,'code','',n.id)
+      full.title=n.id
+      if(service){
+        const fields=fieldsFor(model.version)
+        const allowed=service.boundary?fields.boundaryFields:fields.serviceFields
+        const primary=['environment','region','sku','identity','owner','address-space'].filter(k=>allowed.includes(k))
+        for(const k of primary)field(piece,k,service,{node:n.id})
+        const details=add(piece,'details')
+        add(details,'summary','','More properties')
+        for(const k of allowed.filter(k=>!primary.includes(k)))field(details,k,service,{node:n.id})
+      }else{
+        if(!n.group&&visual.active&&visual.selected===n.id&&!$('#nodeIconBtn').disabled)
+          button(piece,'Change icon',()=>$('#nodeIconBtn').click(),'Blocks','textButton')
+        if(model&&!n.group&&/^[\w.-]+$/.test(n.id))field(piece,'service',{}, {node:n.id})
+        if(!model)add(piece,'p','','Visual edits are saved as D2. Service properties and review records use the .azweave format.')
+      }
+    }
+    const work=section(body,'Related work')
+    if(model){
+      const relevant=r=>r.on&&(edge?joins(n,r.on.src,r.on.dst):r.on.node===n.id||related.some(e=>joins(e,r.on.src,r.on.dst)))
+      const questions=(model.questions||[]).filter(relevant),decisions=(model.decisions||[]).filter(relevant)
+      add(work.firstChild,'b','counter',questions.length+decisions.length)
+      for(const q of questions)link(work,q.text,q.status==='open'?'Open question':q.status,()=>openView('questions',q.id),q.status==='open'?'CircleHelp':'CheckCircle2')
+      for(const r of decisions)link(work,r.title,`${r.status||'Recorded'} decision`,()=>openView('decisions',r.id),'CheckCircle2')
+      button(work,'Add question',()=>ask(n),'Plus','textButton')
+    }else link(work,'Review findings','Check this diagram',()=>openView('review'),'ClipboardCheck')
+    if(profile){
+      const guidance=section(body,'Service guidance')
+      add(guidance,'p','',profile.description)
+      const a=add(guidance,'a','textButton','Microsoft Learn')
+      a.href=profile.learn;a.target='_blank';a.rel='noopener noreferrer'
+      icon(a,'ArrowUpRight')
+    }
+    const actions=section(body,'Tools')
+    button(actions,'References',()=>$('#refs').click(),'Link','textButton')
+    button(actions,'Show code',()=>mode('split'),'FileCode','textButton')
+  }
+  return {
+    // A canvas pointerdown can remove a focused text field before the browser
+    // delivers its change event. Commit first and carry the target by ID into
+    // the next render. Never start a drag against the outgoing drawing.
+    finishInput(target){
+      const field=body.querySelector('input:focus')
+      if(!field||!svg)return false
+      const item=target.closest('g.node,g.cluster')?.d2Shape||svg.d2.edges.find(e=>e.group?.contains(target))
+      field.blur()
+      if(svg)return false
+      if(item){
+        visual.select(null)
+        selected=item
+        tab='properties'
+      }
+      return true
+    },
+    reset(clear){
+      svg=null
+      if(clear)selected=null
+      body.inert=true
+      if(clear)body.replaceChildren()
+    },
+    render(next,text){
+      svg=next;code=text;body.inert=false
+      const {model,edges,nodes}=svg.d2
+      name=nodeNames(nodes)
+      pairs=connectionPairs(edges,model?.connections||[])
+      declared=new Map([...(model?.services||[]),...(model?.boundaries||[])].map(s=>[s.id,s]))
+      const keep=selected?.src?edges.find(e=>e.id===selected.id):nodes.get(selected?.id)
+      const initial=nodes.get(visual.selected)||keep||nodes.get(model?.services.find(s=>s.owner&&s.identity&&s.sku)?.id)||
+        nodes.get(model?.services[0]?.id)||[...nodes.values()].find(s=>!s.group)
+      if(initial&&!initial.group&&!initial.src&&visual.active&&!visual.selected)visual.select(initial.id)
+      else select(initial)
+    },
+    node(id){if(svg)select(svg.d2.nodes.get(id))},
+    edge(id){if(svg)choose(svg.d2.edges.find(e=>e.id===id))},
+    inspect(el){if(svg)choose(el.d2Shape||svg.d2.edges.find(e=>e.group===el))},
+    get selected(){return selected}
+  }
+}

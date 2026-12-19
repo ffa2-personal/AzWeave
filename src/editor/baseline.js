@@ -155,7 +155,7 @@ export function setupBaseline({picker,api,add,card,action,message,refresh,requir
       add(box,'p',`Check ${id}: ${outcome}`).dataset.check=outcome
     if(!approval)evaluated(box)
     const digest=candidate.baselineDigest??candidate.candidateDigest??candidate.designDigest
-    action(box,approval?'Export approved baseline':'Export candidate',()=>
+    const exportButton=action(box,approval?'Export approved baseline':'Export candidate',()=>
       download(`${stem(file)}.${approval?'baseline':'candidate'}${digest?'-'+digest.slice(0,12):''}.json`,baselineText(candidate)))
     if(found.length){
       add(list,'h3',`Blockers (${found.length})`)
@@ -168,6 +168,7 @@ export function setupBaseline({picker,api,add,card,action,message,refresh,requir
       snapshot:{source,companion:inputs.companion,policies,evidence:inputs.evidence,baseline:session.approved??session.previous?.text}})
     specKitControls({add,card,action,field,download,isCurrent})
     implementationDiffControls({add,card,action,field,isCurrent})
+    return {candidate,exportButton}
   }
   picker.onchange=async()=>{
     const [chosen]=picker.files

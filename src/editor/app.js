@@ -20,6 +20,10 @@ import {Presentation} from 'lucide'
 import {starters,layoutOf,routingOf} from '../core/d2-source.mjs'
 import {isAzWeave,nativeName,stem,sourceFormat} from '../core/formats.mjs'
 import previewStarter from '../../examples/Orders API.azweave'
+import platformStarter from '../../examples/Orders platform.azweave'
+import commerceStarter from '../../examples/Commerce landing zone.d2'
+import {setupStudio,studioIcons} from './studio.js'
+import {styleCards} from './studio-inspector.js'
 import {referenceStarters} from './reference-starters.js'
 import {readPorts} from '../core/routing.mjs'
 import {joins} from '../core/records.mjs'
@@ -27,7 +31,9 @@ import {defaultKeymap,history,historyKeymap,undo,redo,undoDepth,redoDepth,indent
 
 const $=s=>document.querySelector(s)
 const icons={Plus,Search,FolderOpen,ArrowUpRight,PanelLeft,Pencil,CircleCheck,Upload,Download,ChevronDown,CodeXml,Undo2,Redo2,Copy,Eye,Maximize,Minus,Scan,FileCode,Ellipsis}
-const iconize=()=>createIcons({icons:{...icons,Blocks,X,Sparkles,Plug,Link,Trash2,LayoutTemplate,Map:MapIcon,Presentation}})
+const iconize=()=>createIcons({icons:{...icons,...studioIcons,Blocks,X,Sparkles,Plug,Link,Trash2,LayoutTemplate,Map:MapIcon,Presentation}})
+const useStudio=location.hash!=='#classic'&&localStorage.getItem('layout')!=='classic'
+let studio
 iconize()
 let toastTimer
 function notify(message){
@@ -77,6 +83,16 @@ function historyButtons(state){
 function state(doc){
   return EditorState.create({doc,extensions:[history(),lineNumbers(),highlight,EditorView.lineWrapping,
     groups,foldGutter(),keymap.of([indentWithTab,...defaultKeymap,...historyKeymap,...foldKeymap]),
+    // Chromium can split one multiline insertText into several DOM mutations
+    // across CodeMirror's viewport gap. Apply the original input as one edit.
+    EditorView.domEventHandlers({beforeinput(event,view){
+      if(event.inputType!=='insertText'||!event.cancelable||event.isComposing||!/[\r\n]/.test(event.data))return false
+      // Leave replacements to CodeMirror: a browser selection may have
+      // changed since the last editor transaction.
+      if(!view.state.selection.main.empty||!document.getSelection()?.isCollapsed)return false
+      view.dispatch(view.state.replaceSelection(event.data),{scrollIntoView:true,userEvent:'input.type'})
+      return true
+    }}),
     EditorView.updateListener.of(u=>{
       position(u.state)
       historyButtons(u.state)
@@ -90,7 +106,7 @@ function state(doc){
 const editor=new EditorView({parent:$('#editor'),state:state('')})
 historyButtons(editor.state)
 const d2=setupD2(editor,api,notify,()=>{auto=true;focused=null},()=>isAzWeave(name))
-const explorer=setupExplorer({api,notify,applyGeometry(xml){
+const explorer=setupExplorer({api,notify,outline:useStudio?(...args)=>studio.outline(...args):null,applyGeometry(xml){
   const from=new DOMParser().parseFromString(xml,'image/svg+xml')
   const clean=new DOMParser().parseFromString(rendered,'image/svg+xml')
   copyGeometry(from,clean)
@@ -101,7 +117,12 @@ const explorer=setupExplorer({api,notify,applyGeometry(xml){
 $('#exploreBtn').onclick=()=>explorer.open()
 const iconLibrary=setupAzure(editor,d2.icon,(...args)=>visual.insertGroup(...args))
 setupPanels(editor,api)
-const intelligence=setupIntelligence({editor,api,source,current:()=>name,locate,baseline:()=>opened})
+const intelligence=setupIntelligence({editor,api,source,current:()=>name,locate,baseline:()=>opened,
+  workspace:useStudio?{
+    show:(...args)=>studio.showView(...args),ready:(...args)=>studio.viewReady(...args),
+    insert:(...args)=>studio.insertService(...args),added:id=>studio.added(id),
+    record:(view,id)=>studio.openView(view,id),trace:(...args)=>studio.trace(...args)
+  }:null})
 function status(text){
   $('#status span').textContent=text||'Saved locally'
   $('#status').classList.toggle('busy',!!text)
@@ -149,6 +170,7 @@ const minimap=setupMinimap(canvas,drawing,(dx,dy)=>{
 })
 const visual=setupVisual(editor,{
   notify,api,openIcons:id=>iconLibrary.open(id),getCanvas:()=>canvas,
+  onSelect:id=>studio?.selectNode(id),onEdge:useStudio?id=>studio.selectEdge(id):null,
   holdViewport:()=>{auto=false;focused=null},
   refit:()=>{auto=true;focused=null},
   panBy:(dx,dy)=>{x+=dx;y+=dy;transform()}
@@ -173,7 +195,7 @@ function fit(){
   $('#tree .chosen')?.classList.remove('chosen')
   auto=true
   x=y=0
-  scale=Math.max(.01,Math.min(1.35,(canvas.clientWidth-48)/w,(canvas.clientHeight-110)/h))||1
+  scale=Math.max(.01,Math.min(1.35,(canvas.clientWidth-(studio?10:48))/w,(canvas.clientHeight-(studio?80:110))/h))||1
   transform()
 }
 let focused=null,outlined=[]
@@ -198,11 +220,13 @@ function focusItem(item){
   item.button?.classList.add('chosen')
 }
 // Show a decision or question target in Preview: a node, or the first matching connection.
-function locate({node,src,dst}){
+function locate({node,src,dst,edge}){
+  if(studio&&!studio.design())return
   const svg=drawing.firstElementChild
   const element=node?[...drawing.querySelectorAll('g[data-id]')].find(g=>g.dataset.id===node):
-    svg?.d2?.edges.find(e=>joins(e,src,dst))?.group
+    svg?.d2?.edges.find(e=>edge?e.id===edge:joins(e,src,dst))?.group
   if(!element)return notify('This target is not in the current preview.')
+  studio?.inspect(element)
   drawing.querySelector('.located')?.classList.remove('located')
   element.classList.add('located')
   focusItem(outlined.find(item=>item.element===element)||{element})
@@ -261,7 +285,7 @@ function outline(svg){
         fold.title=`Collapse ${item.title} in Explore`
         fold.setAttribute('aria-label',fold.title)
         fold.className='foldPreview'
-        fold.onclick=e=>{e.preventDefault();explorer.open(item.element.dataset.id)}
+        fold.onclick=e=>{e.preventDefault();explorer.open(item.element.dataset.id);studio?.page('explore')}
         item.row.firstChild.append(fold)
       }
       item.row.open=true
@@ -307,6 +331,7 @@ function schedule(reset=false){
   const id=++sequence
   clearTimeout(renderTimer)
   rendered=null
+  studio?.invalidate(reset)
   explorer.update(name,null,null)
   $('#storyBtn').disabled=true
   $('[data-format=story]').hidden=true
@@ -319,13 +344,13 @@ function schedule(reset=false){
     showLayoutInfo(null)
     intelligence.questions()
     drawing.replaceChildren()
-    $('pre').hidden=true
+    $('#syntaxError').hidden=true
     auto=true
   }
   renderTimer=setTimeout(async()=>{
     const code=source()
     try{
-      if(!code.trim()) {visual.exit();$('#editMode').hidden=true;focused=null;intelligence.questions();drawing.replaceChildren();$('#treeTab').hidden=$('#groups').hidden=true;$('pre').hidden=true;showLayoutInfo(null);return}
+      if(!code.trim()) {visual.exit();$('#editMode').hidden=true;focused=null;intelligence.questions();drawing.replaceChildren();$('#treeTab').hidden=$('#groups').hidden=true;$('#syntaxError').hidden=true;showLayoutInfo(null);studio?.invalid();return}
       if(!drawing.firstElementChild)showLayoutInfo(null,null,[`Rendering ${layoutOf(code).toUpperCase()} preview…`])
       const show=async result=>{
         while(id===sequence&&visual.busy)await new Promise(requestAnimationFrame)
@@ -342,15 +367,17 @@ function schedule(reset=false){
         svg.style.maxWidth='none'
         svg.setAttribute('width',w)
         svg.setAttribute('height',h)
+        if(studio&&studio.cards)styleCards(svg)
         outline(svg)
         attachLinks(svg,code)
-        $('pre').hidden=true
+        $('#syntaxError').hidden=true
         rendered=new XMLSerializer().serializeToString(svg)
         explorer.update(name,svg,rendered)
         $('#storyBtn').disabled=false
         try{$('[data-format=story]').hidden=!readStory(code).length}catch{}
         minimap.render(rendered)
         visual.afterRender(svg,code)
+        studio?.render(svg,code,rendered)
         if(auto)fit()
       }
       const result=await d2.render(code)
@@ -359,7 +386,8 @@ function schedule(reset=false){
       // it finishes, unless the source has moved on.
       if(result.pending&&id===sequence)d2.render(code,true).then(async final=>{
         // Don't rearrange the drawing under an open dialog or a visual edit.
-        while(id===sequence&&(document.querySelector('dialog[open]')||$('#preview').classList.contains('editing')))
+        while(id===sequence&&(document.querySelector('dialog[open]')||visual.busy||
+          (!studio&&visual.active)||$('#inspector')?.contains(document.activeElement)))
           await new Promise(resolve=>setTimeout(resolve,250))
         if(id!==sequence)return
         if(final.arranged==='tala')return show(final)
@@ -374,8 +402,9 @@ function schedule(reset=false){
       $('#editMode').hidden=true
       $('#treeTab').hidden=$('#groups').hidden=true
       $('#codeTab').click()
-      $('pre').textContent=(drawing.firstElementChild?'Last valid preview · ':'')+e.message
-      $('pre').hidden=false
+      $('#syntaxError').textContent=(drawing.firstElementChild?'Last valid preview · ':'')+e.message
+      $('#syntaxError').hidden=false
+      studio?.invalid()
     }
   },reset||visual.active?0:280)
 }
@@ -390,7 +419,7 @@ canvas.onwheel=e=>{
   const old=scale,rect=canvas.getBoundingClientRect()
   zoom(scale*Math.exp(-e.deltaY*.001))
   x+=(e.clientX-rect.left-rect.width/2+0)*(1-scale/old)
-  y+=(e.clientY-rect.top-rect.height/2+25)*(1-scale/old)
+  y+=(e.clientY-rect.top-rect.height/2+(studio?0:25))*(1-scale/old)
   transform()
 }
 canvas.onpointerdown=e=>{
@@ -440,11 +469,13 @@ function list(){
     nav.append(row)
   }
   if(!nav.children.length)nav.textContent=names.length?'No matches':'No diagrams yet'
+  studio?.list(names,name)
   iconize()
 }
 $('#search').oninput=list
 let request=0
 async function load(n){
+  if(studio&&!studio.leave())return
   const id=++request
   await flush()
   const doc=n?await api('read',{name:n}):{text:''}
@@ -458,7 +489,7 @@ async function load(n){
   position(editor.state)
   historyButtons(editor.state)
   localStorage.setItem('last',name)
-  $('strong').textContent=name
+  $('#rename strong').textContent=name
   $('#language').textContent=isAzWeave(name)?'AzWeave · Preview':'D2'
   $('#semanticSnippets').hidden=!isAzWeave(name)
   $('[data-format=azweave]').hidden=$('[data-format=json]').hidden=!isAzWeave(name)
@@ -469,6 +500,7 @@ async function load(n){
   $('#refs').disabled=!name
   $('#empty').hidden=!!name
   if(small())document.body.classList.add('closed')
+  studio?.loaded(name)
   list()
   schedule(true)
 }
@@ -481,6 +513,7 @@ async function refresh(preferred){
   await load(names.includes(preferred)?preferred:names[0])
 }
 const dialog=$('dialog'),input=$('form input'),starter=$('#starter')
+const templates={...starters,commerce:commerceStarter,azweave:previewStarter,platform:platformStarter}
 const baselines=new Map(referenceStarters.map(reference=>['reference:'+reference.id,reference]))
 const referenceGroup=document.createElement('optgroup')
 referenceGroup.label='Reference architectures (.azweave preview)'
@@ -491,7 +524,7 @@ function promptFor(action,n='',text,message=''){
   const creating=action==='Create'
   starter.hidden=!creating
   starter.value='d2'
-  $('h2').textContent=action+' diagram'+(deleting?'?':'')
+  dialog.querySelector('h2').textContent=action+' diagram'+(deleting?'?':'')
   input.hidden=input.disabled=deleting
   input.value=stem(n)
   $('form p').textContent=deleting?`Permanently delete “${n}” from disk?`:message
@@ -504,14 +537,14 @@ function promptFor(action,n='',text,message=''){
       await flush()
       const typed=input.value.trim()
       const reference=baselines.get(starter.value)
-      const format=creating?(starter.value==='azweave'||reference?'azweave':'d2'):sourceFormat(n)
+      const format=creating?(['azweave','platform'].includes(starter.value)||reference?'azweave':'d2'):sourceFormat(n)
       if(!deleting&&nativeName(typed)&&sourceFormat(typed)!==format)
         throw Error(`Use .${format} for this ${creating?'template':'diagram'}.`)
       const base=stem(typed)
       if(!deleting&&!base)throw Error('Enter a name.')
       const next=base+'.'+format
       if(text!==undefined){
-        const template=reference?.text??(format==='azweave'?previewStarter:starters[starter.value])
+        const template=reference?.text??templates[starter.value]
         await api('create',{name:next,text:creating?template:text})
       }
       else{
@@ -570,11 +603,11 @@ $('#file').onchange=async e=>{
 }
 function closeMenus(){document.querySelectorAll('.menu').forEach(m=>m.hidden=true)}
 document.addEventListener('click',e=>{
-  if(!e.target.closest('#export, .row button:last-child'))closeMenus()
+  if(!e.target.closest('#export, .row button:last-child, [data-options]'))closeMenus()
   if(small() && e.target.closest('main')&&!e.target.closest('#sidebar'))document.body.classList.add('closed')
 },true)
 document.onkeydown=e=>{
-  if(visual.active&&(e.ctrlKey||e.metaKey)&&!e.target.closest('input,textarea,[contenteditable=true],dialog')&&/^[zy]$/i.test(e.key)){
+  if(visual.active&&!$('#designArea')?.inert&&!document.querySelector('dialog[open]')&&(e.ctrlKey||e.metaKey)&&!e.target.closest('input,textarea,[contenteditable=true],dialog')&&/^[zy]$/i.test(e.key)){
     e.preventDefault()
     if(!visual.busy)(e.shiftKey||e.key.toLowerCase()==='y'?redo:undo)(editor)
   }
@@ -664,4 +697,21 @@ async function syncLibrary(){
 }
 window.addEventListener('focus',syncLibrary)
 setInterval(syncLibrary,5000)
-refresh(localStorage.getItem('last')||'Fabric sales intelligence.d2')
+async function switchLayout(layout){
+  if(studio&&!studio.leave())return
+  await flush()
+  localStorage.setItem('layout',layout)
+  window.history.replaceState(null,'',location.pathname)
+  location.reload()
+}
+$('#useStudio').onclick=()=>switchLayout('studio')
+$('#useStudio').disabled=useStudio
+if(useStudio)studio=setupStudio({editor,visual,intelligence,source,notify,load,api,iconize,schedule,storySlides,locate,
+  current:()=>name,classic:()=>switchLayout('classic'),options(n,button){
+    target=n
+    const rect=button.getBoundingClientRect()
+    $('#actions').style.top=Math.min(innerHeight-135,rect.bottom)+'px'
+    $('#actions').style.left=Math.min(innerWidth-165,rect.left)+'px'
+    $('#actions').hidden=false
+  }})
+refresh(localStorage.getItem('last')||(studio?'Orders platform.azweave':'Fabric sales intelligence.d2'))

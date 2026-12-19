@@ -17,7 +17,7 @@ npm start
 
 On Windows, use `npm.cmd` in place of `npm` if PowerShell blocks `npm.ps1`. The build creates two catalogs in `generated/`, a browser bundle and fonts in `public/`. Expect 643 Azure, 92 Fabric, 8 Power Platform and 7 Entra icons with the pinned inputs. The Azure pack also contains Foundry artwork.
 
-5. Open [the editor](http://127.0.0.1:3789/). Check that the Fabric sales example renders, then try the [workshop](WORKSHOP.md). Wait for **Saved locally** before closing. Stop the server with Ctrl+C. Start it again with `npm start` or `Start AzWeave.cmd` on Windows.
+5. Open [the editor](http://127.0.0.1:3789/). Studio opens **Orders platform** on a fresh default library. Try the [first session](../README.md#quick-start) or open the Fabric sales example for the [workshop](WORKSHOP.md). Wait for **Saved locally** before closing. Stop the server with Ctrl+C. Start it again with `npm start` or `Start AzWeave.cmd` on Windows.
 
 ## Choose the library
 
@@ -45,7 +45,8 @@ For a restricted network, obtain the exact archives linked in [scripts/icons.mjs
 
 ## Update and troubleshoot
 
-- **Upgrade:** wait for saves, stop AzWeave, back up your library and pull with `git pull --ff-only`. For ZIP installs, extract into a new folder and point `AZWEAVE_DIR` at the existing library. Run `npm ci`, `npm run build` and `npm start`. Restart MCP clients. If the checkout moved, register the new path in **Connect assistant**.
+- **After upgrading to Studio:** use **Home → New diagram** to try Orders platform or Commerce landing zone in an existing library. For the previous interface, choose **Settings → Switch to Classic**. Switching layouts reloads the saved file and resets undo history.
+- **Upgrade:** wait for saves, stop AzWeave, back up your library and pull with `git pull --ff-only`. For ZIP installs, extract into a new folder and point `AZWEAVE_DIR` at the existing library. Run `npm ci`, `npm run build` and `npm start`. Restart MCP clients. If the checkout moved, register the new path in **Settings → Connect assistant**.
 - **Missing `generated/*.json`, blank page or missing fonts:** run the build from the repository root, check that it completes and refresh the browser. The MCP process also needs generated catalogs.
 - **Archive download or checksum error:** check proxy configuration and the pinned file versions. A Microsoft archive may have changed. Report the archive name and HTTP status; don't disable verification.
 - **Port in use:** stop the other process or choose another `AZWEAVE_PORT`. Use the URL printed in the terminal. The optional MCP HTTP server uses its own port, 3790.

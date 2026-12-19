@@ -17,6 +17,7 @@ import {inspect} from '../src/core/inspect.mjs'
 import {disposeD2} from '../src/core/d2-engine.mjs'
 import {buildContract,verifyContract} from '../src/core/implementation-contract.mjs'
 import {prepareSpecKitContext} from '../src/core/spec-kit-context.mjs'
+import {checkStudio} from './browser-studio.mjs'
 
 const root=new URL('../',import.meta.url)
 const candidates=[process.env.AZWEAVE_BROWSER,
@@ -46,13 +47,15 @@ try{
     once(server,'exit').then(([code])=>{throw Error(`Test server exited: ${code}`)})
   ])
   browser=await chromium.launch({executablePath,headless:true})
+  await checkStudio(browser,base,dir)
   const page=await browser.newPage({viewport:{width:1440,height:1000},deviceScaleFactor:1.25})
   page.on('pageerror',e=>errors.push(e.message))
   page.on('requestfailed',r=>{
     if(r.url().startsWith(base+'/api/')&&r.failure()?.errorText!=='net::ERR_ABORTED')
       console.warn(r.url(),r.failure()?.errorText)
   })
-  await page.goto(base)
+  // Keep exercising every Classic control as well as the default Studio UI.
+  await page.goto(base+'/#classic')
   await page.locator('#connect').click()
   await page.locator('#client').selectOption('codex')
   assert.match(await page.locator('#config').textContent(),/--read-only/)
@@ -92,8 +95,10 @@ try{
   await page.locator('#setup [data-close]').click()
   await page.unroute('**/api/setup')
   await page.unroute('**/api/installAssistant')
+  // The previous SVG stays mounted during a render, which can outlast autosave.
+  // Story is enabled only when the preview matches the current source.
   const waitForReady=async()=>page.waitForFunction(()=>
-    document.querySelector('#drawing svg')&&document.querySelector('#syntaxError').hidden&&
+    document.querySelector('#drawing svg')&&document.querySelector('#storyBtn:enabled')&&document.querySelector('#syntaxError').hidden&&
     document.querySelector('#status span')?.textContent==='Saved locally')
   await page.locator('#legacy').click()
   await page.locator('#legacyFiles button').first().click()

@@ -12,7 +12,7 @@ const $=s=>document.querySelector(s)
 const NS='http://www.w3.org/2000/svg'
 const esc=value=>window.CSS?.escape?CSS.escape(value):value.replace(/["\\]/g,'\\$&')
 
-export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,panBy,refit}){
+export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,panBy,refit,onSelect,onEdge}){
   let editMode=false,selected=null,svg=null,drag=null,link=null,renderedCode=''
   let offset=[0,0],anchor=null
   let selection=new Set()
@@ -67,7 +67,7 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     nodeAction(action)
   }
   document.addEventListener('keydown',e=>{
-    if(!editMode||drag||link||e.altKey||document.querySelector('dialog[open]')||
+    if(!editMode||drag||link||e.altKey||preview.closest('[inert]')||document.body.dataset.mode==='code'||document.querySelector('dialog[open]')||
       e.target.closest('input,textarea,select,[contenteditable=true],.cm-editor,#minimap'))return
     if(e.ctrlKey||e.metaKey){
       const action={c:'copy',v:'paste',d:'duplicate'}[e.key.toLowerCase()]
@@ -154,9 +154,10 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     if(!g){selected=null;updateBar();return}
     g.classList.add('selected')
     const bbox=g.getBBox()
+    const card=g.classList.contains('serviceCard')
     const port=document.createElementNS(NS,'g')
     port.setAttribute('class','az-edit-port')
-    port.setAttribute('transform',`translate(${bbox.x+bbox.width+11},${bbox.y+bbox.height/2})`)
+    port.setAttribute('transform',`translate(${bbox.x+bbox.width+(card?0:11)},${bbox.y+bbox.height/2})`)
     const title=document.createElementNS(NS,'title')
     title.textContent='Drag to another node to connect'
     const ring=document.createElementNS(NS,'circle')
@@ -166,6 +167,14 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     plus.setAttribute('d','M-4 0H4M0 -4V4')
     plus.setAttribute('class','port-plus')
     port.append(title,ring,plus)
+    if(card){
+      for(const [cx,cy] of [[-bbox.width,0],[-bbox.width/2,-bbox.height/2],[-bbox.width/2,bbox.height/2]]){
+        const knob=ring.cloneNode()
+        knob.setAttribute('cx',cx)
+        knob.setAttribute('cy',cy)
+        port.append(knob)
+      }
+    }
     port.addEventListener('pointerdown',e=>startLink(e,selected,port))
     g.append(port)
   }
@@ -174,6 +183,7 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     selected=[...selection].at(-1)||null
     decorate()
     updateBar()
+    onSelect?.(selected)
   }
   function select(id){selectMany(id?[id]:[])}
   function edges(){
@@ -211,7 +221,11 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
       const hit=document.createElementNS(NS,'path')
       hit.setAttribute('class','edge-hit')
       hit.setAttribute('d',path.getAttribute('d'))
-      hit.onpointerdown=e=>{e.stopPropagation();editPorts(id)}
+      hit.onpointerdown=e=>{
+        e.stopPropagation()
+        if(onEdge&&!e.altKey)onEdge(id)
+        else editPorts(id)
+      }
       path.after(hit)
     }
   }
@@ -389,6 +403,15 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     g.addEventListener('lostpointercapture',cancel)
   }
 
+  function connect(from,to){
+    try{
+      if(!editMode||source()!==renderedCode)throw Error('Wait for the preview to finish.')
+      if(![from,to].every(k=>/^[\w.-]+$/.test(k)&&nodeEl(k)))throw Error('Connect quoted D2 keys in Code.')
+      if(svg.d2.edges.some(e=>e.src===from&&e.dst===to))throw Error('These nodes are already connected.')
+      replace(append(source(),`${from} -> ${to}`))
+      notify(`Connected ${from} → ${to}`)
+    }catch(error){notify(error.message)}
+  }
   function startLink(e,from,port){
     if(!editMode||!svg)return
     e.preventDefault()
@@ -421,14 +444,7 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     const up=()=>{
       const to=target?.dataset.id
       cleanup()
-      if(to){
-        try{
-          if(![from,to].every(k=>/^[\w.-]+$/.test(k)))throw Error('Connect quoted D2 keys in Code.')
-          if(svg.d2.edges.some(e=>e.src===from&&e.dst===to))throw Error('These nodes are already connected.')
-          replace(append(source(),`${from} -> ${to}`))
-          notify(`Connected ${from} → ${to}`)
-        }catch(error){notify(error.message)}
-      }
+      if(to)connect(from,to)
     }
     const cancel=()=>cleanup()
     link={cancel}
@@ -524,12 +540,12 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     replace(unpin(code),true)
   }
   document.addEventListener('keydown',e=>{
-    if(editMode&&e.key==='Escape'&&!document.querySelector('dialog[open]')){
+    if(editMode&&e.key==='Escape'&&!preview.closest('[inert]')&&!document.querySelector('dialog[open]')&&!e.target.closest('input,textarea,select,[contenteditable=true]')){
       drag?.cancel()
       link?.cancel()
       select(null)
     }
   })
-  return {beforeRender,afterRender,exit,canEdit,insertGroup:groups.insert,get selected(){return selected},
+  return {beforeRender,afterRender,exit,canEdit,select,connect,editPorts,insertGroup:groups.insert,get selected(){return selected},
     get active(){return editMode},get busy(){return !!(drag||link)}}
 }

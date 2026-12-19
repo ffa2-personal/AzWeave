@@ -1,0 +1,128 @@
+# azweave: 0.2
+# Synthetic workshop example. Logical flows only; validate network and identity
+# prerequisites separately before deployment.
+# @layout elk
+direction: down
+
+requirements: {
+  latency: 200ms
+  throughput: 500/s
+  recovery-time: 1h
+  recovery-point: 15m
+}
+
+user: Customers {
+  icon: "azure:users"
+  width: 140
+  height: 28
+}
+
+platform: Orders platform {
+  label.near: top-left
+  style: {
+    font-size: 14
+    font-color: "#456A9A"
+    fill: "#F3F7FD"
+    stroke: "#8CADDB"
+    stroke-dash: 5
+    border-radius: 16
+  }
+  gateway: Web gateway {
+    service: azure.application-gateway
+    owner: Platform team
+    identity: user-assigned
+    environment: prod
+    region: westeurope
+    width: 162
+    height: 78
+  }
+  vault: Certificates {
+    service: azure.key-vault
+    owner: Security team
+    environment: prod
+    region: westeurope
+    width: 162
+    height: 78
+  }
+  monitor: Monitoring {
+    service: azure.monitor
+    owner: Operations
+    environment: prod
+    region: westeurope
+    width: 162
+    height: 78
+  }
+  auth: Sign-in {
+    service: entra.entra-id
+    owner: Identity team
+    environment: prod
+    region: global
+    width: 162
+    height: 78
+  }
+  api: Orders API {
+    service: azure.app-service
+    owner: Commerce team
+    identity: system-assigned
+    environment: prod
+    region: westeurope
+    sku: P1v3
+    width: 162
+    height: 78
+  }
+  insights: Telemetry {
+    service: azure.application-insights
+    owner: Operations
+    environment: prod
+    region: westeurope
+    width: 162
+    height: 78
+  }
+  db: Orders DB {
+    service: azure.sql-database
+    owner: Data platform
+    environment: prod
+    region: westeurope
+    sku: GP_Gen5_4
+    width: 162
+    height: 78
+  }
+  gateway -> vault: TLS cert {authentication: managed-identity; protocol: HTTPS}
+  gateway -> monitor: Logs {protocol: HTTPS}
+  gateway -> api: HTTPS {connectivity: private-endpoint; protocol: HTTPS}
+  api -> auth: OIDC {authentication: openid-connect; protocol: HTTPS}
+  api -> insights: Traces {protocol: HTTPS}
+  insights -> monitor: Metrics {protocol: HTTPS}
+  api -> db: TDS {authentication: managed-identity; protocol: TDS}
+}
+user -> platform.gateway: HTTPS {protocol: HTTPS}
+
+questions: {
+  private-access: "Will the API reach SQL over a private endpoint?" {
+    on: "platform.api -> platform.db"
+    owner: Network team
+    status: open
+  }
+  capacity: "How was 500/s at 200ms validated?" {
+    on: platform.api
+    owner: Commerce team
+    status: open
+  }
+  restore: "When was the last restore drill?" {
+    on: platform.db
+    owner: Data platform
+    status: open
+  }
+}
+decisions: {
+  sql-auth: "Use managed identity for SQL" {
+    on: "platform.api -> platform.db"
+    owner: Data platform
+    status: agreed
+    rationale: "Avoid storing database passwords in the application."
+  }
+}
+
+# @azweave {"version":1,"positions":{"user":[280,-18],"platform.gateway":[269,121],"platform.vault":[23,121],"platform.monitor":[515,121],"platform.auth":[23,298],"platform.api":[269,298],"platform.insights":[515,298],"platform.db":[269,475]}}
+# @ports {"(user -> platform.gateway)[0]":["bottom","top"]}
+# @story [{"mode":"all","ids":[],"title":"Architecture overview","caption":"Follow an order from the API to durable storage.","notes":""},{"mode":"focus","ids":["user","platform.gateway","platform.vault","platform.api"],"title":"Receive an order","caption":"The gateway forwards an approved request to the application.","notes":""},{"mode":"focus","ids":["platform.api","platform.db"],"title":"Write the order","caption":"Orders API sends the insert to Orders DB over TDS.","notes":""},{"mode":"focus","ids":["platform.gateway","platform.api","platform.insights","platform.monitor"],"title":"Observe the request","caption":"Follow application traces and gateway logs into monitoring.","notes":""},{"mode":"all","ids":[],"title":"Open questions","caption":"","openQuestions":true,"notes":""}]

@@ -39,6 +39,13 @@ Follow the [roadmap](../ROADMAP.md) for wave exit tests. The Wave 2A flowchart a
 | Wave | ID | Spec | Priority | Size | Depends on | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | Preview–5 | [AW-31](AW-31-compatibility.md) | Language compatibility and migration | P1 | L | AW-01, AW-06, AW-18 | Detect changes in meaning and preview safe upgrades. |
+| 2A | [AW-39](AW-39-database-designer.md) | Visual database and ERD designer | P0 | L | AW-38 | Edit tables, columns, keys and relationships on the canvas. |
+| 2A | [AW-40](AW-40-advanced-sequences.md) | Advanced visual sequences | P0 | L | AW-22, AW-38 | Edit activation spans, notes, waits and nested alternatives. |
+| 2A | [AW-41](AW-41-model-views.md) | Multiple visual views of one model | P0 | L | AW-38 | Save executive, technical and deployment views of one model. |
+| 2A | [AW-42](AW-42-visual-styles.md) | Reusable styles and visual design rules | P1 | M | AW-38 | Preview and apply shared styles across nodes and connectors. |
+| 2A | [AW-43](AW-43-uml-designer.md) | Visual UML class designer | P1 | M | AW-38 | Edit class members, signatures, visibility and relationships. |
+| 2A | [AW-44](AW-44-grid-layout.md) | Grid and structured layout designer | P1 | M | AW-38 | Arrange rows, columns and groups with keyboard controls. |
+| 2A | [AW-45](AW-45-visual-scenarios.md) | Visual scenarios and progressive diagrams | P1 | L | AW-38, AW-41 | Author scenarios and cumulative steps for presentations. |
 | 2B | [AW-11](AW-11-alternatives.md) | Compare alternatives | P0 | M | AW-06, AW-16 wave A | Compare saved designs and their findings. |
 | 2B | [AW-24](AW-24-health.md) | Architecture health dashboard | P0 | M | SDA-07, AW-04 | Find review blockers and the next action in Studio. |
 | 2B | [AW-26](AW-26-what-if.md) | What-if analysis | P1 | M | AW-11, AW-17, AW-35, SDA-07 | Preview the consequences of one proposed edit. |

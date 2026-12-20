@@ -66,6 +66,20 @@ Ordinary D2 flowcharts continue to use the graph editor.
 
 **Exit test.** With Code closed and MCP disconnected, draw the mortgage intake flow with labelled outcomes and a retry loop. Move a step between lanes, save and reopen the `.azweave` file, then verify ownership and handoffs in SVG and PNG. Reopen the login sequence and confirm both outcomes and message order. Repeat with D2 selected.
 
+### Next visual editing priorities
+
+Start with AW-39. The first three items extend the diagram types and views teams can edit without opening Code.
+
+- [AW-39 — Visual database and ERD designer](specs/AW-39-database-designer.md) (P0). Edit tables, columns, keys and relationships on the canvas.
+- [AW-40 — Advanced visual sequences](specs/AW-40-advanced-sequences.md) (P0). Edit activation spans, notes, waits and nested alternatives.
+- [AW-41 — Multiple visual views of one model](specs/AW-41-model-views.md) (P0). Save executive, technical and deployment views of one model.
+- [AW-42 — Reusable styles and visual design rules](specs/AW-42-visual-styles.md) (P1). Preview and apply shared styles across nodes and connectors.
+- [AW-43 — Visual UML class designer](specs/AW-43-uml-designer.md) (P1). Edit class members, signatures, visibility and relationships.
+- [AW-44 — Grid and structured layout designer](specs/AW-44-grid-layout.md) (P1). Arrange rows, columns and groups with keyboard controls.
+- [AW-45 — Visual scenarios and progressive diagrams](specs/AW-45-visual-scenarios.md) (P1). Author scenarios and cumulative steps for presentations.
+
+**Exit test.** In an isolated library, use the keyboard to edit a schema and a login sequence, then present two named views of one architecture. Apply a shared style and grid, edit a class and show a proposed change in a scenario. Verify undo, reopen and export in both source formats. Keep the live workshop rehearsal as a release requirement.
+
 ## Wave 2B — Architecture decisions
 
 - [AW-11 Compare alternatives](specs/AW-11-alternatives.md) compares two saved designs. [AW-26 what-if analysis](specs/AW-26-what-if.md) then previews a single edit without saving.

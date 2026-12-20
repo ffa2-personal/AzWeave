@@ -531,6 +531,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
     $('#ideaBody').scrollTop=top
   }})
   function showReview(data,view){
+    if(view==='intent')return message('')
     if(view==='journeys')return message('Choose a numbered step to inspect that operation on the canvas.')
     if(view==='objectives'){
       message('Choose the scope to inspect its journey or service.')
@@ -649,6 +650,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
       decisions:'Decisions recorded in the design.',
       journeys:'Declared paths through named operations.',
       objectives:'Declared latency targets. AzWeave does not measure performance.',
+      intent:'Review declared data flows, access, failure behavior and assumptions. These declarations describe the design only.',
       questions:'What is still undecided, as recorded in this .azweave file. Answering, dropping or promoting a question edits Code; Undo reverts it.',
       requirements:'Requirements and their links from a companion JSON file you select, read against this .azweave file. Edit the companion outside AzWeave. Evidence for a requirement verified by observation comes from a second file you select.',
       suggest:'Optional additions based on service icons. Check the proposed data flow before applying.',
@@ -675,7 +677,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
       }
       const data=await report
       if(token!==version)return
-      if((view==='journeys'||view==='objectives')&&(file!==current()||original!==source()))
+      if(['journeys','objectives','intent'].includes(view)&&(file!==current()||original!==source()))
         return message('The design changed. Reopen Review before editing.',true)
       const result=showReview(data,view)
       workspace.ready(view,data,result)

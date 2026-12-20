@@ -2,7 +2,7 @@ import {editLabel} from './node-label.js'
 import {journeysForOperation} from './studio-journeys.js'
 import {isolateHistory} from '@codemirror/commands'
 import {setField} from '../core/azweave-edit.mjs'
-import {fieldsFor,interactionValues,deliveryValues} from '../core/azweave.mjs'
+import {fieldsFor,interactionValues,deliveryValues,since,intentFields} from '../core/azweave.mjs'
 import {endpoints} from '../core/traceability.mjs'
 import {edgeSelection} from '../core/workshop.mjs'
 import {joins} from '../core/records.mjs'
@@ -225,9 +225,12 @@ export function setupInspector({source,api,current,editor,visual,openView,ask,di
       const selected=model&&edgeSelection(svg.d2,n)
       if(selected){
         for(const key of fieldsFor(model.version).edgeFields){
+          if(intentFields.includes(key))continue
           if((key==='operation'||closedChoices[key])&&!['->','<-'].includes(selected.fields.arrow))continue
           field(piece,key,selected.fields,selected.target)
         }
+        if(n.operation&&since(model.version,'0.7'))
+          link(piece,'Data and permissions',n.operation,()=>openView('intent',{kind:'operation',id:n.operation}),'ListChecks')
       }else if(model)add(piece,'p','','Edit this connection in Code. Its source declaration is ambiguous.')
       if(visual.active)button(piece,'Connection points',()=>visual.editPorts(n.id),'MoveRight','textButton')
     }else{

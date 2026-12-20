@@ -1,4 +1,4 @@
-# AzWeave language previews v0.1 through v0.6
+# AzWeave language previews v0.1 through v0.7
 
 Use `.azweave` to keep architecture decisions and requirements beside the diagram they describe. Start with [D2 keys, labels, maps and arrows](D2.md#basics--keys-labels-maps-and-comments). Add fields to the object or connection they describe. The compiler derives service icons and renders the diagram through D2. Keep the `.azweave` source for editing; a picture alone cannot preserve the decisions.
 
@@ -22,7 +22,7 @@ Expect one shape, `api`, with an App Service icon and no edges. If you see `api.
 
 ## Version header
 
-Use `# azweave: 0.6` for [interaction and delivery](#interaction-and-delivery). It includes 0.5 [scoped latency objectives](#scoped-latency-objectives), 0.4 [journeys](#named-journeys), 0.3 [named operations](#named-operations) and all 0.2 fields. Open an older diagram in **Design → … → Preview language upgrade** or call [`migrate_azweave`](MCP.md#language-upgrades). Compare the header, model, graph IDs, diagnostics and any selected requirements companion. Resolve blockers in Code first. Applying a compatible header edit changes the revision and can invalidate baselines. Opening a file never upgrades it.
+Use `# azweave: 0.7` for [design intent](#design-intent). It includes 0.6 [interaction and delivery](#interaction-and-delivery), 0.5 [scoped latency objectives](#scoped-latency-objectives), 0.4 [journeys](#named-journeys), 0.3 [named operations](#named-operations) and all 0.2 fields. Open an older diagram in **Design → … → Preview language upgrade** or call [`migrate_azweave`](MCP.md#language-upgrades). Compare the header, model, graph IDs, diagnostics and any selected requirements companion. Resolve blockers in Code first. Applying a compatible header edit changes the revision and can invalidate baselines. Opening a file never upgrades it.
 
 Use the `.azweave` extension. Start the file with `# azweave: 0.2` to opt into version 0.2. The header `# azweave: 0.1` and files without a header select version 0.1. The compiler reports the selected version in `model.version` and rejects malformed headers and unsupported versions. The `# @azweave` editor position metadata is separate.
 
@@ -80,6 +80,8 @@ The model records each segment of a chain separately. `arrow` keeps the source o
 | `connectivity` | Which network access path is intended? |
 | `operation` **0.3** | Stable ID of one directed call. See [named operations](#named-operations). |
 | `protocol` | Which protocol carries the operation, such as `TDS` for SQL? |
+| `reads`, `writes` **0.7** | Which declared asset does a named operation read or write? |
+| `principal`, `action`, `scope` **0.7** | Which service requests which action on which service? |
 | `interaction` **0.6** | Is this a `request`, `event` or `batch` transfer? |
 | `delivery` **0.6** | What delivery behavior is intended for an event or batch? |
 | `data` **0.2** | Which classification applies: `public`, `internal`, `confidential` or `restricted`? |
@@ -88,6 +90,55 @@ The model records each segment of a chain separately. `arrow` keeps the source o
 The edge label describes the operation. For example, `Insert order` explains why the database is needed; `protocol: TDS` describes how the request travels. Keep the authentication method on the connection even when the caller has an `identity`.
 
 For [MCP `set_field`](MCP.md#targeted-edits), count connections from 0 in compiled order for the same `(src, dst)` pair. For unnamed parallel connections, include `edge.index` to set or remove a field on just one of them. For example, `{"src":"api","dst":"db","index":1}` selects the second `api -> db` connection, including one written `db <- api`. Chain segments count, but split a chain before editing one segment. Value replacements preserve existing single or double quotes, surrounding spacing, trailing comments and LF or CRLF line endings.
+
+### Design intent
+
+Open [Order intent](../examples/Order%20intent.azweave) in **Review → Intent** or use [MCP](MCP.md#design-intent). All four sections are optional. Use **Preview language upgrade** before editing an older file. In particular, check for existing D2 containers called `assets` and `assumptions`. The semantic maps leave the drawing unchanged when added to a 0.7 diagram.
+
+```d2
+# azweave: 0.7
+assets: {
+  order: "Order reference" {classification: confidential; retention: 30d}
+}
+api: API {service: azure.app-service}
+db: Store {service: azure.sql-database}
+api -> db: Save {
+  operation: write-order
+  writes: order
+  principal: api
+  action: insert
+  scope: db
+}
+api -> queue: Hold {operation: enqueue-order}
+journeys: {
+  checkout: Checkout {
+    steps: write-order
+    failure-point: write-order
+    on-failure: degrade
+    fallback: queued-checkout
+  }
+  queued-checkout: "Queue order" {steps: enqueue-order}
+}
+decisions: {
+  buffering: "Buffer pending orders" {status: proposed}
+}
+assumptions: {
+  peak: "Peak stays below 500 orders per second" {
+    owner: Orders
+    due: 2027-01-15
+    status: pending
+    decisions: buffering
+  }
+}
+```
+
+**Data assets.** Give each asset a stable lowercase ID and title. Use `public`, `internal`, `confidential` or `restricted` for classification. Optional retention is a target from `1d` to `36500d`. Keep examples synthetic and omit payloads. Each named operation may specify one asset for `reads` and one for `writes`. Any declared `data` on that call must agree with each referenced classification. A connection alone establishes no storage, residency or deletion behavior. Clear references before removing an asset.
+
+**Operation access.** In Studio choose a named call and edit its asset references and permission together. A permission needs all three fields. Use declared service IDs for principal and scope, and a lowercase action such as `select` or `insert`. Connection direction and authentication do not imply permission. Omitted access stays unknown. The handoff lists requests without generating roles or checking live access.
+
+**Failure scenarios.** Choose a failed operation to test the declared journeys. Each journey can name one step as its failure point. Choose `stop` or `degrade`. Only degradation can specify a fallback journey. Cycles and fallback chains reusing the failed operation are invalid. An affected journey with no matching declaration is unspecified. Unaffected means the operation is absent from the declared steps. These results provide no recovery evidence.
+
+**Assumptions.** Use a title and optional owner, due date and comma-separated list of existing decision IDs. Status defaults to `pending` and may change to `confirmed` or `rejected`. Enter a review date such as `2027-01-16` to see pending items due before that day. Omit either date to leave timing unknown. Reviewing the assumption leaves dependent decisions unchanged. The scenario and review date filters are local to the report.
 
 ### Interaction and delivery
 
@@ -718,7 +769,7 @@ The router changes the drawing only. The model, IDs and compiled D2 are the same
 
 ## Compatibility and scope
 
-Versions 0.1 through 0.6 describe explicit base-view maps. Wildcards, indexed overrides and D2 boards can affect the rendered diagram without generating corresponding model records. Use the compiled shape and edge inventory for rendered topology. For future breaking changes, use a new header version and migrate an explicit copy; unknown versions are rejected.
+Versions 0.1 through 0.7 describe explicit base-view maps. Wildcards, indexed overrides and D2 boards can affect the rendered diagram without generating corresponding model records. Use the compiled shape and edge inventory for rendered topology. For future breaking changes, use a new header version and migrate an explicit copy; unknown versions are rejected.
 
 ## Workshop: Orders API
 

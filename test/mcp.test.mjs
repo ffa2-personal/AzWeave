@@ -93,6 +93,71 @@ test('private documentation in MCP is revision-checked, follows renames and stay
   }
 })
 
+test('LANG-05 through LANG-08 use one revision-checked intent model across analysis, edits and renames',async t=>{
+  const {dir,connect}=library(t),writer=await connect(),reader=await connect('--read-only')
+  const name='Order intent.azweave',path=join(dir,name)
+  fs.copyFileSync(join(examples,name),path)
+  const disk=()=>fs.readFileSync(path,'utf8')
+  const tools=(await reader.listTools()).tools.map(t=>t.name)
+  assert.ok(tools.includes('analyze_intent'))
+  for(const tool of ['set_intent','remove_intent'])assert.ok(!tools.includes(tool))
+  async function call(tool,args={},session=writer){
+    const r=await session.callTool({name:tool,arguments:{name,...args}})
+    assert.ok(!r.isError,r.content[0].text)
+    return r.structuredContent
+  }
+  const analyze=args=>call('analyze_intent',args,reader)
+  const base=await analyze()
+  assert.equal(base.assumptions[0].overdue,undefined)
+  assert.deepEqual(base.assets[0].reads,['read-order'])
+  assert.deepEqual(base.permissions.map(p=>p.action),['select','insert'])
+  const result=await analyze({asOf:'2027-01-16',failedOperation:'write-order'})
+  assert.equal(result.assumptions[0].overdue,true)
+  assert.equal(result.assumptions[0].affectedDecisions[0].status,'proposed')
+  assert.equal(result.journeys[0].activeFallback,'queued-checkout')
+  assert.equal(result.revision,base.revision)
+  let revision=base.revision
+  const set=async item=>{revision=(await call('set_intent',{item,revision})).revision}
+  const remove=async(kind,id)=>{revision=(await call('remove_intent',{kind,id,revision})).revision}
+  const asset={kind:'asset',id:'receipt',title:'Receipt number',classification:'confidential'}
+  await set(asset)
+  const op={kind:'operation',id:'read-order',reads:'receipt',principal:'api',scope:'db',action:'fetch'}
+  await set(op)
+  const before=disk()
+  for(const [tool,args] of [
+    ['set_intent',{revision:base.revision,item:asset}],
+    ['set_intent',{item:{...op,scope:'missing'}}],
+    ['set_intent',{item:{...op,reads:'missing'}}],
+    ['set_intent',{item:{...op,principal:undefined}}],
+    ['set_intent',{item:{...asset,classification:'public'}}],
+    ['remove_intent',{kind:'asset',id:'receipt'}],
+    ['analyze_intent',{asOf:'2026-02-29'}],
+    ['set_intent',{item:{...asset,extra:true}}]
+  ]){
+    const r=await writer.callTool({name:tool,arguments:{name,revision,...args}})
+    assert.ok(r.isError,tool+' must reject '+JSON.stringify(args))
+    assert.equal(disk(),before)
+  }
+  await set({kind:'failure',id:'checkout','failure-point':'write-order','on-failure':'stop'})
+  assert.equal((await analyze({failedOperation:'write-order'})).journeys[0].outcome,'stop')
+  await set({kind:'assumption',id:'peak',title:'Updated demand',status:'confirmed',decisions:['buffering']})
+  const confirmed=await analyze({asOf:'2027-01-16'})
+  assert.equal(confirmed.assumptions[0].status,'confirmed')
+  assert.equal(confirmed.assumptions[0].affectedDecisions[0].status,'proposed')
+  revision=(await call('rename_node',{id:'db',to:'store',revision})).revision
+  assert.deepEqual((await analyze()).permissions.map(p=>p.scope),['store','store'])
+  await remove('operation','read-order')
+  await remove('asset','receipt')
+  await remove('failure','checkout')
+  await remove('assumption','peak')
+  const cleared=await analyze({failedOperation:'write-order'})
+  assert.equal(cleared.journeys[0].outcome,'unspecified')
+  assert.equal(cleared.assumptions.length,0)
+  assert.equal(cleared.assets.length,1)
+  assert.equal(cleared.operations.length,4)
+  assert.deepEqual(cleared.permissions.map(p=>p.action),['insert'])
+})
+
 test('LANG-04 edits a single operation atomically, preserves protocol, tracks a repeat and rejects incompatible writes',async t=>{
   const {dir,connect}=library(t),client=await connect(),reader=await connect('--read-only')
   const name='Order interactions.azweave',path=join(dir,name)
@@ -219,7 +284,7 @@ test('journeys use the same operation order in MCP and the Studio editor',async 
   assert.equal(removed.structuredContent.connections,3)
 })
 
-test('0.6 migration preview and named operations use revisions and preserve parallel calls',async t=>{
+test('0.7 migration preview and named operations use revisions and preserve parallel calls',async t=>{
   const {connect,dir}=library(t),viewer=await connect('--read-only'),client=await connect()
   const name='Parallel calls.azweave',path=join(dir,name)
   const original='# azweave: 0.2\n# @layout elk\napi -> db: Read\napi -> db: Write\n'
@@ -230,7 +295,7 @@ test('0.6 migration preview and named operations use revisions and preserve para
     return r.structuredContent
   }
   const preview=await call('migrate_azweave',{},viewer)
-  assert.equal(preview.to,'0.6')
+  assert.equal(preview.to,'0.7')
   assert.deepEqual(preview.blockers,[])
   assert.equal(fs.readFileSync(path,'utf8'),original)
   const updated=await call('update_diagram',{text:preview.text,revision:preview.revision})

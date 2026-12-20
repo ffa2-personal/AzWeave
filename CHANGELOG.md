@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- AzWeave 0.7 adds [design intent](docs/AZWEAVE.md#design-intent) to Studio and MCP. Trace declared asset use and permissions, test a single journey failure and review assumptions against an explicit date. Handoffs and comparisons include these declarations.
+
 - AzWeave 0.6 adds [interaction and delivery](docs/AZWEAVE.md#interaction-and-delivery) to directed calls. Edit them in Studio or with MCP `set_interaction`. Review flags declared `at-least-once` delivery for a discussion of duplicate handling.
 
 - AzWeave 0.5 adds [scoped latency objectives](docs/AZWEAVE.md#scoped-latency-objectives) for journeys and services. Edit them in Studio and MCP, link requirements by ID and review changes in summaries, comparisons and handoff files.

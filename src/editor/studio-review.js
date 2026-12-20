@@ -3,6 +3,7 @@ import {isAzWeave,stem} from '../core/formats.mjs'
 import {fieldsFor,since} from '../core/azweave.mjs'
 import {reviewJourneys} from './studio-journeys.js'
 import {reviewObjectives} from './studio-objectives.js'
+import {reviewIntent} from './studio-intent.js'
 import {setField} from '../core/azweave-edit.mjs'
 import {upsertRecord} from '../core/azweave-records.mjs'
 import {endpoints} from '../core/traceability.mjs'
@@ -11,9 +12,10 @@ import {$,add,link,button,input} from './studio-controls.js'
 import platformSpec from '../../examples/Orders platform.spec.json'
 
 const labels={review:'Findings',questions:'Questions',decisions:'Decisions',journeys:'Journeys',objectives:'Objectives',changes:'Changes',
-  suggest:'Suggestions',requirements:'Requirements',baseline:'Handoff',model:'Model',catalog:'Add a service',guidance:'Guidance'}
-const reviewTabs=['questions','review','decisions','journeys','objectives','suggest','changes']
+  intent:'Intent',suggest:'Suggestions',requirements:'Requirements',baseline:'Handoff',model:'Model',catalog:'Add a service',guidance:'Guidance'}
+const reviewTabs=['questions','review','decisions','journeys','objectives','intent','suggest','changes']
 const editableViews={journeys:{version:'0.4',kind:'journey',render:reviewJourneys},
+  intent:{version:'0.7',render:reviewIntent},
   objectives:{version:'0.5',kind:'objective',render:reviewObjectives}}
 const semantic=new Set(['questions','decisions','model','requirements','baseline'])
 const quantity=(n,label)=>`${n} ${label}${n===1?'':'s'}`
@@ -273,13 +275,16 @@ export function setupReview({exportDiagram,current,editor,source,intelligence,di
       }
       if(q?.decision)link(card,'Linked decision',q.decision,()=>openView('decisions',q.decision),'ClipboardCheck')
     }
-    select((selectedId&&cards.find(c=>key(c)===selectedId))||cards[0])
+    const selected=selectedId&&cards.find(c=>key(c)===selectedId)
+    select(selected||cards[0])
+    if(selected&&view==='decisions')index.querySelector('[aria-pressed=true]')?.focus()
   }
   function viewReady(view,{model,findings},result){
     if(view!==activeView)return
     if(view==='baseline')return handoff(model,result)
     if(view==='requirements')return requirements(model,result)
-    if(editableViews[view])return editableViews[view].render({model,list,top,dialog,openView,locate,selectedId,companion:result,controls:editControls(view)})
+    if(editableViews[view])return editableViews[view].render({model,list,top,dialog,openView,locate,selectedId,companion:result,
+      controls:editableViews[view].kind&&editControls(view),save,source,current,conflicted,graph})
     if(!reviewTabs.includes(view))return
     const questions=(model?.questions||[]).filter(q=>q.status==='open'),decisions=model?.decisions||[]
     if(model)description.textContent=`${stem(current())} · ${quantity(questions.length,'open question')} · ${quantity(decisions.filter(r=>r.status==='agreed').length,'agreed decision')}`

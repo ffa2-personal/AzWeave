@@ -2,7 +2,7 @@
 
 [Language roadmap](../LANGUAGE_ROADMAP.md#proposed-language-backlog) · [Current language reference](../AZWEAVE.md) · [Compatibility and migration](../specs/AW-31-compatibility.md)
 
-LANG-01 through LANG-04 are available in the [v0.6 preview](../AZWEAVE.md#interaction-and-delivery). LANG-09 uses a [versioned companion](../AZWEAVE.md#attached-documentation). The remaining examples are design sketches. Earlier headers retain their meanings. Each proposal needs an explicit future header, a model schema change, a working consumer and a migration preview before release. Keep plain D2 and earlier headers unchanged.
+LANG-01 through LANG-08 are available in the [v0.7 preview](../AZWEAVE.md#design-intent). LANG-09 uses a [versioned companion](../AZWEAVE.md#attached-documentation). Earlier headers retain their meanings. Each proposal needs an explicit future header, a model schema change, a working consumer and a migration preview before release. Keep plain D2 and earlier headers unchanged.
 
 ## LANG-01 — Stable connection IDs (0.3 preview)
 
@@ -77,11 +77,15 @@ Declare a named asset such as `customer-contact` with a classification and reten
 
 **Acceptance.** An impact report lists only declared reads and writes. A missing asset or a conflict between its classification and the edge classification triggers a diagnostic. Never infer storage, deletion or residency from a connection. Use synthetic asset names and exclude payloads.
 
+**Implemented in 0.7.** [Order intent](../../examples/Order%20intent.azweave) declares one asset with a 30-day retention target. One read and one write per named operation are supported. Studio and MCP show the exact calls using an asset and reject deletion while references remain.
+
 ## LANG-06 — Authorization intent
 
 For `write-order`, declare a principal reference, an action such as `insert` and a resource scope such as `db`. Authentication already describes how the caller proves its identity. This proposal records what it needs permission to do.
 
 **Acceptance.** A handoff lists distinct read and write permissions for the same caller. An unresolved principal or resource is reported. Missing permissions remain unknown. No roles are generated and no deployed access is asserted.
+
+**Implemented in 0.7.** A named call may request one action by a declared service on a declared service. Both references follow service renames. [Handoff tests](../../test/intent-consumers.test.mjs) cover distinct permissions on parallel calls.
 
 ## LANG-07 — Failure behavior and fallback paths
 
@@ -89,11 +93,15 @@ Example journey fields include `on-failure: degrade` and `fallback: queued-check
 
 **Acceptance.** What-if analysis distinguishes a declared stop, degraded operation and unspecified behavior. Diagnose cycles, missing journeys and fallbacks that still use the failed operation. A fallback declaration supplies no evidence that recovery works.
 
+**Implemented in 0.7.** Each journey can name one failure point and either stop or degrade. Degraded journeys can reference one fallback. The [compiler](../../test/intent-compiler.test.mjs) checks the entire fallback chain. The scenario selector evaluates only the chosen failure.
+
 ## LANG-08 — Assumptions with review dates
 
 Trial an assumption such as “Peak traffic remains below 500 requests per second” using a v0.2 question with an owner, due date and target. Consider a dedicated record only if Review also needs to link dependent decisions and distinguish confirmed, rejected and pending assumptions.
 
 **Acceptance.** Given an explicit review date, flag an overdue pending assumption and list affected decisions without changing their status. A missing review date produces no time-based conclusion. Retain existing questions if they satisfy the pilot.
+
+**Implemented in 0.7.** A question can hold a date and owner, but its optional decision is the resolution of that question. A pending assumption can affect several existing decisions and can be confirmed or rejected independently. A dedicated record preserves that distinction. [Review](../../test/intent.test.mjs) requires an explicit date to flag overdue assumptions.
 
 ## LANG-09 — Attached documentation
 

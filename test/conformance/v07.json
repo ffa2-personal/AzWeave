@@ -1,0 +1,112 @@
+{
+  "source": "# azweave: 0.7\n# @layout elk\nassumptions: {peak: \"Peak below 500\" {due: 2027-01-15; decisions: buffer}}\njourneys: {\n  checkout: \"Place order\" {steps: write; failure-point: write; on-failure: degrade; fallback: queued}\n  queued: \"Queue for later\" {steps: enqueue}\n}\ndb <- api: Save {operation: write; writes: order; data: confidential; principal: api; action: insert; scope: db}\napi -> queue: Hold {operation: enqueue; interaction: event; delivery: at-least-once; reads: order}\napi: {service: azure.app-service}\ndb: {service: azure.sql-database}\nassets: {order: \"Order reference\" {classification: confidential; retention: 30d}}\ndecisions: {buffer: \"Buffer pending orders\" {status: proposed; on: \"operation:enqueue\"}}\n",
+  "compiledD2": "# azweave: 0.7\n# @layout elk\n\n\n\n\n\ndb <- api: Save {     }\napi -> queue: Hold {   }\napi: {icon: \"azure:app-services\"}\ndb: {icon: \"azure:sql-database\"}\n\n\n",
+  "model": {
+    "version": "0.7",
+    "catalog": "63fcc01c",
+    "services": [
+      {
+        "id": "api",
+        "service": "azure.app-service",
+        "icon": "azure:app-services",
+        "catalogId": "azure.app-service",
+        "resourceType": "Microsoft.Web/sites"
+      },
+      {
+        "id": "db",
+        "service": "azure.sql-database",
+        "icon": "azure:sql-database",
+        "catalogId": "azure.sql-database",
+        "resourceType": "Microsoft.Sql/servers/databases"
+      }
+    ],
+    "connections": [
+      {
+        "src": "api",
+        "dst": "db",
+        "arrow": "<-",
+        "operation": "write",
+        "writes": "order",
+        "data": "confidential",
+        "principal": "api",
+        "action": "insert",
+        "scope": "db"
+      },
+      {
+        "src": "api",
+        "dst": "queue",
+        "arrow": "->",
+        "operation": "enqueue",
+        "interaction": "event",
+        "delivery": "at-least-once",
+        "reads": "order"
+      }
+    ],
+    "boundaries": [],
+    "requirements": {},
+    "journeys": [
+      {
+        "id": "checkout",
+        "title": "Place order",
+        "steps": [
+          "write"
+        ],
+        "failure-point": "write",
+        "on-failure": "degrade",
+        "fallback": "queued",
+        "line": 5
+      },
+      {
+        "id": "queued",
+        "title": "Queue for later",
+        "steps": [
+          "enqueue"
+        ],
+        "line": 6
+      }
+    ],
+    "decisions": [
+      {
+        "id": "buffer",
+        "title": "Buffer pending orders",
+        "status": "proposed",
+        "on": {
+          "operation": "enqueue",
+          "src": "api",
+          "dst": "queue"
+        },
+        "line": 13
+      }
+    ],
+    "assets": [
+      {
+        "id": "order",
+        "title": "Order reference",
+        "classification": "confidential",
+        "retention": "30d"
+      }
+    ],
+    "assumptions": [
+      {
+        "id": "peak",
+        "title": "Peak below 500",
+        "due": "2027-01-15",
+        "decisions": [
+          "buffer"
+        ],
+        "status": "pending"
+      }
+    ]
+  },
+  "shapes": [
+    "db",
+    "api",
+    "queue"
+  ],
+  "edges": [
+    "(db <- api)[0]",
+    "(api -> queue)[0]"
+  ],
+  "boards": [],
+  "warnings": []
+}

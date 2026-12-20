@@ -1,3 +1,4 @@
+import {latestAzWeaveVersion} from '../core/azweave.mjs'
 import {previewUpgrade} from './language-upgrade.js'
 import {House,PenTool,Compass,ClipboardCheck,ListChecks,PackageCheck,Keyboard,Settings,HardDrive,
   PanelLeftClose,FolderClosed,ChevronRight,Play,PanelRight,LayoutGrid,Columns2,MousePointer2,Hand,Waypoints} from 'lucide'
@@ -499,7 +500,7 @@ export function setupStudio(app){
       if(active==='design'&&body.dataset.mode==='canvas')mode('split')
     },
     render(root,code,xml,warningCount){
-      $('#upgradeLanguage').hidden=!['0.1','0.2','0.3','0.4','0.5'].includes(root.d2.model?.version)
+      $('#upgradeLanguage').hidden=!root.d2.model||root.d2.model.version===latestAzWeaveVersion
       workshop.render(root,code,warningCount)
       svg=root
       const {nodes,edges}=svg.d2

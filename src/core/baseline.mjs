@@ -14,6 +14,7 @@
 import pkg from '../../package.json' with {type:'json'}
 import {parseSpec} from './architecture-spec.mjs'
 import {trace,impact,describe,operationEdges} from './traceability.mjs'
+import {intentChanges} from './intent-impact.mjs'
 import {canonicalJson,byCodePoint,digest,sourceDigest,utcTime,designInput,candidateDigest,baselineDigest,evaluatorVersion} from './digest.mjs'
 import {evaluateObservations,reportEnvelope} from '../intelligence/evidence.mjs'
 import {checkReport} from '../intelligence/fitness.mjs'
@@ -324,7 +325,8 @@ const long=value=>value!==undefined&&(show(value).length>80||show(value).include
 // Section order of the summary and the word for one record of each.
 const names={goals:'goal',requirements:'requirement',links:'link',checks:'check',blockingQuestions:'blocking question',decisions:'decision',questions:'question',
   packs:'policy pack',policyBindings:'policy binding',exclusions:'exclusion',
-  journeys:'journey',objectives:'objective',edges:'connection',connections:'connection',services:'service',boundaries:'boundary',nodes:'shape',environment:'setting'}
+  journeys:'journey',objectives:'objective',assets:'asset',assumptions:'assumption',
+  edges:'connection',connections:'connection',services:'service',boundaries:'boundary',nodes:'shape',environment:'setting'}
 // The pair a connection was declared with: a rendered `b <- a` runs a -> b.
 const written=({src,dst,direction})=>direction==='<-'?{src:dst,dst:src,arrow:'->'}:{src,dst,arrow:direction}
 // Records by ID. Records that share an ID, such as parallel connections, are
@@ -352,20 +354,21 @@ function sectionsOf(design,matchOperations){
   return {...sections,...policySections(companion),decisions:design.decisions,questions:design.questions,
     edges:graph.edges.map((edge,i)=>({id:names.get(edges[i])??flow(written(edge)),...edge})),
     connections:graph.connections.map(c=>({id:matchOperations&&c.operation?'operation:'+c.operation:flow(c),...c})),
-    journeys:graph.journeys,objectives:graph.objectives,services:graph.services,boundaries:graph.boundaries,nodes:graph.nodes,
+    journeys:graph.journeys,objectives:graph.objectives,assets:graph.assets,assumptions:graph.assumptions,
+    services:graph.services,boundaries:graph.boundaries,nodes:graph.nodes,
     environment:[['language',graph.language],['catalogRevision',design.catalogRevision],['evaluatorVersion',design.evaluatorVersion],['policyDigests',design.policyDigests],
       ['companion',companion?'supplied':'none']].map(([id,value])=>({id,value}))}
 }
 
 function compare(before,after){
-  // Comparing interactions by pair position would assign edits to the wrong
-  // call after a reorder. Keep the existing IDs for designs without them.
-  const matchOperations=[before,after].some(side=>side.graph.connections.some(c=>c.interaction))
+  // Match by operation when comparing interaction, data or permission intent.
+  // Keep the existing IDs for designs without these declarations.
+  const matchOperations=[before,after].some(side=>side.graph.connections.some(c=>c.interaction||c.reads||c.writes||c.principal))
   const was=sectionsOf(before,matchOperations),now=sectionsOf(after,matchOperations),changes={},summary=[],targets=[],edited=new Set()
   const order=[...new Set([...Object.keys(names),...Object.keys(was),...Object.keys(now)])]
   const ids=(...sections)=>new Set(sections.flatMap(name=>[...changes[name]?.added??[],...changes[name]?.removed??[]].map(item=>item.id)))
   const stays=id=>[before,after].every(side=>side.graph.nodes.some(node=>node.id===id))
-  const changedGoals=new Set(),changedPaths=new Set()
+  const changedGoals=new Set()
   for(const name of order){
     const a=keyed(was[name]??[]),b=keyed(now[name]??[]),added=[],removed=[],changed=[]
     for(const [id,item] of b)if(!a.has(id))added.push({...item,id})
@@ -400,7 +403,6 @@ function compare(before,after){
       }
       else if(name==='goals')changedGoals.add(id)
       else if(name==='objectives')changedGoals.add('objective:'+id)
-      else if(name==='journeys'&&field==='steps')changedPaths.add(id)
       else if(flows&&field){
         const {src,dst,operation}=name==='edges'?written(item(id)):item(id)
         targets.push({target:{edge:{src,dst,...(matchOperations&&operation&&{operation})}}})
@@ -408,8 +410,10 @@ function compare(before,after){
       else if((name==='decisions'||name==='questions')&&field&&field!=='status')targets.push({target:{[word]:id}})
     }
   }
-  for(const side of [before,after])for(const o of side.graph.objectives??[])
-    if(changedPaths.has(o.on.journey))changedGoals.add('objective:'+o.id)
+  for(const item of intentChanges(changes,before.graph,after.graph)){
+    if(item.target.goal)changedGoals.add(item.target.goal)
+    else targets.push({...item,message:item.message+'.'})
+  }
   for(const side of [before,after])for(const r of side.companion?.requirements??[])
     if(changedGoals.has(r.goalRef))edited.add(r.id)
   return {summary,changes,targets,edited:[...edited].filter(id=>typeof id==='string').sort(byCodePoint)}

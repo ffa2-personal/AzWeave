@@ -89,7 +89,7 @@ export function targetEdits(text,targets,to){
 }
 
 // Append one record to its map, on its own lines unless the map is written on one line.
-function append(text,map,head,fields,eol){
+export function append(text,map,head,fields,eol){
   const close=map.end-1,lineStart=text.lastIndexOf('\n',close-1)+1
   if(!text.slice(map.open+1,close).includes('\n')||text.slice(lineStart,close).trim()){
     let at=close
@@ -110,7 +110,7 @@ function block(head,fields,indent,unit,eol){
 
 // Add a new map after decisions (for questions) or requirements, otherwise
 // after the header and leading comments.
-function addMap(text,name,head,fields,eol){
+export function addMap(text,name,head,fields,eol){
   const {root}=parseAzWeave(text)
   const map=`${name}: {${eol}${block(head,fields,'  ','  ',eol)}}${eol}`
   const anchor=(name==='questions'&&mapsOf(root,'decisions').at(-1))||mapsOf(root,'requirements').at(-1)

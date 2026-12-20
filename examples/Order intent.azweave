@@ -1,0 +1,54 @@
+# azweave: 0.7
+# @layout elk
+# Synthetic design for a workshop. All permissions and recovery paths are proposed.
+direction: right
+
+assets: {
+  order: "Order reference" {classification: confidential; retention: 30d}
+}
+cart: Cart
+api: "Orders API" {service: azure.app-service; owner: Orders}
+db: "Order store" {service: azure.sql-database}
+queue: "Pending orders"
+
+cart -> api: "Submit" {operation: submit-order; interaction: request}
+api -> db: "Find" {
+  operation: read-order
+  reads: order
+  data: confidential
+  principal: api
+  action: select
+  scope: db
+}
+api -> db: "Save" {
+  operation: write-order
+  writes: order
+  data: confidential
+  principal: api
+  action: insert
+  scope: db
+}
+api -> queue: "Hold for retry" {operation: enqueue-order; interaction: event; delivery: at-least-once}
+
+journeys: {
+  checkout: "Place order" {
+    steps: "submit-order, write-order"
+    failure-point: write-order
+    on-failure: degrade
+    fallback: queued-checkout
+  }
+  queued-checkout: "Accept a pending order" {steps: "submit-order, enqueue-order"}
+  status: "Find an order" {steps: read-order; failure-point: read-order; on-failure: stop}
+  reorder: "Repeat an order" {steps: "read-order"}
+}
+decisions: {
+  buffering: "Buffer pending orders" {status: proposed; on: "operation:enqueue-order"}
+}
+assumptions: {
+  peak: "Peak stays below 500 orders per second" {
+    owner: Orders
+    due: 2027-01-15
+    status: pending
+    decisions: buffering
+  }
+}

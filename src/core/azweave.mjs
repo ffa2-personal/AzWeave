@@ -15,8 +15,14 @@ export const goals=[...original.goals,'latency','throughput']
 const conversation={serviceFields,boundaryFields,edgeFields,goals}
 const named={...conversation,edgeFields:[...edgeFields,'operation']}
 const interactionFields=['interaction','delivery']
-const current={...named,edgeFields:[...named.edgeFields,...interactionFields]}
-const versions=['0.1','0.2','0.3','0.4','0.5','0.6']
+const interactions={...named,edgeFields:[...named.edgeFields,...interactionFields]}
+const accessFields=['reads','writes'],permissionFields=['principal','action','scope']
+export const intentFields=[...accessFields,...permissionFields]
+export const failureFields=['failure-point','on-failure','fallback']
+const intentRecords={assets:['classification','retention'],assumptions:['owner','due','status','decisions']}
+const current={...interactions,edgeFields:[...interactions.edgeFields,...intentFields]}
+const versions=['0.1','0.2','0.3','0.4','0.5','0.6','0.7']
+export const latestAzWeaveVersion=versions.at(-1)
 export const interactionValues=['request','event','batch']
 export const deliveryValues=['at-most-once','at-least-once','exactly-once']
 export const operationId=/^[a-z][a-z0-9-]{0,63}$/
@@ -26,7 +32,12 @@ export function since(version,minimum){
   const index=versions.indexOf(minimum)
   return index>=0&&versions.indexOf(version)>=index
 }
-export const fieldsFor=version=>since(version,'0.6')?current:since(version,'0.3')?named:since(version,'0.2')?conversation:original
+export function fieldsFor(version){
+  if(since(version,'0.7'))return current
+  if(since(version,'0.6'))return interactions
+  if(since(version,'0.3'))return named
+  return since(version,'0.2')?conversation:original
+}
 const d2Keywords=new Set(['label','icon','shape','style','tooltip','link','near','width','height','direction','class','constraint','grid-rows','grid-columns','top','left'])
 const reservedMaps=['vars','classes','layers','steps','scenarios','style','label','source-arrowhead','target-arrowhead']
 // Top-level record maps, active from 0.2. `label` is the model key of the D2 label.
@@ -210,15 +221,17 @@ function scalar(raw){
   return raw
 }
 
-const classifications=['public','internal','confidential','restricted']
+export const classifications=['public','internal','confidential','restricted']
 const durations=['recovery-time','recovery-point','latency']
 const duration=/^(?:0|(?:\d+(?:\.\d+)?\s*(?:ms|s|m|h|d|seconds?|minutes?|hours?|days?)\s*)+|PT(?:\d+[HMS])+)$/i
 function validate(key,value){
+  if((accessFields.includes(key)||key==='action')&&!validOperationId(value))
+    return 'use one lowercase ID of 1–64 letters, digits or hyphens starting with a letter'
   if(key==='interaction'&&!interactionValues.includes(value))return `use one of ${interactionValues.join(', ')}`
   if(key==='delivery'&&!deliveryValues.includes(value))return `use one of ${deliveryValues.join(', ')}`
   if(key==='operation'&&!validOperationId(value))
     return 'use an operation ID of 1–64 lowercase letters, digits and hyphens starting with a letter, e.g. write-order'
-  if(!value.trim()||/^(null$|\[)/.test(value)||(value.startsWith('|')&&!blockFields.includes(key)))return 'provide a non-empty scalar value'
+  if(typeof value!=='string'||!value.trim()||/^(null$|\[)/.test(value)||(value.startsWith('|')&&!blockFields.includes(key)))return 'provide a non-empty scalar value'
   if(key==='availability'&&(!/^\d+(?:\.\d+)?%?$/.test(value)||parseFloat(value)>100))
     return 'use a percentage from 0 to 100, e.g. 99.95%'
   if(durations.includes(key)&&(!duration.test(value)||key!=='latency'&&/ms/i.test(value)))
@@ -264,7 +277,8 @@ function block(raw){
   return lines.map(line=>line.slice(indent)).join('\n').trim()
 }
 
-function isDate(value){
+export function isDate(value){
+  if(typeof value!=='string')return false
   const time=/^\d{4}-\d\d-\d\d$/.test(value)?Date.parse(value+'T00:00:00Z'):NaN
   return !Number.isNaN(time)&&new Date(time).toISOString().startsWith(value)
 }
@@ -392,13 +406,111 @@ export function objectiveValidator(model){
   }
 }
 
+// Process fallback chains from the terminal journey back to callers. An
+// operation used anywhere on the active fallback path cannot be its trigger.
+// The explicit stack keeps long paths safe and visits each journey once.
+function failureIssue(journeys,fail){
+  if(!journeys.some(j=>failureFields.some(key=>Object.hasOwn(j,key))))return
+  const byId=new Map(journeys.map(j=>[j.id,j])),callers=new Map(),stack=[]
+  for(const journey of journeys){
+    const {id,steps,'failure-point':point,'on-failure':mode,fallback}=journey
+    const error=(key,message)=>fail(journey,key,`Journey "${id}": ${message}`)
+    if(Object.hasOwn(journey,'failure-point')||Object.hasOwn(journey,'on-failure')){
+      if(!validOperationId(point)||!steps.includes(point))
+        return error(Object.hasOwn(journey,'failure-point')?'failure-point':'on-failure','failure-point must name one operation in steps.')
+      if(!['stop','degrade'].includes(mode))
+        return error(Object.hasOwn(journey,'on-failure')?'on-failure':'failure-point','use on-failure: stop or on-failure: degrade with the failure-point.')
+    }
+    if(!Object.hasOwn(journey,'fallback')){stack.push({journey});continue}
+    if(mode!=='degrade')return error('fallback','fallback requires on-failure: degrade.')
+    if(!validOperationId(fallback)||!byId.has(fallback))
+      return error('fallback',`unknown fallback journey "${typeof fallback==='string'?fallback:''}". Use a declared journey ID.`)
+    if(!callers.has(fallback))callers.set(fallback,[])
+    callers.get(fallback).push(journey)
+  }
+  const active=new Map()
+  while(stack.length){
+    const {journey,leaving}=stack.pop()
+    const point=journey['failure-point']
+    if(!leaving){
+      if(active.get(point))return fail(journey,'fallback',`Journey "${journey.id}": fallback still uses failed operation "${point}".`)
+      byId.delete(journey.id)
+      stack.push({journey,leaving:true})
+      for(const caller of callers.get(journey.id)??[])stack.push({journey:caller})
+    }
+    for(const step of journey.steps)active.set(step,(active.get(step)??0)+(leaving?-1:1))
+  }
+  if(byId.size){
+    const journey=byId.values().next().value
+    return fail(journey,'fallback',`Journey "${journey.id}": fallback leads to a cycle. Choose a path that terminates.`)
+  }
+}
+
+// Shared with contract import after validating base connection and journey
+// shapes. Source locations belong to the compiler, never the records.
+export function intentIssue(model,fail=(_,key,message)=>message){
+  const assets=new Map(),assumptions=new Set()
+  const decisions=new Set((model.decisions??[]).map(d=>d.id)),services=new Set(model.services.map(s=>s.id))
+  for(const [name,index] of [['assets',assets],['assumptions',assumptions]]){
+    if(model[name]===undefined)continue
+    if(!Array.isArray(model[name])||!model[name].length)return `Expected a nonempty array of ${name}.`
+    const kind=name==='assets'?'Asset':'Assumption'
+    for(const item of model[name]){
+      const {id,title}=item??{}
+      if(!validOperationId(id))return fail(item,'id',`Invalid ${kind.toLowerCase()} ID. Use a lowercase ID starting with a letter.`)
+      if(index.has(id))return fail(item,'id',`Duplicate ${kind.toLowerCase()} "${id}". Give each a unique ID.`)
+      const error=(key,message)=>fail(item,key,`${kind} "${id}": ${message}`)
+      if(typeof title!=='string'||!title.trim()||title!==title.trim())return error('title','give it a nonempty title.')
+      if(name==='assets'){
+        if(!classifications.includes(item.classification))return error('classification',`classification must be one of ${classifications.join(', ')}.`)
+        if(Object.hasOwn(item,'retention')&&(typeof item.retention!=='string'||!/^[1-9]\d{0,4}d$/.test(item.retention)||parseInt(item.retention,10)>36500))
+          return error('retention','retention must be whole days from 1d through 36500d.')
+        assets.set(id,item)
+      }else{
+        if(!['pending','confirmed','rejected'].includes(item.status))return error('status','use status pending, confirmed or rejected.')
+        if(Object.hasOwn(item,'owner')&&(typeof item.owner!=='string'||!item.owner.trim()))return error('owner','provide a nonempty owner.')
+        if(Object.hasOwn(item,'due')&&(typeof item.due!=='string'||!isDate(item.due)))return error('due','use a real YYYY-MM-DD due date.')
+        if(!Array.isArray(item.decisions)||new Set(item.decisions).size!==item.decisions.length)
+          return error('decisions','list each decision ID only once.')
+        for(const ref of item.decisions)if(typeof ref!=='string'||!decisions.has(ref))
+          return error('decisions',`unknown decision "${typeof ref==='string'?ref:''}". Use existing decision IDs.`)
+        assumptions.add(id)
+      }
+    }
+  }
+  for(const connection of model.connections){
+    const has=key=>Object.hasOwn(connection,key)
+    const field=intentFields.find(has)
+    if(!field)continue
+    if(!validOperationId(connection.operation)||!['->','<-'].includes(connection.arrow))
+      return fail(connection,field,`${field} requires a named directed connection. Declare operation: on this connection.`)
+    const error=(key,message)=>fail(connection,key,`Operation "${connection.operation}": ${message}`)
+    for(const key of accessFields){
+      if(!has(key))continue
+      const asset=assets.get(connection[key])
+      if(!asset)return error(key,`${key} references an unknown asset "${typeof connection[key]==='string'?connection[key]:''}". Use one declared asset ID.`)
+      if(has('data')&&connection.data!==asset.classification)
+        return error(key,`${key} "${asset.id}" has classification ${asset.classification}, which conflicts with data on this connection.`)
+    }
+    const permission=permissionFields.find(has)
+    if(permission){
+      if(!permissionFields.every(has))return error(permission,'declare principal, action and scope together.')
+      if(!validOperationId(connection.action))return error('action','use one lowercase action ID, e.g. insert.')
+      for(const key of ['principal','scope'])if(typeof connection[key]!=='string'||!connection[key].trim()||!services.has(connection[key]))
+        return error(key,`${key} references an unknown service "${typeof connection[key]==='string'?connection[key]:''}". Use the exact declared service ID.`)
+    }
+  }
+  return failureIssue(model.journeys??[],fail)
+}
+
 export function compileAzWeave(text){
   if(typeof text!=='string')throw new TypeError('AzWeave source must be a string.')
   if(text.length>maxSource)throw new RangeError('AzWeave source is too large.')
   const {root,comments,version,line}=parse(text)
   const {serviceFields,boundaryFields,edgeFields,goals}=fieldsFor(version)
   const operations=since(version,'0.3')?new Map():null
-  const interactions=since(version,'0.6')
+  const intent=since(version,'0.7'),locations=new Map()
+  const directedFields=edgeFields.filter(key=>interactionFields.includes(key)||intentFields.includes(key))
   const semanticFields=[...new Set([...serviceFields,...boundaryFields,...edgeFields])]
   const model={version,catalog:catalogRevision,services:[],connections:[],boundaries:[],requirements:{}}
   const warnings=[],edits=[]
@@ -406,6 +518,7 @@ export function compileAzWeave(text){
   const declarations={maps:[],edges:[],requirements:[],targets:[]}
   if(since(version,'0.4'))declarations.journeys=[]
   if(since(version,'0.5'))declarations.objectives=[]
+  if(intent)for(const name of Object.keys(intentRecords))declarations[name]=[]
   const serviceById=new Map(),boundaryById=new Map(),pendingIcons=new Map(),names=new Map(),drafts=new Map()
   let remaining=maxExpansion,hasRequirements=false,nameCount=0
   function charge(size){
@@ -492,7 +605,7 @@ export function compileAzWeave(text){
         if(seen.has(key))semanticError(entry,'Declare only one operation ID per connection.')
         if(operations.has(value))semanticError(entry,`Duplicate operation "${value}". Give each operation a unique ID in this file.`)
       }
-      if(interactionFields.includes(key)){
+      if(directedFields.includes(key)){
         if(issue)semanticError(entry,`${key}: ${issue}.`)
         if(seen.has(key))semanticError(entry,`Declare only one ${key} per connection.`)
       }
@@ -573,9 +686,9 @@ export function compileAzWeave(text){
   function walk(entries,scope,wildcardScope=false){
     for(const entry of entries){
       const {key,children=[],arrows}=entry
-      if(!scope.length&&key==='objectives'&&entry.children&&declarations.objectives){
-        if(entry.value)semanticError(entry,'Use objectives: { ... } without a label.')
-        declarations.objectives.push(entry)
+      if(!scope.length&&entry.children&&(key==='objectives'&&declarations.objectives||intent&&Object.hasOwn(intentRecords,key))){
+        if(entry.value)semanticError(entry,`Use ${key}: { ... } without a label.`)
+        declarations[key].push(entry)
         replace(entry)
         continue
       }
@@ -600,8 +713,8 @@ export function compileAzWeave(text){
       const prefix=key.split('.',1)[0].trim()
       if(operations&&arrows.length){
         if(entry.indexed||entry.wildcard||wildcardScope||arrows.length!==1||!['->','<-'].includes(arrows[0][2])){
-          const field=children.find(c=>c.key==='operation'||interactions&&interactionFields.includes(c.key))
-          const indexedField=interactions&&entry.indexed&&key.match(/\.\s*(interaction|delivery)$/)?.[1]
+          const field=children.find(c=>c.key==='operation'||directedFields.includes(c.key))
+          const indexedField=entry.indexed&&directedFields.find(name=>name===key.slice(key.lastIndexOf('.')+1).trim())
           if(field||indexedField){
             const name=field?.key==='operation'?'an operation':field?.key||indexedField
             semanticError(field||entry,`Declare ${name} on one explicit directed connection (-> or <-), outside chains, wildcards and indexed overrides.`)
@@ -633,6 +746,12 @@ export function compileAzWeave(text){
         for(const [i,[,,arrow]] of arrows.entries()){
           const [src,dst]=arrow==='<-'?[endpoints[i+1],endpoints[i]]:[endpoints[i],endpoints[i+1]]
           const connection={src,dst,arrow,...fields}
+          if(intent&&intentFields.some(key=>Object.hasOwn(fields,key))){
+            locations.set(connection,entry)
+            for(const child of children){
+              if(child.key==='principal'||child.key==='scope')declarations.targets.push({entry:child,on:{node:fields[child.key]}})
+            }
+          }
           model.connections.push(connection)
           if(connection.operation)operations.set(connection.operation,connection)
         }
@@ -679,14 +798,21 @@ export function compileAzWeave(text){
         seen.add(id)
         const title=/^(?:null$|\[|\|)/.test(item.value??'')?'':scalar(item.value).trim()
         let field
+        const failure={}
         for(const child of item.children??[]){
+          if(intent&&failureFields.includes(child.key)){
+            if(child.children||Object.hasOwn(failure,child.key))semanticError(child,`Journey "${id}": provide one scalar value for ${child.key}.`)
+            failure[child.key]=scalar(child.value)
+            continue
+          }
           if(child.key!=='steps')semanticError(child,`Journey "${id}": unknown field "${child.key}". Use steps.`)
           if(field)semanticError(child,`Journey "${id}": declare steps only once.`)
           field=child
         }
         const list=field?.children?'':scalar(field?.value).trim()
         const steps=list?list.split(',',maxJourneySteps+1).map(step=>step.trim()):[]
-        const journey={id,title,steps,line:line(item.start)}
+        const journey={id,title,steps,...failure,line:line(item.start)}
+        if(intent)locations.set(journey,item)
         const issue=journeyIssue(journey,operations)
         if(issue)semanticError(field&&title&&validOperationId(id)?field:item,issue)
         charge(id.length+title.length+list.length)
@@ -756,6 +882,42 @@ export function compileAzWeave(text){
       if(answer&&record.status!=='answered')
         warn('answer-without-status',id,answer.field,`${kind} "${id}" has an answer but is ${record.status}. Set status: answered.`)
       return {...record,line}
+    })
+  }
+  if(intent){
+    for(const [name,keys] of Object.entries(intentRecords)){
+      const kind=name==='assets'?'Asset':'Assumption',items=[]
+      for(const map of declarations[name]){
+        for(const entry of map.children){
+          const id=entry.key,title=/^(?:null$|\[|\|)/.test(entry.value??'')?'':scalar(entry.value).trim()
+          const record={id,title}
+          for(const child of entry.children??[]){
+            const {key}=child
+            if(!keys.includes(key))semanticError(child,`${kind} "${id}": unknown field "${key}". Use ${keys.join(', ')}.`)
+            if(child.children||Object.hasOwn(record,key))semanticError(child,`${kind} "${id}": provide one scalar value for ${key}.`)
+            const value=scalar(child.value)
+            if(validate(key,value))semanticError(child,`${kind} "${id}": provide a nonempty scalar for ${key}.`)
+            if(key==='decisions'){
+              const refs=value.split(',',maxItems+1)
+              if(refs.length>maxItems)semanticError(child,`Assumption "${id}": too many decision references.`)
+              record.decisions=refs.map(ref=>ref.trim())
+            }else record[key]=value
+            charge(value.length)
+          }
+          if(name==='assumptions'){
+            record.status??='pending'
+            record.decisions??=[]
+          }
+          charge(id.length+title.length)
+          locations.set(record,entry)
+          items.push(record)
+        }
+      }
+      if(items.length)model[name]=items
+    }
+    intentIssue(model,(record,key,message)=>{
+      const item=locations.get(record)
+      semanticError(item.children?.find(child=>child.key===key)??item,message)
     })
   }
   for(const [id,entry] of pendingIcons)replace(entry,`icon: "${serviceById.get(id).icon}"`)

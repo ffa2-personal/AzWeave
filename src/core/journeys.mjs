@@ -5,8 +5,8 @@ export function describeJourneys(model){
   const owners=new Map([...(model.services??[]),...(model.boundaries??[])]
     .filter(n=>n.owner).map(n=>[n.id,n.owner]))
   const calls=new Map(model.connections.filter(c=>c.operation).map(c=>[c.operation,c]))
-  return model.journeys.map(({id,title,steps})=>({
-    id,title,steps:steps.map(operation=>{
+  return model.journeys.map(({line,steps,...journey})=>({
+    ...journey,steps:steps.map(operation=>{
       const {src,dst}=calls.get(operation)
       const owner=owners.get(src)
       return {operation,src,dst,...(owner&&{owner})}

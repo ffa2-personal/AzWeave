@@ -2,6 +2,7 @@ import {compileAzWeave,fieldsFor,validateField} from './azweave.mjs'
 import {connectionPairs,pairKey} from './traceability.mjs'
 import {joins} from './records.mjs'
 
+// 0.7 permissions are edited as a group in editIntent to avoid partial grants.
 export const semanticFields=[...new Set(Object.values(fieldsFor('0.6')).flat())]
 const bare=/^[A-Za-z0-9][\w.%/:+-]*$/
 const same=(a,b)=>a.toLowerCase()===b.toLowerCase()
@@ -21,7 +22,7 @@ export function valueEdit(text,entry,value,quote=literal,end=entry.end){
 
 // Indexed addresses follow the same ordered pairs as companion links. For
 // older callers without an index, an undirected edge can be named either way.
-function selectConnection({model,declarations},edge,inventory){
+export function selectConnection({model,declarations},edge,inventory){
   // Resolve a stable address against the current source, never against a
   // previously rendered index. The normal inventory checks still apply.
   if(edge.operation!==undefined){

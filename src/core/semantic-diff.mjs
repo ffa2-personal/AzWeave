@@ -1,10 +1,11 @@
 import {inspectArchitecture} from './inspect.mjs'
 import {readStory} from './story-source.mjs'
-import {serviceFields,boundaryFields,fieldsFor} from './azweave.mjs'
+import {serviceFields,boundaryFields,fieldsFor,latestAzWeaveVersion} from './azweave.mjs'
 import {targetLabel} from './records.mjs'
 import {catalogEntry} from '../intelligence/services.mjs'
 import {parseSpec} from './architecture-spec.mjs'
 import {trace,impact,operationEdges} from './traceability.mjs'
+import {intentChanges} from './intent-impact.mjs'
 import {resolvePolicies,policySections} from '../intelligence/policy-packs.mjs'
 
 // What changed in the architecture between two sources, not in their text.
@@ -16,7 +17,7 @@ import {resolvePolicies,policySections} from '../intelligence/policy-packs.mjs'
 
 // Compare the union of connection attributes across supported versions.
 // Operation is already the identity used by numbered().
-const edgeFields=fieldsFor('0.6').edgeFields.filter(field=>field!=='operation')
+const edgeFields=fieldsFor(latestAzWeaveVersion).edgeFields.filter(field=>field!=='operation')
 const order=(a,b)=>a<b?-1:a>b?1:0
 // Key order and source line numbers are not architecture.
 const stable=value=>JSON.stringify(value,(key,v)=>key==='line'?undefined:
@@ -75,7 +76,8 @@ function normalize({shapes,edges,model={}},rename=id=>id){
       if(edge)named.set(edge,connection)
     }
   }
-  const ends=item=>({...item,src:rename(item.src),dst:rename(item.dst)})
+  const ends=item=>({...item,src:rename(item.src),dst:rename(item.dst),
+    ...(item.principal&&{principal:rename(item.principal),scope:rename(item.scope)})})
   const drawn=edges.map(edge=>{
     const call=named.get(edge)
     return call?{...ends(call),label:edge.label}:ends(edge)
@@ -98,6 +100,8 @@ function normalize({shapes,edges,model={}},rename=id=>id){
     decisions:records(model.decisions),
     questions:records(model.questions),
     journeys:records(model.journeys),
+    assets:records(model.assets),
+    assumptions:records(model.assumptions),
     objectives:records(model.objectives)
   }
 }
@@ -184,19 +188,20 @@ export async function compareDesigns(before,after){
 
   const summary=[]
   if(a.journeys.size||b.journeys.size){
-    const journeys=changes.journeys=section(a.journeys,b.journeys,['title','steps'])
+    const journeys=changes.journeys=section(a.journeys,b.journeys)
     for(const j of journeys.added)summary.push(`Added journey ${j.id}: ${quote(j.title)} (${j.steps.join(' → ')})`)
     for(const {id,field,from,to} of journeys.changed){
-      if(field==='steps'){
-        const text=`Journey ${id}: steps changed from ${from.join(' → ')} to ${to.join(' → ')}`
-        summary.push(text)
-        const affected=new Set()
-        for(const side of [a,b])for(const o of side.objectives.values())if(o.on.journey===id)affected.add(o.id)
-        for(const goal of affected)mark({goal:'objective:'+goal},text)
-      }
+      if(field==='steps')summary.push(`Journey ${id}: steps changed from ${from.join(' → ')} to ${to.join(' → ')}`)
       else summary.push(line(`Journey ${id}`,field,from,to,quote))
     }
     for(const j of journeys.removed)summary.push(`Removed journey ${j.id}`)
+  }
+  for(const [name,word] of [['assets','asset'],['assumptions','assumption']]){
+    if(!a[name].size&&!b[name].size)continue
+    const delta=changes[name]=section(a[name],b[name])
+    for(const item of delta.added)summary.push(`Added ${word} ${item.id}: ${quote(item.title)}`)
+    for(const {id,field,from,to} of delta.changed)summary.push(line(`${title(word)} ${id}`,field,from,to,field==='title'?quote:show))
+    for(const item of delta.removed)summary.push(`Removed ${word} ${item.id}`)
   }
   if(a.objectives.size||b.objectives.size){
     const objectives=changes.objectives=section(a.objectives,b.objectives,['on','latency','percentile','window'])
@@ -288,6 +293,7 @@ export async function compareDesigns(before,after){
     if(before.policies?.length||after.policies?.length)throw Error('Supply a requirements companion with the policy packs.')
     return result
   }
+  for(const {target,message} of intentChanges(changes,was.model,now.model))mark(target,message)
   // A companion given for one side is read against both: only the design changed.
   const read=[was,now].map((side,i)=>{
     if(side.format&&side.format!=='azweave')throw Error('A companion is read against an .azweave source. A .d2 diagram has no model to trace requirements against.')

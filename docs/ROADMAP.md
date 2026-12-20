@@ -33,7 +33,7 @@ Available in the [guided Orders walkthrough](WORKSHOP.md#guided-orders-workshop)
 ### Rich node labels and documentation
 
 - **[AW-36 — Visible labels](specs/AW-36-node-labels.md) (P0, implemented locally).** Edit text, Markdown and code directly on nodes through Studio and MCP in both file formats. Existing D2 syntax keeps these labels portable.
-- **[LANG-09 — Attached documentation](language/proposals.md#lang-09--attached-documentation) (P0, proposed).** Keep longer notes and named snippets behind a node or connection. Plan Studio inspection, MCP read and write tools, and explicit inclusion in exports together.
+- **[LANG-09 — Attached documentation](language/proposals.md#lang-09--attached-documentation) (P0, implemented locally).** Studio and MCP edit private notes and named snippets for nodes and calls. Choose what to include in a separate export.
 
 ### Visual flowchart designer
 
@@ -96,7 +96,7 @@ Implemented means available in this source tree. See the [changelog](../CHANGELO
 
 | Area | Available today | Remaining boundary |
 | --- | --- | --- |
-| Design and review | [v0.1 through v0.6](AZWEAVE.md), interaction and delivery intent, scoped latency objectives, journeys, private attached documentation, targeted edits, decisions, questions, summaries and semantic diffs | Base-view semantics. Recheck external companion links after renames. Plain D2 stays supported. |
+| Design and review | [v0.1 through v0.7](AZWEAVE.md), [lineage, permission requests, failures and assumptions](AZWEAVE.md#design-intent), interaction and delivery intent, scoped latency objectives, journeys, private attached documentation, targeted edits, decisions, questions, summaries and semantic diffs | Base-view semantics. Recheck external companion links after renames. Plain D2 stays supported. |
 | Agents and catalog | [Local skills and prompts](MCP.md#local-plugin-and-skills), five reference starters, 81 curated profiles and 55 resource mappings | Research dependencies before designing. Catalog coverage alone cannot establish prerequisites. |
 | Large diagrams | VIS-01–05 cover folding, views, diagnostics, routing and offline HTML from Studio and MCP | Dense routes may exhaust the budget. Test more shapes and [measure interactions](specs/README.md#large-diagram-performance-tests) before changing the D2 routing default. |
 | [Spec-driven Architecture](specs/SDA.md) | Requirements, traceability, baselines, checks, evidence, policies, [CLI and CI](ARCHITECTURE_CI.md), contracts, Spec Kit and snapshot comparison | Observations cover recovery time. Drift covers region and system-assigned identity in supplied normalized inventories. |

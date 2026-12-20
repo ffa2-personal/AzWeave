@@ -105,6 +105,8 @@ export async function checkAccessibility(browser,base,dir){
     // A keyboard activation alone won't catch a neighboring button stealing a tap.
     await page.setViewportSize({width:320,height:640})
     await enter('#workspaces [data-page=design]')
+    // Wait for the narrow-layout media query to collapse the desktop inspector.
+    await loc('#modebar [data-action=inspector][aria-pressed=false]').waitFor()
     await enter('#modebar [data-action=inspector]')
     await focus('#inspector [data-action=inspector]')
     await key('Shift+Tab')

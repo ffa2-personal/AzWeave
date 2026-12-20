@@ -14,8 +14,9 @@ import {snippets,starters} from './src/core/d2-source.mjs'
 import {appendRef,references,learnUrl} from './src/core/references.mjs'
 import {searchIcons} from './src/core/azure.js'
 import {inspect,inspectArchitecture} from './src/core/inspect.mjs'
-import {compileAzWeave,interactionValues,deliveryValues} from './src/core/azweave.mjs'
+import {compileAzWeave,interactionValues,deliveryValues,classifications} from './src/core/azweave.mjs'
 import {setField,semanticFields} from './src/core/azweave-edit.mjs'
+import {editIntent,describeIntent} from './src/core/intent.mjs'
 import {describeJourneys} from './src/core/journeys.mjs'
 import {upsertRecord,editJourney,editObjective} from './src/core/azweave-records.mjs'
 import {sourceFormat,isAzWeave,nativeName} from './src/core/formats.mjs'
@@ -260,7 +261,7 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
   function tool(id,description,inputSchema,readOnlyHint,fn){
     if(readOnly&&!readOnlyHint)return
     server.registerTool(id,{description,inputSchema,annotations:{
-      readOnlyHint,destructiveHint:['update_diagram','set_story','remove_journey','remove_documentation','remove_objective'].includes(id),openWorldHint:false,idempotentHint:readOnlyHint
+      readOnlyHint,destructiveHint:['update_diagram','set_story','remove_journey','remove_documentation','remove_objective','remove_intent'].includes(id),openWorldHint:false,idempotentHint:readOnlyHint
     }},async args=>{
       try{
         const data=await fn(args)
@@ -468,6 +469,13 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
       }))
       return {revision,version:model.version,basis:'declared',objectives,...(spec&&{diagnostics:spec.diagnostics})}
     })
+  tool('analyze_intent','Trace declared asset reads and writes, permission requests, journey failures and assumptions in an .azweave file or draft. Pass a failedOperation ID for a what-if or asOf (YYYY-MM-DD) to flag overdue pending assumptions and see dependent decisions. No inference, runtime verification or writes.',
+    {name:name.optional(),text:text.optional(),failedOperation:z.string().min(1).max(64).optional(),asOf:z.string().optional()},true,async args=>{
+      const {text,format,revision}=documentSource({...args,format:'azweave'})
+      if(format!=='azweave')throw Error('Intent analysis requires .azweave source.')
+      const {model,warnings}=await inspect(text,{format})
+      return {revision,...describeIntent(model,args),warnings}
+    })
   tool('list_journeys','Resolve ordered journey steps to named operations, endpoints and declared caller owners. Supply an .azweave name or inline source. No writes.',
     {name:name.optional(),text:text.optional()},true,async args=>{
       const {text,format,revision}=documentSource({...args,format:'azweave'})
@@ -475,13 +483,13 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
       const {model}=await inspect(text,{format})
       return {revision,version:model.version,journeys:describeJourneys(model)}
     })
-  tool('migrate_azweave','Preview a header-only upgrade of AzWeave source to 0.6. Supply name or inline text. Reports topology, changes, warnings, optional companion impact and blockers. Returns candidate text only when compatible. Never saves.',
+  tool('migrate_azweave','Preview a header-only upgrade of AzWeave source to 0.7. Supply name or inline text. Reports topology, changes, warnings, optional companion impact and blockers. Returns candidate text only when compatible. Never saves.',
     {name:name.optional(),text:text.optional(),spec:companion.optional(),policies},true,async args=>{
       const {text,revision,format}=documentSource({...args,format:'azweave'})
       if(format!=='azweave')throw Error('Use an .azweave source. Plain D2 adoption needs a separate file.')
       return {revision,...await previewMigration({text,spec:args.spec,policies:args.policies})}
     })
-  tool('compile_azweave','Compile a .azweave draft to D2 with catalog icon IDs (d2) and a semantic model. Model services include catalogId and resourceType; 0.2+ supports decisions and questions. In 0.3+ operation IDs distinguish parallel calls. Version 0.4 adds ordered journeys and 0.5 adds scoped latency targets. Version 0.6 adds interaction and delivery on directed calls. Check expectationsMet and warnings (e.g. unknown-service, alias-service, shared-resource-type, unknown-rule, unknown-decision, missing_decision_target, missing_question_target) for expected dotted node IDs and directed edges. No writes.',
+  tool('compile_azweave','Compile a .azweave draft to D2 with catalog icon IDs (d2) and a semantic model. Model services include catalogId and resourceType; 0.2+ supports decisions and questions. In 0.3+ operation IDs distinguish parallel calls. Version 0.4 adds ordered journeys and 0.5 adds scoped latency targets. Version 0.6 adds interaction and delivery on directed calls. Version 0.7 adds assets, permissions, failure scenarios and assumptions. Use analyze_intent to trace their impact. Check expectationsMet and warnings (e.g. unknown-service, alias-service, shared-resource-type, unknown-rule, unknown-decision, missing_decision_target, missing_question_target) for expected dotted node IDs and directed edges. No writes.',
     draft,true,async({text,...options})=>{
       const {compiledD2:d2,...result}=await inspect(text,{...options,format:'azweave',includeD2:true})
       return {...result,d2}
@@ -564,6 +572,29 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
       }
       return {...await write('save',{...args,text,nodeMoves},after),...result}
     })
+  const intentId=z.string().min(1).max(64),intentText=z.string().trim().min(1).max(500)
+  const intentItem=z.union([
+    z.object({kind:z.literal('asset'),id:intentId,title:intentText,classification:z.enum(classifications),
+      retention:z.string().optional().describe('Whole days, e.g. 30d.')}).strict(),
+    z.object({kind:z.literal('operation'),id:intentId,reads:intentId.optional(),writes:intentId.optional(),
+      principal:intentText.optional(),action:intentId.optional(),scope:intentText.optional()}).strict(),
+    z.object({kind:z.literal('failure'),id:intentId,'failure-point':intentId,'on-failure':z.enum(['stop','degrade']),
+      fallback:intentId.optional()}).strict(),
+    z.object({kind:z.literal('assumption'),id:intentId,title:intentText,owner:intentText.optional(),due:z.string().optional(),
+      status:z.enum(['pending','confirmed','rejected']),decisions:z.array(z.string().min(1)).optional()}).strict()
+  ])
+  async function changeIntent({name,revision,item}){
+    if(!isAzWeave(name))throw Error('Intent edits require an .azweave file.')
+    const doc=api('read',{name}),before=await inspect(doc.text,{format:'azweave'})
+    const {text,id}=editIntent(doc.text,item,before)
+    const after=await checkedFields(before,text)
+    return {...await write('save',{name,revision,text},after),kind:item.kind,id}
+  }
+  tool('set_intent','Replace one 0.7 intent declaration. Read analyze_intent first. Omitted optional fields are cleared. For operation use a named operation ID, asset IDs for reads/writes and all or none of principal, action, scope (declared service IDs for principal and scope). For failure use a journey ID, a step ID for failure-point, and optional fallback journey only with degrade. Assumption decisions must exist. Changes the model only.',
+    {name,revision,item:intentItem},false,changeIntent)
+  tool('remove_intent','Remove one asset or assumption, or clear the intent fields of an operation or journey (failure). Leaves the operation and journey intact. Referenced assets cannot be removed.',
+    {name,revision,kind:z.enum(['asset','operation','failure','assumption']),id:intentId},false,
+    ({name,revision,kind,id})=>changeIntent({name,revision,item:{kind,id,remove:true}}))
   const objectiveKey={name,revision,id:z.string().min(1).max(64).describe('Stable objective ID, e.g. checkout-speed.')}
   const changeObjective=remove=>async args=>{
     if(!isAzWeave(args.name))throw Error('Objectives require an .azweave file.')
@@ -603,10 +634,13 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
     if(args.node&&!before.shapes.some(s=>s.id===args.node))throw Error('Unknown node. Use inspect_diagram to find its dotted ID.')
     let text=doc.text
     for(const [field,value] of edits)text=setField(text,{node:args.node,edge:args.edge,field,value},before).text
+    return write('save',{name:args.name,revision:args.revision,text},await checkedFields(before,text))
+  }
+  async function checkedFields(before,text){
     const after=await inspect(text,{format:'azweave'})
     const ids=diagram=>JSON.stringify([diagram.shapes.map(s=>s.id).sort(),diagram.edges.map(e=>e.id).sort()])
     if(ids(before)!==ids(after))throw Error('This edit would change the diagram topology. Edit the source in Code.')
-    return write('save',{name:args.name,revision:args.revision,text},after)
+    return after
   }
   tool('set_interaction','Set both 0.6 connection fields in one save. Choose request, event or batch. Only event and batch accept delivery. Pass null for unknown or to remove a declaration. A delivery target is design intent only. Protocol is independent.',
     {name,revision,edge:edgeAddress,interaction:z.enum(interactionValues).nullable(),delivery:z.enum(deliveryValues).nullable()},false,async args=>{

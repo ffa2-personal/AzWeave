@@ -1,7 +1,7 @@
 // Browser-safe reader for SDA-09/10. Contract v1 has a closed set of paths.
 // Never extract a file, interpret Markdown, resolve a reference or execute data.
 import {canonicalJson,sha256,utcTime} from './digest.mjs'
-import {fieldsFor,since,validateField,journeyIssue,objectiveValidator,interactionIssue} from './azweave.mjs'
+import {fieldsFor,since,validateField,journeyIssue,objectiveValidator,interactionIssue,intentIssue,failureFields} from './azweave.mjs'
 import {parseSpec,validateComparison} from './architecture-spec.mjs'
 import {trace,targetKey,operationEdges,endpoints,connectionPairs} from './traceability.mjs'
 import {evaluateChecks,outcomeCounts,outcomes} from '../intelligence/fitness.mjs'
@@ -14,7 +14,8 @@ const hash=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value)
 const text=value=>typeof value==='string'&&value.trim().length>0
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
 const same=(a,b)=>canonicalJson(a)===canonicalJson(b)
-const exact=(value,keys)=>object(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key))
+const exact=(value,keys,optional=[])=>object(value)&&keys.every(key=>Object.hasOwn(value,key))&&
+  Object.keys(value).every(key=>keys.includes(key)||optional.includes(key))
 function requireThat(ok,reason){
   if(!ok)throw Error(`Invalid implementation contract: ${reason}.`)
 }
@@ -127,9 +128,10 @@ function verifyOperations(model,records,edges){
     'duplicate or unmatched operation')
   if(model.journeys!==undefined){
     const ids=new Set(),byOperation=new Map(named.map(c=>[c.operation,c]))
+    const optional=since(model.language,'0.7')?failureFields:[]
     requireThat(since(model.language,'0.4')&&Array.isArray(model.journeys),'invalid journeys for language version')
     for(const journey of model.journeys){
-      requireThat(exact(journey,['id','title','steps'])&&!ids.has(journey.id)&&!journeyIssue(journey,byOperation),
+      requireThat(exact(journey,['id','title','steps'],optional)&&!ids.has(journey.id)&&!journeyIssue(journey,byOperation),
         'invalid or duplicate journey')
       ids.add(journey.id)
     }
@@ -161,6 +163,19 @@ function verifyContents({manifest,model,records,spec,traceability,report,brief})
   requireThat(same(mapped.components,traceability.components)&&same(mapped.connections,traceability.connections),'ID mapping mismatch')
   const edges=model.edges.map(edge=>({...edge,srcArrow:edge.direction.includes('<')?'triangle':'none',dstArrow:edge.direction.includes('>')?'triangle':'none'}))
   verifyOperations(model,records,edges)
+  for(const [key,required,optional] of [
+    ['assets',['id','title','classification'],['retention']],
+    ['assumptions',['id','title','status','decisions'],['owner','due']]
+  ]){
+    if(model[key]!==undefined)requireThat(since(model.language,'0.7')&&Array.isArray(model[key])&&
+      model[key].every(item=>exact(item,required,optional)),`invalid ${key} for language version`)
+  }
+  if(since(model.language,'0.7')){
+    const issue=intentIssue({...model,decisions:records.decisions})
+    requireThat(!issue,'invalid asset, permission, failure or assumption')
+    for(const {principal,scope} of model.connections)
+      if(principal)requireThat(ids.has(principal)&&ids.has(scope),'unmatched permission target')
+  }
   if(model.objectives!==undefined){
     requireThat(since(model.language,'0.5')&&Array.isArray(model.objectives),'invalid objectives for language version')
     const issue=objectiveValidator(model)

@@ -75,8 +75,7 @@ function briefFor({model,records,spec,report}){
   const declared=new Map(model.services.map(service=>[service.id,service]))
   const nodes=model.nodes.map(node=>({...node,declared:declared.get(node.id)}))
   const flows=model.edges.map(e=>({...e,srcArrow:e.direction.includes('<')?'triangle':'none',dstArrow:e.direction.includes('>')?'triangle':'none'}))
-  const summary=summarySections({nodes,flows,model:{...records,requirements:model.goals,boundaries:model.boundaries,
-    services:model.services,connections:model.connections,journeys:model.journeys,objectives:model.objectives}})
+  const summary=summarySections({nodes,flows,asOf,model:{...model,...records,requirements:model.goals}})
   const goals=declaredGoals({requirements:model.goals,objectives:model.objectives})
   const sections=[state==='draft'?draftWarning+'\n\n# Draft implementation contract':'# Approved implementation contract',
     `Base diagram · ${asOf}${baselineDigest?`\n\nBaseline: \`${baselineDigest}\``:''}`,

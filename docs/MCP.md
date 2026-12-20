@@ -88,6 +88,7 @@ Tools that evaluate or compare a `spec` also accept a sibling `policies?` argume
 | `migrate_azweave` | `name` or `text`, `spec?`, `policies?` | Read-only [upgrade preview](#language-upgrades) for an AzWeave file |
 | `compile_azweave` | `text`, `expectedNodes?`, `expectedEdges?` | Portable `d2`, semantic `model` (catalog revision; each service with `catalogId` and `resourceType`), `expectationsMet`, warnings and compiled inventory |
 | `d2_reference` | `topic?` or `query?` | Topic index, exact section or up to three relevant sections, with runnable examples |
+| [`analyze_intent`](#design-intent) | `name` or `text`, `asOf?`, `failedOperation?` | Explicit lineage, permissions, journey outcomes and assumptions. |
 | `get_template` | `template`: `d2`, `azure`, `fabric`, `workshop`, `azweave` | Complete editable D2 program or, for `azweave`, the semantic Orders API example |
 | `list_reference_architectures` | `{}` | [Reference architecture starters](../knowledge/README.md#reference-architecture-starters): `id`, `title`, Microsoft Learn `source` and the `checked` date for each |
 | `get_reference_architecture` | `id` from the list, such as `app-service-baseline` | The same fields plus the complete `.azweave` source as `text`. Requirements are commented placeholders and questions are open |
@@ -124,7 +125,10 @@ Tools that evaluate or compare a `spec` also accept a sibling `policies?` argume
 | `update_diagram` | `name`, `text`, `revision` | Full replacement; preserve unaffected source |
 | `add_reference` | `name`, `revision`, `title`, `url`, `node?` | Append one HTTP(S) reference |
 | `set_story` | `name`, `revision`, `scenes` | Replace the entire ordered story. In `.azweave`, a scene can set `openQuestions: true` to include open questions in the visible caption and presentation export. See [scene schema and example](AGENT_GUIDE.md#presenting). |
-| [`set_interaction`](#interaction-and-delivery) | `name`, `revision`, `edge`, `interaction`, `delivery` | Sets or clears both fields on a 0.6 connection in one save. Use `null` for unknown values. |
+| [`set_intent`](#design-intent) | `name`, `revision`, `item` | Replace one 0.7 asset, operation access declaration, failure behavior or assumption. |
+| [`remove_intent`](#design-intent) | `name`, `revision`, `kind`, `id` | Remove that record or clear its intent fields. |
+| [`set_interaction`](#interaction-and-delivery) | `name`, `revision`, `edge`, `interaction`, `delivery`, `reads`, `writes`, `principal`, `action`, `scope` |
+| `journeys`, `assets`, `assumptions` | Stable ID | Declared fields, including failures and decision dependencies | Sets or clears both fields on a 0.6 connection in one save. Use `null` for unknown values. |
 | `set_field` | `name`, `revision`, `field`, `value` (string or `null` to remove), `node?` **or** `edge?` (`{src,dst,index?}`) | `.azweave` only. Sets or removes one service or boundary field on `node`, one connection field on `edge`, or a requirement when both are omitted. [Parallel connections require `edge.index`](#targeted-edits). Rejects invalid values, chained edges and edits that would change topology |
 | `set_node_label` | `name`, `id`, `revision`, `format`, `content`, `language?` | Replace a visible node label in either format. See [rich labels](#rich-node-labels). |
 | `remove_node_label` | `name`, `id`, `revision` | Set the label to an empty string and keep the node. |
@@ -196,9 +200,38 @@ Use `"kind":"markdown"` without `language` for notes. Target exactly one of `{"n
 
 ## Language upgrades
 
-Call `migrate_azweave` with a saved `.azweave` name or inline AzWeave text. Optionally pass an inline requirements companion and its policy packs. The preview compares the current header with 0.6, including graph IDs, semantic changes, diagnostics and companion impact. `headerEdit` describes the source replacement in UTF-16 offsets. A current file returns `changed: false`. A blocked preview omits candidate text. Invalid input or a compilation failure returns an error.
+Call `migrate_azweave` with a saved `.azweave` name or inline AzWeave text. Optionally pass an inline requirements companion and its policy packs. The preview compares the current header with 0.7, including graph IDs, semantic changes, diagnostics and companion impact. `headerEdit` describes the source replacement in UTF-16 offsets. A current file returns `changed: false`. A blocked preview omits candidate text. Invalid input or a compilation failure returns an error.
 
 The tool never writes. When the user chooses a compatible upgrade, pass the returned `text` and `revision` with the original name to `update_diagram`. On conflict preview the latest revision again. Check the new model before targeting a connection. Plain D2 adoption and automatic companion edits are outside this preview.
+
+## Design intent
+
+Run `analyze_intent` on [Order intent](../examples/Order%20intent.azweave) or supply inline AzWeave `text` instead of `name`.
+
+```json
+{"name":"Order intent.azweave","failedOperation":"write-order","asOf":"2027-01-16"}
+```
+
+The report returns `assets` with named readers and writers, `operations`, `permissions`, `journeys`, `assumptions`, `warnings` and a saved file's revision. In this example checkout degrades via `activeFallback: "queued-checkout"`. For a failed `read-order`, status stops and reorder is unspecified. With no failed operation each journey shows its own declared outcome. Only an explicit calendar day and a due date produce an `overdue` flag. Check `affectedDecisions` without changing their status. See the [language rules](AZWEAVE.md#design-intent).
+
+Use `set_intent` with the current revision. Supply the complete item. Omitted optional fields are cleared. For example, change the requested read action and preserve asset use.
+
+```json
+{
+  "name": "Order intent.azweave",
+  "revision": "<from analyze_intent>",
+  "item": {"kind":"operation","id":"read-order","reads":"order","principal":"api","action":"fetch","scope":"db"}
+}
+```
+
+| Item kind | ID | Other item fields |
+| --- | --- | --- |
+| `asset` | New or existing asset | `title`, `classification`, optional `retention` such as `30d` |
+| `operation` | Existing operation | Optional `reads` and `writes` asset IDs. Provide all or none of `principal`, `action` and `scope`. |
+| `failure` | Existing journey | `failure-point`, `on-failure`, optional `fallback` with `degrade` |
+| `assumption` | New or existing assumption | `title`, `status`, optional `owner`, `due` and `decisions` array of IDs |
+
+To clear the checkout scenario call `remove_intent` with `name`, `revision`, `kind: "failure"` and `id: "checkout"` at the top level. Removing operation or failure intent preserves the call or journey. Remove references before deleting an asset. Both write tools require 0.7 and are absent from read-only sessions.
 
 ## Interaction and delivery
 

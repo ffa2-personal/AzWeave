@@ -1,6 +1,8 @@
 # AzWeave language roadmap
 
-**Next milestone — LANG-05, data assets and lineage.** Trace a synthetic asset through explicit reads and writes on named operations in Studio and MCP. Check that impact analysis reports only declared uses and flags classification conflicts. Keep payloads out of the diagram.
+**LANG-01 through LANG-09 are implemented locally.** The numbered backlog is complete at preview scope. Next, try an unfamiliar design with a workshop team before expanding the syntax. Track missing cases such as multiple asset references on one call, multiple simultaneous failures and measured objectives separately.
+
+The [0.7 preview](AZWEAVE.md#design-intent) delivers LANG-05 through LANG-08. Open [Order intent](../examples/Order%20intent.azweave) in **Review → Intent** or use [MCP](MCP.md#design-intent). Trace an asset to a read and write, compare requested permissions, simulate a failed write and check which decision depends on overdue demand assumptions. These results describe declarations only.
 
 The [0.6 preview](AZWEAVE.md#interaction-and-delivery) adds LANG-04. [Order interactions](../examples/Order%20interactions.azweave) uses HTTPS for a request, an event and a batch transfer. Studio and MCP can change each independently. Review asks about duplicates only for explicit `at-least-once` delivery. An omitted setting stays unknown and `exactly-once` records design intent only.
 
@@ -53,6 +55,7 @@ type, use the catalog ID to select a specific profile.
 | 0.4 | Ordered journeys | Local preview | Linear paths through named operations |
 | 0.5 | Scoped service objectives | Local preview | Latency limit, percentile and window for a declared service or journey |
 | 0.6 | Interaction and delivery | Local preview | Request, event or batch on a directed call, with optional delivery intent for events and batches |
+| 0.7 | Design intent | Local preview | Assets and lineage, requested permissions, journey failure behavior and dated assumptions |
 | Future preview | Reuse and variants | Deferred pending reference tests | Semantic classes, environments, D2 boards, versioned catalog IDs |
 | Unassigned | Checkable intent | Exploratory | User-written expectations checked against the model |
 | 1.0 | Stable | Goal | Formal grammar, conformance suite, compatibility promise, deprecation policy, migration tool |
@@ -123,20 +126,20 @@ Under this proposal, Review rules and exports would match only recognized values
 | LANG-09 | Attached documentation and named code snippets (companion v1) | P0 | Studio and MCP — what details belong to a node or connection without filling the canvas? |
 | LANG-03 | Scoped service objectives (latency implemented in 0.5) | P0 | Summary and requirements trace — does the latency target apply to checkout or reporting? |
 | LANG-04 | Interaction and delivery semantics (implemented in 0.6) | P1 | Review — is this a request, an event or a batch transfer, and can delivery repeat? |
-| LANG-05 | Data assets and lineage | P1 | Impact analysis — where are customer details read, written and retained? |
-| LANG-06 | Authorization intent | P1 | Handoff — which principal needs which action on which resource? |
-| LANG-07 | Failure behavior and fallback paths | P1 | What-if analysis — which journeys stop, degrade or use a declared fallback? |
-| LANG-08 | Assumptions with review dates | P2 | Workshop summary — which design choices depend on an unconfirmed assumption? |
+| LANG-05 | Data assets and lineage (implemented in 0.7) | P1 | Impact analysis — where are customer details read, written and retained? |
+| LANG-06 | Authorization intent (implemented in 0.7) | P1 | Handoff — which principal needs which action on which resource? |
+| LANG-07 | Failure behavior and fallback paths (implemented in 0.7) | P1 | What-if analysis — which journeys stop, degrade or use a declared fallback? |
+| LANG-08 | Assumptions with review dates (implemented in 0.7) | P2 | Workshop summary — which design choices depend on an unconfirmed assumption? |
 
 [AW-36](specs/AW-36-node-labels.md) uses D2 for visible rich labels today. Use LANG-09 for material that stays off the diagram.
 
-### Delivery order and decision points
+### Validation and limits
 
-1. **LANG-05** — test a named asset shared by two operations. Check the impact report before and after a targeted edit in Studio and MCP.
-2. **LANG-06 and LANG-07** — prototype permission and failure scenarios separately. Tie each to a review question. Use existing journey IDs for fallback paths.
-3. **LANG-08** — try question owners and due dates first. Add a distinct assumption record only if the pilot needs dependencies between assumptions and decisions.
+1. LANG-05 and LANG-06 share named calls. Each call can declare one read, one write and one requested permission. A classification alone does not identify an asset. See [example and edit tests](../test/intent.test.mjs).
+2. LANG-07 evaluates one failed operation at a time. A declared fallback must avoid the failed operation throughout its fallback chain. A workshop still needs recovery evidence.
+3. LANG-08 adds an assumption record because a question with a due date cannot distinguish a rejected premise from an answered question or link multiple dependent decisions. Existing questions keep their original meaning.
 
-See the [proposal examples and acceptance tests](language/proposals.md). LANG-01, LANG-02, LANG-03, LANG-04 and LANG-09 are available locally.
+See the [proposals](language/proposals.md), [Studio walkthrough](../scripts/browser-intent.mjs) and [MCP integration tests](../test/mcp.test.mjs). Plain D2 adoption, formal compatibility guarantees and the exploratory topics below are outside this preview.
 
 ## Future preview — reuse and variants
 

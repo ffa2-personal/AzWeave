@@ -9,6 +9,7 @@ import {checkOperations} from './browser-operations.mjs'
 import {checkLabels} from './browser-labels.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import {starters as d2Starters} from '../src/core/d2-source.mjs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import net from 'node:net'
@@ -30,6 +31,7 @@ import {checkAccessibility} from './browser-accessibility.mjs'
 import {checkSequence} from './browser-sequence.mjs'
 import {checkSwimlanes} from './browser-lanes.mjs'
 import {checkFlowchart} from './browser-flowchart.mjs'
+import {checkBlank} from './browser-blank.mjs'
 import {checkStudio} from './browser-studio.mjs'
 import {checkConflict} from './browser-conflict.mjs'
 
@@ -64,9 +66,12 @@ try{
   await checkOperations(browser,base,dir)
   await checkLabels(browser,base,dir)
   await checkFlowchart(browser,base,dir)
-  await checkSwimlanes(browser,base,dir)
-  await checkSequence(browser,base,dir)
+  for(const format of ['azweave','d2']){
+    await checkSwimlanes(browser,base,dir,format)
+    await checkSequence(browser,base,dir,format)
+  }
   await checkAccessibility(browser,base,dir)
+  await checkBlank(browser,base,dir)
   await checkStudio(browser,base,dir)
   await checkConflict(browser,base,dir)
   await checkJourneys(browser,base,dir)
@@ -221,8 +226,9 @@ try{
   await waitForReady()
   const create=async(key,title)=>{
     await newDiagram()
-    assert.equal(await page.locator('#starter').inputValue(),'d2')
+    assert.equal(await page.locator('#starter').inputValue(),'blankAzWeave')
     await page.locator('#starter').selectOption(key)
+    await page.selectOption('#diagramFormat','d2')
     await page.getByLabel('Diagram name').fill(title)
     await page.getByRole('button',{name:'Create',exact:true}).click()
     await page.waitForFunction(n=>document.querySelector('#fileSwitch').dataset.filename===n+'.d2',title)
@@ -230,7 +236,12 @@ try{
     assert.equal(await page.locator('#syntaxError').isVisible(),false,await page.locator('#syntaxError').textContent())
     await waitForReady()
   }
-  await create('fabric','Analytics')
+  // Keep raw icon replacement covered on a plain D2 import.
+  await go('home')
+  await page.locator('#file').setInputFiles({name:'Analytics.d2',mimeType:'text/plain',buffer:Buffer.from(d2Starters.fabric)})
+  await page.locator('dialog[open] form .primary').click()
+  await page.waitForSelector('#fileSwitch[data-filename="Analytics.d2"]',{state:'attached'})
+  await waitForReady()
   await go('explore')
   await page.locator('#exploreCanvas svg').first().waitFor()
   await page.locator('#foldAll').click()
@@ -329,6 +340,8 @@ try{
   {
     const title='Canvas.d2'
     await newDiagram()
+    await page.locator('#starter').selectOption('simple')
+    await page.selectOption('#diagramFormat','d2')
     await page.getByLabel('Diagram name').fill('Canvas')
     await page.getByRole('button',{name:'Create',exact:true}).click()
     await page.waitForFunction(n=>document.querySelector('#fileSwitch').dataset.filename===n,title)

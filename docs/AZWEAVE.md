@@ -1,10 +1,12 @@
 # AzWeave language previews v0.1 through v0.7
 
+**New diagram** defaults to `.azweave` for every template. For a simple drawing, workshop, flowchart or sequence, choose **File format** to start in D2 instead. Both formats use the same visual editors. Keep the `# @flowchart` comment for roles and lane ownership. Sequence participants and messages follow source order.
+
 Use `.azweave` to keep architecture decisions and requirements beside the diagram they describe. Start with [D2 keys, labels, maps and arrows](D2.md#basics--keys-labels-maps-and-comments). Add fields to the object or connection they describe. The compiler derives service icons and renders the diagram through D2. Keep the `.azweave` source for editing; a picture alone cannot preserve the decisions.
 
 ## First compile
 
-In Studio, choose **Home → New diagram → AzWeave · API + SQL**. The file extension selects the compiler. Use **Design → Service** to browse catalog IDs and add services. Open **Design → … → Model** to check the declarations and **Review → Findings** for questions about those decisions. Change the values in Code and reopen Review to refresh the report. To keep a question, choose **Track question** on a finding; see [From Review to a decision](#from-review-to-a-decision).
+In Studio, **Home → New diagram** starts with just the latest AzWeave header. Add a service, add a boundary or define requirements. For the example below, choose **AzWeave · API + SQL**. The file extension selects the compiler. Use **Design → Service** to browse catalog IDs and add services. Open **Design → … → Model** to check the declarations and **Review → Findings** for questions about those decisions. Change the values in Code and reopen Review to refresh the report. To keep a question, choose **Track question** on a finding; see [From Review to a decision](#from-review-to-a-decision).
 
 To start from a Microsoft baseline instead, choose one of the [reference architectures](../knowledge/README.md#reference-architecture-starters) in the same list. Each is a 0.2 file with open questions and commented requirement placeholders.
 

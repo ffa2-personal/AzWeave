@@ -3,12 +3,12 @@ import fs from 'node:fs'
 import {join} from 'node:path'
 import {parseSequence} from '../src/core/sequence.mjs'
 
-export async function checkSequence(browser,base,dir){
+export async function checkSequence(browser,base,dir,format='azweave'){
   const page=await browser.newPage({viewport:{width:1440,height:900}})
   page.setDefaultTimeout(13000)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
-  const file=join(dir,'AW22.d2')
+  const file=join(dir,'AW22.'+format)
   const read=()=>fs.readFileSync(file,'utf8')
   const model=()=>parseSequence(read())
   const panel=page.locator('#sequencePanel:not([inert])')
@@ -42,12 +42,15 @@ export async function checkSequence(browser,base,dir){
     for(const cancel of [true,false]){
       await page.locator('#createDiagram').press('Enter')
       await page.locator('#starter').selectOption('blankSequence')
+      assert.equal(await page.inputValue('#diagramFormat'),'azweave')
+      if(format==='d2')await page.selectOption('#diagramFormat',format)
       await page.getByLabel('Diagram name').fill('AW22')
       await page.getByLabel('First participant').fill('User')
       if(cancel){await page.keyboard.press('Escape');assert.equal(fs.existsSync(file),false)}
       else await page.keyboard.press('Enter')
     }
     await ready()
+    assert.equal(read().startsWith('# azweave:'),format==='azweave')
     for(const name of ['App','Server']){
       await press('Add participant')
       await field('Participant name').fill(name)

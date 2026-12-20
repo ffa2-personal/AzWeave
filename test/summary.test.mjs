@@ -133,7 +133,7 @@ test('a date is printed only when supplied',async()=>{
 
 test('a plain D2 source is summarised from topology alone',async()=>{
   const name='Fabric sales intelligence.d2'
-  const text=readFileSync(new URL('../examples/'+name,import.meta.url),'utf8')
+  const text=readFileSync(new URL('./fixtures/'+name,import.meta.url),'utf8')
   const {markdown}=await designSummary(text,{format:'d2',name})
   assert.deepEqual(headings(markdown),['# Fabric sales intelligence','## Questions to discuss','## Services','## Connections','## References'])
   assert.match(markdown,/^Sample architecture · illustrative data only$/m)

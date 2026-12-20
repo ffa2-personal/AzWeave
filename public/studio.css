@@ -42,7 +42,7 @@ body.studio{
 #diagramDialog{width:min(420px,94vw)}
 #diagramDialog label{display:grid;height:auto;padding:0;border:0;margin:0 0 14px;box-shadow:none;gap:5px;font-size:13px;color:var(--muted)}
 #diagramDialog label:has(>[hidden]){display:none}
-#diagramDialog :is(#starter,input){margin:0;color:var(--ink);font-size:14px;padding-inline:10px}
+#diagramDialog :is(select,input){margin:0;color:var(--ink);font-size:14px;padding-inline:10px}
 #diagramDialog h2{font-size:20px;letter-spacing:-.025em}
 #diagramDialog p:empty{display:none}
 #diagramDialog form>div{margin-top:22px}

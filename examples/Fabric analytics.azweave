@@ -1,0 +1,12 @@
+# azweave: 0.6
+direction: right
+platform: Microsoft Fabric {
+  lake: OneLake {service: fabric.onelake}
+  curated: Lakehouse {service: fabric.lakehouse}
+  report: Power BI {service: fabric.power-bi}
+  lake -> curated: Transform
+  curated -> report: Serve
+}
+source: Azure SQL {service: azure.sql-database}
+source -> platform.lake: Ingest
+# @ref {"title":"OneLake overview","url":"https://learn.microsoft.com/en-us/fabric/onelake/onelake-overview","node":"platform.lake"}

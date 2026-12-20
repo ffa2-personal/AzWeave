@@ -76,7 +76,7 @@ Suppose the team runs a recovery drill and the store takes its first order after
 
 - **Handoff → Baseline** shows what still needs attention before someone can approve the plan. A *baseline* is a record of a particular version of the design. Once a reviewer approves it, the team can export that record and refer back to it when the design changes.
 - **Present** walks people through the plan one scene at a time. Start the five-scene presentation in your Orders platform copy. The last scene lists the questions still open. You should see the question about the last recovery drill. The private endpoint question you answered should be gone.
-- **Explore** lets you follow a connection or fold groups to see the big picture. Try **Home → New diagram → D2 · Commerce landing zone** for a [larger example](../examples/Commerce%20landing%20zone.d2). In **Explore**, choose **Executive** to see eight shapes. Search for `orders.api` and press **Enter** to reveal the service inside its group. Your original drawing stays the same.
+- **Explore** lets you follow a connection or fold groups to see the big picture. Try **Home → New diagram → AzWeave · Commerce landing zone** for a [larger example](../examples/Commerce%20landing%20zone.azweave). In **Explore**, choose **Executive** to see eight shapes. Search for `orders.api` and press **Enter** to reveal the service inside its group. Your original drawing stays the same.
 
 ## How can a customer or partner use this during development?
 

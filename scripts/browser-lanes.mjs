@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
-import {mortgageFlow,flowLanes} from '../src/core/flowchart.mjs'
+import {drawingSource} from '../src/core/diagram-templates.mjs'
+import {flowLanes} from '../src/core/flowchart.mjs'
 
-export async function checkSwimlanes(browser,base,dir){
-  const file=join(dir,'Swimlane ownership.d2')
-  writeFileSync(file,mortgageFlow+'# @ref {"node":"review","url":"https://example.org","title":"Review"}\n# @azweave {"version":1,"positions":{"submit":[42,64]}}\n')
+export async function checkSwimlanes(browser,base,dir,format='azweave'){
+  const file=join(dir,'Swimlane ownership.'+format)
+  writeFileSync(file,drawingSource('mortgageFlow',format)+'# @ref {"node":"review","url":"https://example.org","title":"Review"}\n# @azweave {"version":1,"positions":{"submit":[42,64]}}\n')
   const page=await browser.newPage({viewport:{width:1366,height:768}})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
@@ -57,7 +58,7 @@ export async function checkSwimlanes(browser,base,dir){
   try{
     await page.goto(base)
     await page.click('#workspaces [data-page="home"]')
-    await page.getByRole('button',{name:'Open Swimlane ownership.d2',exact:true}).click()
+    await page.getByRole('button',{name:'Open Swimlane ownership.'+format,exact:true}).click()
     await settled()
     for(const name of ['Applicant','Intake','Underwriting']){
       await click('Add lane')

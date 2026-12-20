@@ -18,7 +18,15 @@ export function setupGroups({view,source,positions,selection,commit,api,openIcon
   const modal=$('#groupDialog'),target=$('#groupTarget'),name=$('#groupName'),fill=$('#groupFill')
   const list=$('#groupMembers'),error=$('#groupError'),apply=$('#applyGroup')
   const dimensions=[$('#groupWidth'),$('#groupHeight')]
-  const groups=()=>groupList(view())
+  // Empty semantic boundaries render as ordinary nodes until they have children.
+  const groups=()=>{
+    const svg=view(),items=groupList(svg)
+    for(const {id} of svg.d2?.model?.boundaries||[]){
+      const element=svg.querySelector('g.node[data-id="'+CSS.escape(id)+'"]')
+      if(element)items.push({id,title:element.d2Shape?.label||id,element,rect:element.getBoundingClientRect()})
+    }
+    return items
+  }
   const group=id=>groups().find(g=>g.id===id)
   function memberOf(g){
     return g.dataset.id.split('.').slice(0,-1).join('.')
@@ -37,7 +45,7 @@ export function setupGroups({view,source,positions,selection,commit,api,openIcon
     list.replaceChildren()
     for(const node of view().querySelectorAll('.node[data-id]')){
       const key=node.dataset.id,parent=memberOf(node)
-      if(id===parent||!groupKey.test(key))continue
+      if(key===id||id===parent||!groupKey.test(key))continue
       const row=document.createElement('label'),check=document.createElement('input'),info=document.createElement('small')
       check.type='checkbox'
       check.value=key

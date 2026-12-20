@@ -23,6 +23,7 @@ const intentRecords={assets:['classification','retention'],assumptions:['owner',
 const current={...interactions,edgeFields:[...interactions.edgeFields,...intentFields]}
 const versions=['0.1','0.2','0.3','0.4','0.5','0.6','0.7']
 export const latestAzWeaveVersion=versions.at(-1)
+export const blankAzWeave=`# azweave: ${latestAzWeaveVersion}\n`
 export const interactionValues=['request','event','batch']
 export const deliveryValues=['at-most-once','at-least-once','exactly-once']
 export const operationId=/^[a-z][a-z0-9-]{0,63}$/
@@ -683,7 +684,8 @@ export function compileAzWeave(text){
     }
     if(context)for(const child of children??[])checkScope(child,context)
   }
-  function walk(entries,scope,wildcardScope=false){
+  const sequence=root.some(e=>e.key==='shape'&&e.value==='sequence-diagram')
+  function walk(entries,scope,wildcardScope=false,edgeScope=scope){
     for(const entry of entries){
       const {key,children=[],arrows}=entry
       if(!scope.length&&entry.children&&(key==='objectives'&&declarations.objectives||intent&&Object.hasOwn(intentRecords,key))){
@@ -733,9 +735,9 @@ export function compileAzWeave(text){
         const endpoints=arrows.map(([at,after])=>{
           const name=text.slice(from,at).trim()
           from=after
-          return resolve(scope,name).join('.')
+          return resolve(edgeScope,name).join('.')
         })
-        endpoints.push(resolve(scope,text.slice(from,entry.keyEnd).trim()).join('.'))
+        endpoints.push(resolve(edgeScope,text.slice(from,entry.keyEnd).trim()).join('.'))
         declarations.edges.push({endpoints,arrows:arrows.map(([,,arrow])=>arrow),entry,connection:model.connections.length})
         const fields=readFields(children,edgeFields,key)
         if(fields.delivery){
@@ -784,7 +786,9 @@ export function compileAzWeave(text){
         else replace(serviceKeys.at(-1))
       }
       if(boundary)merge(boundaryById,{id,...select(boundaryFields)},entry)
-      walk(children.filter(child=>!keys.includes(child.key)),path,wildcardScope||entry.wildcard)
+      // Sequence edge groups organize messages. Participants still belong to the sequence.
+      const group=sequence&&children.some(e=>e.key==='shape'&&e.value==='edge-group')
+      walk(children.filter(child=>!keys.includes(child.key)),path,wildcardScope||entry.wildcard,group?edgeScope:path)
     }
   }
   walk(root,[])

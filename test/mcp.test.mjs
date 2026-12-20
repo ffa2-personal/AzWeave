@@ -7,7 +7,7 @@ import {tmpdir,availableParallelism} from 'node:os'
 import {Client} from '@modelcontextprotocol/sdk/client/index.js'
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js'
 import {ResourceListChangedNotificationSchema,ResourceUpdatedNotificationSchema} from '@modelcontextprotocol/sdk/types.js'
-import {compileAzWeave} from '../src/core/azweave.mjs'
+import {compileAzWeave,latestAzWeaveVersion} from '../src/core/azweave.mjs'
 import {verifyContract} from '../src/core/contract-verification.mjs'
 import {prepareSpecKitContext} from '../src/core/spec-kit-context.mjs'
 import {preview} from '../src/server/preview.mjs'
@@ -39,6 +39,26 @@ function library(t){
   }
   return {dir,connect}
 }
+
+test('MCP offers native drawing starters alongside the original D2 templates',async t=>{
+  const {connect}=library(t),client=await connect('--read-only')
+  for(const template of ['simple','customerWorkshop','blankFlow','mortgageFlow','blankSequence','loginSuccess','loginSequence','d2','workshop']){
+    const {structuredContent:{text}}=await client.callTool({name:'get_template',arguments:{template}})
+    const native=!['d2','workshop'].includes(template)
+    assert.equal(text.startsWith('# azweave: '+latestAzWeaveVersion+'\n'),native)
+    if(native)assert.equal(compileAzWeave(text).model.version,latestAzWeaveVersion)
+  }
+})
+
+test('read-only clients can start a blank architecture without creating a file',async t=>{
+  const {connect,dir}=library(t),client=await connect('--read-only')
+  const result=await client.callTool({name:'get_template',arguments:{template:'blankAzWeave'}})
+  const {text}=result.structuredContent
+  assert.equal(text,'# azweave: '+latestAzWeaveVersion+'\n')
+  const {model}=compileAzWeave(text)
+  assert.deepEqual([model.services,model.connections,model.boundaries,model.requirements],[[],[],[],{}])
+  assert.deepEqual(fs.readdirSync(dir).filter(name=>name.endsWith('.azweave')),[])
+})
 
 test('private documentation in MCP is revision-checked, follows renames and stays out of exports',async t=>{
   const {connect,dir}=library(t),client=await connect(),reader=await connect('--read-only')

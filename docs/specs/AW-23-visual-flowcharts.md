@@ -10,7 +10,7 @@ In a mortgage workshop, a seller should be able to ask “Who handles an incompl
 
 ### A — Draw and revise a process
 
-- Home → New diagram → Flowchart offers Blank and Mortgage intake. In Design, expose the same palette on existing editable D2 graphs, including converted Mermaid flowcharts. Never infer a mode from a diamond alone. Keep sequence controls separate.
+- Home → New diagram → Flowchart offers Blank and Mortgage intake. In Design, expose the same palette on existing editable `.azweave` and `.d2` graphs, including converted Mermaid flowcharts. Never infer a mode from a diamond alone. Keep sequence controls separate.
 - Offer Start and End (oval), Process (rectangle), Decision (diamond), Document (document) and a connector tool. Show shape names and shortcuts in the palette. Add by drag, click or keyboard. Focus the new label for immediate editing. Escape cancels without creating an object.
 - Connect handles or select source and target in a form. From a selected node, allow adding a connected successor. For a decision, suggest editable Yes and No labels. Allow additional named outcomes, merges, retries and cycles. Labels describe conditions without executing them.
 - Edit labels inline, change node type, reconnect either endpoint, reverse an edge or insert a step on it. When splitting A → B, retain the condition on A → new and leave new → B unlabelled. Block splitting if annotations cannot be preserved safely. Identify parallel edges independently.
@@ -25,7 +25,7 @@ In a mortgage workshop, a seller should be able to ask “Who handles an incompl
 
 ## Design
 
-Extend the graph editor and local D2 renderer. Keep D2 as the only editable source. Use ordinary shapes, groups and labelled edges. Record distinctions D2 shapes alone cannot express (Start versus End, lane identity and order) in documented, versioned AzWeave comments following existing metadata conventions. Missing metadata leaves generic ovals and groups. Offer explicit role assignment. Run process checks only in the flowchart context.
+Extend the graph editor and local D2 renderer. Preserve the active source format. [AW-38](AW-38-native-diagrams.md) defaults new flowcharts to `.azweave` with optional `.d2`. Use ordinary shapes, groups and labelled edges. Record distinctions D2 shapes alone cannot express (Start versus End, lane identity and order) in documented, versioned AzWeave comments following existing metadata conventions. Missing metadata leaves generic ovals and groups. Offer explicit role assignment. Run process checks only in the flowchart context.
 
 The [lane layout](../../src/core/swimlanes.mjs) keeps membership in the version 1 `# @flowchart` comment. Its ordered `lanes` array stores objects such as `{"id":"lane_1","name":"Intake","steps":["complete","request"]}`. Steps retain their existing D2 keys. Cross-lane moves change only this comment. Unassigned is a derived lane. The shared renderer places every shape below or to the right of the lane headers, routes the connections and includes lane frames in SVG and PNG exports.
 

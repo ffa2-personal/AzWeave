@@ -12,9 +12,11 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 
 | Track | Done | In progress | Next up |
 | --- | --- | --- | --- |
+| Native diagram formats | [AW-38](AW-38-native-diagrams.md) AzWeave defaults and dual-format flowchart and sequence editing | — | Rehearse both formats before release. |
+| Blank architecture | [AW-37](AW-37-blank-architecture.md) blank default, visual first steps and native architecture examples | — | Rehearse the first edit. |
 | Rich labels | [AW-36](AW-36-node-labels.md) Studio and MCP edits for D2 and AzWeave, plus [LANG-09](../AZWEAVE.md#attached-documentation) private notes and snippets | — | Rehearse selective sharing |
 | Guided workshops | AW-34 Orders proposals, AW-35 dependency review and AW-10 Studio workshop | — | Rehearse with a presenter. Coverage is limited to the Orders pilot and [two dependency rules](../MCP.md#dependency-coverage). |
-| Visual flowcharts | [AW-23A/B](AW-23-visual-flowcharts.md) process editing, advisory checks, swimlanes and image exports | — | Lanes support flat D2 graphs running down or right. |
+| Visual flowcharts | [AW-23A/B](AW-23-visual-flowcharts.md) process editing, advisory checks, swimlanes and image exports | — | Lanes support flat graphs running down or right in both formats. |
 | Visual sequences | [AW-22A/B](AW-22-visual-sequences.md) ordered messages and single-level guarded alternatives | — | Use Code for nesting and custom message styles. |
 | Group navigation | VIS-01 and VIS-03: nested folding, search, keyboard focus; five views with sourced inclusion reasons; labelled SVG and PNG exports; source, revision, undo history and graph IDs checked per interaction; no TALA requests. [VIS-05](VIS-05-offline-explore.md): standalone interactive Explore export from the editor and MCP. | — | — |
 | Connector routing | VIS-02: diagnostics, detours on straight spans and caption adjustments. VIS-04: clear connector router, on by default for `.azweave` and opt-in for `.d2` with `# @routing clear`; crossings reported separately from conflicts | — | Decide the `.d2` default after a release of use. Very large or dense boards can exhaust the routing budget; the remaining lines keep the engine route and are listed. Fully curved routes are out of scope |
@@ -59,6 +61,8 @@ Priorities below describe the original implementation order. See the [SDA index]
 
 | ID | Spec | Priority | Size | Depends on | Relevance |
 | --- | --- | --- | --- | --- | --- |
+| [AW-38](AW-38-native-diagrams.md) | Native diagrams across Studio | P0 | M | AW-37, AW-22, AW-23 | Default every new diagram type to AzWeave and retain D2 editing. |
+| [AW-37](AW-37-blank-architecture.md) | Blank AzWeave architecture | P0 | S | Studio and compiler | Start with a service, boundary or requirements. |
 | [AW-22](AW-22-visual-sequences.md) | Ordered messages and guarded branches | P1 | M per milestone | B follows A | Sketch and correct a login without Code or MCP. |
 | [AW-23B](AW-23-visual-flowcharts.md) | Swimlanes and handoffs | P0 | M | AW-23A | Show ownership on the canvas and in exports. |
 | [AW-23A](AW-23-visual-flowcharts.md) | Visual process editing | P0 | M | D2 graph editor | Draw decisions, edit connectors and check paths in Studio. |

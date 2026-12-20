@@ -10,11 +10,12 @@ import {timingSafeEqual} from 'node:crypto'
 import {z} from 'zod'
 import {documentation} from './src/server/documentation.mjs'
 import {api,dir,readOnly} from './src/server/store.mjs'
+import {drawings,drawingSource} from './src/core/diagram-templates.mjs'
 import {snippets,starters} from './src/core/d2-source.mjs'
 import {appendRef,references,learnUrl} from './src/core/references.mjs'
 import {searchIcons} from './src/core/azure.js'
 import {inspect,inspectArchitecture} from './src/core/inspect.mjs'
-import {compileAzWeave,interactionValues,deliveryValues,classifications} from './src/core/azweave.mjs'
+import {blankAzWeave,compileAzWeave,interactionValues,deliveryValues,classifications} from './src/core/azweave.mjs'
 import {setField,semanticFields} from './src/core/azweave-edit.mjs'
 import {editIntent,describeIntent} from './src/core/intent.mjs'
 import {describeJourneys} from './src/core/journeys.mjs'
@@ -82,7 +83,9 @@ const timed=({evidence,asOf})=>{
 }
 const guide=readFileSync(new URL('./docs/AGENT_GUIDE.md',import.meta.url),'utf8')
 const azweaveGuide=readFileSync(new URL('./docs/AZWEAVE.md',import.meta.url),'utf8')
-const templates={...starters,azweave:readFileSync(new URL('./examples/Orders API.azweave',import.meta.url),'utf8')}
+// Preserve the published D2 keys, including workshop, for existing clients.
+const nativeDrawings=Object.fromEntries(Object.keys(drawings).map(key=>[key==='workshop'?'customerWorkshop':key,drawingSource(key)]))
+const templates={...starters,...nativeDrawings,blankAzWeave,azweave:readFileSync(new URL('./examples/Orders API.azweave',import.meta.url),'utf8')}
 const scene=z.object({
   title:z.string().trim().min(1).max(120),caption:z.string().max(500).default(''),
   mode:z.enum(['all','focus','only','reveal']).default('all'),ids:z.array(z.string()).default([]),
@@ -433,7 +436,7 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
       maxAgeMs:z.number().int().nonnegative().describe('Maximum snapshot age in milliseconds, supplied by the user.')},true,
     ({contract,snapshot,...options})=>compareImplementation(contract,snapshot,options))
   tool('list_mermaid_files','List original .mmd and .mermaid files available for conversion only.',{},true,()=>api('legacy'))
-  tool('get_template','Get a complete D2 starter or the azweave semantic Orders API example. No writes.',{template:z.enum(Object.keys(templates))},true,({template})=>({text:templates[template]}))
+  tool('get_template','Get an AzWeave starter (blankAzWeave, azweave, simple, customerWorkshop, blankFlow, mortgageFlow, blankSequence, loginSuccess, loginSequence). Legacy d2, azure, fabric and workshop return D2. No writes.',{template:z.enum(Object.keys(templates))},true,({template})=>({text:templates[template]}))
   tool('list_reference_architectures','List the .azweave starters written from Microsoft reference architectures: id, title, Microsoft Learn source and the date the source was checked. No writes.',
     {},true,()=>referenceArchitectures.map(({text,...summary})=>summary))
   tool('get_reference_architecture','Get one reference architecture starter as complete .azweave source with its Learn source and checked date. Requirements are commented placeholders and its questions are open; compare the source page before relying on it. No writes.',

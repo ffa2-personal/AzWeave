@@ -12,7 +12,7 @@ A D2 flowchart uses ordinary nodes, decision diamonds and labelled edges to show
 
 ### A — Ordered exchanges
 
-- Home → New diagram → Sequence offers Blank and User login (successful path only). Prompt for the first participant on an empty canvas. Cancel creates no file. Save as local D2. Open supported sequences from Code, conversion or MCP in the same editor.
+- Home → New diagram → Sequence offers Blank and User login (successful path only). Prompt for the first participant on an empty canvas. Cancel creates no file. Save as `.azweave` by default, or `.d2` by choice under [AW-38](AW-38-native-diagrams.md). Open supported sequences from Code, conversion or MCP in the same editor.
 - In Design, add, rename and drag participant headers to reorder lifelines. Provide Move left/right. Preserve IDs on rename and distinguish duplicate names in selectors. Before removal list affected messages and default to Cancel. Require explicit confirmation to remove them together.
 - Drag between lifelines at a highlighted insertion gap or use Add message. Choose sender, receiver, label, position and solid request or dashed reply. Support self-calls. Style and direction are independent.
 - Select any message to edit its fields, reverse, duplicate immediately below, delete or move in time. Vertical moves change chronology only. Horizontal participant moves preserve endpoints and chronology.
@@ -26,7 +26,7 @@ A D2 flowchart uses ordinary nodes, decision diamonds and labelled edges to show
 
 ## Design
 
-D2 remains authoritative. Derive ordered participants, message occurrences, group membership and source spans per revision. Identify repeated messages by occurrence, never just endpoints or label. Derive order from source independent of SVG coordinates.
+The open source file remains authoritative. Derive ordered participants, message occurrences, group membership and source spans per revision. Identify repeated messages by occurrence, never just endpoints or label. Derive order from source independent of SVG coordinates.
 
 Patch only affected source spans, escaping user text and preserving unrelated comments, references and styles. Compile locally and compare the reparsed model to the intended edit before committing. One gesture creates one undo entry. Discard stale renders. Code and Design share a draft and history. Rebuild after valid Code edits.
 

@@ -89,7 +89,7 @@ Tools that evaluate or compare a `spec` also accept a sibling `policies?` argume
 | `compile_azweave` | `text`, `expectedNodes?`, `expectedEdges?` | Portable `d2`, semantic `model` (catalog revision; each service with `catalogId` and `resourceType`), `expectationsMet`, warnings and compiled inventory |
 | `d2_reference` | `topic?` or `query?` | Topic index, exact section or up to three relevant sections, with runnable examples |
 | [`analyze_intent`](#design-intent) | `name` or `text`, `asOf?`, `failedOperation?` | Explicit lineage, permissions, journey outcomes and assumptions. |
-| `get_template` | `template`: `d2`, `azure`, `fabric`, `workshop`, `azweave` | Complete editable D2 program or, for `azweave`, the semantic Orders API example |
+| `get_template` | `template` | AzWeave starters include `blankAzWeave` (current header), `azweave` (Orders API), `simple`, `customerWorkshop`, `blankFlow`, `mortgageFlow`, `blankSequence` (first actor Participant), `loginSuccess` and `loginSequence`. Existing `d2`, `azure`, `fabric` and `workshop` keys return D2. |
 | `list_reference_architectures` | `{}` | [Reference architecture starters](../knowledge/README.md#reference-architecture-starters): `id`, `title`, Microsoft Learn `source` and the `checked` date for each |
 | `get_reference_architecture` | `id` from the list, such as `app-service-baseline` | The same fields plus the complete `.azweave` source as `text`. Requirements are commented placeholders and questions are open |
 | `d2_snippets` | `{}` | Reusable fragments; substitute `$id` throughout |

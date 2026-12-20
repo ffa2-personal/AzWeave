@@ -32,7 +32,7 @@ Open **[http://127.0.0.1:3789](http://127.0.0.1:3789)**. Keep the terminal open.
 
 **First session:** open **Orders platform** or create a copy with **Home → New diagram → AzWeave · Orders platform**. In **Design**, select **Orders API → Connections → Orders DB** and set **Network** to **Private endpoint**. Open the linked question and enter a workshop answer. **Record decision** saves the answer and an agreed decision together. Under **Requirements**, choose **Use Orders example** to evaluate the [example companion](examples/Orders%20platform.spec.json). The SQL check reads the declared connection. Recovery still needs a measurement.
 
-**Try a larger diagram:** choose **Home → New diagram → D2 · Commerce landing zone**. This [fictional example](examples/Commerce%20landing%20zone.d2) has 34 components, 10 groups and 55 connections. [See the full canvas](docs/commerce.png). Press **Ctrl+K**, enter `orders.api` and press **Enter** to zoom to that API. Open **Connections** to follow a flow into another spoke. Use **Explore → Executive** to fold the diagram into eight shapes, then expand **Orders spoke** in the outline.
+**Try a larger diagram:** choose **Home → New diagram → AzWeave · Commerce landing zone**. This [fictional example](examples/Commerce%20landing%20zone.azweave) has 34 components, 10 groups and 55 connections. [See the full canvas](docs/commerce.png). Press **Ctrl+K**, enter `orders.api` and press **Enter** to zoom to that API. Open **Connections** to follow a flow into another spoke. Use **Explore → Executive** to fold the diagram into eight shapes, then expand **Orders spoke** in the outline.
 
 To choose another library, set `AZWEAVE_DIR` to an absolute path before starting. The default library is seeded from `examples/` once. A custom library starts empty. Keep personal files out of `examples/`; `Diagrams/` is ignored by Git.
 
@@ -52,7 +52,7 @@ Use **Ctrl+K** for Quick find. On the canvas use **V** to select, **H** to pan, 
 
 ## D2 for customer workshops
 
-**New diagram** defaults to D2. Choose a simple, Azure, Fabric or workshop template. Studio reopens your last diagram and shows [Orders platform](examples/Orders%20platform.azweave) on first launch with a freshly seeded default library.
+**New diagram** defaults to **AzWeave · Blank architecture**. Add a service, add a boundary or define requirements on the empty canvas. Choose an Azure or Fabric example for a populated architecture. Simple diagrams, workshops, flowcharts and sequences also default to `.azweave`. Select **File format → D2 (.d2)** to create one in D2. Existing files keep their format. Studio reopens your last diagram and shows [Orders platform](examples/Orders%20platform.azweave) on first launch with a freshly seeded default library.
 
 ### Try the `.azweave` preview
 
@@ -115,7 +115,7 @@ Intelligence runs locally without an AI account or API key. For AI-assisted desi
 
 ## Architecture storytelling
 
-Open **Present → Edit story**. Try the five-scene [Fabric sales intelligence](examples/Fabric%20sales%20intelligence.d2) example, or select components on the canvas before opening Present to start with that selection.
+Open **Present → Edit story**. Try the five-scene [Fabric sales intelligence](examples/Fabric%20sales%20intelligence.azweave) example, or select components on the canvas before opening Present to start with that selection.
 
 **Native D2 boards:** choose **Insert snippet → Story boards** to try a layer, a proposed scenario and two cumulative steps. When the file has no saved story, AzWeave adds each board as a scene automatically. For an existing story, add a scene and select a board under **Diagram view → D2 boards**. Board contents are edited in Code.
 
@@ -142,7 +142,7 @@ Flowcharts support nodes, nested groups, labeled connections, common shapes, loc
 
 ## Draw a flowchart
 
-In **Home → New diagram**, choose **Flowchart · Blank** or [**Flowchart · Mortgage intake**](examples/Mortgage%20intake.d2). To work on an existing D2 graph, choose **Flowchart** in the Design toolbar. The original Mermaid file stays read-only after conversion.
+In **Home → New diagram**, choose **Flowchart · Blank** or [**Flowchart · Mortgage intake**](examples/Mortgage%20intake.azweave). To work on an existing `.azweave` or `.d2` graph, choose **Flowchart** in the Design toolbar. The original Mermaid file stays read-only after conversion.
 
 - Click or drag a shape, or use **1–5** with the flowchart palette open. Enter the label and press Enter. Escape cancels.
 - Select a step and choose **Next step** to add a successor. Use **Connect** to link existing steps, including a retry. Decision outcomes start with editable Yes and No suggestions.
@@ -154,7 +154,7 @@ In **Home → New diagram**, choose **Flowchart · Blank** or [**Flowchart · Mo
 
 Open **Flowchart · Mortgage intake**. Choose **Add lane** for Applicant, Intake and Underwriting. Select Submit, choose **Move to lane**, and assign it to Applicant. Move Review to Underwriting. The preview lists the affected connectors before you confirm. Dragging a step into another lane opens the same confirmation.
 
-**Manage lanes** changes names and order. Removing a populated lane requires a destination for its steps. The diagram uses automatic placement while lanes exist and keeps manual pins for later. SVG and PNG include the ownership headers. Keep the D2 file for editable lane membership. Lanes work with flat graphs running down or right.
+**Manage lanes** changes names and order. Removing a populated lane requires a destination for its steps. The diagram uses automatic placement while lanes exist and keeps manual pins for later. SVG and PNG include the ownership headers. Keep the original `.azweave` or `.d2` file for editable lane membership. Lanes work with flat graphs running down or right.
 
 ## Draw a sequence
 

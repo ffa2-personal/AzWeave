@@ -2,10 +2,21 @@ import test,{after} from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {blankSequence,loginSuccess,loginSequence,parseSequence,editSequence,verifySequence} from '../src/core/sequence.mjs'
+import {drawingSource} from '../src/core/diagram-templates.mjs'
 import {runD2,disposeD2} from '../src/core/d2-engine.mjs'
 import {convertMermaid,exportMermaid} from '../src/core/interchange.mjs'
 
 after(disposeD2)
+test('AW-38: native sequences resolve grouped messages to participants and exclude lifelines',async()=>{
+  for(const key of ['blankSequence','loginSuccess','loginSequence']){
+    const text=drawingSource(key)
+    const result=await runD2({text,sourceFormat:'azweave',check:true})
+    assert.deepEqual(result.warnings,[])
+    const pairs=items=>items.map(({src,dst})=>[src,dst])
+    assert.deepEqual(pairs(result.model.connections),pairs(parseSequence(text).messages))
+    verifySequence(parseSequence(text),result)
+  }
+})
 async function edit(text,action){
   const change=editSequence(text,action)
   change.verify(await runD2({text:change.code,check:true}))

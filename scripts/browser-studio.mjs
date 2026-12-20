@@ -17,7 +17,7 @@ export async function checkStudio(browser,base,dir){
   const saved=()=>page.waitForSelector('#status:not(.busy)')
   const filename=join(dir,'Studio test.azweave')
   const proposal=join(dir,'Orders pilot.azweave')
-  const commerceFile=join(dir,'Studio commerce.d2')
+  const commerceFile=join(dir,'Studio commerce.azweave')
   const d2File=join(dir,'Studio plain.d2')
   const read=()=>readFileSync(filename,'utf8')
   const model=()=>compileAzWeave(read()).model
@@ -383,7 +383,7 @@ export async function checkStudio(browser,base,dir){
     await ready()
     assert.equal(read(),before)
     // Check the large starter with repeated labels, nested groups and
-    // cross-spoke flows. Inspecting and folding must preserve the D2 source.
+    // cross-spoke flows. Inspecting and folding must preserve the AzWeave source.
     await go('home')
     await click('#createDiagram')
     await loc('#starter').selectOption('commerce')
@@ -416,7 +416,7 @@ export async function checkStudio(browser,base,dir){
     assert.match(await loc('#exploreSide .piece').innerText(),/orders\.api/)
     await page.getByRole('button',{name:'Inspect in Design'}).click()
     await selected.waitFor()
-    assert.equal(readFileSync(commerceFile,'utf8'),readFileSync(new URL('../examples/Commerce landing zone.d2',import.meta.url),'utf8'))
+    assert.equal(readFileSync(commerceFile,'utf8'),readFileSync(new URL('../examples/Commerce landing zone.azweave',import.meta.url),'utf8'))
     // Use a real D2 document, then race an unsaved edit with an external writer.
     await go('home')
     const plain='# @layout elk\na: Client\nb: Server\nb <- a: Request\nb <-> c: Sync\nc -- d: Peer\n'

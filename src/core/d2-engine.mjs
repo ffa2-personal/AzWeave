@@ -126,12 +126,15 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
     }
     const positions=pins(text)
     const nodes=new Map(diagram.shapes.map(s=>[s.id,s]))
+    const sequence=graph.root.attributes?.shape?.value?.startsWith('sequence')
     if(semantic){
       for(const {id} of [...compiled.model.services,...compiled.model.boundaries]){
         if(!nodes.has(id))extra.warnings.push({code:'unmatched-node',id,
           message:`No base shape matches "${id}". Check the dotted path, scope and D2 overrides.`})
       }
-      for(const [key,{matched,found}] of connectionPairs(diagram.connections,compiled.model.connections)){
+      // D2 draws each lifeline to a synthetic endpoint outside the participant list.
+      const drawn=sequence?diagram.connections.filter(e=>nodes.has(e.dst)):diagram.connections
+      for(const [key,{matched,found}] of connectionPairs(drawn,compiled.model.connections)){
         if(matched)continue
         const named=found.find(f=>f.connection.operation)
         if(named)throw Error(`Cannot resolve operation "${named.connection.operation}" to a unique rendered connection. Check overrides and wildcards.`)
@@ -152,7 +155,7 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
       }
     }
     const direction=graph.root.attributes?.direction?.value||'down'
-    const lanes=!semantic&&layoutLanes(graph.ast,diagram,nodes,direction,children)
+    const lanes=layoutLanes(graph.ast,diagram,nodes,direction,children)
     const moved=new Set(),{sizes}=canvasState(text),original=new Map()
     for(const node of nodes.values()){
       if(lanes||!Object.hasOwn(positions,node.id)||children.has(node.id))continue
@@ -173,7 +176,6 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
       moved.add(id)
     }
     const ports=readPorts(text),manual=!!lanes||Object.keys(positions).length>0
-    const sequence=graph.root.attributes?.shape?.value?.startsWith('sequence')
     // The clear router owns every path and caption; boxes stay where they are.
     const clear=(!!lanes||routingOf(text,semantic)==='clear')&&!check&&!sequence
     // One budget of search steps for the whole file, the base board first.

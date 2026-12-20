@@ -30,6 +30,12 @@ Available in the [guided Orders walkthrough](WORKSHOP.md#guided-orders-workshop)
 
 ## Wave 2A — Visual editing
 
+### Start from scratch
+
+[AW-37 — Blank AzWeave architecture](specs/AW-37-blank-architecture.md) (P0, implemented locally) makes a blank architecture the default for new diagrams. Start with a service, a boundary or requirements. Azure application, Fabric analytics, Fabric sales intelligence and Commerce landing zone are optional AzWeave examples.
+
+[AW-38 — Native diagrams across Studio](specs/AW-38-native-diagrams.md) (P0, implemented locally after AW-37) makes `.azweave` the default for every new diagram type. Edit flowcharts and sequences in both formats and preserve existing D2 files.
+
 ### Rich node labels and documentation
 
 - **[AW-36 — Visible labels](specs/AW-36-node-labels.md) (P0, implemented locally).** Edit text, Markdown and code directly on nodes through Studio and MCP in both file formats. Existing D2 syntax keeps these labels portable.
@@ -43,7 +49,7 @@ independently of AW-22. Use mortgage intake to test both milestones.
 1. **A — Process editing (implemented locally).** Draw start and end points, steps, decisions and
    documents. Label outcomes, insert steps and check paths for missing links.
 2. **B — Swimlanes (implemented locally).** Assign owners, move steps across lanes and preserve
-   handoffs in saved D2 and image exports.
+   handoffs in `.azweave`, `.d2` and image exports.
 
 ### Visual sequence diagrams
 
@@ -52,13 +58,13 @@ create and edit sequences in Design without writing D2 or connecting MCP.
 Ordinary D2 flowcharts continue to use the graph editor.
 
 1. **A — Ordered exchanges (implemented locally).** Arrange lifelines, edit requests and replies,
-   undo changes and reopen the saved D2.
+   undo changes and reopen the saved `.azweave` or `.d2` file.
 2. **B — Alternate outcomes (implemented locally).** Author guarded branches and preserve the
    success and failure paths when converting the Mermaid login example.
 
-**Scope.** Lanes use flat, downward or rightward D2 flows. The sequence inspector handles ordered participants and messages with single-level alternatives. Unsupported structures remain editable in Code. [AW-32](specs/AW-32-visual-quality.md) covers future presentation legibility diagnostics separately.
+**Scope.** Lanes use flat, downward or rightward flows in both formats. The sequence inspector handles ordered participants and messages with single-level alternatives. Unsupported structures remain editable in Code. [AW-32](specs/AW-32-visual-quality.md) covers future presentation legibility diagnostics separately.
 
-**Exit test.** With Code closed and MCP disconnected, draw the mortgage intake flow with labelled outcomes and a retry loop. Move a step between lanes, save and reopen the D2, then verify ownership and handoffs in SVG and PNG. Reopen the login sequence and confirm both outcomes and message order.
+**Exit test.** With Code closed and MCP disconnected, draw the mortgage intake flow with labelled outcomes and a retry loop. Move a step between lanes, save and reopen the `.azweave` file, then verify ownership and handoffs in SVG and PNG. Reopen the login sequence and confirm both outcomes and message order. Repeat with D2 selected.
 
 ## Wave 2B — Architecture decisions
 

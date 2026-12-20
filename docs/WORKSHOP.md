@@ -12,7 +12,7 @@ Use **Alt+←/→** to move between steps, **Ctrl+Enter** for the primary action
 
 ## Fabric sales walkthrough
 
-Use the fictional [Fabric sales example](../examples/Fabric%20sales%20intelligence.d2) for a first walkthrough. The goal is to agree how regional managers will see hourly sales figures and identify decisions that need validation.
+Use the fictional [Fabric sales example](../examples/Fabric%20sales%20intelligence.azweave) for a first walkthrough. The goal is to agree how regional managers will see hourly sales figures and identify decisions that need validation.
 
 ## 1. Prepare a working copy
 

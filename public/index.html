@@ -5,6 +5,7 @@
 <title>AzWeave · Architecture studio</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="architecture.css">
 <link rel="stylesheet" href="sequence.css">
 <link rel="stylesheet" href="lanes.css">
 <link rel="icon" href="logo.svg">
@@ -179,19 +180,25 @@
 <dialog aria-labelledby="diagramTitle" id="diagramDialog"><form>
 <h2 id="diagramTitle"></h2>
 <label>Diagram template<select id="starter" aria-label="Diagram template" hidden>
-  <option value="d2" selected>D2 · Simple diagram (default)</option>
+  <option value="blankAzWeave" selected>AzWeave · Blank architecture (default)</option>
+  <option value="azure">AzWeave · Azure application</option>
+  <option value="fabric">AzWeave · Fabric analytics</option>
+  <option value="sales">AzWeave · Fabric sales intelligence</option>
+  <option value="commerce">AzWeave · Commerce landing zone</option>
+  <option value="azweave">AzWeave · API + SQL (.azweave preview)</option>
+  <option value="platform">AzWeave · Orders platform (.azweave)</option>
+  <option value="proposal">AzWeave · From requirements (Orders pilot)</option>
   <option value="blankSequence">Sequence · Blank</option>
   <option value="loginSuccess">Sequence · User login (success only)</option>
   <option value="loginSequence">Sequence · User login (both outcomes)</option>
   <option value="blankFlow">Flowchart · Blank</option>
   <option value="mortgageFlow">Flowchart · Mortgage intake</option>
-  <option value="azweave">AzWeave · API + SQL (.azweave preview)</option>
-  <option value="platform">AzWeave · Orders platform (.azweave)</option>
-  <option value="proposal">AzWeave · From requirements (Orders pilot)</option>
-  <option value="commerce">D2 · Commerce landing zone</option>
-  <option value="fabric">D2 · Fabric analytics</option>
-  <option value="azure">D2 · Azure application</option>
-  <option value="workshop">D2 · Customer workshop</option>
+  <option value="simple">Simple diagram</option>
+  <option value="workshop">Customer workshop</option>
+</select></label>
+<label>File format<select id="diagramFormat" hidden>
+  <option value="azweave">AzWeave (.azweave)</option>
+  <option value="d2">D2 (.d2)</option>
 </select></label>
 <label>Diagram name<input required maxlength="140" aria-label="Diagram name"></label>
 <label>First participant<input id="firstActor" placeholder="First participant" aria-label="First participant" required hidden disabled></label>

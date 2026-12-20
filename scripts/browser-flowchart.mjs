@@ -12,7 +12,7 @@ export async function checkFlowchart(browser,base,dir){
   const click=name=>panel.getByRole('button',{name,exact:true}).click()
   const ready=()=>field('Selected item').waitFor()
   const saved=()=>page.waitForSelector('#status:not(.busy)')
-  const files=new Set(['Empty flow.d2','Mortgage flow.d2','Keyboard.d2','Keyboard copy.d2'])
+  const files=new Set(['Empty flow.azweave','Mortgage flow.azweave','Keyboard.azweave','Keyboard copy.azweave'])
   const readFile=name=>readFileSync(join(dir,name),'utf8')
   const choose=id=>field('Selected item').selectOption(id)
   const press=label=>panel.getByRole('button',{name:label,exact:true}).press('Enter')
@@ -52,7 +52,7 @@ export async function checkFlowchart(browser,base,dir){
     await ready()
     assert.equal(await field('Selected item').locator('option').count(),13)
     assert.match(await panel.innerText(),/Process checks · 0/)
-    const text=readFile('Keyboard.d2')
+    const text=readFile('Keyboard.azweave')
     assert.match(text,/flow_decision -> flow_process_2: "Yes"/)
     assert.match(text,/flow_decision -> flow_document: "No"/)
     assert.match(text,/flow_document -> flow_process/)
@@ -68,7 +68,7 @@ export async function checkFlowchart(browser,base,dir){
     assert.equal(await field('Step label').inputValue(),'Submit "now"')
     const other=text+'# Another editor\n'
     await page.route('**/api/save',async route=>{
-      writeFileSync(join(dir,'Keyboard.d2'),other)
+      writeFileSync(join(dir,'Keyboard.azweave'),other)
       await route.continue()
     },{times:1})
     await field('Step label').fill('Keep this draft')
@@ -77,13 +77,13 @@ export async function checkFlowchart(browser,base,dir){
     await page.getByLabel('Diagram name').fill('Keyboard')
     await page.click('dialog[open] form .primary')
     await page.waitForSelector('dialog[open] form p:not(:empty)')
-    assert.equal(readFile('Keyboard.d2'),other)
+    assert.equal(readFile('Keyboard.azweave'),other)
     await page.getByLabel('Diagram name').fill('Keyboard copy')
     await page.click('dialog[open] form .primary')
-    await page.waitForSelector('#fileSwitch[data-filename="Keyboard copy.d2"]')
+    await page.waitForSelector('#fileSwitch[data-filename="Keyboard copy.azweave"]')
     await ready()
-    assert.equal(readFile('Keyboard.d2'),other)
-    assert.match(readFile('Keyboard copy.d2'),/Keep this draft/)
+    assert.equal(readFile('Keyboard.azweave'),other)
+    assert.match(readFile('Keyboard copy.azweave'),/Keep this draft/)
   }
   async function formatBoundaries(){
     const originals=new Map([
@@ -99,7 +99,7 @@ export async function checkFlowchart(browser,base,dir){
       await page.getByRole('button',{name:'Open '+name,exact:true}).click()
       await page.waitForSelector('#presentNow:enabled')
       assert.equal(await panel.isVisible(),false)
-      assert.equal(await page.locator('#floatBar button[aria-label=Flowchart]').isVisible(),name==='Ordinary.d2')
+      assert.equal(await page.locator('#floatBar button[aria-label=Flowchart]').isVisible(),name!=='Messages.d2')
     }
     await page.click('#workspaces [data-page="home"]')
     await page.click('#legacy')
@@ -120,6 +120,7 @@ export async function checkFlowchart(browser,base,dir){
     await page.click('#workspaces [data-page="home"]')
     await page.click('#createDiagram')
     await page.selectOption('#starter',value)
+    assert.equal(await page.inputValue('#diagramFormat'),'azweave')
     await page.getByLabel('Diagram name').fill(name)
     await page.click('dialog[open] form .primary')
     await ready()
@@ -127,6 +128,7 @@ export async function checkFlowchart(browser,base,dir){
   try{
     await page.goto(base)
     await start('blankFlow','Empty flow')
+    assert.equal(await page.locator('#blankArchitecture').isVisible(),false)
     await click('Start')
     await field('Step label').press('Escape')
     assert.equal(await field('Selected item').locator('option').count(),1)
@@ -166,11 +168,11 @@ export async function checkFlowchart(browser,base,dir){
     await click('Add')
     await ready()
     await saved()
-    assert.match(readFile('Empty flow.d2'),/flow_document_2: "Dropped document"/)
-    assert.match(readFile('Empty flow.d2'),/# @azweave .*"flow_document_2":\[/)
+    assert.match(readFile('Empty flow.azweave'),/flow_document_2: "Dropped document"/)
+    assert.match(readFile('Empty flow.azweave'),/# @azweave .*"flow_document_2":\[/)
     await start('mortgageFlow','Mortgage flow')
     assert.equal(await field('Selected item').locator('option').count(),13)
-    const read=()=>readFile('Mortgage flow.d2')
+    const read=()=>readFile('Mortgage flow.azweave')
     const original=read()
     assert.ok(await panel.locator('label').evaluateAll(labels=>labels.every(label=>
       label.getBoundingClientRect().bottom>=label.control.getBoundingClientRect().bottom-1

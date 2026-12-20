@@ -2,7 +2,11 @@
 
 ## Unreleased
 
+- New flowcharts, sequences, simple diagrams and workshops default to `.azweave`. Select D2 in **File format** for a portable drawing. Both formats support visual sequence edits and swimlanes.
+
 - AzWeave 0.7 adds [design intent](docs/AZWEAVE.md#design-intent) to Studio and MCP. Trace declared asset use and permissions, test a single journey failure and review assumptions against an explicit date. Handoffs and comparisons include these declarations.
+
+- **New diagram** starts with a blank AzWeave architecture. Add a service, a boundary or requirements from the empty canvas. Azure application, Fabric analytics, Fabric sales intelligence and Commerce landing zone now use catalog services in `.azweave` examples. MCP clients can request `blankAzWeave` through `get_template`.
 
 - AzWeave 0.6 adds [interaction and delivery](docs/AZWEAVE.md#interaction-and-delivery) to directed calls. Edit them in Studio or with MCP `set_interaction`. Review flags declared `at-least-once` delivery for a discussion of duplicate handling.
 

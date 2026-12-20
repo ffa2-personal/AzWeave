@@ -17,7 +17,11 @@ async function edit(text,action){
   return change.code
 }
 test('Mortgage intake round trips as six steps with a valid retry and labelled outcomes',async()=>{
-  assert.equal(readFileSync(new URL('../examples/Mortgage intake.d2',import.meta.url),'utf8').replaceAll('\r\n','\n'),mortgageFlow)
+  const native=readFileSync(new URL('../examples/Mortgage intake.azweave',import.meta.url),'utf8').replaceAll('\r\n','\n')
+  assert.equal(native,'# azweave: 0.7\n'+mortgageFlow)
+  const rendered=await runD2({text:native,sourceFormat:'azweave'})
+  assert.deepEqual(rendered.shapes.map(n=>n.id).sort(),['begin','complete','finish','request','review','submit'])
+  assert.equal(rendered.edges.length,6)
   const g=await graph(mortgageFlow)
   assert.equal(g.nodes.size,6)
   assert.equal(g.edges.length,6)

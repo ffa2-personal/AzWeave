@@ -20,13 +20,17 @@ import {viewer} from './viewer.js'
 import {readStory} from '../core/story-source.mjs'
 import {setupStory} from './story.js'
 import {Presentation} from 'lucide'
-import {blankSequence,loginSuccess,loginSequence,parseSequence,verifySequence} from '../core/sequence.mjs'
-import {blankFlow,mortgageFlow} from '../core/flowchart.mjs'
-import {starters,layoutOf,routingOf} from '../core/d2-source.mjs'
+import {parseSequence,verifySequence} from '../core/sequence.mjs'
+import {blankAzWeave} from '../core/azweave.mjs'
+import {drawings,drawingSource} from '../core/diagram-templates.mjs'
+import {layoutOf,routingOf} from '../core/d2-source.mjs'
 import {isAzWeave,nativeName,stem,sourceFormat} from '../core/formats.mjs'
 import previewStarter from '../../examples/Orders API.azweave'
 import platformStarter from '../../examples/Orders platform.azweave'
-import commerceStarter from '../../examples/Commerce landing zone.d2'
+import commerceStarter from '../../examples/Commerce landing zone.azweave'
+import azure from '../../examples/Azure application.azweave'
+import fabric from '../../examples/Fabric analytics.azweave'
+import sales from '../../examples/Fabric sales intelligence.azweave'
 import {setupStudio,studioIcons} from './studio.js'
 import {styleCards} from './studio-inspector.js'
 import {referenceStarters,previewProposal} from './reference-starters.js'
@@ -490,7 +494,7 @@ $('#fit').onclick=()=>{$('#groups').value='';fit()}
 $('#percent').onclick=()=>{x=y=0;zoom(1)}
 canvas.onwheel=e=>{
   if(visual.busy){e.preventDefault();return}
-  if(e.target.closest('pre'))return
+  if(e.target.closest('pre,#blankArchitecture'))return
   e.preventDefault()
   const old=scale,rect=canvas.getBoundingClientRect()
   zoom(scale*Math.exp(-e.deltaY*.001))
@@ -571,11 +575,12 @@ async function refresh(preferred){
   await load(names.includes(preferred)?preferred:names[0])
 }
 const dialog=$('dialog'),input=$('form input'),starter=$('#starter')
-const firstActor=$('#firstActor')
+const firstActor=$('#firstActor'),diagramFormat=$('#diagramFormat')
 starter.addEventListener('change',()=>{
+  diagramFormat.hidden=!Object.hasOwn(drawings,starter.value)
   firstActor.hidden=firstActor.disabled=starter.value!=='blankSequence'
 })
-const templates={...starters,loginSequence,loginSuccess,blankFlow,mortgageFlow,commerce:commerceStarter,azweave:previewStarter,platform:platformStarter}
+const architectures={blankAzWeave,azure,fabric,sales,commerce:commerceStarter,azweave:previewStarter,platform:platformStarter}
 const baselines=new Map(referenceStarters.map(reference=>['reference:'+reference.id,reference]))
 const referenceGroup=document.createElement('optgroup')
 referenceGroup.label='Reference architectures (.azweave preview)'
@@ -585,7 +590,9 @@ function promptFor(action,n='',text,message=''){
   const deleting=action==='Delete'
   const creating=action==='Create',copying=action==='Save a copy'
   starter.hidden=!creating
-  starter.value='d2'
+  starter.selectedIndex=0
+  diagramFormat.hidden=true
+  diagramFormat.value='azweave'
   firstActor.value=''
   firstActor.hidden=firstActor.disabled=true
   dialog.querySelector('h2').textContent=action+' diagram'+(deleting?'?':'')
@@ -603,7 +610,8 @@ function promptFor(action,n='',text,message=''){
       else if(!conflict||text!==source())throw Error('The draft changed. Close this dialog and try again.')
       const typed=input.value.trim()
       const reference=baselines.get(starter.value)
-      const format=creating?(['azweave','platform','proposal'].includes(starter.value)||reference?'azweave':'d2'):sourceFormat(n)
+      const drawing=creating&&Object.hasOwn(drawings,starter.value)
+      const format=creating?(drawing?diagramFormat.value:'azweave'):sourceFormat(n)
       if(!deleting&&nativeName(typed)&&sourceFormat(typed)!==format)
         throw Error(`Use .${format} for this ${creating?'template':'diagram'}.`)
       const base=stem(typed)
@@ -619,9 +627,9 @@ function promptFor(action,n='',text,message=''){
         })
       }
       if(text!==undefined){
-        const template=starter.value==='blankSequence'?blankSequence(firstActor.value):reference?.text??templates[starter.value]
+        const template=drawing?drawingSource(starter.value,format,firstActor.value):reference?.text??architectures[starter.value]
         if(creating&&['blankSequence','loginSuccess','loginSequence'].includes(starter.value)){
-          verifySequence(parseSequence(template),await api('d2',{text:template,sourceFormat:'d2'}))
+          verifySequence(parseSequence(template),await api('d2',{text:template,sourceFormat:format}))
           if(!dialog.open)return
         }
         const created=await api('create',{name:next,text:creating?template:text})
@@ -641,6 +649,7 @@ function promptFor(action,n='',text,message=''){
       }
       dialog.close()
       await refresh(text===undefined && name?name:next)
+      if(creating&&starter.value==='blankAzWeave'&&name===next)studio.design()
     }catch(e){$('form p').textContent=e.message}
     finally{submit.disabled=false}
   }
@@ -727,7 +736,7 @@ async function exportDiagram(format){
   if(format==='d2'||format==='azweave')blob=new Blob([format==='azweave'?source():code],{type:'text/plain'})
   if(format==='json')blob=new Blob([JSON.stringify(projection.model,null,2)+'\n'],{type:'application/json'})
   if(format==='mmd'){
-    if(/^# @flowchart /m.test(code)&&!confirm('Mermaid loses explicit Start and End roles and swimlane ownership. Keep the D2 source to preserve them. Export anyway?'))return
+    if(/^# @flowchart /m.test(code)&&!confirm('Mermaid loses explicit Start and End roles and swimlane ownership. Keep the original source to preserve them. Export anyway?'))return
     const result=await api('exportMermaid',{text:code})
     if(projection?.sequence&&!confirm(result.warnings.join('\n')+'\nExport a Mermaid copy?'))return
     if(semantic)result.warnings.unshift('Mermaid omits the AzWeave semantic model.')

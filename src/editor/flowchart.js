@@ -1,7 +1,7 @@
 import {isolateHistory} from '@codemirror/commands'
 import {laneBlocker} from '../core/swimlanes.mjs'
 import {flowLanes,flowRoles,flowChecks,kinds,role,planFlow} from '../core/flowchart.mjs'
-import {isD2Name} from '../core/d2-source.mjs'
+import {nativeName} from '../core/formats.mjs'
 import {$,add,button,nodeNames} from './studio-controls.js'
 
 function field(parent,title,value,options){
@@ -57,7 +57,7 @@ export function setupFlowchart({editor,source,current,api,notify,visual,showPane
     try{
       if(stale())throw Error('Wait for the preview or resolve the save conflict first.')
       const change=planFlow(original,snapshot,action)
-      const result=await api('d2',{text:change.code,sourceFormat:'d2'})
+      const result=await api('d2',{text:change.code})
       if(stale())throw Error('The diagram changed. Select the step again.')
       change.verify(result)
       if(change.code===original){draw();return}
@@ -335,7 +335,7 @@ export function setupFlowchart({editor,source,current,api,notify,visual,showPane
       if(reset){initial=true;selected=pending=null;focusNext=false;toggle.hidden=true;open(false)}
     },
     render(next,text){
-      toggle.hidden=!isD2Name(current())||!visual.canEdit()
+      toggle.hidden=!nativeName(current())||!visual.canEdit()
       if(toggle.hidden)return open(false)
       try{roles=flowRoles(text);lanes=flowLanes(text)}catch(error){notify(error.message);toggle.hidden=true;return open(false)}
       graph=next;code=text;panel.inert=false;toggle.disabled=false

@@ -7,7 +7,7 @@ import {compileAzWeave} from '../src/core/azweave.mjs'
 import {geographyOf,regionNames,regionName} from '../src/intelligence/regions.mjs'
 import schema from '../schemas/architecture-spec-v1.schema.json' with {type:'json'}
 
-const example=name=>readFileSync(new URL('../examples/'+name,import.meta.url),'utf8')
+const example=name=>readFileSync(new URL((name.endsWith('.d2')?'./fixtures/':'../examples/')+name,import.meta.url),'utf8')
 const orders=example('Orders API.spec.json')
 const edit=change=>{
   const spec=JSON.parse(orders)

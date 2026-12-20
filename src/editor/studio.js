@@ -1,3 +1,4 @@
+import {setupArchitecture} from './architecture.js'
 import {latestAzWeaveVersion} from '../core/azweave.mjs'
 import {previewUpgrade} from './language-upgrade.js'
 import {House,PenTool,Compass,ClipboardCheck,ListChecks,PackageCheck,Keyboard,Settings,HardDrive,
@@ -65,6 +66,7 @@ export function setupStudio(app){
   const review=setupReview(helpers)
   const documentation=setupDocumentation(helpers)
   const inspector=setupInspector({...helpers,ask:review.ask,documentation})
+  const architecture=setupArchitecture(helpers)
   const flow=setupFlowchart(helpers)
   const sequence=setupSequence(helpers)
   const outline=setupOutline({
@@ -487,6 +489,7 @@ export function setupStudio(app){
     invalidate(reset){
       $('#upgradeLanguage').hidden=true
       workshop.invalidate(reset)
+      architecture.render()
       flow.invalidate(reset)
       sequence.invalidate(reset)
       svg=null;inspector.reset(reset)
@@ -511,6 +514,7 @@ export function setupStudio(app){
       if(active==='home')list(names,current())
       if(visual.canEdit()&&!visual.active&&toolMode!=='pan')setTool('select')
       inspector.render(svg,code)
+      architecture.render(svg.d2,code)
       flow.render(svg.d2,code)
       sequence.render(svg,code)
       questionFlags()

@@ -1,3 +1,4 @@
+import {nativeName} from '../core/formats.mjs'
 import {isolateHistory} from '@codemirror/commands'
 import {parseSequence,editSequence,verifySequence,blocks} from '../core/sequence.mjs'
 import {$,add,button} from './studio-controls.js'
@@ -61,7 +62,7 @@ export function setupSequence({source,current,api,editor,mode,showPanel,conflict
     try{
       if(stale())throw Error('Resolve the conflict or wait for the current preview first.')
       const change=editSequence(code,action)
-      const result=await api('d2',{text:change.code,sourceFormat:'d2'})
+      const result=await api('d2',{text:change.code})
       if(stale())throw Error('The diagram changed. Try the edit again.')
       change.verify(result)
       if(change.code===code)return draw()
@@ -281,7 +282,7 @@ export function setupSequence({source,current,api,editor,mode,showPanel,conflict
       if(reset){selection=pending=null;panel.hidden=true;live.textContent='';document.body.classList.remove('seqMode')}
     },
     render(svg,text){
-      const active=!!svg.d2.sequence&&/\.d2$/i.test(current())
+      const active=!!svg.d2.sequence&&nativeName(current())
       document.body.classList.toggle('seqMode',active)
       panel.hidden=!active
       if(!active)return

@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import {join, extname} from 'node:path'
 import {spawn} from 'node:child_process'
 import {api,dir,fail} from './src/server/store.mjs'
+import {latestAzWeaveVersion} from './src/core/azweave.mjs'
 import {setupInfo,install,testLocal} from './src/server/assistant-setup.mjs'
 
 const root = import.meta.dirname
@@ -20,6 +21,7 @@ const server = http.createServer(async(req,res)=>{
     if(req.headers.host!==host || (req.headers.origin && req.headers.origin!==url)) fail('Forbidden',403)
     res.setHeader('Content-Security-Policy',`default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'`)
     res.setHeader('X-Content-Type-Options','nosniff')
+    res.setHeader('X-AzWeave-Version',latestAzWeaveVersion)
     if(req.method==='POST' && req.url.startsWith('/api/') && req.headers['content-type']==='application/json'){
       let body=''
       req.setEncoding('utf8')

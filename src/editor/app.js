@@ -21,7 +21,7 @@ import {readStory} from '../core/story-source.mjs'
 import {setupStory} from './story.js'
 import {Presentation} from 'lucide'
 import {parseSequence,verifySequence} from '../core/sequence.mjs'
-import {blankAzWeave} from '../core/azweave.mjs'
+import {blankAzWeave,latestAzWeaveVersion,since} from '../core/azweave.mjs'
 import {drawings,drawingSource} from '../core/diagram-templates.mjs'
 import {layoutOf,routingOf} from '../core/d2-source.mjs'
 import {isAzWeave,nativeName,stem,sourceFormat} from '../core/formats.mjs'
@@ -49,10 +49,18 @@ function notify(message){
   clearTimeout(toastTimer)
   toastTimer=setTimeout(()=>$('output').hidden=true,4500)
 }
+let serverVersion
 async function api(action,data={}){
   if(['d2','compareLayout','review','checkDraft','summary'].includes(action))data={sourceFormat:sourceFormat(name),...data}
   const r=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
-  if(!r.ok) throw Object.assign(Error(await r.text()),{status:r.status})
+  serverVersion=r.headers.get('X-AzWeave-Version')
+  if(!r.ok){
+    let message=await r.text()
+    const version=data.sourceFormat==='azweave'&&data.text?.match(/^#\s*azweave:\s*(\S+)\s*$/im)?.[1]
+    if(version&&since(latestAzWeaveVersion,version)&&message.includes('Unsupported AzWeave version'))
+      message=`Studio supports AzWeave ${version}, but the running server rejected it. Restart the AzWeave server and reload Studio. ${message}`
+    throw Object.assign(Error(message),{status:r.status})
+  }
   return r.json()
 }
 const highlight=EditorView.decorations.compute(['doc'],state=>{
@@ -602,7 +610,7 @@ function promptFor(action,n='',text,message=''){
     action==='Duplicate'?'The copy includes diagram source only. Attached documentation stays with the original.':message
   const submit=$('form .primary')
   submit.textContent=action
-  $('form').onsubmit=async e=>{
+  $('form').onsubmit=async function submitDiagram(e){
     e.preventDefault()
     submit.disabled=true
     try{
@@ -628,9 +636,12 @@ function promptFor(action,n='',text,message=''){
       }
       if(text!==undefined){
         const template=drawing?drawingSource(starter.value,format,firstActor.value):reference?.text??architectures[starter.value]
-        if(creating&&['blankSequence','loginSuccess','loginSequence'].includes(starter.value)){
-          verifySequence(parseSequence(template),await api('d2',{text:template,sourceFormat:format}))
-          if(!dialog.open)return
+        const sequence=creating&&['blankSequence','loginSuccess','loginSequence'].includes(starter.value)
+        // Older servers can serve a rebuilt editor while retaining their original compiler.
+        if(sequence||(creating&&format==='azweave'&&serverVersion!==latestAzWeaveVersion)){
+          const graph=await api('d2',{text:template,sourceFormat:format,...(sequence?{}:{check:true,previewLayout:'elk'})})
+          if(!dialog.open||$('form').onsubmit!==submitDiagram)return
+          if(sequence)verifySequence(parseSequence(template),graph)
         }
         const created=await api('create',{name:next,text:creating?template:text})
         if(copying){

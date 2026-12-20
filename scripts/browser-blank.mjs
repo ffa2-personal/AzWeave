@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import {readFileSync,rmSync} from 'node:fs'
+import {existsSync,readFileSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
-import {blankAzWeave,compileAzWeave} from '../src/core/azweave.mjs'
+import {blankAzWeave,compileAzWeave,latestAzWeaveVersion} from '../src/core/azweave.mjs'
 
 export async function checkBlank(browser,base,dir){
   const page=await browser.newPage(),files=[],errors=[]
@@ -37,7 +37,22 @@ export async function checkBlank(browser,base,dir){
     await ready()
   }
   try{
-    await page.goto(base)
+    // An older Node process can serve a freshly rebuilt Studio bundle.
+    await page.route('**/api/**',async route=>{
+      if(route.request().url().endsWith('/api/d2')&&route.request().postDataJSON().text===blankAzWeave)
+        return route.fulfill({status:400,body:'Unsupported AzWeave version or malformed header. Use # azweave: 0.1 or 0.2.'})
+      const response=await route.fetch()
+      await route.fulfill({response,headers:{...response.headers(),'x-azweave-version':''}})
+    })
+    const response=await page.goto(base)
+    assert.equal(response.headers()['x-azweave-version'],latestAzWeaveVersion)
+    await start()
+    await page.getByLabel('Diagram name',{exact:true}).fill('Version mismatch')
+    await click('#diagramDialog .primary')
+    await loc('#diagramDialog [role=alert]').filter({hasText:'Restart the AzWeave server'}).waitFor()
+    assert.equal(existsSync(join(dir,'Version mismatch.azweave')),false)
+    await page.unroute('**/api/**')
+    await page.reload()
     await start()
     await loc('#starter').selectOption('blankSequence')
     await click('#diagramDialog .outline')

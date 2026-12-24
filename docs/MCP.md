@@ -106,7 +106,10 @@ Tools that evaluate or compare a `spec` also accept a sibling `policies?` argume
 | `get_node_label` | `name`, `id` | Visible base node label as `format`, `content`, `language` and `revision`. Available read-only. |
 | `read_diagram` | `name` | Exact source including notes, references, revision |
 | `inspect_diagram` | `name` | Compiled inventory, warnings, revision and (for AzWeave) `model`, without the whole source |
-| `render_diagram` | `name` **or** `text` with `format?`, `scale?` (0.1–4, default 1) | The drawing as an embedded `image/svg+xml` resource with bundled icons inlined, after the JSON text. Structured `width` and `height` in pixels (long side capped at 1600), `shapes`, `edges`, `layout`, `warnings` and, for saved files, `revision`. See [visual feedback](#see-and-check-the-drawing). |
+| `inspect_visual` | `name` or `text`, `format?` | [Studio editing inventory](#visual-editing) and saved revision. Read-only. |
+| `preview_visual_edit` | `name` or `text`, `format?`, `edit` | Validated source, effects, IDs and warnings. Read-only. |
+| `apply_visual_edit` | `name`, `revision`, `edit` | Save one validated edit and return its revision. Writable sessions only. |
+| `render_diagram` | `name` **or** `text` with `format?`, `view?` or `board?`, `scale?` (0.1–4, default 1) | The drawing as an embedded `image/svg+xml` resource with bundled icons inlined, after the JSON text. Structured `width` and `height` in pixels (long side capped at 1600), `shapes`, `edges`, `layout`, `warnings` and, for saved files, `revision`. See [visual feedback](#see-and-check-the-drawing). |
 | `export_offline_viewer` | `name` **or** `text` with `format?` | A complete interactive [offline Explore viewer](#share-offline-explore) as a `text/html` resource, after the JSON text. No library writes. |
 | `check_layout` | `name` **or** `text` with `format?` | `issues`, each with `kind`, real `shapes` and `edges` IDs, `message`, `action` and a suggested `fix`. Also `total`, `crossings` and `crossingTotal` (information, no fix), `routing` and `unrouted` when the clear router drew the file, `notes`, `layout`, shape and connection counts and, for saved files, `revision`. |
 | `compare_designs` | `before` and `after`, each `name` **or** `text` with `format?` and `spec?` (companion JSON text or object, inline only) | `summary` lines in plain English and `changes` per section, ignoring layout metadata. Also `storyChanged`, `warnings` and `revisions`. With a `spec`, also `impact`, the requirements to review again, and `diagnostics`. See [what changed](#say-what-changed). |
@@ -124,7 +127,7 @@ Tools that evaluate or compare a `spec` also accept a sibling `policies?` argume
 | `create_diagram` | `name`, `text` | New `.d2` or `.azweave` file only; no overwrite |
 | `update_diagram` | `name`, `text`, `revision` | Full replacement; preserve unaffected source |
 | `add_reference` | `name`, `revision`, `title`, `url`, `node?` | Append one HTTP(S) reference |
-| `set_story` | `name`, `revision`, `scenes` | Replace the entire ordered story. In `.azweave`, a scene can set `openQuestions: true` to include open questions in the visible caption and presentation export. See [scene schema and example](AGENT_GUIDE.md#presenting). |
+| `set_story` | `name`, `revision`, `scenes` | Replace the entire ordered story. A scene can select a saved Explore view by its `view` ID from `inspect_diagram.views` with `mode: "all"` and no `board`. In `.azweave`, a scene can set `openQuestions: true` to include open questions in the visible caption and presentation export. See [scene schema and example](AGENT_GUIDE.md#presenting). |
 | [`set_intent`](#design-intent) | `name`, `revision`, `item` | Replace one 0.7 asset, operation access declaration, failure behavior or assumption. |
 | [`remove_intent`](#design-intent) | `name`, `revision`, `kind`, `id` | Remove that record or clear its intent fields. |
 | [`set_interaction`](#interaction-and-delivery) | `name`, `revision`, `edge`, `interaction`, `delivery`, `reads`, `writes`, `principal`, `action`, `scope` |
@@ -286,6 +289,41 @@ Use `set_journey` to add or replace a path. Send all steps, including repeated v
 ```
 
 Use `remove_journey` with `name`, the latest `revision` and `id` to remove only the path. Both tools require write access. See [journey rules](AZWEAVE.md#named-journeys).
+
+## Visual editing
+
+Restart the MCP connection after upgrading. Both .azweave and .d2 use the Studio editing rules. Use `inspect_visual` to find IDs, zero-based positions, style targets, local overrides, pins, views and boards. For a root sequence it returns actors, ordered messages, notes, waits, branches and activation spans. Custom syntax can require source editing.
+
+For a saved diagram call `preview_visual_edit` with a request like this one.
+
+```json
+{
+  "name": "Orders.azweave",
+  "edit": {
+    "kind": "table",
+    "id": "orders",
+    "action": {"op": "create", "members": [{"name": "id", "type": "int", "constraint": "primary-key"}]}
+  }
+}
+```
+
+Review the returned text, warnings and IDs. Render the draft with `render_diagram` using its text and format. To save, send the same request to `apply_visual_edit` with the preview's `revision` at the top level. Reinspect after a conflict. Inline drafts can be previewed with `text` and `format` in place of `name`. Only writable sessions can apply edits.
+
+| Studio feature | Example `edit` or operation |
+| --- | --- |
+| AW-39 Database | Table example above. Use `{"kind":"relationship","action":{"op":"add","relation":"References","src":"orders.customer","dst":"users.id"}}` for column links. |
+| AW-40 Sequences | `{"kind":"sequence","action":{"op":"span","index":0,"end":1,"actor":"App"}}`. End is inclusive. Use `annotation` with index, actor, kind (note or wait) and value, or `wrap` with index, end, name and guard. |
+| AW-41 Views | `{"kind":"view","action":{"op":"create","name":"Sales","preset":"selection","include":["orders"]}}`. Optional exclude and collapsed lists use component IDs. Edit or remove by view ID. |
+| AW-42 Styles | `{"kind":"style","name":"accent","properties":{"fill":"#ddeeff"},"targets":["orders"]}`. Use fill, stroke and font-color, or empty properties to reuse a style. Bulk targets are `nodes` or `connectors`. Review all affected users and contrast warnings. Local overrides win. |
+| AW-43 UML | `{"kind":"class","id":"Cart","action":{"op":"create","members":[{"name":"total()","type":"decimal","visibility":"+"}]}}`. Class relationships support Association, Dependency, Inheritance, Composition and Aggregation. |
+| AW-44 Grids | `{"kind":"grid","group":"team","action":{"op":"set","axis":"grid-columns","count":2,"gap":24,"order":["team.b","team.a"]}}`. Use grid-rows for rows. Supply every direct child once or omit order. Unpin first. Use remove to clear the grid. |
+| AW-45 Boards | `{"kind":"board","action":{"op":"create","type":"steps","name":"Publish","label":"Notify","from":"api"}}`. Create or edit top-level scenarios, steps and layers. Optional target relabels an existing component, service adds a local icon and caption labels the incoming link. |
+
+Tables and classes accept create, label, add, edit and remove. For member edits supply `original` and a partial `member`. Removing a relationship requires its index, src and dst. Review affected connections before applying.
+
+Sequence actions also include actor (rename or append at length), moveActor, removeActor, add, edit, duplicate, delete, move, removeAnnotation, moveSpan, removeSpan, addBranch, renameBranch, moveBranch and removeBranch. Message fields use src, dst, label, optional reply and group. Use the empty group to leave a branch. Move spans and branches by one position with delta 1 or -1.
+
+Render a saved view by passing `view` or a board by passing the exact serialized `board` key from inspection. Missing or conflicting selections fail. View exports show the selected projection. Anyone with source access can still inspect the whole diagram. Reassign linked scenes before removing a view. Board removal requires explicit `detach:true` to switch linked scenes to the base. Remove cumulative steps in reverse order.
 
 ## Targeted edits
 
@@ -719,7 +757,7 @@ Expect one `label-crossed` issue with `shapes: ["azure"]`, `edges: ["(client -> 
 
 Two connectors crossing on straight runs are not a conflict. They are returned in `crossings`, each with `kind: "edge-crossing"`, the two `edges` and a `message` but no `action` or `fix`, and counted in `crossingTotal`. `total` counts `issues` only.
 
-Both tools use the base board's share of the file's routing budget, so its routes match Preview for the same layout. They skip routing and rendering layers, scenarios and steps. `render_diagram` reports the number skipped in `warnings`; `check_layout` reports it in `notes`. Inspect child boards in the editor.
+By default both tools use the base board's share of the file's routing budget, so its routes match Preview for the same layout. They skip routing and rendering layers, scenarios and steps. `render_diagram` reports the number skipped in `warnings`; `check_layout` reports it in `notes`. Pass a board key to `render_diagram` to inspect a child board.
 
 When Clear lines is active (`.azweave` unless it says `# @routing engine`, `.d2` with `# @routing clear`), `check_layout` returns `routing: "clear"` and `unrouted`. These IDs identify connections that kept their original routes because no path or attachment point was available, or a routing limit was reached. Check `notes` for the reason, quicker searches, reduced clearances, potential shared lines and captions that did not fit. Connections to tables, classes and sequence members are listed separately. A `.d2` file with line conflicts and no routing choice gets a suggestion to add `# @routing clear`.
 

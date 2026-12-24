@@ -2,7 +2,7 @@
 
 **Wave 1 is implemented locally for the Orders pilot.** Start with a brief, propose a design, show which dependencies need confirmation and capture the customer’s decisions. A delivery engineer should be able to trace an approved decision back to the requirement and forward to an implementation check.
 
-**The [Wave 2A flowchart and sequence editors](#wave-2a--visual-editing) are implemented locally.** Try swimlanes in Mortgage intake or both outcomes in User login. The [Studio interface guide](STUDIO_UI.md) describes keyboard access, responsive layouts and validation.
+**[Wave 2A visual editing](#wave-2a--visual-editing) is implemented locally through AW-45.** [MCP visual edits](MCP.md#visual-editing) cover all seven features. [Studio and MCP parity](specs/README.md#rules-for-every-spec) is required for future work. Try the database and class designers, advanced sequences, shared styles, grid layouts, saved views and scenarios. The [Studio interface guide](STUDIO_UI.md) describes keyboard access, responsive layouts and validation.
 
 Use the [engineering backlog](specs/README.md#planned-work) for priorities, dependencies and acceptance tests. The [language roadmap](LANGUAGE_ROADMAP.md) tracks syntax and compatibility separately. Waves describe delivery order. P0 identifies the core customer workflow, P1 extends it and P2 improves adoption or estimation. A later P0 can depend on earlier work.
 
@@ -62,20 +62,28 @@ Ordinary D2 flowcharts continue to use the graph editor.
 2. **B — Alternate outcomes (implemented locally).** Author guarded branches and preserve the
    success and failure paths when converting the Mermaid login example.
 
-**Scope.** Lanes use flat, downward or rightward flows in both formats. The sequence inspector handles ordered participants and messages with single-level alternatives. Unsupported structures remain editable in Code. [AW-32](specs/AW-32-visual-quality.md) covers future presentation legibility diagnostics separately.
+**Scope.** Lanes use flat, downward or rightward flows in both formats. The sequence inspector supports nested alternatives, message notes, descriptive waits and activation spans. Unsupported structures remain editable in Code. [AW-32](specs/AW-32-visual-quality.md) covers future presentation legibility diagnostics separately.
 
 **Exit test.** With Code closed and MCP disconnected, draw the mortgage intake flow with labelled outcomes and a retry loop. Move a step between lanes, save and reopen the `.azweave` file, then verify ownership and handoffs in SVG and PNG. Reopen the login sequence and confirm both outcomes and message order. Repeat with D2 selected.
 
-### Next visual editing priorities
+### Visual editing milestones
 
-Start with AW-39. The first three items extend the diagram types and views teams can edit without opening Code.
+All three milestones are implemented locally. The [automated walkthrough](STUDIO_UI.md#verification) passed in both source formats. The live presenter rehearsal and manual accessibility checks remain open before release.
+
+#### 2A.1 — Diagram designers
 
 - [AW-39 — Visual database and ERD designer](specs/AW-39-database-designer.md) (P0). Edit tables, columns, keys and relationships on the canvas.
 - [AW-40 — Advanced visual sequences](specs/AW-40-advanced-sequences.md) (P0). Edit activation spans, notes, waits and nested alternatives.
-- [AW-41 — Multiple visual views of one model](specs/AW-41-model-views.md) (P0). Save executive, technical and deployment views of one model.
-- [AW-42 — Reusable styles and visual design rules](specs/AW-42-visual-styles.md) (P1). Preview and apply shared styles across nodes and connectors.
 - [AW-43 — Visual UML class designer](specs/AW-43-uml-designer.md) (P1). Edit class members, signatures, visibility and relationships.
+
+#### 2A.2 — Styles and layout
+
+- [AW-42 — Reusable styles and visual design rules](specs/AW-42-visual-styles.md) (P1). Preview and apply shared styles across nodes and connectors.
 - [AW-44 — Grid and structured layout designer](specs/AW-44-grid-layout.md) (P1). Arrange rows, columns and groups with keyboard controls.
+
+#### 2A.3 — Views and presentations
+
+- [AW-41 — Multiple visual views of one model](specs/AW-41-model-views.md) (P0). Save executive, technical and deployment views of one model.
 - [AW-45 — Visual scenarios and progressive diagrams](specs/AW-45-visual-scenarios.md) (P1). Author scenarios and cumulative steps for presentations.
 
 **Exit test.** In an isolated library, use the keyboard to edit a schema and a login sequence, then present two named views of one architecture. Apply a shared style and grid, edit a class and show a proposed change in a scenario. Verify undo, reopen and export in both source formats. Keep the live workshop rehearsal as a release requirement.

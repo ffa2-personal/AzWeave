@@ -1,6 +1,6 @@
 # AW-40 — Advanced visual sequences
 
-Planned · Wave 2A · P0 · L · Depends on AW-22, AW-38
+Implemented locally · Wave 2A · P0 · L · Depends on AW-22, AW-38
 
 ## Why
 
@@ -8,15 +8,21 @@ A login retry or a downstream timeout needs more detail than one level of altern
 
 ## Scope
 
-Add notes and activation spans first. Follow with waits and nested guards after verifying their syntax in the bundled renderer.
+The inspector adds a note and a descriptive wait per exchange, plus activation spans and nested guarded alternatives. See the [sequence guide](../D2.md#sequence--participants-ordered-messages-and-edge-groups).
 
 ## Design
 
-Track ordered message occurrences within each group. Validate actor references and span boundaries before applying an edit. Keep unsupported constructs editable in Code.
+D2 actor children represent annotations and activations. The timeline stores annotations with a specific message occurrence, including when the same request repeats. Ancestor groups follow nested guards. Both ends of an activation must involve the same participant and fit within one branch. Studio verifies actor IDs, messages, annotations and spans against a compiled preview before applying a single undoable edit. Mermaid export retains guards and notes and warns about omitted activation spans.
 
 ## Files
 
 `src/core/sequence.mjs`, `src/editor/sequence.js`, `scripts/browser-sequence.mjs`. Follow the [shared implementation and test rules](README.md#rules-for-every-spec).
+
+## Studio and MCP parity
+
+Use `sequence` edits with message indexes, actor IDs, branch IDs and span keys. Add an activation through MCP, attach a note in Studio and verify both on the same timeline.
+
+The [visual editing contract](../MCP.md#visual-editing) covers inspection, preview and revision checks. `test/mcp.test.mjs` and `scripts/browser-mcp-visual.mjs` exercise both source formats.
 
 ## Acceptance
 

@@ -32,6 +32,11 @@ import {checkSequence} from './browser-sequence.mjs'
 import {checkSwimlanes} from './browser-lanes.mjs'
 import {checkFlowchart} from './browser-flowchart.mjs'
 import {checkBlank} from './browser-blank.mjs'
+import {checkDesigners} from './browser-designers.mjs'
+import {checkCanvasTools} from './browser-canvas-tools.mjs'
+import {checkViews} from './browser-views.mjs'
+import {checkVisualMcp} from './browser-mcp-visual.mjs'
+import {checkVisualA11y} from './browser-visual-a11y.mjs'
 import {checkStudio} from './browser-studio.mjs'
 import {checkConflict} from './browser-conflict.mjs'
 
@@ -72,6 +77,11 @@ try{
   }
   await checkAccessibility(browser,base,dir)
   await checkBlank(browser,base,dir)
+  await checkDesigners(browser,base,dir)
+  await checkCanvasTools(browser,base,dir)
+  await checkViews(browser,base,dir)
+  await checkVisualMcp(browser,base,dir)
+  await checkVisualA11y(browser,base,dir)
   await checkStudio(browser,base,dir)
   await checkConflict(browser,base,dir)
   await checkJourneys(browser,base,dir)
@@ -256,6 +266,19 @@ try{
   assert.equal(await page.locator('#drawing .azweave-link').count(),1)
   await editing()
   const lake=page.locator('#drawing [data-id="platform.curated"] image')
+  // Opening the tools changes the available canvas width. Let ResizeObserver
+  // finish fitting the SVG before measuring the start of this pointer drag.
+  await lake.evaluate(async image=>{
+    const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+    await frame()
+    for(let i=0;i<60;i++){
+      const before=image.getBoundingClientRect()
+      await frame()
+      const after=image.getBoundingClientRect()
+      if(before.x===after.x&&before.y===after.y&&before.width===after.width)return
+    }
+    throw Error('Canvas did not settle before dragging the lakehouse.')
+  })
   const rect=await lake.boundingBox()
   const path=page.locator('#drawing path.connection').first()
   const original=await path.getAttribute('d')
@@ -271,7 +294,8 @@ try{
   await page.mouse.up()
   await page.waitForFunction(()=>document.querySelector('#layoutBadge').textContent==='D2 · Manual')
   await waitForReady()
-  assert.ok(Math.abs((await lake.boundingBox()).x-rect.x-59)<2)
+  const movedLake=await lake.boundingBox()
+  assert.ok(Math.abs(movedLake.x-rect.x-59)<2,JSON.stringify({rect,movedLake}))
   await page.locator('#nodeLabel').fill('Sales lakehouse')
   await page.locator('#nodeLabel').press('Enter')
   await page.waitForFunction(()=>document.querySelector('[data-id="platform.curated"]')?.textContent.includes('Sales lakehouse'))

@@ -36,7 +36,11 @@ export const coverageText=({traced,eligible,fraction})=>eligible?`${traced}/${el
 // Editing, diagnostics and traceability must agree on whether an index in
 // the rendered graph can address a declaration in the source.
 export function connectionPairs(edges,connections){
-  const drawn=group(edges,edge=>pairKey(...endpoints(edge)))
+  const drawn=group(edges,edge=>pairKey(...endpoints(edge.srcMember||edge.dstMember?{
+    ...edge,
+    src:edge.srcMember?edge.src+'.'+edge.srcMember:edge.src,
+    dst:edge.dstMember?edge.dst+'.'+edge.dstMember:edge.dst
+  }:edge)))
   const declared=group(connections.map((connection,index)=>({connection,index})),({connection:{src,dst}})=>pairKey(src,dst))
   const pairs=new Map()
   // A wildcard can replace a deleted edge with another of the same direction,

@@ -1,6 +1,6 @@
 # AW-44 — Grid and structured layout designer
 
-Planned · Wave 2A · P1 · M · Depends on AW-38
+Implemented locally · Wave 2A · P1 · M · Depends on AW-38
 
 ## Why
 
@@ -12,11 +12,19 @@ Preview row or column counts, gaps and ordering for a selected group. Provide ke
 
 ## Design
 
-Use grid properties supported by the local engine. Highlight conflicts with manual pins and preserve existing positions when cancelling or removing a grid.
+In **Design → More design tools → Grid layout**, choose a group, row or column count and gap in pixels. Select an item with the arrow keys and activate **Move up** or **Move down**. Columns fill from top to bottom and rows fill from left to right. **Preview** renders a temporary drawing, checks node IDs, labels and connections, and verifies declaration order. **Apply** commits one undoable change.
+
+Use explicitly declared children with simple identifiers in one scope, before any connections that refer to them. Manual positions inside the group block grid application. **Cancel** keeps the entire original source. **Remove grid** clears the group grid controls and keeps order and manual positions. Edit custom per-axis gaps and implicit declarations in Code.
 
 ## Files
 
-`src/core/layout-options.mjs`, `src/core/d2-engine.mjs`, `src/editor/visual.js`. Follow the [shared implementation and test rules](README.md#rules-for-every-spec).
+[Designer](../../src/editor/layout-designer.js) · [Source edits](../../src/core/layout-designer.mjs) · [Unit tests](../../test/layout-designer.test.mjs) · [Browser walkthrough](../../scripts/browser-canvas-tools.mjs)
+
+## Studio and MCP parity
+
+Use `grid` edits on a group with an explicit child order. Validate membership, pin conflicts and base connections and verify the gap after a Studio edit.
+
+The [visual editing contract](../MCP.md#visual-editing) covers inspection, preview and revision checks. `test/mcp.test.mjs` and `scripts/browser-mcp-visual.mjs` exercise both source formats.
 
 ## Acceptance
 

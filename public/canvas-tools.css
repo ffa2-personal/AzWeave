@@ -1,0 +1,23 @@
+.layoutDesigner,.layoutFields,.layoutOrder{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+#studioDialog .layoutDesigner :is(.studioField,p){margin:0}
+.layoutDesigner :is(p:empty,small:empty){display:none}
+.layoutColors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.studio .layoutColors label.studioField{grid-template-columns:minmax(0,1fr)}
+.studio .layoutColors input.layoutSwatch{padding:2px;height:32px;width:100%;cursor:pointer;border:1px solid var(--control-border);border-radius:7px;background:white;margin-top:5px}
+.layoutActions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.layoutActions button{flex:1 0 auto}
+.layoutItems{overflow:auto;max-height:24dvh;border:1px solid var(--line);border-radius:8px;scroll-padding:4px}
+.studio .layoutItems label.layoutItem{display:flex;cursor:pointer;height:auto;min-height:40px;border:0;border-radius:0;box-shadow:none;padding:7px 10px;overflow-wrap:anywhere;color:var(--ink)}
+.studio .layoutItems label.layoutItem:has(:disabled){cursor:default}
+.layoutItem small{display:block;color:var(--muted)}
+.layoutItem input{flex:none;width:17px;height:17px}
+.studio .layoutItems label.layoutItem:has(:checked){background:var(--selected)}
+.layoutImage{padding:4px;border:1px solid var(--line);border-radius:8px;margin-top:8px;overflow:hidden;pointer-events:none}
+.layoutImage>svg{display:block;width:100%;height:auto;max-height:30dvh}
+.layoutDesigner .layoutHint{font-size:12px}
+.studio .layoutOrder select[size]{height:auto;overflow:auto}
+.layoutOrder option{padding:4px}
+@media(max-width:500px){
+  .studio .layoutDesigner label.studioField{grid-template-columns:minmax(0,1fr)}
+  .layoutDesigner button .lucide{display:none}
+}

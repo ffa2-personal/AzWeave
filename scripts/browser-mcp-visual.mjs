@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict'
+import {join} from 'node:path'
+import {rmSync} from 'node:fs'
+import {Client} from '@modelcontextprotocol/sdk/client/index.js'
+import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js'
+import {blankAzWeave} from '../src/core/azweave.mjs'
+import {loginSequence} from '../src/core/sequence.mjs'
+
+export async function checkVisualMcp(browser,base,dir){
+  const client=new Client({name:'studio-parity',version:'1'})
+  const files=[],errors=[]
+  const page=await browser.newPage({viewport:{width:1440,height:900}})
+  page.on('pageerror',e=>errors.push(e.message))
+  page.setDefaultTimeout(10000)
+  const loc=s=>page.locator(s),dialog=loc('#studioDialog'),panel=loc('#sequencePanel')
+  const press=el=>el.press('Enter')
+  const button=(root,name)=>root.getByRole('button',{name,exact:true})
+  const field=name=>dialog.getByLabel(name,{exact:true})
+  const ready=async()=>{
+    await dialog.waitFor({state:'hidden'})
+    await loc('#presentNow:enabled').waitFor({state:'attached'})
+    await loc('#status:not(.busy)').waitFor({state:'attached'})
+  }
+  const tool=async name=>{
+    if(await loc('#designTools').isHidden())await press(loc('[data-action=tools]'))
+    await press(name.startsWith('#')?loc(name):button(loc('#designTools'),name))
+    await dialog.waitFor()
+  }
+  const save=async name=>{
+    await press(button(dialog,name))
+    await ready()
+  }
+  const call=async(name,args)=>{
+    const r=await client.callTool({name,arguments:args})
+    assert.ok(!r.isError,r.content[0].text)
+    return r.structuredContent
+  }
+  async function open(name,text,edits){
+    let {revision}=await call('create_diagram',{name,text})
+    files.push(join(dir,name))
+    for(const edit of edits)revision=(await call('apply_visual_edit',{name,revision,edit})).revision
+    await page.goto(base)
+    await press(loc('#workspaces [data-page=home]'))
+    await press(button(page,'Open '+name))
+    await loc('#fileSwitch[data-filename="'+name+'"]').waitFor({state:'attached'})
+    await ready()
+    return ()=>call('inspect_visual',{name})
+  }
+  try{
+    await client.connect(new StdioClientTransport({command:process.execPath,
+      args:[join(import.meta.dirname,'..','mcp.mjs')],env:{...process.env,AZWEAVE_DIR:dir}}))
+    for(const ext of ['azweave','d2']){
+      const prefix=ext==='azweave'?blankAzWeave:''
+      const inspect=await open('Parity.'+ext,prefix+'team: {a: Intake; b: Review}\nteam.a -> team.b\n',[
+        {kind:'table',id:'users',action:{op:'create',members:[{name:'id',type:'int'}]}},
+        {kind:'class',id:'User',action:{op:'create',members:[{name:'run()',type:'void',visibility:'+'}]}},
+        {kind:'style',name:'accent',properties:{fill:'#ddeeff'},targets:['team.a']},
+        {kind:'grid',group:'team',action:{op:'set',axis:'grid-columns',count:2,gap:20}},
+        {kind:'view',action:{op:'create',preset:'selection',name:'Operations',include:['team.a']}},
+        {kind:'board',action:{op:'create',type:'scenarios',name:'Proposed',label:'Draft'}}
+      ])
+      for(const [kind,id] of [['table','users'],['class','User']]){
+        await tool('#'+kind+'Designer')
+        await field('Edit').selectOption(id)
+        await field('Display name').fill('Updated '+id)
+        await save('Save '+kind)
+      }
+      for(const name of ['Shared styles','Grid layout']){
+        await tool(name)
+        if(name==='Shared styles'){
+          await field('Style').selectOption('accent')
+          await field('Fill').fill('#abcdef')
+        }else await field('Gap (px)').fill('32')
+        await press(button(dialog,'Preview'))
+        await dialog.locator('.layoutImage svg').first().waitFor()
+        await save('Apply')
+      }
+      const original=await inspect()
+      await tool('#editBoards')
+      await field('Board').selectOption(original.boards[0].key)
+      await field('Component label').fill('Approved')
+      await press(button(dialog,'Preview changes'))
+      await dialog.locator('.viewActions .primary:enabled').waitFor()
+      await save('Save board')
+      await press(loc('#workspaces [data-page=explore]'))
+      await loc('#perspective').selectOption(original.views[0].id)
+      await loc('#saveViewSvg:enabled').waitFor({state:'attached'})
+      await press(loc('#manageViews'))
+      await field('View name').fill('Updated operations')
+      await save('Update view')
+      const after=await inspect()
+      assert.equal(after.tables[0].label,'Updated users')
+      assert.equal(after.classes[0].label,'Updated User')
+      assert.equal(after.styles[0].properties.fill,'#abcdef')
+      assert.equal(Number(after.groups.find(g=>g.id==='team').gap),32)
+      assert.equal(after.views[0].name,'Updated operations')
+      assert.equal(after.boards[0].nodes.length,original.boards[0].nodes.length+1)
+      const timeline=await open('Timeline parity.'+ext,prefix+loginSequence,[
+        {kind:'sequence',action:{op:'span',actor:'App',index:0,end:1}}
+      ])
+      await press(panel.locator('.seqItem').filter({hasText:'Verify credentials'}))
+      await press(button(panel,'Add note'))
+      await panel.getByLabel('Note text',{exact:true}).fill('Review credentials')
+      await press(button(panel,'Save note'))
+      await panel.getByText('Review credentials',{exact:false}).first().waitFor()
+      await page.waitForFunction(()=>document.querySelector('#status span')?.textContent==='Saved locally')
+      const {sequence}=await timeline()
+      assert.equal(sequence.messages[1].annotations[0].text,'Review credentials')
+      assert.equal(sequence.spans.length,1)
+    }
+    assert.deepEqual(errors,[])
+    console.log('Studio and MCP round trips passed for all seven visual editors in both formats.')
+  }finally{
+    await page.close()
+    await client.close()
+    for(const file of files)rmSync(file,{force:true})
+  }
+}

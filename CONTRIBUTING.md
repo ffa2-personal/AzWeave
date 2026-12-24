@@ -15,6 +15,10 @@ Start with [installation](docs/INSTALL.md). Fork the project, create a short-liv
 | `scripts/` | Build, icon preparation, article checks and browser regression |
 | `examples/`, `test/`, `docs/` | Public examples, automated tests and user/agent guidance |
 
+## Definition of done
+
+Studio and MCP parity is part of the definition of done. Specify equivalent outcomes, share core validation and preserve both source formats. For edits, provide read-only inspection and preview plus revision-checked writes. Verify both directions with MCP integration tests and a Studio browser walkthrough, and update both guides. Document any platform-specific exception and its rationale in the spec.
+
 ## Development loop
 
 ```sh

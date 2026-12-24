@@ -9,4 +9,5 @@ For repository work:
 - Keep `Diagrams/` and `Exports/` private. Test using an isolated `AZWEAVE_DIR`; never use a live library as a fixture.
 - Keep rendering and conversion local. Share `src/core/interchange.mjs` between MCP and the editor. Enforce filename and revision checks in `src/server/store.mjs`.
 - Keep read-only MCP sessions free of mutation tools. Update the agent guide and integration tests when changing a tool contract.
+- Studio and MCP parity is part of the definition of done. Specify equivalent outcomes, share core validation and preserve both source formats. For edits, provide read-only inspection and preview plus revision-checked writes. Verify both directions with MCP integration tests and a Studio browser walkthrough, and update both guides. Document any platform-specific exception and its rationale in the spec.
 - Run `npm run build`, `npm test` and, for editor changes, `npm run test:browser`. Browser tests use installed Chrome/Edge or `AZWEAVE_BROWSER`. Edit source modules, not generated bundles.

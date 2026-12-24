@@ -33,6 +33,8 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
   let graph,original,ancestors,selection,projection,svg,token=0,scale=1,file,clean,fullCamera,selected
   const collapsed=new Set(),extra=new Set(),cache=new Map()
   const nodeElements=new Map(),edgeElements=new Map()
+  let savedViews
+  const selectionFor=(extra=[])=>savedViews?.resolve(graph,view.value,extra)??selectView(graph,view.value,extra)
   function updateOutline(action){
     studioOutline?.({graph,projection,selected,nodeElements,edgeElements,action})
   }
@@ -206,7 +208,7 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
     canvas.replaceChildren()
     checks.replaceChildren()
     $('#saveViewSvg').disabled=$('#saveViewPng').disabled=true
-    selection=selectView(graph,view.value,extra)
+    selection=selectionFor(extra)
     projection=visibleGraph(graph,collapsed,selection.included)
     outline()
     connectionList()
@@ -310,7 +312,7 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
     extra.clear()
     collapsed.clear()
     search.value=''
-    for(const id of selectView(graph,view.value).collapsed)collapsed.add(id)
+    for(const id of selectionFor().collapsed)collapsed.add(id)
     render()
   }
   const viewLabel=()=>`AzWeave · ${view.selectedOptions[0].textContent} view`
@@ -381,6 +383,10 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
     token++;rememberCamera();svg=null;canvas.replaceChildren()
   })
   return {
+    configureViews(views){
+      savedViews=views
+      return ()=>({graph,selection,collapsed})
+    },
     update(name,root,xml){
       token++
       cache.clear()
@@ -406,22 +412,25 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
         return
       }
       ancestors=hierarchy(graph.nodes)
+      savedViews?.update()
       fullCamera=null
       if(!graph.nodes.has(selected))selected=null
       for(const id of collapsed)if(!graph.nodes.get(id)?.group)collapsed.delete(id)
       for(const id of extra)if(!graph.nodes.has(id))extra.delete(id)
     },
-    open(group){
+    open(group,restore=false){
       if(!graph||graph.sequence)return notify('Wait for an architecture preview.')
       if(group){
         view.value='full'
+        extra.clear()
         search.value=''
         for(const parent of ancestors.get(group)||[])collapsed.delete(parent)
         collapsed.add(group)
       }
       if(actions)dialog.show()
       else dialog.showModal()
-      render(group||selected)
+      if(restore)reset()
+      else render(group||selected)
     }
   }
 }

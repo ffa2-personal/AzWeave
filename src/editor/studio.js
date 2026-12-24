@@ -1,4 +1,8 @@
 import {setupArchitecture} from './architecture.js'
+import {setupDesigners} from './designers.js'
+import {setupCanvasTools} from './layout-designer.js'
+import {setupNamedViews} from './named-views.js'
+import {setupBoards} from './visual-boards.js'
 import {latestAzWeaveVersion} from '../core/azweave.mjs'
 import {previewUpgrade} from './language-upgrade.js'
 import {House,PenTool,Compass,ClipboardCheck,ListChecks,PackageCheck,Keyboard,Settings,HardDrive,
@@ -62,11 +66,17 @@ export function setupStudio(app){
   popup.querySelector('button').onclick=()=>popup.close()
   iconize()
   const helpers={...app,showPanel,openView,dialog,mode,page,graph:()=>svg?.d2}
+  const designBar=$('#designTools'),existingTools=[...designBar.children]
+  setupDesigners(helpers)
+  setupCanvasTools(helpers)
+  setupBoards(helpers)
+  const designers=[...designBar.children].filter(el=>!existingTools.includes(el))
   $('#upgradeLanguage').onclick=()=>previewUpgrade(helpers)
   const review=setupReview(helpers)
   const documentation=setupDocumentation(helpers)
   const inspector=setupInspector({...helpers,ask:review.ask,documentation})
   const architecture=setupArchitecture(helpers)
+  designBar.prepend(...designers,$('#addBoundary'))
   const flow=setupFlowchart(helpers)
   const sequence=setupSequence(helpers)
   const outline=setupOutline({
@@ -75,6 +85,7 @@ export function setupStudio(app){
     inspect:(detail,target)=>button(detail,'Inspect in Design',()=>app.locate(target),'Pencil','outline')
   })
   const preference=key=>(localStorage.getItem('studio.'+key)??(key==='flags'?'off':'on'))==='on'
+  setupNamedViews(helpers)
   body.classList.toggle('noGrid',!preference('grid'))
   body.classList.toggle('folded',localStorage.getItem('studio.rail')==='folded')
   // The header exports the current perspective first, with all existing
@@ -364,6 +375,12 @@ export function setupStudio(app){
           row(d.title,'Decision · '+(d.status||'Recorded'),()=>openView('decisions',d.id),'ClipboardCheck')
         for(const edge of svg.d2.edges)if(match([edge.label,edge.id,edge.operation].join(' ')))
           row(edge.label||edge.id,[connectionLabel(edge),edge.operation].filter(Boolean).join(' · '),()=>app.locate({edge:edge.id,operation:edge.operation}),'MoveRight')
+      }
+      if(!switching&&svg&&!svg.d2.sequence){
+        for(const btn of designers)if(match(btn.textContent))
+          row(btn.textContent,'Design tool',()=>{
+            if(design()){tools(true);btn.focus();btn.click()}
+          },'Blocks')
       }
       for(const n of names)if(match(n))row(n,'Diagram',()=>openFile(n),'FileCode')
       if(!switching)for(const btn of all('#workspaces [data-page]'))if(match(btn.title))

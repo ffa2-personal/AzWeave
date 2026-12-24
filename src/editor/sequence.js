@@ -1,6 +1,6 @@
 import {nativeName} from '../core/formats.mjs'
 import {isolateHistory} from '@codemirror/commands'
-import {parseSequence,editSequence,verifySequence,blocks} from '../core/sequence.mjs'
+import {parseSequence,editSequence,verifySequence,ancestry,branchRange} from '../core/sequence.mjs'
 import {$,add,button} from './studio-controls.js'
 
 function field(area,title,value,options){
@@ -35,6 +35,7 @@ export function setupSequence({source,current,api,editor,mode,showPanel,conflict
   }
   function pick(kind,index,focus=true){
     if(!model)return
+    if(index<0){kind='actor';index=0}
     selection={kind,index}
     showPanel(true)
     draw()
@@ -55,7 +56,7 @@ export function setupSequence({source,current,api,editor,mode,showPanel,conflict
     live.textContent=item?.textContent||'Sequence updated'
   }
   async function commit(action){
-    const previous=root,file=current()
+    const previous=root,file=current(),trigger=document.activeElement
     const stale=()=>!previous||root!==previous||code!==source()||current()!==file||conflicted()
     if(panel.inert)return
     panel.inert=true
@@ -65,11 +66,14 @@ export function setupSequence({source,current,api,editor,mode,showPanel,conflict
       const result=await api('d2',{text:change.code})
       if(stale())throw Error('The diagram changed. Try the edit again.')
       change.verify(result)
-      if(change.code===code)return draw()
+      if(change.code===code){panel.inert=false;return pick(change.selection.kind,change.selection.index)}
       pending=change.selection
       editor.dispatch({changes:{from:0,to:code.length,insert:change.code},annotations:isolateHistory.of('full')})
     }catch(error){if(root===previous)warn(error.message)}
-    finally{panel.inert=!root}
+    finally{
+      panel.inert=!root
+      if(root===previous&&panel.contains(trigger))trigger.focus({preventScroll:true})
+    }
   }
   function form(title,submit,run,destructive=false){
     // Opening a form replaces the inspector controls. Restore the equivalent
@@ -141,10 +145,32 @@ export function setupSequence({source,current,api,editor,mode,showPanel,conflict
     let end
     if(!group){
       const choices=[]
-      for(let i=index;i<model.messages.length&&!model.messages[i].group;i++)choices.push([i,i+1+' · '+model.messages[i].label])
+      for(let i=index;i<model.messages.length&&model.messages[i].group===model.messages[index].group;i++)choices.push([i,i+1+' · '+model.messages[i].label])
       end=field(area,'Through message',index,choices)
     }
     guard.select()
+  }
+  function annotation(index,kind){
+    const m=model.messages[index],old=m.annotations.find(a=>a.kind===kind)
+    const area=form((old?'Edit ':'Add ')+kind,'Save '+kind,()=>commit({
+      op:'annotation',index,kind,actor:participant.value,value:value.value}))
+    const participant=field(area,'Participant',old?.actor||m.src,actors())
+    const initial=old?.text||''
+    const value=field(area,kind==='note'?'Note text':'Wait description',kind==='wait'?initial.replace(/^Wait · /,''):initial)
+    add(area,'small','','Shown before message '+(index+1)+'. Moves with this message.')
+    value.select()
+  }
+  function activation(index){
+    const m=model.messages[index]
+    const area=form('Add activation','Save activation',()=>commit({
+      op:'span',index,actor:participant.value,end:+end.value}))
+    const participant=field(area,'Active participant',m.dst,actors().filter(([id])=>[m.src,m.dst].includes(id)))
+    const choices=[]
+    for(let i=index;i<model.messages.length&&model.messages[i].group===m.group;i++)
+      choices.push([i,i+1+' · '+model.messages[i].label])
+    const end=field(area,'Through message',index,choices)
+    add(area,'small','','Choose an end message involving this participant in the same branch.')
+    participant.focus()
   }
   function remove(action,items,title){
     const area=form(title,'Confirm removal',()=>commit(action),true)
@@ -169,16 +195,41 @@ export function setupSequence({source,current,api,editor,mode,showPanel,conflict
     act('Earlier','move',{delta:-1},list[index-1]?.group!==m.group)
     act('Later','move',{delta:1},list[index+1]?.group!==m.group)
     act('Delete message','delete')
-    if(!group){btn(actions,'Wrap in alternative',()=>alternative(index));return}
-    add(panel,'strong','seqGuard','Branch controls')
     actions=row(panel)
+    for(const kind of ['note','wait']){
+      const old=m.annotations.find(a=>a.kind===kind)
+      btn(actions,(old?'Edit ':'Add ')+kind,()=>annotation(index,kind))
+      if(old)act('Remove '+kind,'removeAnnotation',{kind})
+    }
+    btn(actions,'Add activation',()=>activation(index))
+    for(const {key,actor,start,end} of model.spans.filter(s=>s.start<=index&&s.end>=index)){
+      const name=actors().find(([id])=>id===actor)[1]
+      add(panel,'strong','seqGuard',name+' active · '+(start+1)+'–'+(end+1))
+      actions=row(panel)
+      actions.setAttribute('role','group')
+      actions.setAttribute('aria-label',name+' activation')
+      act('Span earlier','moveSpan',{key,delta:-1},list[start-1]?.group!==m.group)
+      act('Span later','moveSpan',{key,delta:1},list[end+1]?.group!==m.group)
+      act('Remove activation','removeSpan',{key})
+    }
+    btn(row(panel),group?'Nest alternative':'Wrap in alternative',()=>alternative(index))
+    for(const g of ancestry(model.groups,m.group).reverse())branchTools(index,g)
+  }
+  function branchTools(index,group){
+    const list=model.messages,m=list[index]
+    add(panel,'strong','seqGuard',branchText(group))
+    const actions=row(panel)
+    actions.setAttribute('role','group')
+    actions.setAttribute('aria-label',branchText(group))
     const {id,family}=group
-    const siblings=blocks(list).filter(b=>model.groups.some(g=>g.id===b.id&&g.family===family))
+    const {start,count}=branchRange(model,id)
+    const siblings=model.groups.filter(g=>g.family===family)
     btn(actions,'Rename branch',()=>alternative(index,group))
     btn(actions,'Add branch',()=>message(index,m.src,m.dst,group))
-    act('Branch earlier','moveBranch',{group:id,delta:-1},siblings[0].id===id)
-    act('Branch later','moveBranch',{group:id,delta:1},siblings.at(-1).id===id)
-    btn(actions,'Remove branch',()=>remove({op:'removeBranch',group:id},list.filter(x=>x.group===id),'Remove '+group.guard+'?'))
+    const move=delta=>commit({op:'moveBranch',group:id,delta})
+    btn(actions,'Branch earlier',()=>move(-1)).disabled=siblings[0].id===id
+    btn(actions,'Branch later',()=>move(1)).disabled=siblings.at(-1).id===id
+    btn(actions,'Remove branch',()=>remove({op:'removeBranch',group:id},list.slice(start,start+count),'Remove '+group.guard+'?'))
   }
   function draw(){
     panel.replaceChildren()
@@ -203,8 +254,13 @@ export function setupSequence({source,current,api,editor,mode,showPanel,conflict
     if(/^# (?:alt|else) /m.test(code))add(panel,'small','','This copy contains flattened notes. Reimport the original Mermaid or wrap messages in an alternative.')
     list.forEach((m,i)=>{
       const group=groups.find(g=>g.id===m.group)
-      if(group&&list[i-1]?.group!==m.group)add(panel,'strong','seqGuard',branchText(group))
-      item('message',i,m.label||'Untitled',names.get(m.src)+' → '+names.get(m.dst)+(m.reply?' · Reply':''),group)
+      const path=ancestry(groups,m.group)
+      if(group&&list[i-1]?.group!==m.group)add(panel,'strong','seqGuard',path.map(branchText).join(' › '))
+      const detail=[names.get(m.src)+' → '+names.get(m.dst)]
+      if(m.reply)detail.push('Reply')
+      for(const n of m.annotations)detail.push(names.get(n.actor)+' · '+n.text)
+      for(const span of model.spans)if(span.start===i)detail.push(names.get(span.actor)+' active through '+(span.end+1))
+      item('message',i,m.label||'Untitled',detail.join(' · '),group)
     })
   }
   function interactions(){

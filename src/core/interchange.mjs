@@ -1,7 +1,7 @@
 import flowchart from '@mermaid-js/diagram-flowchart'
 import {runD2} from './d2-engine.mjs'
 import {references,refLine,reference} from './references.mjs'
-import {parseSequence,blocks,verifySequence} from './sequence.mjs'
+import {parseSequence,timeline,verifySequence} from './sequence.mjs'
 import {pin} from './d2-source.mjs'
 import {readStory,writeStory} from './story-source.mjs'
 
@@ -224,16 +224,24 @@ export async function exportMermaid(text){
   }
   if(ordered){
     for(const a of ordered.actors)lines.push('  participant '+ids.get(a.id)+' as '+escape(a.name))
-    let family
-    for(const {id,start,count} of blocks(ordered.messages)){
-      const g=ordered.groups.find(g=>g.id===id)
-      if(family&&family!==g?.family)lines.push('  end')
-      if(g)lines.push((family===g.family?'  else ':'  alt ')+escape(g.guard))
-      family=g?.family
-      for(const m of ordered.messages.slice(start,start+count))
-        lines.push((g?'    ':'  ')+ids.get(m.src)+(m.reply?'-->>':'->>')+ids.get(m.dst)+': '+escape(m.label))
+    // Defer the closing marker until the next event identifies a sibling or an exit.
+    let closed
+    const finish=()=>{
+      if(closed)lines.push('  end')
+      closed=null
     }
-    if(family)lines.push('  end')
+    timeline(ordered,g=>{
+      const sibling=closed?.family===g.family
+      if(!sibling)finish()
+      closed=null
+      lines.push((sibling?'  else ':'  alt ')+escape(g.guard))
+    },m=>{
+      finish()
+      for(const note of m.annotations)lines.push('  Note over '+ids.get(note.actor)+': '+escape(note.text))
+      lines.push((m.group?'    ':'  ')+ids.get(m.src)+(m.reply?'-->>':'->>')+ids.get(m.dst)+': '+escape(m.label))
+    },g=>{finish();closed=g})
+    finish()
+    if(ordered.spans.length)warnings.add('Activation spans are omitted. Keep the source diagram for these details.')
     if(ordered.groups.length)warnings.add('Mermaid preserves branch guards and chronology but omits the alternative title.')
   }else emit()
   for(const e of ordered?[]:edges){

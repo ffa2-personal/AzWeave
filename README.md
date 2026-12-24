@@ -89,7 +89,7 @@ note: |md
 |
 ```
 
-Choose **TALA**, **ELK** or **Dagre** in Code for automatic layout. On the canvas, drag nodes, connect them with a handle, add nodes and change simple labels and icons. D2 manual edits pin positions in `# @azweave` comments and use orthogonal connectors for moved nodes. **Auto layout** or a layout change clears the pins. Use Code for tables, quoted keys, nested sequence groups and complex source edits. D2 uses `# @ref` for documentation links, with dotted IDs for nested nodes. Native D2 `link` properties are also supported. The renderer works with single-file diagrams; it does not load sibling files.
+Choose **TALA**, **ELK** or **Dagre** in Code for automatic layout. On the canvas, drag nodes, connect them with a handle, add nodes and change simple labels and icons. D2 manual edits pin positions in `# @azweave` comments and use orthogonal connectors for moved nodes. **Auto layout** or a layout change clears the pins. Use **More design tools** for tables and classes. Use Code for complex declarations and quoted keys. D2 uses `# @ref` for documentation links, with dotted IDs for nested nodes. Native D2 `link` properties are also supported. The renderer works with single-file diagrams; it does not load sibling files.
 
 ## Intelligence
 
@@ -161,6 +161,29 @@ Open **Flowchart · Mortgage intake**. Choose **Add lane** for Applicant, Intake
 In **Home → New diagram**, choose **Sequence · Blank** and name the first participant, or start with **Sequence · User login (both outcomes)**. Select a participant in the inspector to rename it or move its lifeline. **Add message** lets you choose the endpoints, insertion point and request or reply style. Moving a participant preserves the order of messages.
 
 To show a choice, select the first message, use **Wrap in alternative** and select the last message in that path. Enter the name and guard. Use **Add branch** for another outcome. The [Mermaid login example](examples/User%20login.mmd) shows a success path and a failure path. For older flattened conversions, reimport the original or group the paths manually.
+
+Select a message and choose **Add note**, **Add wait** or **Add activation**. A wait describes a pause. An activation starts and ends on messages involving the same participant within one branch. Use **Nest alternative** inside a branch for a retry or timeout. Mermaid export omits activation spans.
+
+## Design tables, classes and layouts
+
+The [MCP visual editing workflow](docs/MCP.md#visual-editing) covers the same seven editors. Use `inspect_visual`, `preview_visual_edit` and `apply_visual_edit` to work with the same local files. Reconnect existing MCP clients after upgrading.
+
+Open a blank architecture or simple diagram. In **Design**, open **More design tools** or press **Ctrl+K** and search by tool name.
+
+| Tool | First edit |
+| --- | --- |
+| Database tables | Add two tables with typed columns and keys. Under **Edit → Relationships**, connect a column to its referenced key. Studio previews affected links when you rename a key. |
+| UML classes | Add fields and methods such as `submit(order: int)`. Set visibility and choose a relationship between classes. |
+| Shared styles | Pick a fill, line or text color. Choose items, preview the result and apply. Explicit local colors take precedence. |
+| Grid layout | Select a group with explicitly declared children, choose columns or rows and use **Move up** or **Move down**. Preview before applying. Unpin affected items first. |
+
+## Save views and present changes
+
+In **Explore → Save view**, give a selection a name or choose a visibility rule and adjust the included components. The view remembers collapsed groups. Select it from **Architecture view** to update it, save a copy or export it with **Export → View**. A source file and the interactive offline viewer can contain the full diagram. Use the view SVG or PNG when you only want to share visible items.
+
+In **Design → More design tools → Scenarios & steps**, create a scenario to compare alternatives. Steps build on one another in order. Layers start empty. Choose a component or add one, optionally connect it, and use **Preview changes → Save board**. A service icon here is a visual proposal and leaves the base service model unchanged.
+
+In **Present → Edit story**, choose a saved view or board under **Diagram view**. Save the story before exporting a presentation. See the [Studio guide](docs/STUDIO_UI.md) for editing limits and keyboard checks.
 
 ## Keyboard and display options
 

@@ -1,3 +1,4 @@
+import {loginSequence} from '../src/core/sequence.mjs'
 import {describe,it} from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -58,6 +59,112 @@ test('read-only clients can start a blank architecture without creating a file',
   const {model}=compileAzWeave(text)
   assert.deepEqual([model.services,model.connections,model.boundaries,model.requirements],[[],[],[],{}])
   assert.deepEqual(fs.readdirSync(dir).filter(name=>name.endsWith('.azweave')),[])
+})
+
+for(const format of ['azweave','d2'])test('visual MCP previews and revisioned edits in '+format,async t=>{
+  const {dir,connect}=library(t),reader=await connect('--read-only'),writer=await connect()
+  const tools=(await reader.listTools()).tools
+  for(const id of ['inspect_visual','preview_visual_edit'])assert.ok(tools.find(x=>x.name===id)?.annotations.readOnlyHint)
+  assert.ok(!tools.some(x=>x.name==='apply_visual_edit'))
+  const call=async(client,name,args,error=false)=>{
+    const result=await client.callTool({name,arguments:args})
+    assert.equal(!!result.isError,error,result.content[0]?.text?.slice(0,400))
+    return result.structuredContent
+  }
+  const name='Model.'+format,path=join(dir,name)
+  const seed=text=>fs.writeFileSync(path,(format==='azweave'?'# azweave: '+latestAzWeaveVersion+'\n':'')+text)
+  const inspect=()=>call(reader,'inspect_visual',{name})
+  const source=()=>fs.readFileSync(path,'utf8')
+  const apply=async(edit,invalid=false)=>{
+    const original=source(),{revision}=await inspect()
+    const preview=await call(reader,'preview_visual_edit',{name,edit},invalid)
+    assert.equal(source(),original)
+    const saved=await call(writer,'apply_visual_edit',{name,edit,revision},invalid)
+    if(invalid)return assert.equal(source(),original)
+    assert.equal(preview.revision,revision)
+    assert.equal(source(),preview.text)
+    assert.notEqual(saved.revision,revision)
+    assert.deepEqual(saved.shapeIds,preview.shapeIds)
+    assert.deepEqual(saved.edgeIds,preview.edgeIds)
+    return saved
+  }
+  seed('team: {\n  a: Orders\n  b: Confidential\n}\nteam.a -> team.b: Save\nteam.a.style.stroke: "#124578"\n')
+  const first=await inspect()
+  const style={kind:'style',name:'accent',properties:{fill:'#eeeeee','font-color':'#ffffff'},targets:['team.a']}
+  assert.ok((await apply(style)).warnings.some(w=>w.code==='low-contrast'))
+  await call(writer,'apply_visual_edit',{name,edit:style,revision:first.revision},true)
+  assert.equal((await inspect()).localOverrides[0].properties.stroke,'#124578')
+  const reused=await apply({...style,properties:{},targets:['team.b']})
+  assert.deepEqual(reused.affected.sort(),['team.a','team.b'])
+  const grid={kind:'grid',group:'team',action:{op:'set',axis:'grid-columns',count:2,gap:24,order:['team.b','team.a']}}
+  await apply(grid)
+  assert.deepEqual((await inspect()).groups[0].order,grid.action.order)
+  await apply({...grid,action:{...grid.action,order:['team.b']}},true)
+  await apply({kind:'grid',group:'team',action:{op:'remove'}})
+  const {view}=await apply({kind:'view',action:{op:'create',preset:'selection',include:['team.a'],name:'Public'}})
+  await apply({kind:'view',action:{op:'edit',id:view,name:'Orders'}})
+  const rendered=await reader.callTool({name:'render_diagram',arguments:{name,view}})
+  assert.ok(rendered.structuredContent.visible.includes('team.a'))
+  assert.doesNotMatch(rendered.content.find(c=>c.type==='resource').resource.text,/Confidential/)
+  await call(reader,'render_diagram',{name,view:'view-99'},true)
+  const step=(name,from)=>({kind:'board',action:{op:'create',type:'steps',name,label:name,from}})
+  const one=await apply(step('Prepare','team.a'))
+  const two=await apply(step('Publish',one.component))
+  const frame=await call(reader,'render_diagram',{name,board:two.board})
+  for(const id of [one.component,two.component])assert.ok(frame.shapes.some(n=>n.id===id))
+  await call(reader,'render_diagram',{name,board:two.board,view},true)
+  await call(reader,'render_diagram',{name,board:'missing'},true)
+  await apply({kind:'board',action:{op:'remove',type:'steps',name:'Prepare'}},true)
+  await apply({kind:'board',action:{op:'remove',type:'steps',name:'Publish'}})
+  await call(writer,'set_story',{name,revision:(await inspect()).revision,scenes:[{title:'View',view},{title:'Step',board:one.board}]})
+  await apply({kind:'view',action:{op:'remove',id:view}},true)
+  const remove={op:'remove',type:'steps',name:'Prepare'}
+  await apply({kind:'board',action:remove},true)
+  assert.deepEqual((await apply({kind:'board',action:{...remove,detach:true}})).affected,['Step'])
+  assert.ok(!(await call(reader,'inspect_diagram',{name})).scenes[1].board)
+  seed('start\n')
+  const create=(kind,id,member)=>apply({kind,id,action:{op:'create',members:[member]}})
+  await create('table','users',{name:'id',type:'int',constraint:'primary-key'})
+  await create('table','orders',{name:'customer',type:'int'})
+  await apply({kind:'relationship',action:{op:'add',src:'orders.customer',dst:'users.id',relation:'References'}})
+  await apply({kind:'table',id:'users',action:{op:'edit',original:'id',member:{name:'userId'}}})
+  const sql=await inspect()
+  assert.equal(sql.tables[0].members[0].constraint,'primary-key')
+  assert.equal(sql.relationships[0].dst,'users.userId')
+  for(const id of ['Animal','Cat'])await create('class',id,{name:'run()',type:'void',visibility:'+'})
+  await apply({kind:'relationship',action:{op:'add',src:'Cat',dst:'Animal',relation:'Inheritance'}})
+  const {index,src,dst}=(await inspect()).relationships.find(l=>l.src==='Cat')
+  await apply({kind:'relationship',action:{op:'remove',index:0,src,dst}},true)
+  await apply({kind:'relationship',action:{op:'remove',index,src,dst}})
+  assert.equal((await inspect()).relationships.length,1)
+  seed(loginSequence)
+  const sequence=(action,invalid)=>apply({kind:'sequence',action},invalid)
+  await sequence({op:'annotation',index:0,actor:'App',kind:'note',value:'Login'})
+  await sequence({op:'span',index:0,end:1,actor:'App'})
+  await sequence({op:'wrap',index:5,end:5,name:'Retry',guard:'again'})
+  const model=(await inspect()).sequence
+  assert.equal(model.messages[0].annotations[0].text,'Login')
+  assert.equal(model.groups.length,3)
+  await sequence({op:'removeSpan',key:model.spans[0].key})
+  await sequence({op:'delete',index:90},true)
+})
+
+test('saved views are inspectable and story links require an existing view',async t=>{
+  const {connect,dir}=library(t),client=await connect(),reader=await connect('--read-only')
+  for(const name of ['Team.d2','Team.azweave']){
+    const file=join(dir,name)
+    const view={id:'view-1',name:'Public',preset:'selection',include:['api'],exclude:[],collapsed:[]}
+    const text=(name.endsWith('.d2')?'':'# azweave: 0.7\n')+'api -> db\n# @views '+JSON.stringify([view])+'\n'
+    fs.writeFileSync(file,text)
+    const inspect=async()=> (await reader.callTool({name:'inspect_diagram',arguments:{name}})).structuredContent
+    const {revision,views}=await inspect()
+    assert.deepEqual(views,[view])
+    const set=view=>client.callTool({name:'set_story',arguments:{name,revision,scenes:[{title:'Demo',view}]}})
+    assert.equal((await set('view-2')).isError,true)
+    assert.equal(fs.readFileSync(file,'utf8'),text)
+    assert.ok(!(await set('view-1')).isError)
+    assert.equal((await inspect()).scenes[0].view,'view-1')
+  }
 })
 
 test('private documentation in MCP is revision-checked, follows renames and stays out of exports',async t=>{

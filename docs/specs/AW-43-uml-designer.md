@@ -1,6 +1,6 @@
 # AW-43 — Visual UML class designer
 
-Planned · Wave 2A · P1 · M · Depends on AW-38
+Implemented locally · Wave 2A · P1 · M · Depends on AW-38
 
 ## Why
 
@@ -8,7 +8,9 @@ A class diagram needs field and method editing that a single node label cannot p
 
 ## Scope
 
-Start with typed fields and method signatures. Add visibility controls and supported class relationships with an accessible member picker.
+Open **Design → More design tools → UML classes**. Enter a class ID, add typed fields and method signatures such as `submit(order: int)`, and set visibility. **Find member** jumps to a field or method. Under **Edit → Relationships**, choose two classes and select association, inheritance, dependency, composition or aggregation. The marker points to the second class.
+
+The designer edits top-level classes with simple IDs and direct class links. Use Code to review custom declarations or references to individual members before changing their signatures.
 
 ## Design
 
@@ -16,7 +18,13 @@ Use D2 class declarations. Keep member identity separate from visible text. Chec
 
 ## Files
 
-`src/core/d2-engine.mjs`, `src/editor/studio-inspector.js`. Follow the [shared implementation and test rules](README.md#rules-for-every-spec).
+`src/core/d2-engine.mjs`, `src/core/designers.mjs`, `src/editor/designers.js`. See the [unit checks](../../test/designers.test.mjs) and [browser walkthrough](../../scripts/browser-designers.mjs).
+
+## Studio and MCP parity
+
+Use `class` and `relationship` edits with exact signatures and class IDs. Check visibility and inheritance and verify a Studio label change through MCP.
+
+The [visual editing contract](../MCP.md#visual-editing) covers inspection, preview and revision checks. `test/mcp.test.mjs` and `scripts/browser-mcp-visual.mjs` exercise both source formats.
 
 ## Acceptance
 

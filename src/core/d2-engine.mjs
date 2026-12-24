@@ -7,6 +7,7 @@ import {route,readPorts} from './routing.mjs'
 import {fileBudget} from './connector-router.mjs'
 import {routeBoard,boardInventory} from './board.mjs'
 import {moveD2,remapPorts,groupKey} from './group-source.mjs'
+import {remapViews} from './named-views.mjs'
 import {compileAzWeave,modelSignature} from './azweave.mjs'
 import {mapTarget,targetEdits} from './azweave-records.mjs'
 import {connectionPairs} from './traceability.mjs'
@@ -77,7 +78,7 @@ export async function inspectD2(text,sourceFormat,architecture){
 }
 // baseOnly: the caller shows the base board alone, so no other board is routed or drawn.
 // routingBudget: the router's search steps for the whole file.
-async function compile(engine,{text,format=false,check=false,move,nodeLabel,sourceFormat='d2',includeD2=false,compare=false,previewLayout,baseOnly=false,routingBudget=fileBudget}){
+async function compile(engine,{text,format=false,check=false,move,nodeLabel,sourceFormat='d2',includeD2=false,compare=false,previewLayout,baseOnly=false,routingBudget=fileBudget,includeMembers=false,boardDetails=false}){
   if(typeof text!=='string')throw Error('D2 source is required.')
   const semantic=sourceFormat==='azweave'
   const compiled=semantic?compileAzWeave(text):null
@@ -122,10 +123,26 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
       if(updated.shapes.length!==expected.size||updated.shapes.some(s=>!expected.has(s.id))||
         updated.connections.length!==diagram.connections.length)throw Error(`This ${move.rename===undefined?'move':'rename'} would change other nodes. Edit the source in Code.`)
       const nodeMoves=diagram.shapes.map(({id})=>({from:id,to:to(id)})).filter(move=>move.from!==move.to)
-      return {text:remapPorts(code,diagram.connections,updated.connections,to),nodeMoves}
+      return {text:remapViews(remapPorts(code,diagram.connections,updated.connections,to),to),nodeMoves}
     }
     const positions=pins(text)
     const nodes=new Map(diagram.shapes.map(s=>[s.id,s]))
+    // The renderer collapses column endpoints to the parent table. Retain
+    // the actual row selected by the compiler without changing shape IDs.
+    const memberPaths=new Map()
+    if(diagram.shapes.some(node=>node.columns?.length)){
+      for(const [i,edge] of diagram.connections.entries()){
+        const raw=graph.edges?.[i]
+        if(!raw?.route?.length||raw.index!==Number(edge.id.match(/\[(\d+)\]$/)?.[1])||
+          raw.route[0].x!==edge.route?.[0]?.x||raw.route[0].y!==edge.route?.[0]?.y)continue
+        const paths={}
+        for(const side of ['src','dst']){
+          const column=nodes.get(edge[side])?.columns?.[raw[side+'TableColumnIndex']]
+          if(column)paths[side+'Member']=column.name.label
+        }
+        if(paths.srcMember||paths.dstMember)memberPaths.set(i,paths)
+      }
+    }
     const sequence=graph.root.attributes?.shape?.value?.startsWith('sequence')
     if(semantic){
       for(const {id} of [...compiled.model.services,...compiled.model.boundaries]){
@@ -133,7 +150,8 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
           message:`No base shape matches "${id}". Check the dotted path, scope and D2 overrides.`})
       }
       // D2 draws each lifeline to a synthetic endpoint outside the participant list.
-      const drawn=sequence?diagram.connections.filter(e=>nodes.has(e.dst)):diagram.connections
+      const drawn=sequence?diagram.connections.filter(e=>nodes.has(e.dst)):diagram.connections.slice()
+      if(!sequence)for(const [i,paths] of memberPaths)drawn[i]={...drawn[i],...paths}
       for(const [key,{matched,found}] of connectionPairs(drawn,compiled.model.connections)){
         if(matched)continue
         const named=found.find(f=>f.connection.operation)
@@ -196,6 +214,14 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
     // Asked for, but this board is one only D2 can draw.
     else if(clear)extra.unroutable=true
     const {shapes,edges}=boardInventory(diagram,children)
+    for(const [i,paths] of memberPaths)Object.assign(edges[i],paths)
+    if(includeMembers)for(const shape of shapes){
+      const node=nodes.get(shape.id)
+      if(node.columns)shape.members=node.columns.map(c=>({name:c.name.label,type:c.type.label,constraint:c.constraint?.join(',')||''}))
+      if(node.type==='class')shape.members=[...node.fields||[],...node.methods||[]].map(m=>({
+        name:m.name,type:m.type??m.return,visibility:m.visibility
+      }))
+    }
     if(compare){
       if(sequence||['layers','scenarios','steps'].some(key=>diagram[key]?.length))
         throw Error('Compare layouts on a single architecture diagram without boards or sequences.')
@@ -221,6 +247,8 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
             applyFallback(child,own,routed,nodes,routed.input.boxes.filter(b=>!b.group).map(b=>nodes.get(b.id)),false)
           }
           if(child.shapes.length)boards.push({key:JSON.stringify(keys),title:keys.filter((_,i)=>i%2).join(' / '),
+            ...(boardDetails?{nodes:child.shapes.map(({id,label})=>({id,label})),links:child.connections.map(e=>e.id),
+              ...(boardDetails==='inventory'?boardInventory(child):{})}:{}),
             kind:kind.slice(0,-1),svg:await engine.render(child,renderOptions),...routed?.report})
           await collect(child,keys,own,routed)
         }

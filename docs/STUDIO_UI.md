@@ -10,6 +10,16 @@ In **More design tools**, open the icon palette or Microsoft icons. Tab into the
 
 On narrow screens, opening the inspector moves focus to **Hide inspector**. Press **Escape** there to return to the inspector toggle. In Present, **Start presentation** confines keyboard navigation to the player. **Escape** returns to the story editor and hides presenter notes.
 
+## Visual editing tools
+
+The [visual designers](../README.md#design-tables-classes-and-layouts) work in both source formats. Open **More design tools** or find an editor by name with **Ctrl+K**. Use **Tab** to move between fields, **Enter** to activate the focused button and **Escape** to cancel. Return to Design to undo or redo a saved edit.
+
+- Tables and classes support top-level declarations with simple identifiers, individual SQL constraints and direct relationships. Use Code for custom declarations and complex relationship syntax.
+- Shared styles use D2 classes. Local overrides survive updates. The preview checks text and fill contrast for explicit hex colors. Use Code to change existing class assignments or custom selectors.
+- Grid layout preserves the order of explicitly declared sibling items in one scope. Pinned positions block an overlapping grid. Remove the grid to return to automatic layout.
+- In Explore, a named selection uses stable IDs. A rule also includes future matches. Review missing components before updating. View filters control presentation and do not restrict access to the source.
+- The board editor handles top-level scenarios, layers and steps. Use Code for nested boards. Later steps depend on earlier steps, so remove them in reverse order. Review linked scenes before deleting a board.
+
 ## Shared visual and interaction rules
 
 Use the [Studio styles](../public/studio.css) and [control helpers](../src/editor/studio-controls.js) for new controls. Keep diagram-specific rules in the feature stylesheet.
@@ -35,6 +45,9 @@ Run `npm run build`, `npm test` and `npm run test:browser` with an isolated `AZW
 | [Journeys](../scripts/browser-journeys.mjs) and [documentation](../scripts/browser-documentation.mjs) | Follow ordered steps to their connections, check validation and undo, and verify note previews and selected downloads. |
 | [Objectives](../scripts/browser-objectives.mjs) and [interactions](../scripts/browser-interactions.mjs) | Check scope validation, inline field errors, tabbing from Interaction to Delivery after a preview, and focus on the same operation after tracking a finding. Check a long operation ID at 320px. |
 | [Intent](../scripts/browser-intent.mjs) | Follow an asset to its exact operation. Edit access, simulate a failure and check overdue assumptions on an explicit review date. Verify field errors, keyboard focus, undo and dialog reflow at 320px. |
+| [Tables and classes](../scripts/browser-designers.mjs), [styles and grids](../scripts/browser-canvas-tools.mjs) | Create relationships, preview edits, preserve overrides, reorder items, undo and inspect exported geometry. |
+| [Named views and boards](../scripts/browser-views.mjs) | Reopen views, verify hidden labels are absent from images, link a cumulative step, check playback and cancel deletion. |
+| [Visual accessibility](../scripts/browser-visual-a11y.mjs) | Check keyboard focus, reflow and control bounds at 320 and 1360 pixels. Set `AZWEAVE_AXE` to a trusted local axe.min.js to run the additional automated accessibility scan. |
 | [Save conflicts](../scripts/browser-conflict.mjs) and [offline viewer](../scripts/browser-offline.mjs) | Check conflict choices and recovery. Exercise the exported viewer with the editor stopped. |
 | [Studio workspaces](../scripts/browser-studio.mjs) | Check navigation and overflow from 320px through desktop widths. Resize Explore with both automatic fit and manual zoom. |
 

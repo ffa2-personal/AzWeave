@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- MCP now inspects, previews and applies edits for all seven visual editors (AW-39 through AW-45). `render_diagram` can render one saved view or board. Reconnect existing MCP clients to discover the new tools.
+
+- [Visual editing in Studio](README.md#design-tables-classes-and-layouts) now includes table and UML designers, advanced sequence controls, reusable styles and grid layouts. Save named views, author scenarios and cumulative steps, and present them in either diagram format. MCP `inspect_diagram` reports saved views and `set_story` accepts their IDs.
+
 - New flowcharts, sequences, simple diagrams and workshops default to `.azweave`. Select D2 in **File format** for a portable drawing. Both formats support visual sequence edits and swimlanes.
 
 - AzWeave 0.7 adds [design intent](docs/AZWEAVE.md#design-intent) to Studio and MCP. Trace declared asset use and permissions, test a single journey failure and review assumptions against an explicit date. Handoffs and comparisons include these declarations.

@@ -12,12 +12,13 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 
 | Track | Done | In progress | Next up |
 | --- | --- | --- | --- |
+| Visual editing | [AW-39 through AW-45](../ROADMAP.md#visual-editing-milestones) in both file formats | — | Live rehearsal and [manual accessibility checks](../STUDIO_UI.md#verification). |
 | Native diagram formats | [AW-38](AW-38-native-diagrams.md) AzWeave defaults and dual-format flowchart and sequence editing | — | Rehearse both formats before release. |
 | Blank architecture | [AW-37](AW-37-blank-architecture.md) blank default, visual first steps and native architecture examples | — | Rehearse the first edit. |
 | Rich labels | [AW-36](AW-36-node-labels.md) Studio and MCP edits for D2 and AzWeave, plus [LANG-09](../AZWEAVE.md#attached-documentation) private notes and snippets | — | Rehearse selective sharing |
 | Guided workshops | AW-34 Orders proposals, AW-35 dependency review and AW-10 Studio workshop | — | Rehearse with a presenter. Coverage is limited to the Orders pilot and [two dependency rules](../MCP.md#dependency-coverage). |
 | Visual flowcharts | [AW-23A/B](AW-23-visual-flowcharts.md) process editing, advisory checks, swimlanes and image exports | — | Lanes support flat graphs running down or right in both formats. |
-| Visual sequences | [AW-22A/B](AW-22-visual-sequences.md) ordered messages and single-level guarded alternatives | — | Use Code for nesting and custom message styles. |
+| Visual sequences | [AW-22A/B](AW-22-visual-sequences.md) ordered messages and [AW-40](AW-40-advanced-sequences.md) nested guards, notes, waits and activations | — | Use Code for custom message styles. |
 | Group navigation | VIS-01 and VIS-03: nested folding, search, keyboard focus; five views with sourced inclusion reasons; labelled SVG and PNG exports; source, revision, undo history and graph IDs checked per interaction; no TALA requests. [VIS-05](VIS-05-offline-explore.md): standalone interactive Explore export from the editor and MCP. | — | — |
 | Connector routing | VIS-02: diagnostics, detours on straight spans and caption adjustments. VIS-04: clear connector router, on by default for `.azweave` and opt-in for `.d2` with `# @routing clear`; crossings reported separately from conflicts | — | Decide the `.d2` default after a release of use. Very large or dense boards can exhaust the routing budget; the remaining lines keep the engine route and are listed. Fully curved routes are out of scope |
 | Service catalog | AW-15a, AW-15b, AW-16 waves A, B and C (81 profiles, 55 resource mappings); shared resource types need an explicit catalog ID | — | Gaps: Private DNS zone, Fabric Activator, Site Recovery and managed Prometheus lack distinct icons; catalog titles come from icon files. Unverified `kind` values: `FormRecognizer`, `ContentSafety`, Machine Learning `Default` |
@@ -34,18 +35,11 @@ Use the planned work table below for the next waves.
 
 ## Planned work
 
-Follow the [roadmap](../ROADMAP.md) for wave exit tests. The Wave 2A flowchart and sequence editors are available locally. Architecture decisions follow in Wave 2B. When starting a spec, add the branch to **In progress** in the status table. On completion move the row to the implemented index and record any remaining limitations above.
+Follow the [roadmap](../ROADMAP.md) for wave exit tests. The Wave 2A visual editors are available locally through AW-45. Architecture decisions follow in Wave 2B. When starting a spec, add the branch to **In progress** in the status table. On completion move the row to the implemented index and record any remaining limitations above.
 
 | Wave | ID | Spec | Priority | Size | Depends on | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | Preview–5 | [AW-31](AW-31-compatibility.md) | Language compatibility and migration | P1 | L | AW-01, AW-06, AW-18 | Detect changes in meaning and preview safe upgrades. |
-| 2A | [AW-39](AW-39-database-designer.md) | Visual database and ERD designer | P0 | L | AW-38 | Edit tables, columns, keys and relationships on the canvas. |
-| 2A | [AW-40](AW-40-advanced-sequences.md) | Advanced visual sequences | P0 | L | AW-22, AW-38 | Edit activation spans, notes, waits and nested alternatives. |
-| 2A | [AW-41](AW-41-model-views.md) | Multiple visual views of one model | P0 | L | AW-38 | Save executive, technical and deployment views of one model. |
-| 2A | [AW-42](AW-42-visual-styles.md) | Reusable styles and visual design rules | P1 | M | AW-38 | Preview and apply shared styles across nodes and connectors. |
-| 2A | [AW-43](AW-43-uml-designer.md) | Visual UML class designer | P1 | M | AW-38 | Edit class members, signatures, visibility and relationships. |
-| 2A | [AW-44](AW-44-grid-layout.md) | Grid and structured layout designer | P1 | M | AW-38 | Arrange rows, columns and groups with keyboard controls. |
-| 2A | [AW-45](AW-45-visual-scenarios.md) | Visual scenarios and progressive diagrams | P1 | L | AW-38, AW-41 | Author scenarios and cumulative steps for presentations. |
 | 2B | [AW-11](AW-11-alternatives.md) | Compare alternatives | P0 | M | AW-06, AW-16 wave A | Compare saved designs and their findings. |
 | 2B | [AW-24](AW-24-health.md) | Architecture health dashboard | P0 | M | SDA-07, AW-04 | Find review blockers and the next action in Studio. |
 | 2B | [AW-26](AW-26-what-if.md) | What-if analysis | P1 | M | AW-11, AW-17, AW-35, SDA-07 | Preview the consequences of one proposed edit. |
@@ -68,6 +62,13 @@ Priorities below describe the original implementation order. See the [SDA index]
 
 | ID | Spec | Priority | Size | Depends on | Relevance |
 | --- | --- | --- | --- | --- | --- |
+| [AW-39](AW-39-database-designer.md) | Visual database and ERD designer | P0 | L | AW-38 | Edit tables, columns, keys and relationships on the canvas. |
+| [AW-40](AW-40-advanced-sequences.md) | Advanced visual sequences | P0 | L | AW-22, AW-38 | Edit activation spans, notes, waits and nested alternatives. |
+| [AW-41](AW-41-model-views.md) | Multiple visual views of one model | P0 | L | AW-38 | Save executive, technical and deployment views of one model. |
+| [AW-42](AW-42-visual-styles.md) | Reusable styles and visual design rules | P1 | M | AW-38 | Preview and apply shared styles across nodes and connectors. |
+| [AW-43](AW-43-uml-designer.md) | Visual UML class designer | P1 | M | AW-38 | Edit class members, signatures, visibility and relationships. |
+| [AW-44](AW-44-grid-layout.md) | Grid and structured layout designer | P1 | M | AW-38 | Arrange rows, columns and groups with keyboard controls. |
+| [AW-45](AW-45-visual-scenarios.md) | Visual scenarios and progressive diagrams | P1 | L | AW-38, AW-41 | Author scenarios and cumulative steps for presentations. |
 | [AW-38](AW-38-native-diagrams.md) | Native diagrams across Studio | P0 | M | AW-37, AW-22, AW-23 | Default every new diagram type to AzWeave and retain D2 editing. |
 | [AW-37](AW-37-blank-architecture.md) | Blank AzWeave architecture | P0 | S | Studio and compiler | Start with a service, boundary or requirements. |
 | [AW-22](AW-22-visual-sequences.md) | Ordered messages and guarded branches | P1 | M per milestone | B follows A | Sketch and correct a login without Code or MCP. |
@@ -169,8 +170,9 @@ Follow [AGENTS.md](../../AGENTS.md). In particular:
 5. **Guidance content**: every new rule cites a Microsoft source in `src/intelligence/guidance-sources.mjs`. Phrase rules as questions, not verdicts. Run `npm run check:guidance` when adding URLs.
 6. **Tests**: use `node:test` with synthetic fixtures and an isolated `AZWEAVE_DIR`. Never use `Diagrams/` as a fixture.
 7. **Shared evaluation**. Reuse SDA readiness and versioned inputs. Keep Studio and MCP results consistent. Treat external companions as user-supplied data and make any proposed changes explicit. No diagram, manifest or evidence content may trigger automatic file or network reads.
-8. **Done when:** `npm run build` and `npm test` pass. Editor changes must also pass `npm run test:browser`. Add a `CHANGELOG.md` entry.
+8. Studio and MCP parity is part of the definition of done. Specify equivalent outcomes, share core validation and preserve both source formats. For edits, provide read-only inspection and preview plus revision-checked writes. Verify both directions with MCP integration tests and a Studio browser walkthrough, and update both guides. Document any platform-specific exception and its rationale in the spec.
+9. **Done when:** `npm run build` and `npm test` pass. Editor changes must also pass `npm run test:browser`. Add a `CHANGELOG.md` entry.
 
 ## Spec template
 
-Each spec has the same sections: **Why**, **Scope**, **Design**, **Files**, **Acceptance**, **Out of scope**. Acceptance items are written as test cases. Implement them as tests before marking the spec done.
+Each spec has the same sections: **Why**, **Scope**, **Design**, **Files**, **Studio and MCP parity** (user action, equivalent tool, shared checks and round-trip tests), **Acceptance**, **Out of scope**. Acceptance items are written as test cases. Implement them as tests before marking the spec done.

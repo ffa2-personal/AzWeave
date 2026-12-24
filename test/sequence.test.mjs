@@ -78,3 +78,48 @@ test('AW-22: explicit guard moves, unsupported nesting and ordinary groups',asyn
   assert.throws(()=>parseSequence(loginSequence.replace('  shape: edge-group','  shape: edge-group\n  nested: {')),/Code/)
   assert.throws(()=>parseSequence('x: {shape: diamond}'),/Code/)
 })
+
+test('AW-40: annotations follow the exact occurrence and activation in both formats',async()=>{
+  for(const sourceFormat of ['azweave','d2']){
+    let text=drawingSource('loginSuccess',sourceFormat)
+    const apply=async action=>{
+      const change=editSequence(text,action)
+      const result=await runD2({text:change.code,sourceFormat})
+      change.verify(result)
+      if(result.model)assert.deepEqual(result.warnings,[])
+      text=change.code
+    }
+    await apply({op:'duplicate',index:1})
+    await apply({op:'annotation',index:2,actor:'App',kind:'note',value:'Second attempt'})
+    await apply({op:'span',index:1,end:3,actor:'Server'})
+    assert.throws(()=>editSequence(text,{op:'span',index:0,end:2,actor:'User'}),/participant/)
+    assert.throws(()=>editSequence(text,{op:'span',index:2,end:3,actor:'Server'}),/existing activation/)
+    const key=parseSequence(text).spans[0].key
+    await apply({op:'moveSpan',key,index:2,delta:-1})
+    const {messages,spans}=parseSequence(text)
+    assert.deepEqual(messages.map(m=>m.annotations.length),[0,1,0,0,0])
+    assert.equal(messages[1].annotations[0].text,'Second attempt')
+    assert.equal(spans[0].start,0)
+    await apply({op:'removeSpan',key,index:1})
+    await apply({op:'removeAnnotation',kind:'note',index:1})
+    assert.doesNotMatch(text,/az_note|az_span/)
+  }
+})
+
+test('AW-40: nested retry, wait and parent moves preserve ancestry and order',async()=>{
+  let text=await edit(loginSequence,{op:'wrap',index:5,end:5,name:'Retry',guard:'Allowed'})
+  text=await edit(text,{op:'annotation',index:5,actor:'App',kind:'wait',value:'30 seconds'})
+  text=await edit(text,{op:'addBranch',group:'az_alt_2_1',guard:'Locked',fields:{src:'App',dst:'User',label:'Stop'}})
+  text=await edit(text,{op:'moveBranch',group:'az_alt_1_2',delta:-1})
+  const model=parseSequence(text)
+  assert.deepEqual(model.messages.map(m=>m.label),['Sign in','Verify credentials','Access denied','Try again','Stop','Session created','Show dashboard'])
+  assert.equal(model.groups[1].parent,'az_alt_1_2')
+  assert.equal(model.messages[3].annotations[0].text,'Wait · 30 seconds')
+  const result=await runD2({text:'# azweave: 0.7\n'+text,sourceFormat:'azweave'})
+  verifySequence(model,result)
+  assert.deepEqual(result.warnings,[])
+  const out=await exportMermaid(text)
+  assert.match(out.text,/alt Invalid credentials[\s\S]*alt Allowed[\s\S]*Note over App: Wait · 30 seconds[\s\S]*else Locked[\s\S]*end\s+else Valid credentials/)
+  const cut=await edit(text,{op:'removeBranch',group:'az_alt_1_2'})
+  assert.equal(parseSequence(cut).groups.length,1)
+})

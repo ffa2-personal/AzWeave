@@ -4,6 +4,7 @@ import {$,add,button,icon,input} from './studio-controls.js'
 
 export function setupArchitecture({api,current,source,editor,conflicted,dialog,openView}){
   const tools=button($('#designTools'),'Add a boundary',boundary,'Box')
+  tools.id='addBoundary'
   const region=add($('#canvas'),'section')
   region.id='blankArchitecture'
   region.setAttribute('aria-labelledby','architectureHeading')

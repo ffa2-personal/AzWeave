@@ -243,7 +243,8 @@ function showLayoutInfo(layout,engine,warnings=[]){
 }
 const canvas=$('#canvas'),drawing=$('#drawing')
 let scale=1,x=0,y=0,w,h,auto=true,rendered
-const storySlides=setupStory(editor,{source,rendered:()=>rendered,notify})
+const storySlides=setupStory(editor,{source,rendered:()=>rendered,notify,
+  project:async text=>buildD2(await api('d2',{text,sourceFormat:'d2',previewLayout:'elk'}))})
 const minimap=setupMinimap(canvas,drawing,(dx,dy)=>{
   if(visual.busy)return
   auto=false
@@ -770,7 +771,11 @@ async function exportDiagram(format){
   }
   if(format==='story'){
     link.download=title+' - Presentation.html'
-    try{blob=new Blob([viewer(title,source(),rendered,storySlides())],{type:'text/html'})}
+    try{
+      const original=source(),file=name,slides=await storySlides()
+      if(file!==name||original!==source()||!rendered)return notify('Preview changed. Export again.')
+      blob=new Blob([viewer(title,original,rendered,slides)],{type:'text/html'})
+    }
     catch(error){return notify(error.message)}
   }
   if(format==='portable'){
@@ -821,6 +826,7 @@ async function syncLibrary(){
 window.addEventListener('focus',syncLibrary)
 setInterval(syncLibrary,5000)
 const studio=setupStudio({
+  rendered:()=>rendered,
   hasStory(){try{return !!rendered&&readStory(source()).length>0}catch{return false}},
   exportDiagram,connectAssistant,explorer,editor,visual,intelligence,source,notify,load,api,iconize,schedule,storySlides,locate,focusItem,conflicted:()=>conflict,
   revision:()=>revision,flush,current:()=>name,options(n,button){

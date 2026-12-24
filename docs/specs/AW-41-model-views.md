@@ -1,6 +1,6 @@
 # AW-41 — Multiple visual views of one model
 
-Planned · Wave 2A · P0 · L · Depends on AW-38
+Implemented locally · Wave 2A · P0 · L · Depends on AW-38
 
 ## Why
 
@@ -8,15 +8,23 @@ Teams need different levels of detail without maintaining several copies of the 
 
 ## Scope
 
-Save named selections, collapsed groups and visibility rules. Reopen a view in Explore and choose it for a presentation or export.
+Choose **Explore → Save view**. Name the selected components or start with a visibility rule and refine the selection. Reopen it with the architecture view picker. Save a copy under another name or update it in place. Deleting a view requires first removing its links in Present.
 
 ## Design
 
-Reference stable model IDs. Keep view state separate from model declarations. Preview missing references after a rename or removal and make the export scope explicit.
+A single `# @views` comment holds stable view IDs, selected component IDs, preset adjustments and folded groups. A fixed selection omits new components. Presets re-evaluate the current graph. The normal rename and group move path remaps saved IDs. Explore reports stale items when source changes outside that path.
+
+Both Explore image exports and story projections rebuild a graph of the included items. Select **View** for just the visible SVG or PNG. Source and offline diagram exports still include the full model. MCP `inspect_diagram` exposes view IDs and warnings, and `set_story` accepts a scene's `view` ID.
 
 ## Files
 
-`src/core/visibility.mjs`, `src/editor/explorer.js`, `src/editor/story.js`. Follow the [shared implementation and test rules](README.md#rules-for-every-spec).
+[Core](../../src/core/named-views.mjs), [Explore editor](../../src/editor/named-views.js), [story playback](../../src/editor/story.js), [browser walkthrough](../../scripts/browser-views.mjs). Follow the [shared implementation and test rules](README.md#rules-for-every-spec).
+
+## Studio and MCP parity
+
+Use `view` edits and pass the saved ID to `render_diagram`. Check that excluded labels stay out of the SVG and a Studio rename preserves the ID.
+
+The [visual editing contract](../MCP.md#visual-editing) covers inspection, preview and revision checks. `test/mcp.test.mjs` and `scripts/browser-mcp-visual.mjs` exercise both source formats.
 
 ## Acceptance
 

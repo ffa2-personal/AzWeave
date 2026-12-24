@@ -1,5 +1,6 @@
 import {readStory,writeStory,sceneIds} from '../core/story-source.mjs'
 import {isolateHistory} from '@codemirror/commands'
+import {readViews,namedProjection} from '../core/named-views.mjs'
 
 const $=s=>document.querySelector(s)
 const NS='http://www.w3.org/2000/svg'
@@ -51,10 +52,10 @@ function frameScene(root,model,active){
   root.setAttribute('height',height)
 }
 
-function sceneImage(model,scenes,index){
+function sceneImage(model,scenes,index,projection){
   const scene=scenes[index],board=model.boards.get(scene.board)
   if(scene.board&&!board)throw Error('A D2 board is missing. Choose another view in Story.')
-  const root=(board?.root||model.root).cloneNode(true)
+  const root=(projection||board?.root||model.root).cloneNode(true)
   const active=sceneIds(scenes,index,model.nodes.keys())
   for(const {id,ids} of model.groups)if(ids.some(key=>active.has(key)))active.add(id)
   if(scene.mode==='only'||scene.mode==='reveal')frameScene(root,model,active)
@@ -74,7 +75,7 @@ function sceneImage(model,scenes,index){
     }
   }
   if(scene.flow){
-    if(board)for(const line of root.querySelectorAll('path.connection'))line.classList.add('story-flow')
+    if(board||projection)for(const line of root.querySelectorAll('path.connection'))line.classList.add('story-flow')
     const style=document.createElementNS(NS,'style')
     style.textContent='@media (prefers-reduced-motion:no-preference){.story-flow{stroke-dasharray:9 6!important;animation:flow 1s linear infinite!important}@keyframes flow{to{stroke-dashoffset:-30}}}'
     root.append(style)
@@ -82,14 +83,26 @@ function sceneImage(model,scenes,index){
   return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(root))
 }
 
-export function setupStory(editor,{source,rendered,notify}){
+export function setupStory(editor,{source,rendered,notify,project}){
   const dialog=$('#story'),picker=$('#sceneList'),list=$('#sceneNodes')
   const title=$('#sceneTitle'),caption=$('#sceneCaption'),notes=$('#sceneNotes'),flow=$('#sceneFlow'),mode=$('#sceneMode')
   const questions=$('#sceneQuestions')
   let scenes,index,model,selection,original,enteredFullscreen=false
   const playing=()=>dialog.classList.contains('playing')
   let openedScenes
-  function refresh(){
+  function projections(text,svg){
+    const views=readViews(text),cache=new Map()
+    function get(id){
+      const view=views.find(v=>v.id===id)
+      if(!view)throw Error('Missing saved view. Choose another diagram view.')
+      if(!cache.has(id))cache.set(id,project(namedProjection(svg.d2,view)))
+      return cache.get(id)
+    }
+    return {views,get}
+  }
+  let saved,request=0
+  async function refresh(){
+    const token=++request
     const s=scenes[index]
     $('#sceneHeading').textContent=s?.title||'Untitled scene'
     $('#sceneDetail').textContent=sceneCaption(s,model)
@@ -116,7 +129,15 @@ export function setupStory(editor,{source,rendered,notify}){
     $('#sceneWarning').textContent=missing.length?'Missing: '+missing.join(', '):
       !visible.size&&model.nodes.size?'Choose components for this scene.':''
     const image=$('#sceneImage')
-    image.src=sceneImage(model,scenes,index)
+    if(s.view){
+      image.hidden=true
+      try{
+        const projected=await saved.get(s.view)
+        if(request!==token)return
+        image.src=sceneImage(model,scenes,index,projected)
+        image.hidden=false
+      }catch(e){if(request===token)$('#sceneDetail').textContent=e.message;return}
+    }else image.src=sceneImage(model,scenes,index)
     if(playing()&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
       image.animate([{opacity:.25},{opacity:1}],{duration:250})
   }
@@ -130,7 +151,7 @@ export function setupStory(editor,{source,rendered,notify}){
     notes.value=s?.notes||''
     flow.checked=!!s?.flow
     questions.checked=s?.openQuestions===true
-    mode.value=s?.board||s?.mode||'all'
+    mode.value=s?.view||s?.board||s?.mode||'all'
     for(const box of list.querySelectorAll('input'))box.checked=!!s?.ids.includes(box.value)
     refresh()
   }
@@ -147,7 +168,14 @@ export function setupStory(editor,{source,rendered,notify}){
     const svg=$('#drawing svg')
     model=drawingModel(svg,rendered())
     questions.parentElement.hidden=!model.questions
-    mode.querySelector('optgroup')?.remove()
+    mode.querySelectorAll('optgroup').forEach(el=>el.remove())
+    try{saved=projections(original,svg)}catch(e){return notify(e.message)}
+    if(saved.views.length){
+      const options=document.createElement('optgroup')
+      options.label='Saved views'
+      for(const view of saved.views)options.append(new Option(view.name,view.id))
+      mode.append(options)
+    }
     if(model.boards.size){
       const options=document.createElement('optgroup')
       options.label='D2 boards'
@@ -183,7 +211,9 @@ export function setupStory(editor,{source,rendered,notify}){
     }
     if(e.target===mode){
       s.board=model.boards.has(mode.value)?mode.value:undefined
-      s.mode=s.board?'all':mode.value
+      s.view=saved.views.find(v=>v.id===mode.value)?.id
+      s.mode=s.board||s.view?'all':mode.value
+      if(s.board||s.view)s.ids=[]
     }
     if(list.contains(e.target))s.ids=[...list.querySelectorAll(':checked')].map(el=>el.value)
     if(e.target===notes)return
@@ -276,9 +306,14 @@ export function setupStory(editor,{source,rendered,notify}){
     dialog.close()
     if(next!==original)editor.dispatch({changes:{from:0,to:original.length,insert:next},annotations:isolateHistory.of('full')})
   }
-  const slides=()=>{
-    const story=readStory(source()),drawing=drawingModel($('#drawing svg'),rendered())
-    return story.map((scene,i)=>({title:scene.title,caption:sceneCaption(scene,drawing),image:sceneImage(drawing,story,i)}))
+  const slides=async()=>{
+    const story=readStory(source()),svg=$('#drawing svg'),drawing=drawingModel(svg,rendered())
+    const projected=projections(source(),svg),result=[]
+    for(const [i,scene] of story.entries()){
+      const view=scene.view?await projected.get(scene.view):undefined
+      result.push({title:scene.title,caption:sceneCaption(scene,drawing),image:sceneImage(drawing,story,i,view)})
+    }
+    return result
   }
   slides.open=open
   slides.discard=discard

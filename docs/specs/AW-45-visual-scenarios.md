@@ -1,10 +1,10 @@
 # AW-45 — Visual scenarios and progressive diagrams
 
-Planned · Wave 2A · P1 · L · Depends on AW-38, AW-41
+Implemented locally · Wave 2A · P1 · L · Depends on AW-38, AW-41
 
 ## Why
 
-Presenters can already select D2 boards, but editing their content currently requires Code.
+A presenter needs to compare proposals and reveal a sequence of changes while preserving the current architecture.
 
 ## Scope
 
@@ -12,11 +12,19 @@ Create a scenario from the base diagram, add cumulative steps, preview inherited
 
 ## Design
 
-Respect the inheritance rules for layers, scenarios and steps. Show the active board and its changes before saving. Keep board-specific edits separate from the base model and named visibility views.
+Use **Design → More design tools → Scenarios & steps**. Top-level layers start empty, scenarios inherit the base and steps also inherit previous steps. Add a component or edit a component label and icon, optionally adding a connection. The editor previews the compiled board and verifies that base shape and connection identities are preserved. Service icons on boards remain visual proposals.
+
+In **Present → Edit story**, choose a board for a scene. Removing a linked board requires confirmation to return those scenes to the full diagram. Cancel keeps the source intact. Remove steps in reverse order to protect inherited content. Edit nested and split board declarations in Code.
 
 ## Files
 
-`src/core/board.mjs`, `src/core/story-source.mjs`, `src/editor/story.js`. Follow the [shared implementation and test rules](README.md#rules-for-every-spec).
+[Board edits](../../src/core/visual-boards.mjs), [editor](../../src/editor/visual-boards.js), [presentation](../../src/editor/story.js), [browser walkthrough](../../scripts/browser-views.mjs). Follow the [shared implementation and test rules](README.md#rules-for-every-spec).
+
+## Studio and MCP parity
+
+Use `board` edits for scenarios, steps and layers. Render with the inspected board key. Check step inheritance, linked scene protection and additions from Studio.
+
+The [visual editing contract](../MCP.md#visual-editing) covers inspection, preview and revision checks. `test/mcp.test.mjs` and `scripts/browser-mcp-visual.mjs` exercise both source formats.
 
 ## Acceptance
 

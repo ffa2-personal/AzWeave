@@ -4,6 +4,7 @@ export function readStory(code){
   if(!match)return []
   const scenes=JSON.parse(match[1])
   if(!Array.isArray(scenes)||scenes.some(s=>!s||!['all','only','focus','reveal'].includes(s.mode)||
+    (s.view!==undefined&&(typeof s.view!=='string'||!/^view-\d+$/.test(s.view)||s.board||s.mode!=='all'))||
     !Array.isArray(s.ids)||!s.ids.every(id=>typeof id==='string')||
     ![s.title,s.caption,s.notes].every(v=>typeof v==='string')))throw Error('Invalid story metadata.')
   return scenes

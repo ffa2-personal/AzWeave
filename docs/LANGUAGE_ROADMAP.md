@@ -14,7 +14,7 @@ The [0.4 preview](AZWEAVE.md#named-journeys) adds LANG-02. [Checkout journeys](.
 
 [LANG-09](AZWEAVE.md#attached-documentation) adds private Markdown notes and named snippets to both file formats. The companion keeps raw content out of diagram source and public exports. No new header or reserved keyword is needed.
 
-[AW-31](specs/AW-31-compatibility.md) now includes a [versioned corpus](../test/conformance/) and an explicit [upgrade preview](MCP.md#language-upgrades). The corpus compares plain D2 output, models, rendered IDs and diagnostics against pinned expectations. Run `node --test test/conformance.test.mjs test/migration.test.mjs` with a disposable library. Plain D2 adoption, a formal grammar and cross-version deprecation rules remain open. Product waves and language versions advance independently.
+[AW-31](specs/AW-31-compatibility.md) now includes a [versioned corpus](../test/conformance/) and an explicit [upgrade preview](MCP.md#language-upgrades). The corpus compares plain D2 output, models, rendered IDs and diagnostics against pinned expectations. Run `node --test test/conformance.test.mjs test/migration.test.mjs` with a disposable library. [Studio integration](specs/Studio-integration.md) supports separate Workshop copies from compatible D2 files through Studio’s API and MCP. A formal grammar and cross-version deprecation rules remain open. Product waves and language versions advance independently.
 
 ## Design principles
 
@@ -139,7 +139,7 @@ Under this proposal, Review rules and exports would match only recognized values
 2. LANG-07 evaluates one failed operation at a time. A declared fallback must avoid the failed operation throughout its fallback chain. A workshop still needs recovery evidence.
 3. LANG-08 adds an assumption record because a question with a due date cannot distinguish a rejected premise from an answered question or link multiple dependent decisions. Existing questions keep their original meaning.
 
-See the [proposals](language/proposals.md), [Studio walkthrough](../scripts/browser-intent.mjs) and [MCP integration tests](../test/mcp.test.mjs). Plain D2 adoption, formal compatibility guarantees and the exploratory topics below are outside this preview.
+See the [proposals](language/proposals.md), [Studio walkthrough](../scripts/browser-intent.mjs) and [MCP integration tests](../test/mcp.test.mjs). Formal compatibility guarantees and the exploratory topics below are outside this preview.
 
 ## Future preview — reuse and variants
 

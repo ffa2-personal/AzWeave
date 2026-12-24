@@ -122,6 +122,29 @@ for(const format of ['azweave','d2'])test('visual MCP previews and revisioned ed
   await apply({kind:'board',action:remove},true)
   assert.deepEqual((await apply({kind:'board',action:{...remove,detach:true}})).affected,['Step'])
   assert.ok(!(await call(reader,'inspect_diagram',{name})).scenes[1].board)
+  seed('app: Client\nstore: Data\napp -> store: Read\n')
+  const original=await inspect()
+  const block={kind:'content',action:{op:'create',id:'brief',format:'markdown',content:'## Objective\n\n| Goal | Target |\n| --- | --- |\n| Time | Hourly |'}}
+  await apply(block)
+  await apply(block,true)
+  assert.equal((await inspect()).blocks[0].content,block.action.content)
+  assert.ok(source().includes('||md'))
+  const explain={kind:'explanation',action:{op:'add',from:'brief',to:'app'}}
+  await call(writer,'apply_visual_edit',{name,edit:explain,revision:original.revision},true)
+  await apply(explain)
+  await apply(explain,true)
+  const updated=await inspect()
+  assert.deepEqual(updated.explanations,[{from:'brief',to:'app',broken:false}])
+  assert.deepEqual(updated.edges,original.edges)
+  const removeBlock={kind:'content',action:{op:'remove',id:'brief'}}
+  await apply(removeBlock,true)
+  await apply({kind:'content',action:{op:'resize',id:'brief',width:440}})
+  assert.equal((await inspect()).blocks[0].width,440)
+  await apply({kind:'explanation',action:{...explain.action,op:'remove'}})
+  assert.deepEqual((await inspect()).explanations,[])
+  await apply(removeBlock)
+  assert.deepEqual((await inspect()).blocks,[])
+  assert.deepEqual((await inspect()).edges,original.edges)
   seed('start\n')
   const create=(kind,id,member)=>apply({kind,id,action:{op:'create',members:[member]}})
   await create('table','users',{name:'id',type:'int',constraint:'primary-key'})
@@ -409,6 +432,44 @@ test('journeys use the same operation order in MCP and the Studio editor',async 
   assert.ok(!removed.isError,removed.content[0].text)
   assert.deepEqual((await read()).journeys,[])
   assert.equal(removed.structuredContent.connections,3)
+})
+
+test('Workshop adoption uses a saved D2 revision, an exclusive destination and a checked copy',async t=>{
+  const {dir,connect}=library(t),viewer=await connect('--read-only'),writer=await connect()
+  const name='Imported.d2',to='Imported workshop.azweave'
+  const original='# @layout elk\n# notes\napi -> db: Write\n'
+  fs.writeFileSync(join(dir,name),original)
+  const call=async(client,name,args,error=false)=>{
+    const r=await client.callTool({name,arguments:args})
+    assert.equal(!!r.isError,error,r.content[0].text.slice(0,200))
+    return r.structuredContent
+  }
+  const preview=await call(viewer,'migrate_azweave',{name})
+  assert.deepEqual(preview.blockers,[])
+  assert.equal(fs.existsSync(join(dir,to)),false)
+  const create={name:to,text:preview.text,workshopFrom:{name,revision:preview.revision}}
+  await call(writer,'create_diagram',{...create,text:preview.text+'changed'},true)
+  await call(writer,'create_diagram',{...create,name:'../Wrong.azweave'},true)
+  await call(writer,'create_diagram',{...create,name:'Bad.d2'},true)
+  fs.writeFileSync(join(dir,name),original+'# changed\n')
+  await call(writer,'create_diagram',create,true)
+  assert.equal(fs.existsSync(join(dir,to)),false)
+  const refreshed=await call(viewer,'migrate_azweave',{name})
+  create.workshopFrom.revision=refreshed.revision
+  create.text=refreshed.text
+  const made=await call(writer,'create_diagram',create)
+  await call(writer,'create_diagram',create,true)
+  assert.equal(fs.readFileSync(join(dir,to),'utf8'),refreshed.text)
+  assert.equal(fs.readFileSync(join(dir,name),'utf8'),original+'# changed\n')
+  const saved=await call(writer,'record_question',{name:to,revision:made.revision,text:'Who owns delivery?',on:'api'})
+  assert.ok(saved.revision!==made.revision)
+  const report=await call(viewer,'review_design',{name:to})
+  assert.equal(report.model.questions[0].on.node,'api')
+  const p=await call(viewer,'propose_design',{spec:JSON.parse(fs.readFileSync(join(import.meta.dirname,'../examples/Orders API private.spec.json'))),
+    clarifications:['Who owns recovery?','Skip this'],retainClarifications:['Who owns recovery?']})
+  assert.match(p.text,/Who owns recovery/)
+  assert.doesNotMatch(p.text,/Skip this/)
+  assert.ok(!(await viewer.listTools()).tools.some(t=>t.name==='create_diagram'))
 })
 
 test('0.7 migration preview and named operations use revisions and preserve parallel calls',async t=>{

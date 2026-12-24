@@ -19,6 +19,7 @@ export function portableD2(code){
 export function buildD2(result){
   const svg=buildDrawing(result,d2Icon)
   svg.d2.fragments=result.fragments
+  svg.d2.content=result.content||{}
   svg.d2.model=result.model
   // Annotate only unambiguously matched edges. Rebuild after every render:
   // the D2 index of an operation can change when parallel calls move.
@@ -41,6 +42,23 @@ export function d2Positions(svg){
 export function d2Connectors(svg,ids){
   const {nodes,edges,routing}=svg.d2
   const updates=[],restores=[]
+  // Display-only links follow a drag without becoming editable runtime arrows.
+  const paths=svg.querySelectorAll('path.explanatory')
+  const links=svg.d2.content?.explanations?.filter(x=>!x.broken)||[]
+  paths.forEach((path,i)=>{
+    const pair=links[i]
+    if(!pair||!nodes.has(pair.from)||!nodes.has(pair.to)||!(ids.has(pair.from)||ids.has(pair.to)))return
+    const initial=path.getAttribute('d')
+    restores.push(()=>path.setAttribute('d',initial))
+    updates.push((dx,dy)=>{
+      const shifted=id=>{
+        const n=nodes.get(id)
+        return ids.has(id)?{...n,pos:{x:n.pos.x+dx,y:n.pos.y+dy}}:n
+      }
+      const points=route(shifted(pair.from),shifted(pair.to),[])
+      path.setAttribute('d','M'+points.map(p=>p.x+','+p.y).join(' L'))
+    })
+  })
   // D2 draws lines that leave a box together as one shape and hides each
   // line under it. Once one of them moves, each is shown as its own again.
   const shafts=new Set()

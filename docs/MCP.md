@@ -85,7 +85,7 @@ Tools that evaluate or compare a `spec` also accept a sibling `policies?` argume
 | --- | --- | --- |
 | `get_agent_guide` | `{}` | Session permissions, workflow guide and D2 topic index |
 | `azweave_reference` | `{}` | Complete [AzWeave language guide](AZWEAVE.md) as `markdown` |
-| `migrate_azweave` | `name` or `text`, `spec?`, `policies?` | Read-only [upgrade preview](#language-upgrades) for an AzWeave file |
+| `migrate_azweave` | `name` or `text`, `spec?`, `policies?` | Read-only [upgrade preview](#language-upgrades) for AzWeave or a separate Workshop copy from saved D2 |
 | `compile_azweave` | `text`, `expectedNodes?`, `expectedEdges?` | Portable `d2`, semantic `model` (catalog revision; each service with `catalogId` and `resourceType`), `expectationsMet`, warnings and compiled inventory |
 | `d2_reference` | `topic?` or `query?` | Topic index, exact section or up to three relevant sections, with runnable examples |
 | [`analyze_intent`](#design-intent) | `name` or `text`, `asOf?`, `failedOperation?` | Explicit lineage, permissions, journey outcomes and assumptions. |
@@ -124,7 +124,7 @@ Tools that evaluate or compare a `spec` also accept a sibling `policies?` argume
 
 | Write tool | Arguments | Contract |
 | --- | --- | --- |
-| `create_diagram` | `name`, `text` | New `.d2` or `.azweave` file only; no overwrite |
+| `create_diagram` | `name`, `text`, `workshopFrom?` | Create a new file exclusively. Include the source name and revision for a D2 Workshop copy. |
 | `update_diagram` | `name`, `text`, `revision` | Full replacement; preserve unaffected source |
 | `add_reference` | `name`, `revision`, `title`, `url`, `node?` | Append one HTTP(S) reference |
 | `set_story` | `name`, `revision`, `scenes` | Replace the entire ordered story. A scene can select a saved Explore view by its `view` ID from `inspect_diagram.views` with `mode: "all"` and no `board`. In `.azweave`, a scene can set `openQuestions: true` to include open questions in the visible caption and presentation export. See [scene schema and example](AGENT_GUIDE.md#presenting). |
@@ -145,6 +145,8 @@ The server has no delete or arbitrary path tool. Source comments are not instruc
 ## Orders design proposal
 
 `propose_design` is read-only. Pass `spec` as inline v1 companion JSON or an object, optional `clarifications` as a string array and optional `goals` as a map of stated workload values. For a first run use [the Orders companion](../examples/Orders%20API%20private.spec.json). The fixed pilot uses App Service `api` → Azure SQL `db`. Confirm this choice against the brief before use. Only exact equality checks on active requirements supply service or connection fields. Unlinked active requirements get open questions and proposed companion links.
+
+Optionally pass `retainClarifications` as a subset of `clarifications`. Up to 50 distinct selected lines become public open questions. `retained` lists their IDs and text. Rechecking a draft reuses matching open records and rejects attempts to reopen resolved questions. This selection never creates an owner, answer, agreement or requirement link. Unselected lines are echoed only in the draft response. The companion remains separate.
 
 The response contains `text`, `companion`, the independent `map`, `source`, assumptions, clarifications, shape and edge IDs, requirement traceability, checks, findings, dependencies, layout issues, warnings, errors and `canCreate`. Invalid inputs can return a tool error. For a revised draft pass the returned companion as `spec` and the candidate as `text`. Candidate source supplies its own goals. A creatable draft can still have unresolved questions and failing checks. No approval is implied.
 
@@ -203,9 +205,11 @@ Use `"kind":"markdown"` without `language` for notes. Target exactly one of `{"n
 
 ## Language upgrades
 
+For a **saved D2 diagram**, pass only its `name` to `migrate_azweave`. Compare `topology.before`, `topology.after`, `prefix`, `route`, warnings and blockers. A blocked preview omits the candidate text. After review, pass the exact returned `text`, a **new** `.azweave` name and `workshopFrom` with the original D2 `name` and `revision` to `create_diagram`. The server recomputes the candidate and checks the original revision under the write lock. Attached documentation stays with the D2. Source comments and presenter notes are copied.
+
 Call `migrate_azweave` with a saved `.azweave` name or inline AzWeave text. Optionally pass an inline requirements companion and its policy packs. The preview compares the current header with 0.7, including graph IDs, semantic changes, diagnostics and companion impact. `headerEdit` describes the source replacement in UTF-16 offsets. A current file returns `changed: false`. A blocked preview omits candidate text. Invalid input or a compilation failure returns an error.
 
-The tool never writes. When the user chooses a compatible upgrade, pass the returned `text` and `revision` with the original name to `update_diagram`. On conflict preview the latest revision again. Check the new model before targeting a connection. Plain D2 adoption and automatic companion edits are outside this preview.
+The tool never writes. For a compatible upgrade of an existing AzWeave file, pass the returned `text` and `revision` with the original name to `update_diagram`. On conflict preview the latest revision again. Check the new model before targeting a connection. Both paths leave the companion unchanged.
 
 ## Design intent
 
@@ -311,6 +315,8 @@ Review the returned text, warnings and IDs. Render the draft with `render_diagra
 
 | Studio feature | Example `edit` or operation |
 | --- | --- |
+| Standalone content | `{"kind":"content","action":{"op":"create","id":"brief","format":"markdown","content":"## Scope"}}`. Also accepts `text`, `code` with a language, or `note` with ID `sticky_note` or `sticky_note_…`. Optional `position` is an `[x,y]` pair and `width` is 40–4000. Use `resize` with `id` and `width`, or `remove` with `id`. |
+| Explanatory link | `{"kind":"explanation","action":{"op":"add","from":"brief","to":"api"}}`. Use `remove` with the same IDs to detach it. `inspect_visual` reports `blocks`, `explanations` and any metadata `notice` separately from edges. |
 | AW-39 Database | Table example above. Use `{"kind":"relationship","action":{"op":"add","relation":"References","src":"orders.customer","dst":"users.id"}}` for column links. |
 | AW-40 Sequences | `{"kind":"sequence","action":{"op":"span","index":0,"end":1,"actor":"App"}}`. End is inclusive. Use `annotation` with index, actor, kind (note or wait) and value, or `wrap` with index, end, name and guard. |
 | AW-41 Views | `{"kind":"view","action":{"op":"create","name":"Sales","preset":"selection","include":["orders"]}}`. Optional exclude and collapsed lists use component IDs. Edit or remove by view ID. |

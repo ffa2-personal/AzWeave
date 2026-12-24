@@ -2,7 +2,8 @@ import fs from 'node:fs'
 import {isUtf8} from 'node:buffer'
 import {join,resolve,isAbsolute} from 'node:path'
 import {createHash,randomUUID} from 'node:crypto'
-import {nativeName,sourceFormat,stem} from '../core/formats.mjs'
+import {isD2Name} from '../core/d2-source.mjs'
+import {isAzWeave,nativeName,sourceFormat,stem} from '../core/formats.mjs'
 import {validateItems} from './documentation-validation.mjs'
 
 const configuredDir=process.env.AZWEAVE_DIR
@@ -120,7 +121,7 @@ function moveTogether(path,dest,update){
     throw e
   }
 }
-function library(action,{name,text,revision,to,documentationRevision,items,nodeMoves}={}){
+function library(action,{name,text,revision,to,documentationRevision,items,nodeMoves,workshopFrom}={}){
   if(readOnly){
     if(!['list','legacy','read','readDocumentation'].includes(action))fail('Read-only library.',403)
     if((action==='list'||action==='legacy')&&!fs.existsSync(dir))return []
@@ -150,6 +151,13 @@ function library(action,{name,text,revision,to,documentationRevision,items,nodeM
       if(typeof text!=='string'||text.length>8000000)fail('Invalid or oversized diagram.')
     }
     if(action==='create'){
+      if(workshopFrom){
+        if(!isD2Name(workshopFrom.name)||!isAzWeave(name))fail('Workshop needs a D2 original and a new .azweave file.')
+        // Recheck under the same library lock as the exclusive create.
+        if(version(fs.readFileSync(file(workshopFrom.name)))!==workshopFrom.revision)
+          fail('The D2 file changed. Reopen the latest diagram and preview again.',409)
+        if(fs.existsSync(path))fail('Name already in use. Choose another name for the copy.',409)
+      }
       if(sidecarStat(sidecar))fail('Documentation already exists for this name. Choose a different name.')
       fs.writeFileSync(path,text,{flag:'wx'})
       return {text,revision:version(text)}

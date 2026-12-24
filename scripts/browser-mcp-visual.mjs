@@ -107,7 +107,72 @@ export async function checkVisualMcp(browser,base,dir){
       const {sequence}=await timeline()
       assert.equal(sequence.messages[1].annotations[0].text,'Review credentials')
       assert.equal(sequence.spans.length,1)
+
+      // The shared planner is usable before installing any new Studio shell.
+      const name='Content parity.'+ext
+      const blockSource=prefix+'# @layout elk\n# keep me\napi: Client\ndb: Orders\napi -> db: Read\napi -> db: Write\n'
+      const inspectContent=await open(name,blockSource,[
+        {kind:'content',action:{op:'create',format:'markdown',id:'brief',content:'## Initial scope'}},
+        {kind:'content',action:{op:'create',format:'code',id:'query',content:'SELECT 1',language:'sql'}},
+        {kind:'explanation',action:{op:'add',from:'brief',to:'api'}}
+      ])
+      const before=await inspectContent()
+      assert.equal(before.edges.length,2)
+      assert.equal(before.explanations.length,1)
+      const line=loc('#drawing path.explanatory')
+      await line.waitFor()
+      const brief=loc('#drawing [data-id="brief"] .md-native')
+      await brief.click()
+      await loc('#inspectorBody button[aria-label="Edit label"]').click()
+      await field('Label content').fill('## Reviewed by Studio')
+      await press(button(dialog,'Save label'))
+      await brief.filter({hasText:'Reviewed by Studio'}).waitFor()
+      await ready()
+      const edited=await inspectContent()
+      assert.notEqual(edited.revision,before.revision)
+      assert.equal(edited.blocks.find(b=>b.id==='brief').content,'## Reviewed by Studio')
+      assert.equal(edited.blocks.find(b=>b.id==='query').content,'SELECT 1')
+      assert.deepEqual(edited.explanations,before.explanations)
+      assert.deepEqual(edited.edges,before.edges)
+      await page.reload()
+      await line.waitFor()
+      await brief.filter({hasText:'Reviewed by Studio'}).waitFor()
+      const doc=await call('read_diagram',{name})
+      assert.ok(doc.text.includes('# keep me'))
+      assert.equal(doc.revision,edited.revision)
+      const request=async(action,data)=>{
+        const response=await page.request.post(new URL('/api/'+action,base).href,{data})
+        assert.equal(response.status(),200,await response.text())
+        return response.json()
+      }
+      const edit={kind:'explanation',action:{op:'remove',from:'brief',to:'api'}}
+      const planned=await request('studioPreview',{text:doc.text,format:ext,edit})
+      const viaMcp=await call('preview_visual_edit',{name,edit})
+      assert.equal(planned.text,viaMcp.text)
+      assert.deepEqual(planned.edgeIds,viaMcp.edgeIds)
+      assert.equal((await inspectContent()).revision,doc.revision)
+      if(ext==='d2'){
+        const from={name,revision:doc.revision},to='Workshop parity.azweave'
+        const plan=await request('workshopCopy',from)
+        assert.deepEqual(plan.blockers,[])
+        assert.equal(plan.text,(await call('migrate_azweave',{name})).text)
+        const made=await request('workshopCopy',{...from,to})
+        files.push(join(dir,to))
+        const copy=await call('inspect_visual',{name:to})
+        assert.equal(copy.revision,made.revision)
+        assert.deepEqual(copy.explanations,edited.explanations)
+        assert.deepEqual(copy.edges,edited.edges)
+        assert.equal((await call('read_diagram',{name})).text,doc.text)
+        await page.reload()
+        await press(loc('#workspaces [data-page=home]'))
+        await press(button(page,'Open '+to))
+        await loc('#fileSwitch[data-filename="'+to+'"]').waitFor({state:'attached'})
+        await line.waitFor()
+        await loc('#startWorkshop:enabled').waitFor({state:'attached'})
+        await ready()
+      }
     }
+    console.log('PASS: Classic and MCP preserve standalone Markdown, code, explanations and parallel arrows, including a Workshop copy.')
     assert.deepEqual(errors,[])
     console.log('Studio and MCP round trips passed for all seven visual editors in both formats.')
   }finally{

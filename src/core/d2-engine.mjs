@@ -7,6 +7,7 @@ import {route,readPorts} from './routing.mjs'
 import {fileBudget} from './connector-router.mjs'
 import {routeBoard,boardInventory} from './board.mjs'
 import {moveD2,remapPorts,groupKey} from './group-source.mjs'
+import {blockInventory,explainSvg,remapExplanations} from './content-blocks.mjs'
 import {remapViews} from './named-views.mjs'
 import {compileAzWeave,modelSignature} from './azweave.mjs'
 import {mapTarget,targetEdits} from './azweave-records.mjs'
@@ -123,7 +124,7 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
       if(updated.shapes.length!==expected.size||updated.shapes.some(s=>!expected.has(s.id))||
         updated.connections.length!==diagram.connections.length)throw Error(`This ${move.rename===undefined?'move':'rename'} would change other nodes. Edit the source in Code.`)
       const nodeMoves=diagram.shapes.map(({id})=>({from:id,to:to(id)})).filter(move=>move.from!==move.to)
-      return {text:remapViews(remapPorts(code,diagram.connections,updated.connections,to),to),nodeMoves}
+      return {text:remapExplanations(remapViews(remapPorts(code,diagram.connections,updated.connections,to),to),to),nodeMoves}
     }
     const positions=pins(text)
     const nodes=new Map(diagram.shapes.map(s=>[s.id,s]))
@@ -259,7 +260,9 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
     const fragments=d2Fragments(text,graph.ast,shapes)
     extra.baseRefs=baseReferences(graph.ast,nodes)
     extra.markdownEdges=diagram.connections.filter(e=>e.language==='markdown').map(e=>e.id)
-    return {...extra,layout,shapes,edges,boards,boardIndex,direction,sequence,fragments,svg:renderLanes(await engine.render(diagram,renderOptions),lanes)}
+    const content=sequence?{}:blockInventory(text,shapes,extra.model)
+    const svg=explainSvg(renderLanes(await engine.render(diagram,renderOptions),lanes),shapes,content.explanations)
+    return {...extra,layout,shapes,edges,boards,boardIndex,direction,sequence,fragments,svg,content}
   }catch(error){
     let message=error.message
     try{message=JSON.parse(message).map(e=>e.errmsg).join('\n')}catch{}

@@ -1,3 +1,4 @@
+import {planBlock} from './content-blocks.mjs'
 import {runD2} from './d2-engine.mjs'
 import {readDesign,planEntity,verifyDesign,addRelationship,removeRelationship} from './designers.mjs'
 import {parseSequence,verifySequence,editSequence} from './sequence.mjs'
@@ -48,7 +49,7 @@ export async function inspectVisual({text,format,revision}){
     const value=layout.get(id+'.style.'+p)
     return value?[[p,value]]:[]
   }))
-  return {...info,tables:sql.entities,classes:uml.entities,relationships:[...sql.links,...uml.links],
+  return {...info,...result.content,tables:sql.entities,classes:uml.entities,relationships:[...sql.links,...uml.links],
     styles:[...layout.styles].map(name=>({name,properties:colors('classes.'+name),
       targets:items.filter(n=>layout.get(n.id+'.class')===name).map(n=>n.id)})),
     localOverrides:items.map(n=>({id:n.id,properties:colors(n.id)})).filter(v=>Object.keys(v.properties).length),
@@ -213,6 +214,9 @@ function plan(text,before,edit){
   if(['table','class','relationship'].includes(kind)&&/^# @flowchart /m.test(text))
     throw Error('Use an architecture or simple diagram for tables and classes.')
   switch(kind){
+    case 'content':case 'explanation':
+      if(/^# @flowchart /m.test(text))throw Error('Use a simple diagram or architecture for standalone content edits.')
+      return planBlock(text,before,edit)
     case 'table':case 'class':return entityChange(text,before,edit)
     case 'relationship':return relationshipChange(text,before,action)
     case 'view':return viewChange(text,graphOf(before),action)

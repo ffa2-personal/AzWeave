@@ -1,5 +1,11 @@
 # Studio interface guide
 
+## Opening designs created by an assistant
+
+Classic Studio continues to open both D2 and AzWeave. Select a standalone Markdown or code block and use **Edit label** to change its content. Dotted purple links on the base canvas explain a component and move with it. The normal connection tool still draws an architecture arrow. The full SVG includes these links. Check alternate views and interchange exports before sharing.
+
+Open a separate Workshop copy from the library to save questions and decisions. A copy keeps inline comments and speaker notes. Attached documentation stays with the original D2. Saved questions can be included in the recap. Classic's proposal form continues to treat free-text clarifications as temporary. The [shared integration](specs/Studio-integration.md) supports explicit selection through the proposal API and MCP.
+
 ## Edit without dragging
 
 In **Design**, open **Toggle inspector** if the panel is hidden. In a flowchart, use **Selected item** to find a step and change its lane. In a sequence, choose a participant to change its position or choose a message to edit that exchange. For worked examples, see [Mortgage intake](../README.md#draw-a-flowchart) and [User login](../README.md#draw-a-sequence).

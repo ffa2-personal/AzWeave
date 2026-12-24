@@ -375,6 +375,10 @@ Review marks a finding as tracked when a decision or question has the finding's 
 
 In **Present → Edit story**, **Include open questions in caption** adds the current open questions to that scene. Check the preview before sharing: the exported HTML presentation includes those questions as of export time.
 
+## Standalone content
+
+Standalone [Markdown and code blocks](D2.md#rich--markdown-tables-code-blocks-kql-and-sql) are part of the visible design. The optional `# @explain` metadata associates a block with a shape independently of directed connections. It adds no semantic dependency and requires no language upgrade.
+
 ## Attached documentation
 
 Select a node or directed connection in **Design → Properties → Documentation**. Choose **Add note** for Markdown or **Add snippet** for code. Give each item a unique ID, title and body. A snippet also needs a language such as `sql`. A single target can have several entries. The preview renders headings, bullets, bold and inline code. It displays HTML, links, images and snippets as inert text.

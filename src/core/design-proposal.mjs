@@ -15,13 +15,18 @@ const map={nodes:{api:'azure.app-service',db:'azure.sql-database'},
   edges:[{src:'api',dst:'db',index:0,purpose:'Insert an order before acknowledging it',classification:'required for this pilot'}]}
 const seed='# azweave: 0.2\n# @layout elk\ndirection: right\napi: "Orders API" {service: azure.app-service}\ndb: "Orders database" {service: azure.sql-database}\napi -> db: "Insert order" {protocol: TDS}\n'
 
-export async function designProposal({spec,text,clarifications=[],goals={}}){
+export async function designProposal({spec,text,clarifications=[],retainClarifications=[],goals={}}){
   let draft=text??seed
   if(text===undefined)for(const [field,value] of Object.entries(goals))
     draft=setField(draft,{field,value}).text
   const parsed=parseSpec(spec,compileAzWeave(draft).model)
   if(parsed.diagnostics.length)throw Error(parsed.diagnostics.map(d=>d.pointer+' '+d.message).join('\n'))
   if(!Array.isArray(clarifications)||clarifications.some(c=>typeof c!=='string'))throw Error('Supply clarification text as a list.')
+  const choicesToKeep=new Set(clarifications.map(s=>s.trim()))
+  if(!Array.isArray(retainClarifications)||retainClarifications.some(s=>typeof s!=='string'||!s.trim()||!choicesToKeep.has(s.trim())))
+    throw Error('Choose questions from the supplied clarifications.')
+  const selected=new Set(retainClarifications.map(s=>s.trim()))
+  if(selected.size>50)throw Error('Select up to 50 questions per draft.')
   const companion=typeof spec==='string'?JSON.parse(spec.replace(/^\uFEFF/,'')):structuredClone(spec)
   const assumptions=['Proposed hosting and storage for the Orders pilot. Confirm the service choices and synchronous write path.',
     'Confirm identity, database grants, network access and DNS. A diagram cannot verify deployment.']
@@ -48,6 +53,19 @@ export async function designProposal({spec,text,clarifications=[],goals={}}){
       ;(companion.links??=[]).push({requirement:r.id,target:{question:q.id}})
     }
   }
+  // The companion records only explicit requirement links. Clarifications are unassigned.
+  const retained=[]
+  if(selected.size){
+    const existing=compileAzWeave(text).model.questions??[]
+    for(const label of selected){
+      const previous=existing.find(q=>q.text===label&&q.status==='open')
+      if(previous){retained.push({id:previous.id,text:label});continue}
+      if(existing.some(q=>q.text===label))throw Error('Already resolved. Review the existing question before reopening it.')
+      const item=upsertRecord(text,{kind:'question',label,fields:{status:'open'}})
+      text=item.text
+      retained.push({id:item.id,text:label})
+    }
+  }
   const {shapes,edges,model,boards,warnings}=await inspect(text,options)
   if(model.version!=='0.2'||boards.length)errors.push('Use a base-view AzWeave v0.2 draft without boards.')
   for(const [id,service] of Object.entries(map.nodes))
@@ -66,6 +84,6 @@ export async function designProposal({spec,text,clarifications=[],goals={}}){
       rationale:row.traced?'Review '+targets.join(', ')+' against '+(r.acceptance||r.statement):
         'Which design choice will address '+row.id+'?'}
   })
-  return {text,companion,map,assumptions,clarifications,source:sources.appSql,requirements,checks,findings,dependencies,
+  return {text,companion,map,assumptions,clarifications,retained,source:sources.appSql,requirements,checks,findings,dependencies,
     issues,warnings,shapeIds:shapes.map(s=>s.id),edgeIds:edges.map(e=>e.id),errors:[...new Set(errors)],canCreate:!errors.length}
 }

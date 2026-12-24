@@ -32,6 +32,13 @@ const server = http.createServer(async(req,res)=>{
       const action=req.url.slice(5)
       let result={}
       if(action==='folder')open(dir)
+      else if(action==='studioPreview'){
+        const {text,format,edit}=JSON.parse(body)
+        const {visualEdit}=await import('./src/server/visual-schema.mjs')
+        const {previewVisual}=await import('./src/core/visual-edits.mjs')
+        if(!['d2','azweave'].includes(format)||typeof text!=='string')fail('Invalid diagram',400)
+        result=await previewVisual({text,format},visualEdit.parse(edit))
+      }
       else if(action==='proposal')result=await (await import('./src/core/design-proposal.mjs')).designProposal(JSON.parse(body))
       else if(action==='workshopSummary'){
         const {text}=JSON.parse(body)
@@ -55,6 +62,7 @@ const server = http.createServer(async(req,res)=>{
         const {editJourney,editObjective}=await import('./src/core/azweave-records.mjs')
         result=action==='journey'?editJourney(text,change):editObjective(text,change)
       }
+      else if(action==='workshopCopy')result=await (await import('./src/server/workshop-copy.mjs')).workshopCopy(JSON.parse(body))
       else if(action==='migration')result=await (await import('./src/core/migration.mjs')).previewMigration(JSON.parse(body))
       else if(action==='compare'){
         const {before,after}=JSON.parse(body)
@@ -75,6 +83,7 @@ const server = http.createServer(async(req,res)=>{
       }
       else if(['list','legacy','read','save','create','rename','delete'].includes(action)){
         const data=JSON.parse(body)
+        if(action==='create'&&data.workshopFrom)fail('Use the Workshop copy preview to create this design.')
         if(action==='save'&&data.nodeMoves!==undefined)data.documentationRevision=await (await import('./src/server/documentation-moves.mjs')).verifyMoves(data)
         result=api(action,data)
       }else fail('Unknown action.')

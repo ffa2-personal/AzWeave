@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [Studio integration](docs/specs/Studio-integration.md) adds shared support for standalone content, explanatory links, selected proposal questions and revision-checked D2 Workshop copies. Classic remains the default. Restart local MCP clients after upgrading to pick up the optional inputs.
+
 - MCP now inspects, previews and applies edits for all seven visual editors (AW-39 through AW-45). `render_diagram` can render one saved view or board. Reconnect existing MCP clients to discover the new tools.
 
 - [Visual editing in Studio](README.md#design-tables-classes-and-layouts) now includes table and UML designers, advanced sequence controls, reusable styles and grid layouts. Save named views, author scenarios and cumulative steps, and present them in either diagram format. MCP `inspect_diagram` reports saved views and `set_story` accepts their IDs.

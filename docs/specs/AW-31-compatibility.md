@@ -6,7 +6,7 @@
 
 ## Current scope
 
-The [pinned corpus](../../test/conformance/) covers headerless input and 0.1–0.7, including CRLF, comments, classes, boards, parallel edges and collisions. The [shared preview](../../src/core/migration.mjs) compares AzWeave source with a 0.7 header in Studio and read-only MCP. Studio can apply an unchanged-meaning upgrade through its existing save and undo path. Files that cannot compile under the new header require a manual correction. Plain D2 adoption into a separate file remains open, along with grammar and 1.0 tooling.
+The [pinned corpus](../../test/conformance/) covers headerless input and 0.1–0.7, including CRLF, comments, classes, boards, parallel edges and collisions. The [shared preview](../../src/core/migration.mjs) compares AzWeave source with a 0.7 header in Studio and read-only MCP. Studio can apply an unchanged-meaning upgrade through its existing save and undo path. Files that cannot compile under the new header require a manual correction. [Phase 8](Studio-integration.md) adds the shared Studio and MCP path for compatible D2 copies. The guided control, grammar and 1.0 tooling remain open.
 
 ## Why
 

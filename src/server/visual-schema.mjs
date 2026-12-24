@@ -1,3 +1,4 @@
+import {languages} from '../core/node-label.mjs'
 import {z} from 'zod'
 import {constraints,relations} from '../core/designers.mjs'
 import {presets} from '../core/named-views.mjs'
@@ -36,6 +37,13 @@ const change={label:line.max(120),service:line.optional().describe('Catalog ID f
   from:id.optional(),target:id.optional(),caption:line.max(120).optional()}
 const hex=z.string().regex(/^#[0-9a-fA-F]{6}$/)
 export const visualEdit=z.discriminatedUnion('kind',[
+  object({kind:z.literal('content'),action:z.discriminatedUnion('op',[
+    action('create',{id,format:z.enum(['text','markdown','code','note']),content:z.string().min(1).max(32768),
+      language:z.enum(languages).optional(),width:index.min(40).max(4000).optional(),
+      position:z.tuple([z.number().int().min(-999999).max(999999),z.number().int().min(-999999).max(999999)]).optional()}),
+    action('remove',{id}),action('resize',{id,width:index.min(40).max(4000)})
+  ])}),
+  object({kind:z.literal('explanation'),action:object({op:z.enum(['add','remove']),from:id,to:id})}),
   entity('table',{constraint:z.enum(constraints).optional()}),
   entity('class',{visibility:z.enum(['','+','-','#']).optional()}),
   object({kind:z.literal('relationship'),action:z.discriminatedUnion('op',[

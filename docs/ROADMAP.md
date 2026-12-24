@@ -114,7 +114,7 @@ All three milestones are implemented locally. The [automated walkthrough](STUDIO
 
 ## Wave 5 — Language stability and distribution
 
-Finish [AW-31 language compatibility and migration](specs/AW-31-compatibility.md) with separate D2 adoption, grammar, compatibility and deprecation rules. Evaluate semantic reuse and board-specific models against the [language milestones](LANGUAGE_ROADMAP.md) before advancing the header. Deliver [AW-33 installation and upgrades](specs/AW-33-distribution.md) alongside clean-install and rollback tests.
+Finish [AW-31 language compatibility and migration](specs/AW-31-compatibility.md) with the guided D2 Workshop control, grammar, compatibility and deprecation rules. [Phase 8](specs/Studio-integration.md) supplies the shared separate-copy path. Evaluate semantic reuse and board-specific models against the [language milestones](LANGUAGE_ROADMAP.md) before advancing the header. Deliver [AW-33 installation and upgrades](specs/AW-33-distribution.md) alongside clean-install and rollback tests.
 
 **Exit test.** The versioned corpus passes, unsupported upgrades preserve the source and a failed application upgrade can be rolled back without changing the library. Language 1.0 still requires its own grammar and compatibility commitments.
 

@@ -56,8 +56,12 @@ export async function checkDesigners(browser,base,dir){
       writeFileSync(path,(format==='azweave'?blankAzWeave:'')+'# keep me\nstart -> finish\n')
       await page.goto(base)
       await page.locator('#fileSwitch[data-filename]:not([data-filename=""])').first().waitFor({state:'attached'})
+      // The initial filename is published before the first render completes.
+      await ready()
       await loc('.previewBrand').press('Enter')
       await page.getByRole('button',{name:'Open '+name,exact:true}).press('Enter')
+      await loc('#fileSwitch[data-filename="'+name+'"]').waitFor({state:'attached'})
+      await ready()
       await loc('#drawing [data-id="start"]').first().waitFor()
       await entity(false,'users',[['id','int','primary-key'],['code','int','unique']])
       await entity(false,'orders',[['customer','int','foreign-key'],['manager','int','foreign-key']])

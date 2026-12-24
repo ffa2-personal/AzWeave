@@ -1,8 +1,12 @@
 name: Verify AzWeave
 on:
   push:
-    branches: [main, codex/studio-integration]
+    branches: [main]
   pull_request:
+# Supersede only older revisions of this PR. Every main push runs independently.
+concurrency:
+  group: verify-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:

@@ -1,4 +1,4 @@
-# Studio integration · Phases 8–10
+# Studio integration · Phases 8–11A
 
 ## Release boundary
 
@@ -41,6 +41,17 @@ Run `npm run build`, `npm test` and `npm run test:browser` using a fresh tempora
 The [switching regression](../../scripts/browser-studio-switch.mjs) runs with the default browser suite. Run `npm run test:browser -- --new-studio` for the shared journeys in the new interface. The [Studio guide](../STUDIO_UI.md#switching-safely) gives the hands-on checks. In a fresh library, exercise a proposal, import, Workshop copy, customer presentation and handoff package. Check the saved source via MCP, including the original edge IDs and private documentation boundary.
 
 For immediate recovery, choose **Return to Classic Studio**. For the next launch, clear the preference or open with `#classic`. For a build rollback, first save pending edits. Rebuild Phase 8 (`2100343`) in a separate checkout and restart from it. Retain newer saves. The older Phase 7 Classic build can retain explanation comments but does not display the overlay. Verify edited files on disposable copies before using a different version with a library.
+
+## Phase 11A acceptance fixes
+
+The two P1 findings affect both interfaces. Exercise them with `npm run test:parity -- labels exports` in disposable libraries and run the full parity suite before handing the build back for acceptance.
+
+- **Connection labels.** In Design, change the Orders API to database caption from TDS to Write order in the inspector, by double-click or with F2. Check the independent TDS protocol, all eight arrows, parallel connections, cancel, clear, undo, redo, reopen and both directions of Studio and MCP edits. Both source formats use the same validated, indexed `connectionLabel` preview. Studio commits a single undo step. MCP requires the saved revision. Sequences retain the dedicated message editor. Rich or shared labels that cannot be edited independently stay in Code to protect the original declarations.
+- **Scoped content.** Order intake must display its heading and dotted link without Markdown delimiters or the excluded database. Check lists, tables, code indentation and language, sticky notes and hidden endpoints in D2 and AzWeave. Studio, presentation and MCP use the shared projection. The offline viewer reuses the sanitized drawing of each visible Markdown block because raw source can contain private comments and link destinations. Compare the exported SVG and presentation, then hide and restore the brief in the offline viewer.
+
+The Windows build passed 606 unit and integration tests, the Classic and new Studio browser suites and all 12 workflow scenarios. The [source checks](../../test/studio-acceptance.test.mjs), [label walkthrough](../../scripts/parity/labels.mjs) and [export checks](../../scripts/parity/exports.mjs) cover both formats. A separate replay of the second acceptance assignment preserved the original eight arrow IDs, the explanatory link, the TDS protocol and the saved edits through Classic, undo, redo and reload.
+
+Classic remains the default. An independent acceptance rerun and a production decision are separate steps.
 
 ## Phase 10 functional parity
 

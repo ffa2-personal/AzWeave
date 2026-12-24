@@ -15,7 +15,7 @@ function button(parent,text,onclick){
   el.onclick=onclick
   return el
 }
-const title=node=>node.label?.replace(/\s+/g,' ')||node.id
+const title=node=>node.viewTitle||node.label?.replace(/\s+/g,' ')||node.id
 const accessibleName=node=>title(node)===node.id?node.id:`${title(node)} (${node.id})`
 
 // Only the editor imports these actions. The standalone viewer keeps the
@@ -108,7 +108,7 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
     const query=search.value.trim().toLowerCase()
     for(const node of graph.nodes.values()){
       const {id,group}=node
-      if(query?!`${title(node)} ${id} ${node.icon||''}`.toLowerCase().includes(query):!projection.visible.has(id))continue
+      if(query?!`${title(node)} ${id} ${node.label||''} ${node.icon||''}`.toLowerCase().includes(query):!projection.visible.has(id))continue
       const row=add(list,'div','')
       row.style.paddingLeft=(query?0:Math.min(4,ancestors.get(id).length)*10)+'px'
       if(group&&projection.visible.has(id)){
@@ -242,7 +242,7 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
         // Cache layout only. Two views may have identical text but different links.
         result=withExplanations(result,source.explanations)
       }
-      const drawing=buildD2({...result,warnings:[]})
+      const drawing=buildD2({...result,warnings:[]},originalView?null:byKey)
       if(drawing.d2.nodes.size!==byKey.size||drawing.d2.edges.length!==projection.links.length)
         throw Error('The layout changed the visible graph. Return to Full.')
       const pending=projection.links.slice()

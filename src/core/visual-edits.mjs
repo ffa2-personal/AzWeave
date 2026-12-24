@@ -1,3 +1,5 @@
+import {valueEdit,splice} from './azweave-edit.mjs'
+import {labelLiteral} from './node-label.mjs'
 import {withExplanations} from './explanation-svg.mjs'
 import {visibleGraph} from './visibility.mjs'
 import {blockInventory,planBlock} from './content-blocks.mjs'
@@ -210,6 +212,29 @@ function gridChange(text,before,{group,action:a}){
       throw Error('Declare each group item before its connections to enable this order.')
   }}
 }
+// Use the compiler's indexed connection ID. Never match by caption or by
+// just the two endpoints, which can have several identical parallel calls.
+function connectionLabel(text,before,{id,label}){
+  const target=before.edges.find(e=>e.id===id)
+  if(!target)throw Error('Unknown connection. Select a current connection ID.')
+  const {entries}=inspectLayout(text,before.edges)
+  const declarations=entries.get(id)||[]
+  const overrides=entries.get(id+'.label')||[]
+  const entry=overrides[0]||declarations[0]
+  if(!entry||overrides.length>1||declarations.length!==1||declarations[0].indexed||
+    entry.wildcard||entry.value?.startsWith('|')||overrides.length&&entry.children)
+    throw Error('Edit this shared, rich or ambiguous connection label in Code.')
+  const literal=labelLiteral({format:'text',content:label})
+  const change=valueEdit(text,entry,label,()=>literal,entry.open??entry.end)
+  const code=splice(text,change.from,change.to,change.value)
+  return {code,affected:[id],verify:after=>{
+    const changed=after.edges.find(e=>e.id===id)
+    const expected={...before,edges:before.edges.map(e=>e===target?{...e,label}:e)}
+    if(changed?.label!==label||layoutSignature(expected)!==layoutSignature(after))
+      throw Error('Cannot change only this connection label. Edit it in Code.')
+  }}
+}
+
 function plan(text,before,edit){
   const {kind,action}=edit
   if(kind==='sequence')return sequenceChange(text,before,action)
@@ -217,6 +242,7 @@ function plan(text,before,edit){
   if(['table','class','relationship'].includes(kind)&&/^# @flowchart /m.test(text))
     throw Error('Use an architecture or simple diagram for tables and classes.')
   switch(kind){
+    case 'connectionLabel':return connectionLabel(text,before,edit)
     case 'content':case 'explanation':
       if(/^# @flowchart /m.test(text))throw Error('Use a simple diagram or architecture for standalone content edits.')
       return planBlock(text,before,edit)

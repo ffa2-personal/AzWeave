@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Edit an individual arrow label in Classic, new Studio or MCP while keeping its protocol and other connections intact.
+- Preserve formatted Markdown, code and sticky notes in scoped views and presentations. Offline views reuse the public Markdown drawing.
+
 - Both Studio interfaces and MCP now show explanatory links in saved views and inherited boards when both endpoints are visible. Presentations hide or dim them with their endpoints. Mermaid exports warn when these links are omitted.
 
 - Classic Studio remains the default. **Try new Studio** and **Return to Classic Studio** switch interfaces in the open tab. [The Studio guide](docs/STUDIO_UI.md#switching-safely) covers browser preferences, drafts, undo and recovery.

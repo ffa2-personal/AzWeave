@@ -53,6 +53,13 @@ export function buildDrawing(result,icon){
     g.dataset.editable=String(safeId.test(shape.id)&&!shape.language&&shape.type!=='sql-table')
     g.classList.add(shape.group?'cluster':'node')
     if(shape.group)g.querySelector('text')?.classList.add('cluster-label')
+    // A view's outline uses visible text rather than the Markdown source.
+    if(shape.language==='markdown'){
+      // Inline emphasis and links split one line across several SVG text runs.
+      const runs=[...g.querySelectorAll('text.md-text')]
+      const first=runs.filter(t=>t.getAttribute('y')===runs[0].getAttribute('y'))
+      shape.viewTitle=first.map(t=>t.textContent).join('').trim()||shape.id
+    }
     g.d2Shape=shape
     nodes.set(shape.id,shape)
   }

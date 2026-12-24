@@ -1,7 +1,7 @@
 import {exercise} from './fixture.mjs'
 
 // Keep a failed workflow visible while still checking the remaining workflows.
-const suites=['studio','navigation','review','session','delivery','se-import',
+const suites=['studio','labels','navigation','review','session','delivery','se-import',
   'workshop-guards','se-comparison','se-workflow','exports','rollback']
 const names=process.argv.slice(2)
 for(const name of names)if(!suites.includes(name))throw Error('Unknown Studio scenario '+name)

@@ -1,3 +1,4 @@
+import {sourceFormat} from '../core/formats.mjs'
 import {editLabel} from './node-label.js'
 import {journeysForOperation} from './studio-journeys.js'
 import {isolateHistory} from '@codemirror/commands'
@@ -86,6 +87,43 @@ export function setupInspector({source,api,current,editor,visual,openView,ask,di
     if(next===code)return
     editor.dispatch({changes:{from:0,to:code.length,insert:next},annotations:isolateHistory.of('full')})
   }
+  function editConnection(edge=selected){
+    if(!edge?.src||!svg||svg.d2.sequence||!svg.d2.edges.includes(edge))return
+    const file=current(),original=code
+    const popup=$('#studioDialog'),panel=dialog('Edit connection label')
+    const form=add(panel,'div','labelEditor connectionEditor')
+    add(form,'strong','',connectionLabel(edge,name))
+    const label=input(form,'Connection label',edge.label||'','textarea')
+    label.maxLength=32768
+    label.rows=2
+    add(form,'small','','Only the displayed text changes. Protocol, direction and other properties stay the same.')
+    const issue=add(form,'div','error')
+    const actions=add(form,'div','labelActions')
+    const clear=button(actions,'Clear label',()=>{label.value='';label.focus()},'Trash2','textButton')
+    button(actions,'Cancel',()=>popup.close(),null,'outline')
+    const save=button(actions,'Save label',apply,null,'primary')
+    async function apply(){
+      if(save.disabled)return
+      if(label.value===(edge.label||''))return popup.close()
+      save.disabled=label.disabled=clear.disabled=true
+      issue.textContent=''
+      try{
+        const edit={kind:'connectionLabel',id:edge.id,label:label.value}
+        const draft=await api('studioPreview',{text:original,format:sourceFormat(file),edit})
+        if(!form.isConnected||!popup.open)return
+        if(file!==current()||source()!==original||!draft.edgeIds?.includes(edge.id))
+          throw Error('The diagram changed. Select the connection again.')
+        commit(draft.text)
+        popup.close()
+      }catch(error){issue.textContent=error.message}
+      finally{save.disabled=label.disabled=clear.disabled=false}
+    }
+    label.onkeydown=e=>{
+      if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();apply()}
+    }
+    label.focus()
+    label.select()
+  }
   function field(parent,key,data,target){
     const value=data[key]??'',options=choices[key],allowed=closedChoices[key]
     const el=input(parent,titles[key],value,options||allowed?'select':'input')
@@ -145,14 +183,14 @@ export function setupInspector({source,api,current,editor,visual,openView,ask,di
       }
     }
   }
-  function choose(entity){
+  function choose(entity,reveal=true){
     if(!entity)return
     if(entity.src||entity.group===true){
       visual.select(null)
       select(entity)
     }else if(visual.active)visual.select(entity.id)
     else select(entity)
-    showPanel(true)
+    if(reveal)showPanel(true)
   }
   function select(entity){
     if(!svg)return
@@ -225,6 +263,7 @@ export function setupInspector({source,api,current,editor,visual,openView,ask,di
       contentTools.controls(piece,n,block,()=>editLabel(n,{dialog,api,source,current,commit}))
     }else if(edge){
       add(piece,'p','pathLabel',connectionLabel(n,name))
+      if(!svg.d2.sequence)link(piece,'Edit connection label',n.label||'Add a label',()=>editConnection(n),'Pencil')
       const selected=model&&edgeSelection(svg.d2,n)
       if(selected){
         for(const key of fieldsFor(model.version).edgeFields){
@@ -323,7 +362,8 @@ export function setupInspector({source,api,current,editor,visual,openView,ask,di
       pendingFocus=null
     },
     node(id){if(svg)select(svg.d2.nodes.get(id))},
-    edge(id){if(svg)choose(svg.d2.edges.find(e=>e.id===id))},
+    editConnection,
+    edge(id,reveal){if(svg)choose(svg.d2.edges.find(e=>e.id===id),reveal)},
     inspect(el){if(svg)choose(el.d2Shape||svg.d2.edges.find(e=>e.group===el))},
     get selected(){return selected}
   }

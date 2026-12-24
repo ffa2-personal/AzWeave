@@ -90,6 +90,12 @@ for(const format of ['azweave','d2'])test('visual MCP previews and revisioned ed
   }
   seed('team: {\n  a: Orders\n  b: Confidential\n}\nteam.a -> team.b: Save\nteam.a.style.stroke: "#124578"\n')
   const first=await inspect()
+  const rename={kind:'connectionLabel',id:first.edges[0].id,label:'Write order'}
+  await apply(rename)
+  assert.equal((await inspect()).edges[0].label,rename.label)
+  await call(writer,'apply_visual_edit',{name,edit:rename,revision:first.revision},true)
+  await apply({...rename,id:'unknown'},true)
+  await apply({...rename,label:'Save'})
   const style={kind:'style',name:'accent',properties:{fill:'#eeeeee','font-color':'#ffffff'},targets:['team.a']}
   assert.ok((await apply(style)).warnings.some(w=>w.code==='low-contrast'))
   await call(writer,'apply_visual_edit',{name,edit:style,revision:first.revision},true)

@@ -12,7 +12,7 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 
 | Track | Done | In progress | Next up |
 | --- | --- | --- | --- |
-| Studio integration | [Phases 8–10](Studio-integration.md#phase-10-functional-parity) verified locally on `codex/studio-integration` | — | Phase 11 hands-on acceptance with a disposable library. Classic remains the default. |
+| Studio integration | [Phases 8–11A](Studio-integration.md#phase-11a-acceptance-fixes) verified locally on `codex/studio-integration` | — | Independent acceptance retest of both P1 fixes. Classic remains the default. |
 | Visual editing | [AW-39 through AW-45](../ROADMAP.md#visual-editing-milestones) in both file formats | — | Live rehearsal and [manual accessibility checks](../STUDIO_UI.md#verification). |
 | Native diagram formats | [AW-38](AW-38-native-diagrams.md) AzWeave defaults and dual-format flowchart and sequence editing | — | Rehearse both formats before release. |
 | Blank architecture | [AW-37](AW-37-blank-architecture.md) blank default, visual first steps and native architecture examples | — | Rehearse the first edit. |

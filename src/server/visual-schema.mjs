@@ -43,6 +43,7 @@ export const visualEdit=z.discriminatedUnion('kind',[
       position:z.tuple([z.number().int().min(-999999).max(999999),z.number().int().min(-999999).max(999999)]).optional()}),
     action('remove',{id}),action('resize',{id,width:index.min(40).max(4000)})
   ])}),
+  object({kind:z.literal('connectionLabel'),id,label:z.string().max(32768).describe('Display text for one exact edge ID. An empty string clears it. Protocol and operation stay unchanged.')}),
   object({kind:z.literal('explanation'),action:object({op:z.enum(['add','remove']),from:id,to:id})}),
   entity('table',{constraint:z.enum(constraints).optional()}),
   entity('class',{visibility:z.enum(['','+','-','#']).optional()}),

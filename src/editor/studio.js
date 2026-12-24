@@ -249,11 +249,34 @@ export function setupStudio(app){
     inspector.inspect(el)
     showPanel(true)
   }
+  // Opening the inspector resizes the canvas. Keep the hit target in place
+  // for the second click when the inspector starts collapsed.
+  let revealEdge
+  function selectEdge(id){
+    clearTimeout(revealEdge)
+    const closed=$('#inspector').hidden
+    inspector.edge(id,!closed)
+    flow.select(id)
+    const edge=inspector.selected
+    if(closed)revealEdge=setTimeout(()=>{
+      if(active==='design'&&edge?.id===id&&inspector.selected===edge&&!popup.open)showPanel(true)
+    },350)
+  }
+  const edgeAt=target=>svg?.d2.edges.find(edge=>edge.group?.contains(target))
+  drawing.addEventListener('dblclick',e=>{
+    if(toolMode!=='select'||e.altKey||e.target.closest('a')||svg?.d2.sequence)return
+    const edge=edgeAt(e.target)
+    if(edge){clearTimeout(revealEdge);e.preventDefault();inspector.editConnection(edge)}
+  })
   drawing.addEventListener('pointerdown',e=>{
     if(!svg||e.button||e.target.closest('a,.az-edit-port')||toolMode==='pan')return
     if(inspector.finishInput(e.target)){
       e.stopPropagation()
       return
+    }
+    if(toolMode==='select'&&!e.altKey&&e.target.closest('.edgeCaption')){
+      const edge=edgeAt(e.target)
+      if(edge){e.stopPropagation();selectEdge(edge.id);return}
     }
     const el=e.target.closest('g.node,g.cluster')
     if(!el)return
@@ -505,6 +528,11 @@ export function setupStudio(app){
     }
     if(e.ctrlKey||e.metaKey||e.altKey||active!=='design'||ideas.open||body.dataset.mode==='code')return
     if(!preference('shortcuts'))return
+    if(e.key==='F2'&&inspector.selected?.src&&!svg?.d2.sequence){
+      e.preventDefault()
+      inspector.editConnection()
+      return
+    }
     const key=e.key.toLowerCase(),tool={v:'select',h:'pan',c:'connect'}[key]
     if(tool)setTool(tool)
     if(key==='f')$('#fit').click()
@@ -526,7 +554,7 @@ export function setupStudio(app){
       return flow.connect(from,to)
     },
     selectNode(id){inspector.node(id);flow.select(id)},
-    selectEdge(id){inspector.edge(id);flow.select(id)},
+    selectEdge,
     get cards(){return preference('cards')},
     loaded(name){
       body.classList.toggle('noDiagram',!name)
@@ -566,6 +594,8 @@ export function setupStudio(app){
       remember(current(),svg.d2,xml,code)
       if(active==='home')list(names,current())
       if(visual.canEdit()&&!visual.active&&toolMode!=='pan')setTool('select')
+      if(!svg.d2.sequence)for(const {group} of edges)
+        group?.querySelectorAll('text').forEach(t=>t.classList.add('edgeCaption'))
       inspector.render(svg,code)
       architecture.render(svg.d2,code)
       flow.render(svg.d2,code)

@@ -12,9 +12,17 @@ Classic Studio opens first. Choose **Try new Studio** in the top bar, or open **
 
 In the new Studio, use **Design → Insert** to create shapes, services, Markdown, code and notes. Edit a block in the inspector. **Link explanation** draws a dotted association. Choose a regular arrow for a runtime connection. Use **Views → Back to Design** to return to the editor. **Review** collects questions and checks, **Workshop** supports discussion, the arrow beside **Present** opens the story editor, and **Deliver** prepares customer packages and engineering handoff.
 
+## Editing a connection label
+
+In Design, select an arrow and choose **Edit connection label** in the inspector. You can also double-click the caption or press **F2** with the arrow selected and keyboard shortcuts enabled. **Enter** saves, **Shift+Enter** inserts a line break and **Escape** cancels. To remove the caption, choose **Clear label** and then **Save label**.
+
+For example, rename the Orders API arrow from **TDS** to **Write order**. Its protocol stays **TDS**. Undo and redo work across a switch between Classic and new Studio. Use the sequence editor for sequence messages. Use Code for rich captions or declarations that share one label across several arrows.
+
 ## Opening designs created by an assistant
 
-Classic Studio continues to open both D2 and AzWeave. Select a standalone Markdown or code block and use **Edit label** to change its content. Dotted purple links on the base canvas explain a component and move with it. The normal connection tool still draws an architecture arrow. A saved view shows the dotted link when both items are visible. Hiding a block or folding its target into a group hides the link. A presentation dims the link with an unfocused item and removes it when an endpoint is hidden. Scenarios and steps inherit links. Independent layers start separately. Mermaid omits the dotted links and displays a warning.
+Both interfaces open D2 and AzWeave. Saved views preserve Markdown formatting, code indentation and sticky notes. In **Orders platform**, open **Views** and select **Order intake** in the acceptance sample. The brief should show a heading and a dotted link to the API. The database stays outside the view.
+
+Select a standalone Markdown or code block and use **Edit label** to change its content. Dotted purple links on the base canvas explain a component and move with it. The normal connection tool still draws an architecture arrow. A saved view shows the dotted link when both items are visible. Hiding a block or folding its target into a group hides the link. A presentation dims the link with an unfocused item and removes it when an endpoint is hidden. Scenarios and steps inherit links. Independent layers start separately. Mermaid omits the dotted links and displays a warning.
 
 To share just one perspective, export that view as SVG or PNG. An interactive offline viewer lets the recipient reveal the entire base diagram. Keep private notes in attached documentation. Editable source includes comments and presenter notes.
 

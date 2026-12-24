@@ -1,3 +1,5 @@
+import {blockLiteral} from './block-literal.mjs'
+
 // The ordered pair a connection was declared with: `b <- a` runs a → b, while
 // <-> and -- keep the order they were written in, as model.connections does.
 export function endpoints({src,dst,srcArrow,dstArrow}){
@@ -96,7 +98,26 @@ export function projectionSource({visible,links,ancestors,explanations=[]}){
     byKey.set(key,node)
     const attrs=[]
     if(/^[\w-]+:[\w-]+$/.test(node.icon))attrs.push('icon: '+literal(node.icon))
-    let label=caption(node.label||node.id)
+    // Preserve rich blocks as native D2, without turning them into flow nodes.
+    // The offline viewer only has the sanitized drawing of a Markdown block.
+    if(!node.group&&!node.icon){
+      if(node.publicMarkdown){
+        lines.push(key+': "" {width: '+node.width+'; height: '+node.height+'}')
+        continue
+      }
+      if(node.language==='markdown'||node.type==='code'){
+        const tag=node.language==='markdown'?'md':node.language
+        if(tag&&/^[\w.+-]+$/.test(tag)){
+          const width=node.language==='markdown'&&node.width?' {width: '+node.width+'}':''
+          lines.push(key+': '+blockLiteral(tag,node.label)+width)
+          continue
+        }
+      }
+      if(node.type==='text')attrs.push('shape: text')
+      if(node.type==='page'&&/(^|\.)sticky_note(?:_\w+)?$/.test(node.id))
+        attrs.push('shape: page','style.fill: "#FFF1B7"','style.stroke: "#CEA33C"')
+    }
+    let label=attrs.includes('shape: text')||attrs.includes('shape: page')?node.label:caption(node.label||node.id)
     if(node.folded){
       label+=`\n${node.leaves} component${node.leaves===1?'':'s'} · ${node.internal.length} internal`
       attrs.push('style.fill: "#E0F5F3"','style.stroke: "#087B80"','style.border-radius: 12')

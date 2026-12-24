@@ -1,3 +1,4 @@
+import {blockLiteral} from './block-literal.mjs'
 import {groupKey,simplePath} from './group-source.mjs'
 
 export const languages=['sql','python','kql','bicep','json','yaml','javascript','typescript','bash','powershell','golang','java','csharp','html','css','xml','text']
@@ -14,11 +15,7 @@ export function labelLiteral({format,content,language},eol='\n'){
   if(!content.trim())throw Error('Enter label content or clear the label.')
   const tag=format==='markdown'?'md':language
   if(format!=='markdown'&&(format!=='code'||!languages.includes(tag)))throw Error('Choose a supported code language.')
-  // A pipe in a table, query or code sample must never close the block.
-  let width=1
-  for(const [pipes] of content.matchAll(/\|+/g))width=Math.max(width,pipes.length+1)
-  const fence='|'.repeat(width)
-  return fence+tag+eol+content.replace(/\r\n?/g,'\n').split('\n').map(line=>'  '+line).join(eol)+eol+fence
+  return blockLiteral(tag,content,eol)
 }
 
 function range(token){

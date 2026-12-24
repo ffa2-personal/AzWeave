@@ -32,7 +32,12 @@ function start({name,shapes,edges,icons,presets,routing,refs,svg,explanations}){
     const drawing=buildDrawing({svg,shapes,edges,warnings:[]},icon)
     const caption=g=>[...g.querySelectorAll('text.md-text')].map(t=>t.textContent).join(' ').replace(/\s+/g,' ').trim()
     for(const g of drawing.querySelectorAll('g[data-id]')){
-      if(g.d2Shape?.label===null)g.d2Shape.label=caption(g)
+      if(g.d2Shape?.label===null){
+        // Only the sanitized, already visible graphic travels with an offline
+        // viewer. Keep Markdown comments and link destinations out of its data.
+        g.d2Shape.label=caption(g)
+        g.d2Shape.publicMarkdown=g.querySelector('svg:has(.md-native)')
+      }
     }
     for(const [i,{group}] of drawing.d2.edges.entries())if(edges[i].label===null)edges[i].label=group?caption(group):''
   }
@@ -40,7 +45,20 @@ function start({name,shapes,edges,icons,presets,routing,refs,svg,explanations}){
     project,
     outline:setupOutline({icon,description:(_,node)=>node.description}),
     selectView:({nodes},view,extra)=>resolveView(nodes,presets[view],extra),
-    buildD2:result=>buildDrawing(result,icon)
+    buildD2(result,byKey){
+      const drawing=buildDrawing(result,icon)
+      // ELK sized and positioned a placeholder. Put the original sanitized
+      // block at that position, including headings, lists and table cells.
+      if(byKey)for(const group of drawing.querySelectorAll('g.node[data-id]')){
+        const block=byKey.get(group.dataset.id)?.publicMarkdown
+        if(!block)continue
+        const copy=block.cloneNode(true),{x,y}=group.d2Shape.pos
+        copy.setAttribute('x',x)
+        copy.setAttribute('y',y)
+        group.replaceChildren(copy)
+      }
+      return drawing
+    }
   })
   document.title=name+' · AzWeave'
   document.querySelector('#exploreTitle').textContent=name.replace(/\.(d2|azweave)$/i,'')

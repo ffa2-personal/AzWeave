@@ -82,7 +82,7 @@ export function setupOutline({icon,description,inspect,selected=()=>null}){
     if(!projection.visible.size&&side.hidden)show(true)
     if(action==='render'&&!active&&selected()?.src&&edgeElements.has(id))return inspectEdges([selected()])
     if(detail.hidden)return
-    add(detail,'b','',node.label||id)
+    add(detail,'b','',node.viewTitle||node.label||id)
     add(detail,'p','',description(graph,node)||id)
     for(const edge of graph.edges){
       if(edge.src!==id&&edge.dst!==id)continue

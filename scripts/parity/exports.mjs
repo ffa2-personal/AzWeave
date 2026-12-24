@@ -42,7 +42,10 @@ async function presentation(page,html,doc){
     assert.deepEqual(slide.links,scene.mode==='only'?[]:[scene.mode==='focus'?'0.13':'1'],slide.title)
     if(scene.view||scene.mode==='only')assert.ok(!slide.labels.includes('Orders DB'),slide.title)
     if(scene.mode==='only')assert.ok(!slide.labels.includes('Public scope'),slide.title)
-    if(scene.view)assert.ok(slide.labels.includes('Public scope'),slide.title)
+    if(scene.view){
+      assert.ok(slide.labels.includes('Public scope')&&!slide.labels.includes('##'),slide.title)
+      assert.ok(slide.xml.includes('md-native'),slide.title)
+    }
     delete slide.xml // camera bounds can differ between the two workspace layouts
   }
   return slides
@@ -66,6 +69,8 @@ async function offlineViewer(browser,base,bytes){
     await page.press('#findComponent','Enter')
     await ready()
     assert.equal(await links.count(),1)
+    assert.equal(await page.locator('#exploreCanvas .md-native .md-text').first().textContent(),'Public scope')
+    assert.equal(await page.locator('#exploreCanvas .md-native').count(),1)
   }finally{await page.close()}
 }
 
@@ -116,6 +121,8 @@ async function downloads(browser,origin,doc,shell,base){
         publicContent(svg,file)
         assert.ok(svg.includes('Orders API')&&svg.includes('Public scope')&&svg.includes('class="explanatory"'))
         assert.ok(!svg.includes('Orders DB'))
+        assert.ok(svg.includes('md-native')&&!svg.includes('## Public scope'))
+        assert.equal(await page.locator('#exploreList [data-component="brief"]').innerText(),'Public scope')
       }else assert.equal(bytes.toString('ascii',1,4),'PNG')
       results['Briefing '+format]={file,content:digest(bytes)}
     }

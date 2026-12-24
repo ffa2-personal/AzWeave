@@ -136,6 +136,7 @@ body.studio{
 .studio #drawing .serviceCard.selected rect{stroke:#2d70ef!important;stroke-width:2!important}
 .studio #drawing .serviceCard.selected text:first-of-type{fill:#1553ca!important}
 .studio #drawing .inspected{filter:drop-shadow(0 0 3px #2d70ef88)}
+.studio #canvas[data-tool=select] #drawing .edgeCaption{pointer-events:all;cursor:text}
 .studio #drawing .inspected .connection{stroke:#205edc!important}
 .studio #canvas[data-tool=pan] #drawing *{pointer-events:none!important}
 .studio #canvas[data-tool=connect] #drawing g.node *{cursor:crosshair}
@@ -500,6 +501,8 @@ body.studio{
 .labelPreview svg{max-width:none;vertical-align:middle}
 .labelActions button:first-child{margin-right:auto}
 .labelEditor .error:empty{display:none}
+.studio #studioDialog:has(.labelEditor.connectionEditor){width:min(490px,94vw)}
+.studio #studioDialog .labelEditor.connectionEditor textarea{min-height:68px;font:inherit;white-space:pre-wrap}
 
 /* Shared controls keep authored SVG content and exported diagrams untouched. */
 .studio #split{width:8px;flex:none;touch-action:none;background:var(--soft);border-inline:1px solid var(--line)}

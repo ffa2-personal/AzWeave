@@ -1,14 +1,14 @@
 # AzWeave roadmap
 
-**Wave 1 is implemented locally for the Orders pilot.** Start with a brief, propose a design, show which dependencies need confirmation and capture the customer’s decisions. A delivery engineer should be able to trace an approved decision back to the requirement and forward to an implementation check.
+**Wave 1 is on `main` for the Orders pilot.** Start with a brief, propose a design, show which dependencies need confirmation and capture the customer’s decisions. A delivery engineer should be able to trace an approved decision back to the requirement and forward to an implementation check.
 
-**[Wave 2A visual editing](#wave-2a--visual-editing) is implemented locally through AW-45.** [MCP visual edits](MCP.md#visual-editing) cover all seven features. [Studio and MCP parity](specs/README.md#rules-for-every-spec) is required for future work. Try the database and class designers, advanced sequences, shared styles, grid layouts, saved views and scenarios. The [Studio interface guide](STUDIO_UI.md) describes keyboard access, responsive layouts and validation.
+**[Wave 2A visual editing](#wave-2a--visual-editing) is on `main` through AW-45.** [MCP visual edits](MCP.md#visual-editing) cover all seven features. [Studio and MCP parity](specs/README.md#rules-for-every-spec) is required for future work. Try the database and class designers, advanced sequences, shared styles, grid layouts, saved views and scenarios. The [Studio interface guide](STUDIO_UI.md) describes keyboard access, responsive layouts and validation.
 
 Use the [engineering backlog](specs/README.md#planned-work) for priorities, dependencies and acceptance tests. The [language roadmap](LANGUAGE_ROADMAP.md) tracks syntax and compatibility separately. Waves describe delivery order. P0 identifies the core customer workflow, P1 extends it and P2 improves adoption or estimation. A later P0 can depend on earlier work.
 
 ## Next preview
 
-Studio is the default editor on main. The [unreleased changes](../CHANGELOG.md#unreleased) include the Orders workshop, offline Explore, new v0.2 fields and save-conflict handling. Complete these checks before publishing the next preview.
+The [single Studio](STUDIO_UI.md) shipped on `main` in [Phase 12](specs/Studio-integration.md#phase-12). [Phase 13](specs/Studio-integration.md#phase-13) updated CI. [Install from source](INSTALL.md) to use these changes before the next tagged release. Complete these checks before publishing the next preview.
 
 - [ ] Follow the [release checklist](PUBLISHING.md) from a clean install. Run build, unit and integration tests, browser tests, offline export and a read-only MCP smoke test with a disposable library.
 - [ ] Rehearse [the workshop](WORKSHOP.md) and record where the presenter must leave Studio or manually repair a link. Use these observations to refine AW-10.

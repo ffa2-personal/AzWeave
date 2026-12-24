@@ -6,7 +6,7 @@
 
 A successful presales conversation can end with a proposal. A consulting engagement, approved baseline, implementation specification or deployment is optional.
 
-**[Start with an agent](docs/HOW_IT_WORKS.md#from-a-customer-call-to-a-design-you-can-check)** · **[Start in Studio](#quick-start)** · **[Plan implementation with GitHub Spec Kit](docs/SPEC_KIT.md)**
+**[Install Studio locally](docs/INSTALL.md)** · **[Try your first design](#quick-start)** · **[Connect an assistant](docs/MCP.md#connect)** · **[Plan implementation with GitHub Spec Kit](docs/SPEC_KIT.md)**
 
 Try the [guided Orders workshop](docs/WORKSHOP.md#guided-orders-workshop) to preview a design from requirements, check identity prerequisites, capture decisions and export a Markdown summary.
 
@@ -20,7 +20,11 @@ AzWeave runs locally. Its Model Context Protocol (MCP) server lets a connected a
 
 ## Quick start
 
-Install [Node.js](https://nodejs.org/) 22.12 or later (24 LTS recommended) and Git. The first build downloads Microsoft architecture icons for diagram use. Review the [icon terms and third-party notices](THIRD_PARTY_NOTICES.md) before building.
+Studio runs on your computer. You can design and present without Docker, an Azure subscription or an AI account.
+
+**First install?** Follow the [Windows PowerShell](docs/INSTALL.md#windows-powershell) or [macOS and Linux](docs/INSTALL.md#macos-or-linux) instructions after [getting the source](docs/INSTALL.md#1-get-the-source). The [source ZIP](https://github.com/ffa2-personal/AzWeave/archive/refs/heads/main.zip) works without Git.
+
+If you have Git and [Node.js](https://nodejs.org/en/download) 22.12 or later with npm, run these commands in a terminal. The first build downloads Microsoft icons. Review the [icon terms](THIRD_PARTY_NOTICES.md) before building. On Windows, use `npm.cmd` if PowerShell blocks `npm.ps1`.
 
 ```sh
 git clone https://github.com/ffa2-personal/AzWeave.git
@@ -30,7 +34,7 @@ npm run build
 npm start
 ```
 
-Open **[http://127.0.0.1:3789](http://127.0.0.1:3789)**. Keep the terminal open. After setup the editor works offline. Next time, run `npm start` or double-click `Start AzWeave.cmd` on Windows. No Git? [Download the source ZIP](https://github.com/ffa2-personal/AzWeave/archive/refs/heads/main.zip), extract it and run the three npm commands inside the extracted folder.
+Open **[http://127.0.0.1:3789/](http://127.0.0.1:3789/)** and keep the terminal open. [Verify your first save](docs/INSTALL.md#3-verify-your-first-save) with a fictional design. Wait for **Saved locally** and download any modified requirements companion before stopping the server with **Ctrl+C**. Next time run `npm start` from the same folder or double-click `Start AzWeave.cmd` on Windows.
 
 **First session:** open **Orders platform** or create a copy with **Home → New diagram → AzWeave · Orders platform**. In **Design**, select **Orders API → Connections → Orders DB** and set **Network** to **Private endpoint**. Open the linked question and enter a workshop answer. Use **Save answer** for the reply alone. Use **Record decision** only after participants explicitly agree. Under **Requirements**, choose **Use Orders example** to evaluate the [example companion](examples/Orders%20platform.spec.json). The SQL check reads the declared connection. Recovery still needs a measurement.
 
@@ -46,7 +50,7 @@ Open [AzWeave Studio](docs/STUDIO_UI.md) to design, review, present and share a 
 | --- | --- |
 | Home | Search, create or import diagrams. Use the menu on a card to rename, duplicate or delete a file. |
 | Design | Edit in Canvas, Code or Split. Use **Insert** for services, Markdown, code and notes. Find references, groups and layout tools under **…**. |
-| Views | Choose a perspective, collapse groups, inspect connections and export a view. **Inspect in Design** returns to the source diagram. |
+| Views | Choose a perspective, collapse groups, inspect connections and export a view. Choose **Back to Design** to return to the canvas. |
 | Review | Browse findings, track questions, record decisions, apply suggestions and compare architecture changes. |
 | Review → Requirements | Edit workload targets and review links, checks, policies and evidence from selected local files. |
 | Workshop | Discuss the design, keep unanswered questions and prepare a recap. |
@@ -55,7 +59,7 @@ Open [AzWeave Studio](docs/STUDIO_UI.md) to design, review, present and share a 
 
 Choose the AzWeave logo for Home, the diagram name to switch files or the Studio menu for Settings. Use **Ctrl+K** for Quick find. On the canvas use **V** to select, **H** to pan, **C** to connect and **F** to fit. In **Settings**, adjust the dot grid, service cards and open question markers or open **Connect assistant**.
 
-## D2 for customer workshops
+## Diagram formats for customer workshops
 
 **New diagram** defaults to **AzWeave · Blank architecture**. Add a service, add a boundary or define requirements on the empty canvas. Choose an Azure or Fabric example for a populated architecture. Simple diagrams, workshops, flowcharts and sequences also default to `.azweave`. Select **File format → D2 (.d2)** to create one in D2. Existing files keep their format. Studio reopens your last diagram and shows [Orders platform](examples/Orders%20platform.azweave) on first launch with a freshly seeded default library.
 

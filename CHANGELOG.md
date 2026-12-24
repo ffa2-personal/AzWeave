@@ -2,12 +2,15 @@
 
 ## Unreleased
 
+- [Install Studio locally](docs/INSTALL.md) from a ZIP or Git checkout. The guide covers first-save verification, separate requirements files, custom libraries and updates.
+- [Phase 13](docs/specs/Studio-integration.md#phase-13) cancels obsolete PR verification runs and keeps the full test matrix. The designer walkthrough waits for rendering before interacting with the diagram.
+
 - Edit an individual arrow label in Studio or MCP while keeping its protocol and other connections intact.
 - Preserve formatted Markdown, code and sticky notes in scoped views and presentations. Offline views reuse the public Markdown drawing.
 
 - Studio and MCP now show explanatory links in saved views and inherited boards when both endpoints are visible. Presentations hide or dim them with their endpoints. Mermaid exports warn when these links are omitted.
 
-- One [Studio](docs/STUDIO_UI.md) for Microsoft Azure Solution Engineers in vendor presales. Legacy bookmarks open the same editor. [Phase 11B](docs/specs/Studio-integration.md#phase-11b) records how to recover Classic separately.
+- One [Studio](docs/STUDIO_UI.md) for Microsoft Azure Solution Engineers in vendor presales. Legacy bookmarks open the same editor. [Phase 12](docs/specs/Studio-integration.md#phase-12) brought the unified editor to `main`. [Recover Classic separately](docs/specs/Studio-integration.md#recovering-classic) only when needed.
 
 - [Studio integration](docs/specs/Studio-integration.md) adds shared support for standalone content, explanatory links, selected proposal questions and revision-checked D2 Workshop copies. Restart local MCP clients after upgrading to pick up the optional inputs.
 

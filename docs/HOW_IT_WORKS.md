@@ -57,7 +57,7 @@ If your client offers [MCP prompts](MCP.md#resources-and-prompts), `notes_to_azw
 
 ## Try it in Studio: follow one order
 
-[Open AzWeave after installation](INSTALL.md). Suppose the customer has now confirmed that the database connection must be private. Try recording that decision in a copy of the [Orders platform example](../examples/Orders%20platform.azweave). You can follow these steps without connecting an agent.
+[Install Studio](INSTALL.md), then open the URL printed by the server, normally [http://127.0.0.1:3789/](http://127.0.0.1:3789/). Suppose the customer has now confirmed that the database connection must be private. Try recording that decision in a copy of the [Orders platform example](../examples/Orders%20platform.azweave). You can follow these steps without connecting an agent.
 
 1. **Home** → **New diagram**. Choose **AzWeave · Orders platform**, give your copy a name and click **Create**.
 2. **Design**. Select **Orders API**, the part of the store that receives orders. Open **Connections → Orders DB** to see how it reaches the order book. Set **Network** to **Private endpoint**. That tells the team to use a private address to reach the database.

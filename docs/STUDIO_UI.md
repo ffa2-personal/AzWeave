@@ -1,5 +1,7 @@
 # Studio interface guide
 
+[Install Studio and verify your first save](INSTALL.md) · [Run a workshop](WORKSHOP.md) · [Connect an assistant](MCP.md#connect)
+
 ## Working in Studio
 
 **The primary user is a Microsoft Azure Solution Engineer in vendor presales.** Start from a blank diagram, a saved file or an assistant draft. Use the same editor to refine the design and explain a recommendation to a customer or partner. Approval and engineering handoff are optional.

@@ -42,9 +42,10 @@ export default async function run({browser,dir,env,origin,base},only=false){
     const [d]=await Promise.all([page.waitForEvent('download',{timeout:30000}),hit(name,root)])
     return readFileSync(await d.path())
   }
-  const pack=async audience=>{
+  const pack=async (audience,withSource=false)=>{
     await click('[data-deliver=package]')
     await hit(audience)
+    if(withSource)await $('.deliveryCard input[aria-label="Editable source"]').check()
     await hit('Preview package')
     await $('.packagePreview :is(.fileOption,.error)').waitFor()
     assert.equal(await $('.packagePreview .error').count(),0,await $('.packagePreview').innerText())
@@ -168,11 +169,14 @@ export default async function run({browser,dir,env,origin,base},only=false){
       log('Studio corrects assistant design and saves private documentation separately')
       stage='workshop'
       const goal='Reconcile hourly regional totals before rollout'
-      const pending='Who will validate access for the East region?'
+      const pending='Who will validate access and the provisional 3s target at 25 concurrent users for the East region?'
       const question='Which region will join the pilot?'
       const agreement='Start the pilot in the East region'
       await click('.meet')
       await field('Customer outcome').fill(goal)
+      await field('latency').fill('3s')
+      await field('availability').fill('99.9%')
+      await field('data-residency').fill('EU')
       await meet('Apply outcome')
       await after(goal)
       await recap('outcome-only',[goal])
@@ -256,6 +260,11 @@ export default async function run({browser,dir,env,origin,base},only=false){
     assert.equal(customer['workshop.md'],md)
     assert.ok(customer['executive-summary.md'].includes(agreement))
     assert.match(customer['executive-summary.md'],/DRAFT/)
+    for(const value of ['99.9%','EU','3s']){
+      assert.ok(customer['executive-summary.md'].includes(value+' · Provisional'))
+      assert.ok(customer['workshop.md'].includes('| '+value+' |'))
+    }
+    assert.match(customer['workshop.md'],/Provisional target/)
     const internal=/InternalPricingSE824|PrivateMarginSE589|InternalCommentSE718/
     assert.doesNotMatch(JSON.stringify(customer),internal)
     const offline=await browser.newPage()
@@ -282,20 +291,32 @@ export default async function run({browser,dir,env,origin,base},only=false){
     const contract=JSON.parse(engineering['implementation.contract.json'])
     assert.equal(verifyContract(contract).manifest.state,'draft')
     assert.ok(engineering['spec-kit/mapping.json'])
+    assert.match(verifyContract(contract).brief,/Provisional design targets/)
+    assert.ok(verifyContract(contract).brief.includes(pending))
+    assert.ok(engineering['spec-kit/architecture-context.md'].includes(pending))
+    assert.match(engineering['spec-kit/architecture-context.md'],/Provisional design targets/)
     assert.deepEqual(JSON.parse(engineering['architecture.spec.json']),parsed)
     const logbook=JSON.parse(engineering['records.json'])
     assert.deepEqual(logbook.questions,records.questions);assert.deepEqual(logbook.decisions,records.decisions)
     assert.ok(engineering['spec-kit/mapping.json'].includes(parsed.requirements[0].id))
     assert.doesNotMatch(JSON.stringify(engineering),/PrivateMarginSE589/)
     log('verified draft contract, complete records, companion and Spec Kit mapping',Object.keys(engineering))
+    const editable=await pack('Engineering',true)
+    assert.doesNotMatch(JSON.stringify(editable),/InternalPricingSE824|PrivateMarginSE589/)
+    await click('.packagePreview details:has-text("architecture.azweave") summary')
+    assert.equal(await $('.packageFile:has-text("architecture.azweave") pre').textContent(),editable['architecture.azweave'])
     const architect=await pack('Architect')
-    assert.equal(architect['architecture.azweave'],read())
-    assert.ok(architect['architecture.azweave'].includes('InternalPricingSE824'))
+    assert.equal(architect['architecture.azweave'],editable['architecture.azweave'])
+    const withoutStory=text=>text.replace(/^# @story .*$/m,'')
+    assert.equal(withoutStory(architect['architecture.azweave']),withoutStory(read()))
+    assert.doesNotMatch(JSON.stringify(architect),/InternalPricingSE824/)
+    assert.ok(read().includes('InternalPricingSE824'))
+    assert.deepEqual(readStory(architect['architecture.azweave']),readStory(read()).map(s=>({...s,notes:''})))
     assert.doesNotMatch(JSON.stringify(architect),/PrivateMarginSE589/)
     const final=await call('inspect_visual',name)
     assert.deepEqual(ids(graph),ids(final));assert.equal(final.explanations[0].broken,false)
     assert.equal(readStory(read()).length,5)
-    log('architect source exact, six original arrows and explanation preserved')
+    log('editable copy omits only presenter notes, original intact, six original arrows and explanation preserved')
     }
     assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
     log('no page errors or non-local requests from Studio')

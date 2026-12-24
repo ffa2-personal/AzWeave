@@ -12,7 +12,8 @@ import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js'
 export default async function run({browser,dir,env,origin}){
   const file='Orders platform.azweave'
   for(const f of [file,'Order intent.azweave','Fabric sales intelligence.azweave'])copyFileSync(join('examples',f),join(dir,f))
-  writeFileSync(join(dir,'Workshop.d2'),starters.workshop)
+  const d2=starters.workshop+'\n# @story [{"title":"Pilot","caption":"Public","mode":"all","ids":[],"notes":"Private-D2"}]\n'
+  writeFileSync(join(dir,'Workshop.d2'),d2)
   const client=new Client({name:'delivery-preview',version:'1'})
   try{
     const page=await browser.newPage({viewport:{width:1440,height:900}})
@@ -111,6 +112,8 @@ export default async function run({browser,dir,env,origin}){
     assert.equal(source(),start)
     console.log('PASS blockers, review, explicit approval, verified contracts and governance')
     const contractText=engineering.read('implementation.contract.json')
+    assert.match(verifyContract(JSON.parse(contractText)).brief,/Baseline target/)
+    assert.doesNotMatch(engineering.read('spec-kit/architecture-context.md'),/Provisional design targets/)
     const contract=JSON.parse(contractText)
     await section('kit')
     await importFile('[data-delivery=kit] input[type=file]',contractText)
@@ -190,7 +193,8 @@ export default async function run({browser,dir,env,origin}){
     await deliver()
     assert.equal(await $('[data-deliver=approval]').count(),0)
     const raw=await pack('Architect')
-    assert.equal(raw.read('architecture.d2'),starters.workshop)
+    assert.equal(raw.read('architecture.d2'),d2.replace('Private-D2',''))
+    assert.equal(readFileSync(join(dir,'Workshop.d2'),'utf8'),d2)
     console.log('PASS tamper rejection, baseline comparison, sample flow and D2 package')
     // more
     assert.deepEqual(errors,[])

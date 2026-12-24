@@ -91,7 +91,8 @@ export function sessionTools({current,dialog,top,stage,side,view,panel,next,nav,
       b.setAttribute('aria-pressed',String(!!card&&!!card.q===question))
     }
     if(!card)add(panel,'p','','No remaining items in this discussion.')
-    ask(model,topic||card?.ids)
+    // Only “Ask about this” supplies an intentional target. A finding can be active by default.
+    ask(model,topic)
     if(topic){const area=panel.querySelector('.sessionAsk');area.open=true;area.querySelector('textarea').focus()}
   }
   // Same tab and question only. Never put an unsubmitted answer in storage.

@@ -136,6 +136,7 @@ export function setupReview(app){
   }
   function editGoals(model){
     const before=source(),panel=dialog('Workload requirements')
+    add(panel,'p','','Enter values only, such as 3s for latency. Record scope and test conditions in a proposed decision or question so they travel with the design.')
     const edits=fieldsFor(model.version).goals.map(field=>[field,input(panel,field,model.requirements[field])])
     const error=add(panel,'p','error')
     button(panel,'Save requirements',()=>{

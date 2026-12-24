@@ -9,6 +9,17 @@ export function readStory(code){
     ![s.title,s.caption,s.notes].every(v=>typeof v==='string')))throw Error('Invalid story metadata.')
   return scenes
 }
+// A Deliver copy retains editable scenes and all other source. Process every
+// story line, including duplicates, without normalizing unrelated whitespace.
+export function withoutPresenterNotes(code){
+  return code.replace(/^([ \t]*(?:#|%%)[ \t]+@story[ \t]+)([^\r\n]*)/gm,(line,prefix,raw)=>{
+    let scenes
+    try{scenes=readStory('# @story '+raw)}
+    catch{throw Error('Cannot remove presenter notes. Check the @story metadata before packaging editable source.')}
+    if(!scenes.some(scene=>scene.notes))return line
+    return prefix+JSON.stringify(scenes.map(scene=>({...scene,notes:''})))
+  })
+}
 export function writeStory(code,d2,scenes){
   const line=scenes.length?(d2?'#':'%%')+' @story '+JSON.stringify(scenes):''
   if(marker.test(code))return code.replace(marker,()=>line)

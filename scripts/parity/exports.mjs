@@ -112,7 +112,7 @@ async function downloads(browser,origin,doc,studio,base){
       if(format==='json')assert.equal(JSON.parse(text).connections.length,doc.topology.edges.length)
       // The offline app embeds the stylesheet of its own build. Compare all
       // public graph data and rendered SVG, excluding the application shell.
-      const content=format==='story'?await presentation(page,text,doc):
+      const content=format==='md'?text:format==='story'?await presentation(page,text,doc):
         format==='html'?JSON.parse(text.match(/id="viewerGraph">([^<]+)<\/script>/)[1]):digest(bytes)
       results[format]={file,content}
     }
@@ -145,11 +145,25 @@ export default async function exports({browser,origin,dir,env,base}){
         classic=await downloads(browser,previous,doc,false,base)
       })
       const modern=await downloads(browser,origin,doc,true,base)
+      // Phase 11C qualifies workload targets. Require that exact wording and
+      // compare every other character of the original summary unchanged.
+      if(format==='azweave'){
+        const header='| Requirement | Target | Meaning |'
+        assert.ok(classic.md.content.includes(header))
+        const expected=classic.md.content.replace(header,
+          'Provisional design targets. Confirm scope, load and test conditions with the customer unless already covered by an approved baseline.\n\n'+
+          '| Requirement | Provisional target | Meaning |')
+        assert.equal(modern.md.content,expected)
+        const summary=await call('design_summary',{name:doc.name,date:expected.match(/^Prepared (\d{4}-\d{2}-\d{2})$/m)?.[1]})
+        assert.equal(summary.markdown,expected)
+        console.log('PASS exact Phase 11C target wording in Studio and MCP, all other summary text unchanged')
+        classic.md.content=expected
+      }
       assert.deepEqual(modern,classic)
       assert.equal(readFileSync(join(dir,doc.name),'utf8'),doc.text)
       const result=await call('render_diagram',{name:doc.name,view:'view-1'})
       assert.ok(result.visible.includes('brief')&&result.visible.includes(doc.api)&&!result.visible.includes(doc.hidden))
-      console.log('PASS',Object.keys(classic).length,'downloads match archived Classic for',doc.name)
+      console.log('PASS',Object.keys(classic).length,'downloads checked against archived Classic for',doc.name)
     }
   })
 }

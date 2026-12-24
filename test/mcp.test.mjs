@@ -1797,8 +1797,8 @@ test('read-only clients get a design summary by name or draft text without write
   assert.match(tool.description,/never a path or URL[\s\S]+not evidence that a requirement is met/)
   const traced=await call({name,spec})
   assert.deepEqual([Object.keys(traced),traced.warnings],[['markdown','warnings'],[]])
-  assert.match(traced.markdown,/\n## Requirements\n\n\| ID \| Requirement \| Status \| Priority \| Acceptance \| Linked to \|\n.+\n\| sql-private \| .+ \| agreed \| mandatory \| .+ \| connection api → db \[0\] \|\n\| audit-owner \| .+ \|  \|\n\nTraced: 1\/2 \(50%\)\. .+ not that the design meets it\.\n\nNot traced: `audit-owner`\n\n### Goals\n\n\| Goal \| Target \| Meaning \|\n/)
-  assert.equal(traced.markdown.replace(/## Requirements\n[\s\S]+?### Goals\n\n\| Goal /,'## Requirements\n\n| Requirement '),saved.markdown)
+  assert.match(traced.markdown,/\n## Requirements\n\n\| ID \| Requirement \| Status \| Priority \| Acceptance \| Linked to \|\n.+\n\| sql-private \| .+ \| agreed \| mandatory \| .+ \| connection api → db \[0\] \|\n\| audit-owner \| .+ \|  \|\n\nTraced: 1\/2 \(50%\)\. .+ not that the design meets it\.\n\nNot traced: `audit-owner`\n\n### Goals\n\nProvisional design targets\..+\n\n\| Goal \| Provisional target \| Meaning \|\n/)
+  assert.equal(traced.markdown.replace(/## Requirements\n[\s\S]+?### Goals\n\n(.+)\n\n\| Goal /,'## Requirements\n\n$1\n\n| Requirement '),saved.markdown)
   assert.deepEqual(await call({name,spec:JSON.parse(spec)}),traced)
   // The companion is never opened by name; one that cannot be read is reported and left out.
   const unread=await call({name,spec:'Orders API.spec.json'})

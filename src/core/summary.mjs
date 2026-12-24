@@ -6,7 +6,7 @@ import {outcome} from './workshop.mjs'
 import {references} from './references.mjs'
 import {stem} from './formats.mjs'
 import {byStatus,targetLabel} from './records.mjs'
-import {parseSpec} from './architecture-spec.mjs'
+import {parseSpec,targetNotice} from './architecture-spec.mjs'
 import {trace,coverageText,describe,connectionPairs,endpoints} from './traceability.mjs'
 import {architectureReport} from '../intelligence/evidence.mjs'
 import {verificationSummary} from '../intelligence/fitness.mjs'
@@ -140,13 +140,13 @@ export async function designSummary(text,{format,name,date,spec,evidence,asOf,po
 
 // The contract reuses the tables with a public model. Source text, intro
 // comments and references stay in the full design summary above.
-export function summarySections({nodes,flows,findings=[],model,traced,policy,asOf}){
+export function summarySections({nodes,flows,findings=[],model,traced,policy,asOf,approved=false}){
   const sections=[]
   const add=(title,body)=>body&&sections.push(`## ${title}\n\n${body}`)
 
   // With a companion the section lists its requirements, and the goals of the source follow.
   const requirements=Object.entries(model?.requirements??{})
-  const goals=requirements.length&&table([[traced?'Goal':'Requirement','key'],['Target','target'],['Meaning','meaning']],
+  const goals=requirements.length&&targetNotice(approved)+'\n\n'+table([[traced?'Goal':'Requirement','key'],[approved?'Baseline target':'Provisional target','target'],['Meaning','meaning']],
     requirements.map(([key,target])=>({key,target,meaning:Object.hasOwn(meanings,key)?meanings[key]:''})))
   add('Requirements',traced?[...traced,goals&&`### Goals\n\n${goals}`].filter(Boolean).join('\n\n'):goals)
   add('Policy packs',policy)

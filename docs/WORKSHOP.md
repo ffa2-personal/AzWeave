@@ -42,4 +42,4 @@ If live research is unavailable, check the cited documentation yourself. For pro
 
 Open **Present → Start presentation**. Move forward with the right arrow. Use the first two scenes to agree on scope before discussing technology. Confirm ingestion, reporting and pilot criteria in the following scenes. Notes appear on the same display when enabled.
 
-Save story edits and export **Presentation (.html)**. Open it in a fresh browser window to check navigation and captions. Editable D2 includes presenter notes; presentation HTML excludes them. Review all visible data and links before sharing. Use PNG for a slide, SVG for a scalable diagram, or D2 for collaboration.
+Save story edits and export **Presentation (.html)**. Open it in a fresh browser window to check navigation and captions. The original D2 export includes presenter notes. Presentation HTML and the editable copy in a Deliver package exclude presenter notes. Review all visible data and links before sharing. Use PNG for a slide, SVG for a scalable diagram, or D2 for collaboration.

@@ -320,8 +320,9 @@ export function setupReviewPreview(app){
         const a=document.createElement('a')
         a.href=URL.createObjectURL(new Blob([loaded],{type:'application/json'}))
         a.download=stem(current())+'.spec.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000)
+        intelligence.companionRequested(loaded)
       },'Download','outline')
-      if(intelligence.companionDraft())add(info,'p','reviewDraft','Companion edited in memory. Download it before refreshing or switching designs.')
+      if(intelligence.companionDraft())add(info,'p','reviewDraft',intelligence.companionNotice())
     }
     if(!result?.spec?.diagnostics.length)button(actions,'Add requirement',()=>forms.requirement(data,null,scope),'Plus','primary')
     description.textContent=result?'Readiness · '+result.readiness.status+'   /   '+counts(cards.length,'requirement'):'Set workload targets or link a requirements companion.'

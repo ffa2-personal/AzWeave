@@ -6,7 +6,8 @@ import {baselineText,verifyBaseline,prepareBaseline} from '../core/baseline.mjs'
 import {prepareSpecKitContext} from '../core/spec-kit-context.mjs'
 import {verifyContract} from '../core/contract-verification.mjs'
 import {outcome} from '../core/workshop.mjs'
-import {readStory} from '../core/story-source.mjs'
+import {targetNotice} from '../core/architecture-spec.mjs'
+import {readStory,withoutPresenterNotes} from '../core/story-source.mjs'
 import {viewer} from './viewer.js'
 
 const defaults={
@@ -26,7 +27,7 @@ export function deliveryPackage(app){
     ['summary','Design summary','Markdown · Includes owners, decisions and references'],
     ['slides','Presentation','Offline HTML · Audience captions and references',hasStory()],
     ['recap','Workshop recap','Markdown · Public outcome and discussion',az],
-    ['source','Editable source',az?'AzWeave · Includes comments and presenter notes':'D2 · Includes comments and presenter notes'],
+    ['source','Editable source',(az?'AzWeave':'D2')+' · Presenter notes removed. Review source comments before sharing.'],
     ['records','Decision and question log','JSON · Includes answers, owners and rationale',az],
     ['spec','Requirements companion','JSON · Current working copy',!!spec],
     ['policies','Policy packs','JSON · Selected organization policies',!!policies.length],
@@ -125,7 +126,9 @@ export function deliveryPackage(app){
         if(services.length)report.push(services.map(safe).join(' · '))
         if(az){
           const targets=Object.entries(data.model.requirements||{})
-          if(targets.length)report.push('## Design targets',targets.map(([k,v])=>'- '+safe(k)+' · '+safe(v)).join('\n'))
+          if(targets.length){
+            report.push('## Design targets',targetNotice(approved),targets.map(([k,v])=>'- '+safe(k)+' · '+safe(v)+(approved?'':' · Provisional')).join('\n'))
+          }
           const decisions=(data.model.decisions||[]).filter(d=>d.status==='agreed')
           if(decisions.length)report.push('## Agreed decisions',decisions.map(d=>'- '+safe(d.title)).join('\n'))
           const open=(data.model.questions||[]).filter(q=>q.status==='open')
@@ -141,7 +144,11 @@ export function deliveryPackage(app){
       }
       if(has('recap'))put('workshop.md',(await api('workshopSummary',{text:original})).markdown)
       if(has('slides'))put('presentation.html',viewer(title,original,rendered(),await storySlides()))
-      if(has('source'))put('architecture.'+(az?'azweave':'d2'),original)
+      if(has('source')){
+        const copy=withoutPresenterNotes(original)
+        if(copy!==original)warnings.push({code:'presenter-notes-removed',message:'Presenter notes removed from the editable copy. The original stays unchanged.'})
+        put('architecture.'+(az?'azweave':'d2'),copy)
+      }
       if(has('spec'))put('architecture.spec.json',spec)
       if(has('records'))put('records.json',json({questions:data.model.questions||[],decisions:data.model.decisions||[]}))
       if(has('evidence'))put('evidence.json',evidence)

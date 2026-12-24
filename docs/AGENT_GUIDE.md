@@ -318,6 +318,8 @@ Each suggestion includes `src`, `dst`, `target`, `create`, `label` and an append
 
 After a workshop, call `design_summary` with `{"name":"Orders API.azweave"}` or a draft `text`. It is read-only and returns `markdown` and `warnings`. The summary lists the requirements, decisions by status, open questions with owner and due date, answered questions, services, connections and references that the source declares. A section with nothing to report is left out, and a `.d2` source has no requirements, decisions or recorded questions.
 
+Treat workload targets in a standalone summary as provisional. Record scope and test conditions in a proposed decision or an open question to keep them visible through handoff. An opening slide caption alone does not supply contract data. For a general question, omit `on`. Set it only when the user chose a target.
+
 **Questions to discuss** holds the `review_design` findings without `tracked`. A finding is tracked when a question or decision copies its `id` into `rule` and points `on` at one of the finding's nodes, at its `"src -> dst"` path, or at nothing. Record a question for a finding you want kept under **Open questions**.
 
 When the user has a [requirements companion](#trace-requirements) for an `.azweave` file, pass its content as `spec`. The **Requirements** section then lists each requirement that is not retired with its status, priority, acceptance and links, followed by the `Traced` figure, the requirements that are not traced and the broken links. A question or a decision that is not agreed is marked `context only`. If `warnings` contains `invalid-companion`, the section was left out: report its `diagnostics` and do not deliver the summary as complete. The section shows where requirements are addressed. Do not add wording that says one is met.
@@ -389,7 +391,7 @@ In MCP clients with resources, list diagrams and use the returned URI, such as `
 
 For `.azweave` only, `openQuestions: true` appends the current open workshop questions to the scene caption. The questions are visible to the audience and included in exported slides. Enable this only for questions intended for the audience. `inspect_diagram` reports the flag on enabled scenes. Preserve it when replacing a story unless asked to change it.
 
-The human can use **Present → Start presentation** or **Export → Presentation (.html)**. HTML omits presenter notes; editable source includes them. Never describe a tool returning text as a downloaded or published file.
+The human can use **Present → Start presentation** or **Export → Presentation (.html)**. HTML and editable sources in Deliver ZIPs omit presenter notes. The original source file and direct Source export keep them. Review comments and visible content separately. Never describe a tool returning text as a downloaded or published file.
 
 ## Flowchart editing in Studio
 

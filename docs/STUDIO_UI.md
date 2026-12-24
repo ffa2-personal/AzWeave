@@ -8,7 +8,9 @@
 - Keep the same tab open for undo and redo. Finish dialog edits and save story edits before leaving. Press Escape in a block width field to cancel a pending width.
 - Review and Workshop keep unsubmitted answers for the current session. Save the answer before changing diagrams or reloading. Saving an answer alone does not record an agreement.
 - If an assistant changes the source while you edit, **Decide later** keeps your edits local. Use **Ctrl+S** to reopen the choices. Check **Saved locally** before closing the tab.
-- Download any edited requirements companion before changing diagrams. Check proposed decisions, assumptions and open questions in the actual files before sharing.
+- **Diagram saved · Requirements unsaved** means your edits to the companion are still in this tab. Choose **Review → Requirements → Download companion**. Check the latest JSON in your downloads before leaving. After reopening, choose **Select companion file** and select that copy.
+- In Workshop, **Add a question** starts at **Whole diagram**. To attach it to a component or connection, use **Ask about this** or choose **Linked to**.
+- Draft workload targets are provisional. Enter a value such as `3s` in **Edit targets**. Record the conditions in a proposed decision or an open question such as “Can the two pilot regions meet 3s at 25 concurrent users?” A slide caption alone stays outside the engineering contract. Check the actual files before sharing.
 
 To draw manually, use **Design → Insert** to create shapes, services, Markdown, code and notes. Edit a block in the inspector. **Link explanation** draws a dotted association. Choose a regular arrow for a runtime connection. Use **Views → Back to Design** to return to the editor. **Review** collects questions and checks, **Workshop** supports discussion, the arrow beside **Present** opens the story editor, and **Deliver** prepares customer packages and engineering handoff.
 
@@ -24,7 +26,7 @@ Studio opens D2 and AzWeave. Saved views preserve Markdown formatting, code inde
 
 Select a standalone Markdown or code block and use **Edit label** to change its content. Dotted purple links on the base canvas explain a component and move with it. The normal connection tool still draws an architecture arrow. A saved view shows the dotted link when both items are visible. Hiding a block or folding its target into a group hides the link. A presentation dims the link with an unfocused item and removes it when an endpoint is hidden. Scenarios and steps inherit links. Independent layers start separately. Mermaid omits the dotted links and displays a warning.
 
-To share just one perspective, export that view as SVG or PNG. An interactive offline viewer lets the recipient reveal the entire base diagram. Keep private notes in attached documentation. Editable source includes comments and presenter notes.
+To share just one perspective, export that view as SVG or PNG. An interactive offline viewer lets the recipient reveal the entire base diagram. Keep private notes in attached documentation. **Deliver → Packages → Editable source** keeps scene captions and source comments and clears presenter notes in the copy. **Export → Source** preserves the full original, including presenter notes. Review comments, captions and visible content before sharing either file.
 
 For a compatible D2 diagram, choose **Enable Workshop** and review the proposed copy before creating it. Open the separate AzWeave file to save questions and decisions. A copy keeps inline comments and speaker notes. Attached documentation stays with the original D2. Saved questions can be included in the recap. In the proposal form, choose which lines should become public open questions. Only selected lines are retained. The [shared integration](specs/Studio-integration.md) supports this selection through the proposal API and MCP.
 

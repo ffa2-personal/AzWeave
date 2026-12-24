@@ -1,6 +1,6 @@
 // One-way, in-memory handoff. Only verified JSON records supply architecture
 // facts. Never copy the implementation brief or interpret a task/test reference.
-import {declaredGoals} from './architecture-spec.mjs'
+import {declaredGoals,targetNotice} from './architecture-spec.mjs'
 import {intentFields} from './azweave.mjs'
 import {draftWarning,verifyContract} from './contract-verification.mjs'
 import {byCodePoint,digest} from './digest.mjs'
@@ -176,7 +176,8 @@ function markdown({manifest,records,model,report,spec},items,mapping){
     context.push(`### ${r.id} · ${r.priority} · ${r.verification}`,block((behavior(r)?'':r.statement+'\n')+details(item)))
   }
   context.push('### Agreed decisions',data(records.decisions.filter(d=>d.status==='agreed')),
-    '### Declared components, connections and goals',data([...model.services,...model.boundaries,...model.connections,...(model.journeys??[]).map(journey=>({journey})),...(model.objectives??[]).map(objective=>({objective})),{goals:model.goals}]))
+    '### Declared components, connections and goals',
+    ...(Object.keys(model.goals).length?[targetNotice(!draft)]:[]),data([...model.services,...model.boundaries,...model.connections,...(model.journeys??[]).map(journey=>({journey})),...(model.objectives??[]).map(objective=>({objective})),{goals:model.goals}]))
   if(model.assets?.length)context.push('### Declared data assets and retention targets',data(model.assets))
   if(model.connections.some(c=>c.principal))context.push('Permission requests describe intended access. Verify grants separately.')
   if(model.journeys?.some(j=>j['failure-point']))context.push('Fallback paths describe intended behavior. Test recovery separately.')

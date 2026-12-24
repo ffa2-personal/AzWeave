@@ -112,7 +112,7 @@ export function setupStudio(app){
     const download=format=>()=>{popup.close();app.exportDiagram(format)}
     link(panel,'Diagram (.svg)','Full diagram',download('svg'),'Network').dataset.format='svg'
     const format=sourceFormat(current())
-    link(panel,`Source (.${format})`,current(),download(format),'FileCode').dataset.format=format
+    link(panel,`Source (.${format})`,current()+' · Original with comments and presenter notes',download(format),'FileCode').dataset.format=format
     link(panel,'Design summary (.md)','Preview before download',review.summary,'FileText').dataset.format='md'
     if(current())link(panel,'Documentation (.json)','Choose notes and snippets to share',()=>documentation.open(),'BookOpen')
     const more=add(panel,'div','otherExports')

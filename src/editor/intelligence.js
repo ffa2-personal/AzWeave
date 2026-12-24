@@ -34,6 +34,11 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
   // evaluation time selected with it. Kept in memory only.
   let original,file,report,companion,evidence,selection,version=0,opened,changes
   const drafts=new Map()
+  const companionDraft=()=>companion?.file===current()&&!!companion.draft
+  const companionPending=()=>companionDraft()&&!companion.requested
+  const companionNotice=()=>companionPending()?
+    'Requirements are in memory only. Download the companion before switching diagrams or reloading.':
+    'Download requested. Check your downloads and select the latest JSON when you reopen this diagram.'
   const policies=()=>selection?.file===current()?selection.texts:undefined
   function message(text,error=false){
     status.classList.toggle('error',error)
@@ -258,7 +263,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
     const model=data?.model,loaded=companion?.file===file?companion:null
     const companionCard=card(loaded?.name??'No companion selected',loaded?'After editing the file, select it again to read the new version.':
       'Requirements live in a JSON file kept beside the diagram, such as Orders API.spec.json. Select it to list them here. The file stays on this device and is never changed.')
-    if(loaded?.draft)companionCard.querySelector('p').textContent='Working copy in memory. Download it before switching files, replacing the companion or reloading.'
+    if(loaded?.draft)companionCard.querySelector('p').textContent=companionNotice()
     action(companionCard,loaded?'Select again':'Select companion file',()=>picker.click())
     if(!loaded)return message('')
     const policy=card('Policy packs','Select all organization policy JSON files together. Each selection replaces the previous set. Bind or document an exclusion for every rule.')
@@ -407,9 +412,10 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
     return {readiness,diagnostics,spec,index,verified}
   }
   function selectCompanion(name,text,draft=false){
-    if(!draft&&companion?.file===file&&companion.draft&&companion.text!==text&&
+    if(!draft&&companionPending()&&companion.text!==text&&
        !confirm('Replace the edited companion? Download it first if you want to keep your changes.'))return
     companion={file,name,text,draft}
+    workspace.companionChanged()
     return show('requirements')
   }
   picker.onchange=async()=>{
@@ -614,7 +620,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
       objectives:'Declared latency targets. AzWeave does not measure performance.',
       intent:'Review declared data flows, access, failure behavior and assumptions. These declarations describe the design only.',
       questions:'What is still undecided, as recorded in this .azweave file. Answering, dropping or promoting a question edits Code; Undo reverts it.',
-      requirements:'Requirements and their links from a companion JSON file you select, read against this .azweave file. Edit the companion outside AzWeave. Evidence for a requirement verified by observation comes from a second file you select.',
+      requirements:'Requirements and their links from a companion JSON file you select, read against this .azweave file. Download the companion after editing. Select the latest JSON again after reopening. Evidence for a requirement verified by observation comes from a second file you select.',
       suggest:'Optional additions based on service icons. Check the proposed data flow before applying.',
       changes:'What changed in the architecture since this file was opened here. Moving shapes and other layout edits are left out.',
       catalog:'Search services or Bicep resource types, e.g. Microsoft.Web/sites. Versions come from a local snapshot, not your subscription.',
@@ -670,7 +676,15 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
   return {open,show,selectCompanion,forgetDraft:id=>drafts.delete(id),attachCompanion(name,text){companion={file:current(),name,text}},
   // The companion selected for the open diagram, for an export that lists its requirements.
   companion:()=>companion?.file===current()?companion.text:undefined,
-  companionDraft:()=>companion?.file===current()&&!!companion.draft,
+  companionDraft,companionPending,companionNotice,
+  clearCompanion(){companion=null},
+  companionRequested(text){
+    if(companionPending()&&companion.text===text){
+      companion.requested=true
+      workspace.companionChanged()
+      return show('requirements')
+    }
+  },
   policies,
   // The evidence and the time selected with that companion, for the same export.
   evidence:()=>companion?.file===current()&&evidence?.file===current()&&evidence.name?{evidence:evidence.text,asOf:evidence.asOf||undefined}:{}}

@@ -156,7 +156,7 @@ export function setupDelivery(app){
       const details=add(box,'details','baselineMeta')
       add(details,'summary','','Digests, traceability and versions')
       details.append(meta)
-      if(hasSpec)box.querySelector('b').after(add(box,'p','',intelligence.companionDraft()?'Edited requirements companion · Working copy':result.companionName||'Requirements companion loaded'))
+      if(hasSpec)box.querySelector('b').after(add(box,'p','',intelligence.companionDraft()?intelligence.companionNotice():result.companionName||'Requirements companion loaded'))
       for(const el of list.querySelectorAll('button'))if(['Approve baseline','Submit for review','Export approved baseline','Download contract','Compare implementation','Preview Spec Kit context','Preview approved contract'].includes(el.textContent))el.classList.add('deliverPrimary')
       for(const el of list.querySelectorAll('[data-blocker]')){
         const question=el.dataset.blocker==='blocking-question'

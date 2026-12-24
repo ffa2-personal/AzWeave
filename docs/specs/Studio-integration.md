@@ -1,4 +1,23 @@
-# Studio integration · Phases 8–11B
+# Studio integration · Phases 8–11C
+
+## Phase 11C
+
+**Audience** — Microsoft Azure Solution Engineers in vendor presales. These corrections keep approval optional and preserve both native formats, the existing companion workflow and the MCP tool set.
+
+| Acceptance issue | Behavior to verify |
+| --- | --- |
+| Provisional workload targets | Check 99.9%, EU and 3s in customer previews and downloads. The executive summary marks each draft value provisional. Shared summary tables label the target column. The engineering brief and Spec Kit context distinguish provisional goals from verified baseline targets. Scope recorded in a public question follows that record. Never infer agreement from a value or copy slides into contract data. |
+| Editable handoff | Exercise the optional Engineering source and Architect default in ZIPs. Clear all presenter notes in the delivery copy, retain scene data, comments and drawing content, and hash exactly the previewed bytes. Reject malformed story metadata when preparing source. The direct original export stays exact. |
+| Separate saves | Keep unsaved companion edits visible after a diagram save. Warn before abandoning them on reload, switch or replacement. A browser download request is not proof of a completed file write. Reopen the latest JSON and verify links and owner. |
+| Imported workshop | A general question omits `on` even when a finding is active. Explicit **Ask about this** and manual selection still link to the requested target. Reopen the copy, inspect through MCP and compare original D2 and Mermaid. |
+
+Studio and MCP share summary, question, contract and Spec Kit logic. ZIP selection, presenter-note removal from a package copy, the download indicator and browser navigation guards are Studio-only because MCP reads and edits original source and accepts companion JSON inline. Keep the original, review source comments and never describe downloaded files as automatically saved. No library migration or new service dependency is required.
+
+### Phase 11C verification record
+
+The Windows integration build passed 607 unit and integration tests, the full Studio browser suite and all 12 workflow scenarios on disposable libraries. The export comparison allows exactly the target notice and column heading change in the AzWeave Markdown fixture. It also checks the complete document against MCP. All other comparisons retain their original checks. All four pinned builds reopened and recovered their supported fixtures.
+
+In a replay of the fictional Fabric pilot, the default Customer package and an Engineering package with editable source excluded the presenter and documentation test markers. The packaged design kept all five scenes. The companion matched the edited JSON, the editable source matched its preview and the original diagram stayed byte-for-byte intact. This verifies local behavior only.
 
 ## Phase 11B
 

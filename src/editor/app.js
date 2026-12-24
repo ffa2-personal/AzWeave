@@ -145,12 +145,17 @@ const iconLibrary=setupAzure(editor,d2.icon,(...args)=>visual.insertGroup(...arg
 const connectAssistant=setupPanels(editor,api)
 const intelligence=setupIntelligence({editor,api,source,current:()=>name,locate,baseline:()=>opened,
   workspace:{
+    companionChanged:()=>{if(!$('#status').classList.contains('busy'))status()},
     show:(...args)=>studio.showView(...args),ready:(...args)=>studio.viewReady(...args),
     insert:(...args)=>studio.insertService(...args),added:id=>studio.added(id),
     record:(view,id)=>studio.openView(view,id),trace:(...args)=>studio.trace(...args)
   }})
+function savedMessage(){
+  if(intelligence.companionPending())return 'Diagram saved · Requirements unsaved'
+  return intelligence.companionDraft()?'Diagram saved · Check JSON download':'Saved locally'
+}
 function status(text){
-  $('#status span').textContent=text||'Saved locally'
+  $('#status span').textContent=text||savedMessage()
   $('#status').classList.toggle('busy',!!text)
 }
 const conflictDialog=$('#conflictDialog')
@@ -229,7 +234,7 @@ $('#conflictKeep').onclick=async()=>{
   }catch(e){if(!conflict)notify(e.message)}
 }
 window.onbeforeunload=e=>{
-  if(pending || (name && saved!==source())){e.preventDefault();e.returnValue=true}
+  if(pending || (name && saved!==source()) || intelligence.companionPending()){e.preventDefault();e.returnValue=true}
 }
 window.onunhandledrejection=e=>notify(e.reason.message)
 
@@ -548,7 +553,11 @@ function list(){
 }
 $('#search').oninput=list
 let request=0
-async function load(n){
+function confirmSwitch(){
+  return !intelligence.companionPending()||confirm('Discard requirements edits? Cancel and use Review → Requirements → Download companion to keep them.')
+}
+async function load(n,confirmed=false){
+  if(n!==name&&!confirmed&&!confirmSwitch())return
   if(!studio.leave())return
   const id=++request
   // Switching files waits until a save conflict is resolved; flush shows it.
@@ -558,7 +567,9 @@ async function load(n){
   await flush()
   if(id!==request)return
   moves.length=0
+  if(n!==name)intelligence.clearCompanion()
   name=n||''
+  status()
   revision=doc.revision
   editor.setState(state(doc.text))
   saved=opened=source()
@@ -576,13 +587,13 @@ async function load(n){
   list()
   schedule(true)
 }
-async function refresh(preferred){
+async function refresh(preferred,confirmed=false){
   const [files,legacy]=await Promise.all([api('list'),api('legacy')])
   names=files
   $('#legacy').hidden=!legacy.length
   $('#legacy').textContent=`Convert Mermaid files (${legacy.length})`
   $('#search').value=''
-  await load(names.includes(preferred)?preferred:names[0])
+  await load(names.includes(preferred)?preferred:names[0],confirmed)
 }
 const dialog=$('dialog'),input=$('form input'),starter=$('#starter')
 const firstActor=$('#firstActor'),diagramFormat=$('#diagramFormat')
@@ -630,12 +641,16 @@ function promptFor(action,n='',text,message=''){
       if(creating&&starter.value==='proposal'){
         dialog.close()
         return previewProposal(api,base,async (text,json)=>{
+          if(!confirmSwitch())throw Error('Creation cancelled. Download your current requirements before changing diagrams.')
           await flush()
           await api('create',{name:next,text})
-          await refresh(next)
+          await refresh(next,true)
           if(name===next)intelligence.attachCompanion(base+'.spec.json',json)
         })
       }
+      // Confirm before a create, rename or delete can change the active file.
+      const switching=text!==undefined||n===name
+      if(switching&&!confirmSwitch())return
       if(text!==undefined){
         const template=drawing?drawingSource(starter.value,format,firstActor.value):reference?.text??architectures[starter.value]
         const sequence=creating&&['blankSequence','loginSuccess','loginSequence'].includes(starter.value)
@@ -649,6 +664,7 @@ function promptFor(action,n='',text,message=''){
         if(copying){
           // Only a successful exclusive create releases the conflict. Never
           // flush the draft against the original file's changed revision.
+          intelligence.clearCompanion()
           name=next
           saved=text
           revision=created.revision
@@ -661,7 +677,7 @@ function promptFor(action,n='',text,message=''){
         if(n===name)name=''
       }
       dialog.close()
-      await refresh(text===undefined && name?name:next)
+      await refresh(text===undefined && name?name:next,switching)
       if(creating&&starter.value==='blankAzWeave'&&name===next)studio.design(true)
     }catch(e){$('form p').textContent=e.message}
     finally{submit.disabled=false}
@@ -736,7 +752,7 @@ document.onkeydown=e=>{
     if(!visual.busy)(e.shiftKey||e.key.toLowerCase()==='y'?redo:undo)(editor)
   }
   if(e.key==='Escape')closeMenus()
-  if(e.ctrlKey && e.key==='s'){e.preventDefault();flush().then(()=>notify('Saved locally'),e=>conflict||notify(e.message))}
+  if(e.ctrlKey && e.key==='s'){e.preventDefault();flush().then(()=>notify(savedMessage()),e=>conflict||notify(e.message))}
 }
 async function exportDiagram(format){
   const semantic=isAzWeave(name)

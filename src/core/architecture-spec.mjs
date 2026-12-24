@@ -54,6 +54,12 @@ function unexpected(field,value){
     field==='region'?'Use the programmatic name of an Azure region, e.g. westeurope.':`Use one of ${known.join(', ')}.`)]
 }
 
+// A workload value alone establishes neither customer agreement nor measured performance.
+export function targetNotice(approved){
+  return approved?'Baseline design targets. Verify actual performance and compliance separately.':
+    'Provisional design targets. Confirm scope, load and test conditions with the customer unless already covered by an approved baseline.'
+}
+
 // Read all target values from the current model. A scoped latency target
 // is a separate reference, never a replacement for workload-wide latency.
 export function declaredGoals(model){

@@ -4,6 +4,8 @@ AzWeave supports **D2 (`.d2`)** and the **[AzWeave language previews v0.1 throug
 
 Preserve the existing format when editing. Choose D2 for a diagram alone or `.azweave` to record service identities, connection details and workload objectives alongside the diagram. Renaming a D2 file does not add those details.
 
+Classic and the optional new Studio edit the same library. A user can switch interfaces while a save is in progress. Wait for **Saved locally** before checking the result with MCP. If the revision changed, read and preview again. Review replies, Workshop replies and story edits may still be drafts in the browser. Only the saved source establishes what was recorded.
+
 ## Research dependencies before design
 
 For Azure infrastructure, call `azure_resource_types` with e.g. `{"query":"Microsoft.Web/sites","limit":1}`. Use `service_catalog` to distinguish products sharing that type and find the pinned Bicep definition. In `.azweave`, prefer catalog `service` IDs over their `aliases`; an `alias-service` warning means an earlier ID was used. When `service_catalog` has no profile, use the exact type from `azure_resource_types` (e.g. `service: Microsoft.Cache/redis`) and add an icon from `search_icons`. Never invent a catalog ID. On `shared-resource-type`, choose the intended product's catalog ID. An API version in the index does not establish availability, allowed SKUs or required dependencies. Follow the research steps below.

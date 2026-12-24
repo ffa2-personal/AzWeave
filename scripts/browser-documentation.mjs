@@ -8,7 +8,7 @@ export async function checkDocumentation(browser,base,dir){
   const page=await browser.newPage({viewport:{width:1440,height:900}})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
-  page.on('request',r=>{if(r.url().startsWith('http')&&!r.url().startsWith(base+'/'))errors.push(r.url())})
+  page.on('request',r=>{if(r.url().startsWith('http')&&new URL(r.url()).origin!==new URL(base).origin)errors.push(r.url())})
   page.setDefaultTimeout(9000)
   const loc=s=>page.locator(s)
   const dialog=loc('#studioDialog')

@@ -1,3 +1,5 @@
+import {setupDelivery} from './preview-delivery.js'
+import {setupReviewPreview} from './preview-review.js'
 import {isolateHistory} from '@codemirror/commands'
 import {isAzWeave,stem} from '../core/formats.mjs'
 import {fieldsFor,since} from '../core/azweave.mjs'
@@ -22,7 +24,8 @@ const quantity=(n,label)=>`${n} ${label}${n===1?'':'s'}`
 
 // The existing review controller owns all analysis, evidence, comparison and
 // baseline state. Organize its live controls without copying form state.
-export function setupReview({exportDiagram,current,editor,source,intelligence,dialog,notify,openView,page,graph,api,locate,conflicted}){
+export function setupReview(app){
+  const {exportDiagram,current,editor,source,intelligence,dialog,notify,openView,page,graph,api,locate,conflicted}=app
   const ideas=$('#ideas'),list=$('#ideaList'),status=$('#ideaStatus')
   const heading=add(ideas.querySelector('.panelHead'),'div','stretch')
   heading.append($('#ideasTitle'))
@@ -39,14 +42,18 @@ export function setupReview({exportDiagram,current,editor,source,intelligence,di
   list.before(index)
   const tools=add(ideas,'div','reviewTools')
   $('#ideaBody').before(tools)
+  const delivery=setupDelivery({...app,tools,description,ideas,top,list,status,close})
   let selectedId,activeView
+  const preview=setupReviewPreview({...app,ideas,list,index,top,targets,tools,description,close,askButton,labels,save,summary,targetName,
+    remember:id=>selectedId=id})
   function targetName(on){
     if(!on||!graph())return targetLabel(on)
     const name=id=>graph().nodes.get(id)?.label||id
     if(on.node)return name(on.node)
     return [`${name(on.src)} → ${name(on.dst)}`,on.operation].filter(Boolean).join(' · ')
   }
-  function trace(row,{target,status},text,open){
+  function trace(row,{target,status,edge:edgeId},text,open){
+    if(preview.handles('requirements')&&(target.node||edgeId))open=()=>preview.inspect({node:target.node,edge:edgeId})
     const {node,edge,question,decision}=target,model=graph()?.model
     const record=question?model?.questions?.find(q=>q.id===question):model?.decisions?.find(d=>d.id===decision)
     const label=record?.text||record?.title||(node||edge?targetName(edge||{node}):text)
@@ -57,7 +64,7 @@ export function setupReview({exportDiagram,current,editor,source,intelligence,di
     if(view!==activeView)ideas.scrollTop=0
     activeView=view
     const review=reviewTabs.includes(view),az=isAzWeave(current())
-    const destination=review?'review':view==='baseline'?'handoff':view==='requirements'?'requirements':'design'
+    const destination=preview.handles(view)?'review':review?'review':view==='baseline'?'handoff':view==='requirements'?'requirements':'design'
     page(destination)
     ideas.dataset.view=view
     $('#ideasTitle').textContent=review?'Review':labels[view]
@@ -78,9 +85,12 @@ export function setupReview({exportDiagram,current,editor,source,intelligence,di
     targets.replaceChildren()
     index.replaceChildren()
     $('#ideaBody').classList.remove('masterDetail')
+    preview.begin(view)
+    delivery.begin(view)
     if(view==='catalog'||view==='guidance')queueMicrotask(()=>$(view==='catalog'?'#findService':'#findGuidance').focus())
   }
   function save(before,next){
+    if(conflicted())throw Error('Resolve the save conflict before editing Review.')
     if(before!==source())throw Error('The design changed. Reopen this view to edit it.')
     if(next!==before)editor.dispatch({changes:{from:0,to:before.length,insert:next},annotations:isolateHistory.of('full')})
   }
@@ -216,30 +226,32 @@ export function setupReview({exportDiagram,current,editor,source,intelligence,di
         model.connections.some(c=>c.src==='platform.api'&&c.dst==='platform.db')){
       button(companion,'Use Orders example',()=>intelligence.selectCompanion('Orders platform.spec.json',JSON.stringify(platformSpec)),'ListChecks')
     }
-    if(!result||result.diagnostics.length)return
+    if(!result||result.spec?.diagnostics.length||(!preview.handles('requirements')&&result.diagnostics.length))return
     const rows=[...list.querySelectorAll('[data-requirement]')]
     if(!rows.length)return
     description.textContent+=` · ${quantity(rows.length,'requirement')} · Review readiness: ${result.readiness.status}`
     for(const h of list.querySelectorAll(':scope > h3'))h.remove()
     const menu=add(targets,'div','reviewIndex'),detail=add(targets,'div','requirementDetail')
-    const select=card=>{
+    const select=(card,scroll=true)=>{
       for(const [i,row] of rows.entries()){
         row.hidden=row!==card
         menu.children[i].setAttribute('aria-pressed',String(row===card))
       }
-      if(matchMedia('(max-width:959px)').matches)card.scrollIntoView({block:'nearest'})
+      if(scroll&&matchMedia('(max-width:959px)').matches)card.scrollIntoView({block:'nearest'})
     }
     for(const row of rows){
       const {status,verification}=row.dataset
       const state=verification==='not-checked'?'Review needed':verification.replaceAll('-',' ')
       const item=link(menu,row.querySelector('h3').textContent,`${status} · ${state}`,()=>select(row),verification==='satisfied'?'CheckCircle2':'CircleHelp')
       item.setAttribute('aria-pressed',String(row===rows[0]))
+      item.dataset.requirementId=row.dataset.requirement
       const badge=add(row,'span','stateLabel',state)
       row.prepend(badge)
       row.hidden=row!==rows[0]
       row.classList.add('surface')
       detail.append(row)
     }
+    if(preview.handles('requirements'))select(rows.find(row=>row.dataset.requirement===selectedId)||rows[0],!!selectedId)
   }
   function detail(view,model){
     const cards=[...list.children].filter(el=>el.tagName==='DIV')
@@ -279,9 +291,14 @@ export function setupReview({exportDiagram,current,editor,source,intelligence,di
     select(selected||cards[0])
     if(selected&&view==='decisions')index.querySelector('[aria-pressed=true]')?.focus()
   }
-  function viewReady(view,{model,findings},result){
+  function viewReady(view,data,result){
+    const {model,findings}=data
     if(view!==activeView)return
-    if(view==='baseline')return handoff(model,result)
+    if(view==='baseline')return document.body.classList.contains('v2')?delivery.show(data,result):handoff(model,result)
+    if(preview.handles(view)){
+      if(view==='requirements')requirements(model,result)
+      if(preview.ready(view,data,result,selectedId))return
+    }
     if(view==='requirements')return requirements(model,result)
     if(editableViews[view])return editableViews[view].render({model,list,top,dialog,openView,locate,selectedId,companion:result,
       controls:editableViews[view].kind&&editControls(view),save,source,current,conflicted,graph})
@@ -294,5 +311,8 @@ export function setupReview({exportDiagram,current,editor,source,intelligence,di
     }
     detail(view,model)
   }
-  return {ask,showView,viewReady,summary,trace,open(view,id){selectedId=id;return intelligence.open(view)}}
+  return {ask,showView,viewReady,summary,trace,snapshot:()=>({view:activeView,id:selectedId}),context:preview.context,open(view,id){
+    selectedId=preview.enter(view,id)
+    return intelligence.open(view)
+  }}
 }

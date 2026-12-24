@@ -1,10 +1,22 @@
 # Studio interface guide
 
+## Switching safely
+
+Classic Studio opens first. Choose **Try new Studio** in the top bar, or open **Settings** to switch. In the new Studio, choose **Return to Classic Studio** in the footer or the **⋯ Studio menu**. The menu is available on narrow screens too. Use these controls in the **same tab** to keep your diagram, Code or Split view, pending saves and undo history.
+
+- **Settings → Remember my preference** starts off. Turn it on to remember the current interface and subsequent choices in this browser for this Studio address. Turn it off to restore the Classic default for the next ordinary launch.
+- Finish editing any open dialog first. Save story edits before switching. To cancel a pending block width, press Escape in the width field.
+- An unsubmitted Review answer follows the question when switching. Exit Workshop and reopen its Questions or Discussion step to pick up a Workshop answer. These drafts last only in the open session. Save the answer before changing diagrams or reloading. Saving an answer alone does not record an agreement.
+- If an assistant changes the source while you edit, **Decide later** leaves your edits local. Switching preserves that conflict. Use **Ctrl+S** to reopen the choices. Check **Saved locally** before closing the tab.
+- For a fresh session, append `#classic` or `#studio` to the Studio address to open a specific interface. Opening a new tab reads the saved file. A launch link cannot carry over a draft or undo history.
+
+In the new Studio, use **Design → Insert** to create shapes, services, Markdown, code and notes. Edit a block in the inspector. **Link explanation** draws a dotted association. Choose a regular arrow for a runtime connection. Use **Views → Back to Design** to return to the editor. **Review** collects questions and checks, **Workshop** supports discussion, the arrow beside **Present** opens the story editor, and **Deliver** prepares customer packages and engineering handoff.
+
 ## Opening designs created by an assistant
 
 Classic Studio continues to open both D2 and AzWeave. Select a standalone Markdown or code block and use **Edit label** to change its content. Dotted purple links on the base canvas explain a component and move with it. The normal connection tool still draws an architecture arrow. The full SVG includes these links. Check alternate views and interchange exports before sharing.
 
-Open a separate Workshop copy from the library to save questions and decisions. A copy keeps inline comments and speaker notes. Attached documentation stays with the original D2. Saved questions can be included in the recap. Classic's proposal form continues to treat free-text clarifications as temporary. The [shared integration](specs/Studio-integration.md) supports explicit selection through the proposal API and MCP.
+For a compatible D2 diagram, choose **Enable Workshop** in the new Studio and review the proposed copy before creating it. Either interface can open the separate AzWeave file to save questions and decisions. A copy keeps inline comments and speaker notes. Attached documentation stays with the original D2. Saved questions can be included in the recap. Classic's proposal form continues to treat free-text clarifications as temporary. In the new proposal form, choose which lines should become public open questions. Only selected lines are retained. The [shared integration](specs/Studio-integration.md) supports this selection through the proposal API and MCP.
 
 ## Edit without dragging
 
@@ -41,10 +53,11 @@ Use the [Studio styles](../public/studio.css) and [control helpers](../src/edito
 
 ## Verification
 
-Run `npm run build`, `npm test` and `npm run test:browser` with an isolated `AZWEAVE_DIR`. The [browser runner](../scripts/browser-drag.mjs) uses a temporary library.
+Run `npm run build`, `npm test` and `npm run test:browser` with an isolated `AZWEAVE_DIR`. The [browser runner](../scripts/browser-drag.mjs) uses a temporary library. Run `npm run test:browser -- --new-studio` to repeat the shared editing checks in the new interface.
 
 | Walkthrough | What to check |
 | --- | --- |
+| [Switching](../scripts/browser-studio-switch.mjs) | Check Classic launch, opt-in and reset, in-flight saves, undo, redo, conflicts, draft answers, story protection and cross-interface Markdown edits. |
 | [Flowcharts](../scripts/browser-flowchart.mjs) and [lanes](../scripts/browser-lanes.mjs) | Create decisions, move steps, check handoffs, undo, reload and inspect exported SVG and PNG in both directions. |
 | [Sequences](../scripts/browser-sequence.mjs) | Reorder participants, edit repeated messages, follow both guarded outcomes, undo and reload. |
 | [Keyboard and dialogs](../scripts/browser-accessibility.mjs) | Check control names, focus return, menu navigation, shortcut preferences, split resizing, both icon grids and mobile export. At 320px, open the workshop, navigate the inspector and play a story. Verify that browsing the palette leaves node positions intact. |

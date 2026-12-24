@@ -1,8 +1,8 @@
-# Studio integration · Phase 8
+# Studio integration · Phases 8 and 9
 
 ## Release boundary
 
-Start from the Classic checkpoint `02bad1f`. Use the isolated prototype `a58a0e1` as the source for reviewed capabilities. Classic remains the only installed interface. The new navigation, preview launcher, disposable library, test client setup and automatic UI selection stay outside the branch. The next product decision is whether to offer both interfaces.
+Phase 8 (`2100343`) established the shared engine from the preserved Classic (`02bad1f`) and isolated preview (`a58a0e1`) checkpoints. Phase 9 adds both interfaces to one integration build. Classic is the default. The archived preview launcher, test-only assistant setup and disposable libraries stay outside the branch. Any release or change to the default needs a separate decision.
 
 Existing files open in place. A normal save retains its native suffix. No library scan, bulk conversion or new language version is needed. Preserve original Mermaid files. A Workshop copy from D2 is an explicit, independent new file.
 
@@ -17,7 +17,14 @@ Existing files open in place. A normal save retains its native suffix. No librar
 | Prepare a Workshop copy | `workshopCopy` checks the saved D2 revision and optionally creates a separate file | `migrate_azweave` previews a saved D2. `create_diagram` checks the candidate and source revision. |
 | Discuss a saved design, review it and hand it off | Existing Workshop, Review, presentation and export controls | Same source records, design summary, evaluation, baseline, contract and Spec Kit tools |
 
-The browser owns its current selection, undo history, local file pickers, playback and downloads because these require an interactive session. MCP works with the same saved records and revision checks. New guided controls are deferred to Phase 9. No tool was added to read-only sessions for saving. A proposal or compatibility preview alone never writes.
+The browser owns its current selection, undo history, local file pickers, playback and downloads because these require an interactive session. MCP works with the same saved records and revision checks. Phase 9 adds the guided controls. Interface selection belongs to each browser because a shared MCP connection cannot choose a layout for another open tab. No tool was added to read-only sessions for saving. A proposal or compatibility preview alone never writes.
+
+## Phase 9 switching contract
+
+- Both interfaces share the existing CodeMirror instance, source, save timer, revision and conflict state. A switch changes the controls and inspector. It never calls load, saves a copy, converts a file, clears undo or resolves a conflict.
+- A normal launch defaults to Classic. Only **Remember my preference** opts in to storing `studio.experience` in local storage. After opt-in, explicit switches update it. Unchecking removes it. An explicit `#classic` or `#studio` launch overrides the preference for that opening. `#preview` remains a compatibility alias for archived walkthroughs. No draft text is stored with the preference.
+- Review uses the existing per-question draft and selection. The two Workshop layouts share an in-memory reply for the same open document and matching question. Loading a document resets Workshop drafts. Unapplied story, block width or inline form edits stop the switch with guidance. Finish or close modal activities first.
+- Keep the original assistant setup and permissions. Switching requires no change to the MCP contract, server write policy or source syntax.
 
 ## Source and data safeguards
 
@@ -31,9 +38,17 @@ The browser owns its current selection, undo history, local file pickers, playba
 
 Run `npm run build`, `npm test` and `npm run test:browser` using a fresh temporary `AZWEAVE_DIR`. [Core checks](../../test/content-blocks.test.mjs), [Workshop checks](../../test/workshop-copy.test.mjs), [local server checks](../../test/studio-integration.test.mjs), [MCP tests](../../test/mcp.test.mjs) and the [Classic browser round trip](../../scripts/browser-mcp-visual.mjs) cover both formats and the editor boundary.
 
-For a separate compatibility rehearsal, extract the Phase 7 preview archive to a new folder. Use the integration branch's core, server, intelligence, schemas, knowledge, package and lock files, both entry points and `src/editor/d2-view.js`. Rebuild there and run the archived `scripts/se-import.mjs`, `scripts/workshop-guards.mjs` and `scripts/se-workflow.mjs` with temporary libraries. Keep the original preview untouched.
+The [switching regression](../../scripts/browser-studio-switch.mjs) runs with the default browser suite. Run `npm run test:browser -- --new-studio` for the shared journeys in the new interface. The [Studio guide](../STUDIO_UI.md#switching-safely) gives the hands-on checks. In a fresh library, exercise a proposal, import, Workshop copy, customer presentation and handoff package. Check the saved source via MCP, including the original edge IDs and private documentation boundary.
 
-To revert the application, rebuild the Classic checkpoint in a separate checkout and restart the server and clients from that checkout. Retain newer saves. Earlier versions can retain explanation comments but do not display the overlay. Verify edited files on disposable copies before using a different version with a library.
+For immediate recovery, choose **Return to Classic Studio**. For the next launch, clear the preference or open with `#classic`. For a build rollback, first save pending edits. Rebuild Phase 8 (`2100343`) in a separate checkout and restart from it. Retain newer saves. The older Phase 7 Classic build can retain explanation comments but does not display the overlay. Verify edited files on disposable copies before using a different version with a library.
+
+## Phase 9 verification record
+
+The integration build passed 594 core and integration tests, the full Classic browser suite and the shared browser suite in the new interface. Both interfaces completed the seven visual editor round trips with MCP on D2 and AzWeave. Both passed local read-only assistant setup tests with 43 tools. No client registration was needed.
+
+The switch walkthrough covered opt-in and reset, a pending save, a failed save with invalid source, an external write conflict, undo and redo, Review and Workshop replies and unsaved scenes. A Markdown block created in the new interface was edited in Classic. Undo in the new interface restored the prior source exactly, including the explanation and original arrows.
+
+The archived Solution Engineer walkthroughs ran against this build on disposable libraries. They covered selective clarification retention, imported diagrams, Workshop copy guards, five presentation scenes, customer ZIP privacy checks, baseline approval, contract verification and Spec Kit handoff. This is local functional verification. The default and production rollout remain separate product decisions.
 
 ## Phase 8 verification record
 

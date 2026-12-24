@@ -55,7 +55,7 @@ export async function checkDesigners(browser,base,dir){
     try{
       writeFileSync(path,(format==='azweave'?blankAzWeave:'')+'# keep me\nstart -> finish\n')
       await page.goto(base)
-      await loc('#workspaces [data-page=home]').press('Enter')
+      await loc(base.endsWith('#studio')?'.previewBrand':'#workspaces [data-page=home]').press('Enter')
       await page.getByRole('button',{name:'Open '+name,exact:true}).press('Enter')
       await loc('#drawing [data-id="start"]').first().waitFor()
       await entity(false,'users',[['id','int','primary-key'],['code','int','unique']])
@@ -78,7 +78,11 @@ export async function checkDesigners(browser,base,dir){
       await press('Remove column 2')
       await press('Save table')
       assert.match(await modal.innerText(),/Remove orders.manager/)
+      // Wait for the native close listener to restore table focus before pressing Enter on UML.
+      await modal.evaluate(el=>{el.closeFinished=new Promise(resolve=>el.addEventListener('close',()=>resolve(true),{once:true}))})
       await press('Cancel')
+      await modal.evaluate(el=>el.closeFinished)
+      assert.ok(await trigger.evaluate(el=>el===document.activeElement),'Cancel returns to the table designer')
       assert.equal(read(),original)
       await entity(true,'Order',[['id','int','-'],['submit()','void','+']])
       await entity(true,'Record',[['name','string','#']])

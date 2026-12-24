@@ -78,7 +78,7 @@ export function styleCards(svg){
   }
 }
 
-export function setupInspector({source,api,current,editor,visual,openView,ask,dialog,showPanel,mode,locate,documentation}){
+export function setupInspector({source,api,current,editor,visual,openView,ask,dialog,showPanel,mode,locate,documentation,contentTools,reviewContext}){
   const body=$('#inspectorBody')
   let svg,code,selected,pendingFocus,tab='properties',declared,name
   function commit(next){
@@ -181,14 +181,15 @@ export function setupInspector({source,api,current,editor,visual,openView,ask,di
     }
     const edge=!!n.src,related=edge?endpoints(n).map(id=>nodes.get(id)).filter(Boolean):edges.filter(e=>e.src===n.id||e.dst===n.id)
     const service=declared.get(n.id),profile=catalogEntry(service?.catalogId)
-    const title=edge?n.label||connectionLabel(n,name):name(n.id)
+    const block=contentTools?.block(n.id)
+    const title=block?n.id:edge?n.label||connectionLabel(n,name):name(n.id)
     const entity=add(body,'div','entity')
     const tile=add(entity,'div','tile'),image=n.icon&&d2Icon(n.icon)
     if(image){const img=add(tile,'img');img.alt='';img.src=image.src}
-    else icon(tile,edge?'MoveRight':'Box')
+    else icon(tile,block?'FileText':edge?'MoveRight':'Box')
     const caption=add(entity,'div','stretch')
     add(caption,'h2','',title)
-    add(caption,'small','',edge?'Connection':serviceName(service)||image?.title||(n.group?'Boundary':'Node'))
+    add(caption,'small','',block?contentTools.title(block):edge?'Connection':serviceName(service)||image?.title||(n.group?'Boundary':'Node'))
     if(!edge&&!n.group&&!svg.d2.sequence&&!['sql_table','sql-table','class'].includes(n.type))
       tool(entity,'Edit label',()=>editLabel(n,{dialog,api,source,current,commit}),'Pencil')
     const tabs=add(body,'div','inspectorTabs')
@@ -218,9 +219,11 @@ export function setupInspector({source,api,current,editor,visual,openView,ask,di
       return
     }
     if(edge&&n.operation)journeysForOperation(body,model,n.operation,locate)
-    const piece=section(body,edge?'Connection':'Configuration')
+    const piece=section(body,block?'Content':edge?'Connection':'Configuration')
     documentation.indicator(piece,n)
-    if(edge){
+    if(block){
+      contentTools.controls(piece,n,block,()=>editLabel(n,{dialog,api,source,current,commit}))
+    }else if(edge){
       add(piece,'p','pathLabel',connectionLabel(n,name))
       const selected=model&&edgeSelection(svg.d2,n)
       if(selected){
@@ -253,6 +256,7 @@ export function setupInspector({source,api,current,editor,visual,openView,ask,di
         if(!model)add(piece,'p','','Visual edits are saved as D2. Service properties and review records use the .azweave format.')
       }
     }
+    if(!edge)contentTools?.incoming(piece,n.id,choose)
     const work=section(body,'Related work')
     if(model){
       const relevant=({on})=>{
@@ -266,6 +270,7 @@ export function setupInspector({source,api,current,editor,visual,openView,ask,di
       for(const r of decisions)link(work,r.title,`${r.status||'Recorded'} decision`,()=>openView('decisions',r.id),'CheckCircle2')
       button(work,'Add question',()=>ask(n),'Plus','textButton')
     }else link(work,'Review findings','Check this diagram',()=>openView('review'),'ClipboardCheck')
+    if(document.body.classList.contains('v2'))reviewContext(work,n)
     if(profile){
       const guidance=section(body,'Service guidance')
       add(guidance,'p','',profile.description)
@@ -309,8 +314,8 @@ export function setupInspector({source,api,current,editor,visual,openView,ask,di
       name=nodeNames(nodes)
       declared=new Map([...(model?.services||[]),...(model?.boundaries||[])].map(s=>[s.id,s]))
       const keep=selected?.src?edges.find(e=>selected.operation?e.operation===selected.operation:e.id===selected.id):nodes.get(selected?.id)
-      const initial=nodes.get(visual.selected)||keep||nodes.get(model?.services.find(s=>s.owner&&s.identity&&s.sku)?.id)||
-        nodes.get(model?.services[0]?.id)||[...nodes.values()].find(s=>!s.group)
+      const initial=nodes.get(visual.selected)||keep||(document.body.classList.contains('v2')?null:
+        nodes.get(model?.services.find(s=>s.owner&&s.identity&&s.sku)?.id)||nodes.get(model?.services[0]?.id)||[...nodes.values()].find(s=>!s.group))
       if(initial&&!initial.group&&!initial.src&&visual.active&&!visual.selected)visual.select(initial.id)
       else select(initial)
       if(pendingFocus&&pendingFocus.id===selected?.id&&document.activeElement===document.body)

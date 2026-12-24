@@ -57,7 +57,7 @@ export async function checkSwimlanes(browser,base,dir,format='azweave'){
   }
   try{
     await page.goto(base)
-    await page.click('#workspaces [data-page="home"]')
+    await page.click(base.endsWith('#studio')?'.previewBrand':'#workspaces [data-page="home"]')
     await page.getByRole('button',{name:'Open Swimlane ownership.'+format,exact:true}).click()
     await settled()
     for(const name of ['Applicant','Intake','Underwriting']){

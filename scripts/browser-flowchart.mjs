@@ -95,13 +95,13 @@ export async function checkFlowchart(browser,base,dir){
     for(const [name,text] of originals){files.add(name);writeFileSync(join(dir,name),text)}
     await page.reload()
     for(const name of ['Ordinary.d2','Messages.d2','Earlier.azweave']){
-      await page.click('#workspaces [data-page="home"]')
+      await page.click(base.endsWith('#studio')?'.previewBrand':'#workspaces [data-page="home"]')
       await page.getByRole('button',{name:'Open '+name,exact:true}).click()
       await page.waitForSelector('#presentNow:enabled')
       assert.equal(await panel.isVisible(),false)
       assert.equal(await page.locator('#floatBar button[aria-label=Flowchart]').isVisible(),name!=='Messages.d2')
     }
-    await page.click('#workspaces [data-page="home"]')
+    await page.click(base.endsWith('#studio')?'.previewBrand':'#workspaces [data-page="home"]')
     await page.click('#legacy')
     await page.locator('#legacyFiles button').filter({hasText:'Intake.mmd'}).click()
     files.add('Intake.d2')
@@ -117,7 +117,7 @@ export async function checkFlowchart(browser,base,dir){
     for(const [name,text] of originals)assert.equal(readFile(name),text)
   }
   async function start(value,name){
-    await page.click('#workspaces [data-page="home"]')
+    await page.click(base.endsWith('#studio')?'.previewBrand':'#workspaces [data-page="home"]')
     await page.click('#createDiagram')
     await page.selectOption('#starter',value)
     assert.equal(await page.inputValue('#diagramFormat'),'azweave')

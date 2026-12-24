@@ -1,3 +1,5 @@
+import {setupContent} from './preview-content.js'
+import {setupPreview} from './preview-shell.js'
 import {setupArchitecture} from './architecture.js'
 import {setupDesigners} from './designers.js'
 import {setupCanvasTools} from './layout-designer.js'
@@ -35,7 +37,14 @@ export function setupStudio(app){
   const docked=[ideas,explorer,story]
   let svg,active='design',names=[],toolMode='select',from=null,pendingService
   const previews=new Map()
-  const workshop=setupWorkshop(app,()=>mode('code'))
+  const workshop=setupWorkshop(app,()=>mode('code'),dest=>{
+    if(dest==='present')navigate('present')
+    else if(dest==='decisions')openView('decisions')
+    else if(dest==='answered')openView('questions',svg?.d2.model?.questions?.find(q=>q.status==='answered')?.id)
+    else if(workshopContext?.file===current())openView(workshopContext.view,workshopContext.id)
+    else navigate('review')
+  })
+  let workshopContext
   const legend=add(canvas,'div','legend')
   const hint=add(canvas,'div','connectionHint')
   hint.hidden=true
@@ -62,10 +71,14 @@ export function setupStudio(app){
   const caption=add($('#sceneControls'),'div','sceneCaption')
   $('#scenePrev').after(caption)
   caption.append($('#sceneProgress'),$('#sceneHeading'),$('#sceneDetail'))
+  storySlides.preparePreview({current,editStory,discuss:()=>{if(design())workshop.discuss()},exportStory:()=>app.exportDiagram('story'),conflicted:app.conflicted})
   const popup=$('#studioDialog')
   popup.querySelector('button').onclick=()=>popup.close()
   iconize()
   const helpers={...app,showPanel,openView,dialog,mode,page,graph:()=>svg?.d2}
+  const contentTools=setupContent({...helpers,insertService,added:id=>pendingService=id})
+  helpers.contentTools=contentTools
+  let preview
   const designBar=$('#designTools'),existingTools=[...designBar.children]
   setupDesigners(helpers)
   setupCanvasTools(helpers)
@@ -74,7 +87,7 @@ export function setupStudio(app){
   $('#upgradeLanguage').onclick=()=>previewUpgrade(helpers)
   const review=setupReview(helpers)
   const documentation=setupDocumentation(helpers)
-  const inspector=setupInspector({...helpers,ask:review.ask,documentation})
+  const inspector=setupInspector({...helpers,ask:review.ask,reviewContext:review.context,documentation})
   const architecture=setupArchitecture(helpers)
   designBar.prepend(...designers,$('#addBoundary'))
   const flow=setupFlowchart(helpers)
@@ -164,6 +177,7 @@ export function setupStudio(app){
     $('#designArea').inert=next!=='design'||ideas.open
     if(next==='design')editor.requestMeasure()
     if(next==='home')list(names,current())
+    preview?.refresh()
   }
   function leave(){
     if(visual.busy)return false
@@ -172,15 +186,15 @@ export function setupStudio(app){
     for(const dialog of docked)if(dialog.open)dialog.close()
     return true
   }
-  function design(){
+  function design(forceCanvas=false){
     if(!leave())return false
     page(current()?'design':'home')
-    if(body.dataset.mode==='code')mode('canvas')
+    if(forceCanvas===true||((!preview?.enabled()||ideas.dataset.reviewing==='true')&&body.dataset.mode==='code'))mode('canvas')
     return true
   }
   function openView(view,id){
     if(!current())return notify('Open a diagram first.')
-    if(!isAzWeave(current())&&['model','requirements','baseline','questions','decisions'].includes(view)){
+    if(!isAzWeave(current())&&!(preview?.enabled()&&view==='baseline')&&['model','requirements','baseline','questions','decisions'].includes(view)){
       const panel=dialog(view==='baseline'?'Handoff':'Requirements')
       add(panel,'p','','Structured requirements and baseline approval need an .azweave file. Your D2 diagram supports source, image and design summary exports.')
       link(panel,'Export this diagram','Choose a file format',()=>{popup.close();$('#export').click()},'Download')
@@ -202,7 +216,7 @@ export function setupStudio(app){
     if(el.open)return
     if(!svg||el===explorer&&(!svg.d2.nodes.size||svg.d2.sequence))return notify('This view needs a valid architecture preview.')
     if(!leave())return
-    if(body.dataset.mode==='code')mode('canvas')
+    if(!preview?.enabled()&&body.dataset.mode==='code')mode('canvas')
     page('design')
     if(el===story&&story.classList.contains('editingStory'))editStory.click()
     if(el===story)storySlides.open()
@@ -355,8 +369,8 @@ export function setupStudio(app){
     if(n!==current())return load(n)
     design()
   }
-  function picker(switching){
-    const panel=dialog(switching?'Switch diagram':'Quick find')
+  function picker(switching,toolsOnly=false){
+    const panel=dialog(toolsOnly?'Find a tool':switching?'Switch diagram':'Quick find')
     const search=add(panel,'input')
     search.type='search';search.placeholder='Search…';search.setAttribute('aria-label','Search')
     const results=add(panel,'div','results')
@@ -364,7 +378,7 @@ export function setupStudio(app){
     function refresh(){
       results.replaceChildren()
       const match=text=>text.toLowerCase().includes(search.value.toLowerCase().trim())
-      if(!switching&&svg){
+      if(!toolsOnly&&!switching&&svg){
         for(const n of svg.d2.nodes.values()){
           if(!match(n.label+' '+n.id+' '+n.icon))continue
           row(n.label||n.id,n.id,()=>app.locate({node:n.id}),'Box')
@@ -377,14 +391,25 @@ export function setupStudio(app){
           row(edge.label||edge.id,[connectionLabel(edge),edge.operation].filter(Boolean).join(' · '),()=>app.locate({edge:edge.id,operation:edge.operation}),'MoveRight')
       }
       if(!switching&&svg&&!svg.d2.sequence){
-        for(const btn of designers)if(match(btn.textContent))
+        for(const btn of designers)if(match(btn.textContent)&&!(preview.enabled()&&preview.commands.has(btn.id)))
           row(btn.textContent,'Design tool',()=>{
-            if(design()){tools(true);btn.focus();btn.click()}
+            if(design()){if(body.dataset.mode==='code')mode('split');tools(true);btn.focus();btn.click()}
           },'Blocks')
       }
-      for(const n of names)if(match(n))row(n,'Diagram',()=>openFile(n),'FileCode')
-      if(!switching)for(const btn of all('#workspaces [data-page]'))if(match(btn.title))
+      if(!toolsOnly)for(const n of names)if(match(n))row(n,'Diagram',()=>openFile(n),'FileCode')
+      if(!switching&&preview.enabled()){
+        for(const [key,{name,terms,ic}] of preview.commands){
+          if((toolsOnly&&key==='directory')||!preview.available(key))continue
+          if(match(name+' '+terms))row(name,toolsOnly&&terms?terms:'Studio',()=>preview.run(key),ic)
+        }
+      }else if(!switching)for(const btn of all('#workspaces [data-page]'))if(match(btn.title))
         row(btn.title,'Workspace',()=>btn.click(),'PanelRight')
+      if(toolsOnly){
+        const title=button=>button.querySelector('span').firstChild.textContent
+        const rank=button=>title(button).toLowerCase().startsWith(search.value.toLowerCase().trim())?0:1
+        results.append(...[...results.children].sort((a,b)=>rank(a)-rank(b)||title(a).localeCompare(title(b))))
+        results.scrollTop=0
+      }
       if(!results.children.length)add(results,'p','','No matches')
     }
     search.oninput=refresh
@@ -432,13 +457,14 @@ export function setupStudio(app){
         else notify('Card style will apply on the next render.')
       }
     }
+    preview.settings(panel)
     link(panel,'Connect assistant','MCP and plugin setup',()=>{popup.close();app.connectAssistant()},'Plug')
     link(panel,'Open local folder','Diagram library',()=>$('#folder').click(),'FolderOpen')
   }
   function shortcuts(){
     const panel=dialog('Keyboard shortcuts')
     add(panel,'small','','In Code, press Escape then Tab to leave the editor. Disable single-key shortcuts in Settings.')
-    for(const [label,key] of [['Quick find','Ctrl K'],['Select and move','V'],['Pan','H'],['Connect services','C'],['Fit diagram','F'],['Undo / redo','Ctrl Z / Ctrl Y'],['Open connection points','Alt + click line'],['Previous / next scene','← / →'],['Close or cancel','Esc']]){
+    for(const [label,key] of [['Quick find','Ctrl K'],...(preview.enabled()?[['Insert','A'],['Text block','T'],['Markdown block','M']]:[]),['Select and move','V'],['Pan','H'],['Connect services','C'],['Fit diagram','F'],['Undo / redo','Ctrl Z / Ctrl Y'],['Open connection points','Alt + click line'],['Previous / next scene','← / →'],['Close or cancel','Esc']]){
       const row=add(panel,'div','shortcut',label)
       add(row,'kbd','',key)
     }
@@ -454,7 +480,7 @@ export function setupStudio(app){
     tools:()=>tools($('#designTools').hidden),
     outline:()=>{mode('split');$('#treeTab').click()},
     switch:()=>picker(true),find:()=>picker(false),settings,shortcuts,
-    play(){navigate('present');if(story.open)$('#storyPlay').click()}
+    play(){const opened=story.open;navigate('present');if(story.open){if(!opened&&preview?.enabled())storySlides.start();else $('#storyPlay').click()}}
   }
   document.addEventListener('click',e=>{
     const target=e.target.closest('button')
@@ -483,13 +509,22 @@ export function setupStudio(app){
     if(tool)setTool(tool)
     if(key==='f')$('#fit').click()
   })
-  narrow.addEventListener('change',()=>showPanel(!narrow.matches))
+  preview=setupPreview({...helpers,navigate,actions,contentTools,tools,reviewSnapshot:review.snapshot,directory:()=>picker(false,true),beforeWorkshop:()=>{
+    workshopContext=ideas.open&&ideas.dataset.reviewing==='true'?{file:current(),...review.snapshot()}:null
+  },refreshInspector:()=>{if(svg)inspector.render(svg,app.source())}})
+  narrow.addEventListener('change',()=>showPanel(!narrow.matches&&(!preview.enabled()||!!svg?.d2.sequence)))
   mode('canvas')
-  showPanel(!narrow.matches)
+  showPanel(!narrow.matches&&!preview.enabled())
   return {
     list,design,inspect,leave,page,outline,openView,insertService,added:id=>pendingService=id,
     showView:review.showView,viewReady:review.viewReady,trace:review.trace,
-    flowConnect:flow.connect,
+    flowConnect(from,to,ordinary){
+      if(!ordinary&&!/^# @flowchart /m.test(app.source())){
+        if(contentTools.block(from))return contentTools.explain(from,to)
+        if(contentTools.block(to))return contentTools.explain(to,from,true)
+      }
+      return flow.connect(from,to)
+    },
     selectNode(id){inspector.node(id);flow.select(id)},
     selectEdge(id){inspector.edge(id);flow.select(id)},
     get cards(){return preference('cards')},
@@ -501,7 +536,7 @@ export function setupStudio(app){
       $('#search').value=''
       page(name?'design':'home')
       tools(false)
-      showPanel(!narrow.matches)
+      showPanel(!narrow.matches&&!preview.enabled())
     },
     invalidate(reset){
       $('#upgradeLanguage').hidden=true
@@ -511,6 +546,7 @@ export function setupStudio(app){
       sequence.invalidate(reset)
       svg=null;inspector.reset(reset)
       $('#presentNow').disabled=true
+      preview.refresh()
       if(reset){toolMode='select';from=null;pendingService=null;legend.textContent='';hint.hidden=true}
     },
     invalid(){
@@ -535,6 +571,8 @@ export function setupStudio(app){
       flow.render(svg.d2,code)
       sequence.render(svg,code)
       questionFlags()
+      preview.refresh()
+      preview.workshopReady()
       if(pendingService){
         setTool('select')
         visual.select(pendingService)

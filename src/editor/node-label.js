@@ -2,14 +2,15 @@ import {labelLiteral,languages,nodeLabel} from '../core/node-label.mjs'
 import {buildD2} from './d2-view.js'
 import {$,add,button,input} from './studio-controls.js'
 
-export function editLabel(node,{dialog,api,source,current,commit}){
-  const original=source(),file=current(),initial=nodeLabel(node)
-  const panel=dialog('Edit label'),popup=$('#studioDialog')
+export function editLabel(node,{dialog,api,source,current,commit,create}){
+  const original=source(),file=current(),initial=create||nodeLabel(node)
+  const panel=dialog(create?'Insert '+create.title:'Edit label'),popup=$('#studioDialog')
   const form=add(panel,'div','labelEditor')
   const controls=add(form,'div','labelOptions')
   const format=input(controls,'Label format','','select')
   for(const [id,title] of [['text','Text'],['markdown','Markdown'],['code','Code']])format.add(new Option(title,id))
   format.value=initial.format
+  if(create)controls.firstChild.hidden=true
   const language=input(controls,'Code language','','select')
   for(const tag of languages)language.add(new Option(tag==='golang'?'Go':tag,tag))
   if(initial.format==='code'&&languages.includes(initial.language))language.value=initial.language
@@ -31,7 +32,8 @@ export function editLabel(node,{dialog,api,source,current,commit}){
     content.focus()
   },'Trash2','textButton')
   button(actions,'Cancel',()=>popup.close(),null,'outline')
-  const save=button(actions,'Save label',apply,null,'primary')
+  if(create)clear.hidden=true
+  const save=button(actions,create?'Insert block':'Save label',apply,null,'primary')
   function value(){
     return {id:node.id,format:format.value,content:content.value,
       language:format.value==='code'?language.value:undefined}
@@ -75,7 +77,7 @@ export function editLabel(node,{dialog,api,source,current,commit}){
     const fields=[save,clear,format,language,content,...toolbar.querySelectorAll('button')]
     for(const field of fields)field.disabled=true
     try{
-      const {text}=await api('d2',{text:original,check:true,previewLayout:'elk',nodeLabel:label})
+      const {text}=create?await create.preview(label):await api('d2',{text:original,check:true,previewLayout:'elk',nodeLabel:label})
       if(!popup.open||!form.isConnected)return
       if(file!==current()||source()!==original)throw Error('The diagram changed. Reopen the label and try again.')
       if(typeof text!=='string')throw Error('Restart the AzWeave server to enable label editing.')

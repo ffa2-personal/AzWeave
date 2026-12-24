@@ -2,6 +2,8 @@
 
 Use AzWeave as a local language reference, compiler and diagram library for semantic `.azweave` and standard `.d2` files. No model training, web retrieval or cloud service is required by the server. The client must connect to it and make tool calls. If your client has no MCP support, attach [AZWEAVE.md](AZWEAVE.md), [D2.md](D2.md) and [AGENT_GUIDE.md](AGENT_GUIDE.md) to the conversation instead.
 
+Both Studio interfaces share one connection and file store. In the new Studio open **Studio menu → Settings → Connect assistant**. Switching interfaces keeps the same path and access mode. The interface preference, undo history and unsubmitted forms stay local to the browser. Wait for **Saved locally** before inspecting edits, and refresh the revision before a write.
+
 ## Connect
 
 1. Follow [installation](INSTALL.md) through `npm ci` and `npm run build` to prepare the icon catalogs for MCP. Run `npm start` to use the editor's setup dialog.

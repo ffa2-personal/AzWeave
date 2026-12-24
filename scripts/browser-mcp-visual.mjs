@@ -40,7 +40,7 @@ export async function checkVisualMcp(browser,base,dir){
     files.push(join(dir,name))
     for(const edit of edits)revision=(await call('apply_visual_edit',{name,revision,edit})).revision
     await page.goto(base)
-    await press(loc('#workspaces [data-page=home]'))
+    await press(loc(base.endsWith('#studio')?'.previewBrand':'#workspaces [data-page=home]'))
     await press(button(page,'Open '+name))
     await loc('#fileSwitch[data-filename="'+name+'"]').waitFor({state:'attached'})
     await ready()
@@ -82,7 +82,7 @@ export async function checkVisualMcp(browser,base,dir){
       await press(button(dialog,'Preview changes'))
       await dialog.locator('.viewActions .primary:enabled').waitFor()
       await save('Save board')
-      await press(loc('#workspaces [data-page=explore]'))
+      await press(loc(base.endsWith('#studio')?'#modebar .front .outline':'#workspaces [data-page=explore]'))
       await loc('#perspective').selectOption(original.views[0].id)
       await loc('#saveViewSvg:enabled').waitFor({state:'attached'})
       await press(loc('#manageViews'))
@@ -108,7 +108,7 @@ export async function checkVisualMcp(browser,base,dir){
       assert.equal(sequence.messages[1].annotations[0].text,'Review credentials')
       assert.equal(sequence.spans.length,1)
 
-      // The shared planner is usable before installing any new Studio shell.
+      // Both interfaces must preserve the same MCP-created blocks and arrows.
       const name='Content parity.'+ext
       const blockSource=prefix+'# @layout elk\n# keep me\napi: Client\ndb: Orders\napi -> db: Read\napi -> db: Write\n'
       const inspectContent=await open(name,blockSource,[
@@ -164,7 +164,7 @@ export async function checkVisualMcp(browser,base,dir){
         assert.deepEqual(copy.edges,edited.edges)
         assert.equal((await call('read_diagram',{name})).text,doc.text)
         await page.reload()
-        await press(loc('#workspaces [data-page=home]'))
+        await press(loc(base.endsWith('#studio')?'.previewBrand':'#workspaces [data-page=home]'))
         await press(button(page,'Open '+to))
         await loc('#fileSwitch[data-filename="'+to+'"]').waitFor({state:'attached'})
         await line.waitFor()
@@ -172,7 +172,7 @@ export async function checkVisualMcp(browser,base,dir){
         await ready()
       }
     }
-    console.log('PASS: Classic and MCP preserve standalone Markdown, code, explanations and parallel arrows, including a Workshop copy.')
+    console.log('PASS: Studio and MCP preserve standalone Markdown, code, explanations and parallel arrows, including a Workshop copy.')
     assert.deepEqual(errors,[])
     console.log('Studio and MCP round trips passed for all seven visual editors in both formats.')
   }finally{

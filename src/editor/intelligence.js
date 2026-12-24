@@ -129,6 +129,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
     action(box,'Track question',token=>edit(trackFinding(original,f,flows).text,token,'review'))
     decide(box,'Record decision',{label:f.title,base:f.id,fields},(decision,token)=>edit(upsertRecord(original,decision).text,token,'review'))
   }
+  const preview=()=>document.body.classList.contains('v2')
   function resolve(box,q){
     const set=(fields,token,text=original)=>{
       const next=upsertRecord(text,{kind:'question',id:q.id,fields}).text
@@ -138,23 +139,24 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
     if(q.status==='open'){
       const panel=add(box,'div','')
       panel.className='recordForm'
-      add(panel,'b','Workshop answer')
+      add(panel,'b',preview()?'Your answer':'Workshop answer')
       const draft=drafts.get(q.id)
       const reply=field(panel,'textarea','Answer',draft?.text===q.text?draft.value:q.answer)
+      reply.dataset.studioDraft=''
       reply.oninput=()=>drafts.set(q.id,{text:q.text,value:reply.value})
-      reply.placeholder='Record what the team agreed…'
+      reply.placeholder=preview()?'Capture the response…':'Record what the team agreed…'
       const submit=(token,decide)=>{
         const next=answerQuestion(original,q,reply.value,decide)
         drafts.delete(q.id)
         return edit(next,token,'questions')
       }
       action(panel,'Save answer',token=>submit(token,false)).className='saveAnswer'
-      if(!q.decision)action(panel,'Record decision',token=>submit(token,true)).title='Save this answer and record it as an agreed decision'
+      if(!preview()&&!q.decision)action(panel,'Record decision',token=>submit(token,true)).title='Save this answer and record it as an agreed decision'
       action(panel,'Drop',token=>set({status:'dropped'},token))
       return
     }
     action(box,'Reopen question',token=>set({status:'open'},token))
-    if(q.status!=='dropped'&&!q.decision)decide(box,'Promote to decision',{label:q.text,rationale:q.answer,base:q.id,fields:{on:q.on,rule:q.rule}},(decision,token)=>{
+    if(!preview()&&q.status!=='dropped'&&!q.decision)decide(box,'Promote to decision',{label:q.text,rationale:q.answer,base:q.id,fields:{on:q.on,rule:q.rule}},(decision,token)=>{
       const made=upsertRecord(original,decision)
       return set({decision:made.id},token,made.text)
     })
@@ -297,6 +299,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
     const model=data?.model,loaded=companion?.file===file?companion:null
     const companionCard=card(loaded?.name??'No companion selected',loaded?'After editing the file, select it again to read the new version.':
       'Requirements live in a JSON file kept beside the diagram, such as Orders API.spec.json. Select it to list them here. The file stays on this device and is never changed.')
+    if(loaded?.draft)companionCard.querySelector('p').textContent='Working copy in memory. Download it before switching files, replacing the companion or reloading.'
     action(companionCard,loaded?'Select again':'Select companion file',()=>picker.click())
     if(!loaded)return message('')
     const policy=card('Policy packs','Select all organization policy JSON files together. Each selection replaces the previous set. Bind or document an exclusion for every rule.')
@@ -442,10 +445,12 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
       }
     }
     if(!requirements.length&&!diagnostics.length)card('No requirements yet','Add records to "requirements" in the companion: an id, statement, kind, priority and status each.')
-    return {readiness,diagnostics}
+    return {readiness,diagnostics,spec,index,verified}
   }
-  function selectCompanion(name,text){
-    companion={file,name,text}
+  function selectCompanion(name,text,draft=false){
+    if(!draft&&companion?.file===file&&companion.draft&&companion.text!==text&&
+       !confirm('Replace the edited companion? Download it first if you want to keep your changes.'))return
+    companion={file,name,text,draft}
     return show('requirements')
   }
   picker.onchange=async()=>{
@@ -538,6 +543,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
       if(companion?.file===file)return parseSpec(companion.text,data.model)
       return
     }
+    if(view==='baseline'&&preview()&&!isAzWeave(file))return {}
     if(view==='baseline')return baselines.show({file,source:original,data,companion:companion?.file===file?companion:null,policies:policies(),evidence:evidence?.file===file&&evidence.name?evidence:null})
     if(view==='model')return showModel(data)
     if(view==='decisions'){
@@ -551,11 +557,22 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
     const {nodes,flows,findings,warnings,suggestions}=data
     const known=nodes.filter(n=>n.service)
     message(`${nodes.length} shapes · ${flows.length} connections · ${known.length} recognized services`)
+    if(preview()&&view==='dependencies'){
+      for(const r of data.dependencies?.results||[]){
+        const box=card(r.title,r.question)
+        box.dataset.finding=r.id
+        box.dataset.path=r.edge
+        add(box,'p',r.appliesWhen)
+        explain(box,r)
+      }
+      return
+    }
     if(view==='review'){
       for(const w of warnings)card(w.id||w.code,w.message)
       for(const f of findings){
         const box=card(`${f.pillar} · ${f.title}`,f.question)
         box.dataset.finding=f.id
+        box.dataset.ordinal=String(findings.indexOf(f))
         add(box,'p',`${f.evidence} ${f.ids.join(', ')}`).className='fine'
         add(box,'p',`Applies when: ${f.appliesWhen}`)
         if(f.operation){
@@ -570,9 +587,10 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
           add(inspect.querySelector('span'),'code',f.operation)
         }
         explain(box,f)
-        if(isAzWeave(file))track(box,f,flows)
+        if(isAzWeave(file)&&!preview())track(box,f,flows)
       }
       if(!findings.length&&!warnings.length)card('No matching review rules','Add service icons for targeted questions. This is not a deployment assessment.')
+      if(preview())return
       if(data.dependencies){
         const {revision,results,gaps,unsupported}=data.dependencies
         const box=card('Dependency coverage · v'+revision,gaps+' paths to clarify · '+results.length+' evaluated. Declarations only.')
@@ -665,7 +683,11 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
       // Requirements can precede the design, so an empty file still lists them.
       if(view==='requirements'&&!original.trim())return showRequirements()
       if(!original.trim())return message('Open or create a diagram to see reviews and suggestions.')
-      if(view==='changes')return await showChanges(token)
+      if(view==='changes'){
+        await showChanges(token)
+        if(preview()&&token===version)workspace.ready(view,{},null)
+        return
+      }
       message('Checking the diagram locally…')
       // Switching tabs or reopening the dialog can happen before a review
       // finishes. Only the active tab draws the shared result. A failed request
@@ -702,7 +724,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
     return show(view||(original.trim()?'review':'catalog'))
   }
   // Count from the model of the current preview; nothing is stored.
-  return {open,show,selectCompanion,attachCompanion(name,text){companion={file:current(),name,text}},questions(model){
+  return {open,show,selectCompanion,forgetDraft:id=>drafts.delete(id),attachCompanion(name,text){companion={file:current(),name,text}},questions(model){
     const badge=$('#questionCount'),open=model?.questions?.filter(q=>q.status==='open').length||0
     badge.parentElement.setAttribute('aria-label',open?`Review ${open} open questions`:'Review')
     badge.hidden=!open
@@ -711,6 +733,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
   },
   // The companion selected for the open diagram, for an export that lists its requirements.
   companion:()=>companion?.file===current()?companion.text:undefined,
+  companionDraft:()=>companion?.file===current()&&!!companion.draft,
   policies,
   // The evidence and the time selected with that companion, for the same export.
   evidence:()=>companion?.file===current()&&evidence?.file===current()&&evidence.name?{evidence:evidence.text,asOf:evidence.asOf||undefined}:{}}

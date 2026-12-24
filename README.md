@@ -36,6 +36,10 @@ Open **[http://127.0.0.1:3789](http://127.0.0.1:3789)**. Keep the terminal open.
 
 To choose another library, set `AZWEAVE_DIR` to an absolute path before starting. The default library is seeded from `examples/` once. A custom library starts empty. Keep personal files out of `examples/`; `Diagrams/` is ignored by Git.
 
+## Switching Studio interfaces
+
+Classic Studio opens by default. Choose **Try new Studio** to keep editing the same diagram. Use **Return to Classic Studio** in the footer or Studio menu to go back. Both use the same local library, undo history and save queue. See [switching safely](docs/STUDIO_UI.md#switching-safely) for preferences and drafts.
+
 ## Studio workspaces
 
 | Workspace | What you can do |

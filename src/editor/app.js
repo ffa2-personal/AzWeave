@@ -255,7 +255,7 @@ const minimap=setupMinimap(canvas,drawing,(dx,dy)=>{
 })
 const visual=setupVisual(editor,{
   notify,api,openIcons:id=>iconLibrary.open(id),getCanvas:()=>canvas,
-  flowConnect:(a,b)=>studio.flowConnect(a,b),onSelect:id=>studio.selectNode(id),onEdge:id=>studio.selectEdge(id),
+  flowConnect:(...args)=>studio.flowConnect(...args),onSelect:id=>studio.selectNode(id),onEdge:id=>studio.selectEdge(id),
   holdViewport:()=>{auto=false;focused=null},
   refit:()=>{auto=true;focused=null},
   panBy:(dx,dy)=>{x+=dx;y+=dy;transform()}
@@ -283,7 +283,7 @@ function fit(){
   // Lane frames extend to the edges of the SVG. Reserve space on both
   // sides of the centre line so the floating controls never cover headers.
   const clearance=drawing.querySelector('[data-lane]')?136:80
-  scale=Math.max(.01,Math.min(1.35,(canvas.clientWidth-10)/w,(canvas.clientHeight-clearance)/h))||1
+  scale=Math.max(.01,Math.min(1.35,(canvas.clientWidth-(document.body.classList.contains('v2')&&canvas.clientWidth>660?134:10))/w,(canvas.clientHeight-clearance)/h))||1
   transform()
 }
 let focused=null,outlined=[]
@@ -661,7 +661,7 @@ function promptFor(action,n='',text,message=''){
       }
       dialog.close()
       await refresh(text===undefined && name?name:next)
-      if(creating&&starter.value==='blankAzWeave'&&name===next)studio.design()
+      if(creating&&starter.value==='blankAzWeave'&&name===next)studio.design(true)
     }catch(e){$('form p').textContent=e.message}
     finally{submit.disabled=false}
   }
@@ -829,7 +829,7 @@ const studio=setupStudio({
   rendered:()=>rendered,
   hasStory(){try{return !!rendered&&readStory(source()).length>0}catch{return false}},
   exportDiagram,connectAssistant,explorer,editor,visual,intelligence,source,notify,load,api,iconize,schedule,storySlides,locate,focusItem,conflicted:()=>conflict,
-  revision:()=>revision,flush,current:()=>name,options(n,button){
+  revision:()=>revision,flush,refreshLibrary:refresh,current:()=>name,options(n,button){
     closeMenus()
     target=n
     optionsTrigger=button

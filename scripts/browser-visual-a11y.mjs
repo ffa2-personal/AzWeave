@@ -16,7 +16,7 @@ export async function checkVisualA11y(browser,base,dir){
   const press=button=>button.press('Enter')
   const button=(container,name)=>container.getByRole('button',{name,exact:true})
   const open=async name=>{
-    await press(loc('#workspaces [data-page=home]'))
+    await press(loc(base.endsWith('#studio')?'.previewBrand':'#workspaces [data-page=home]'))
     await press(button(page,'Open '+name))
     await loc('#fileSwitch[data-filename="'+name+'"]').waitFor({state:'attached'})
     await loc('#presentNow:enabled').waitFor({state:'attached'})
@@ -75,7 +75,7 @@ export async function checkVisualA11y(browser,base,dir){
         await dialog.waitFor({state:'hidden'})
         if(!await trigger.evaluate(el=>el===document.activeElement))errors.push(tool+' lost focus')
       }
-      await press(loc('#workspaces [data-page=explore]'))
+      await press(loc(base.endsWith('#studio')?'#modebar .front .outline':'#workspaces [data-page=explore]'))
       const manage=loc('#manageViews')
       await loc('#saveViewSvg:enabled').waitFor({state:'attached'})
       await press(manage)

@@ -374,12 +374,15 @@ export async function checkStudio(browser,base,dir){
     await page.setViewportSize({width:1440,height:900})
     await click('#workspaces [data-action=settings]')
     await page.waitForSelector('#studioDialog[open]')
-    assert.doesNotMatch(await loc('#studioDialog').innerText(),/classic/i)
+    // Classic is now the default Studio shell. The retired pre-Studio layout
+    // and its old storage key must still have no effect.
+    assert.match(await loc('#studioDefault').innerText(),/Classic Studio opens by default/)
+    assert.equal(await loc('#rememberStudio').isChecked(),false)
     await page.evaluate(()=>{localStorage.setItem('layout','classic');location.hash='classic'})
     await page.reload()
     await page.waitForSelector('body.studio #drawing [data-id="platform.api"]')
     assert.equal(await loc('#fileSwitch').getAttribute('data-filename'),'Studio test.azweave')
-    assert.equal(await loc('#useStudio,aside,#ideaTabs').count(),0)
+    assert.equal(await loc('#useStudio,aside,#ideaTabs,body.v2').count(),0)
     await ready()
     assert.equal(read(),before)
     // Check the large starter with repeated labels, nested groups and

@@ -1,3 +1,4 @@
+import {sessionTools,previewSession} from './preview-session.js'
 import {isolateHistory,undo,redo} from '@codemirror/commands'
 import {goals,since} from '../core/azweave.mjs'
 import {outcome,editOutcome,editFields,trackFinding,answerQuestion,edgeSelection} from '../core/workshop.mjs'
@@ -7,7 +8,7 @@ import {$,add,button,input} from './studio-controls.js'
 
 const hints=['Uptime, e.g. 99.9%','Time to restore, e.g. 1h','Tolerable loss, e.g. 15m','Where data may reside','Response time, e.g. 200ms','Operations, e.g. 500/s']
 const names=['Outcome','Services','Questions','Summary']
-export function setupWorkshop({editor,source,api,conflicted},showCode){
+export function setupWorkshop({editor,source,api,conflicted,current},showCode,route){
   const start=$('#startWorkshop'),dialog=add(document.body,'dialog')
   dialog.id='workshop'
   dialog.setAttribute('aria-label','Architecture workshop')
@@ -17,8 +18,8 @@ export function setupWorkshop({editor,source,api,conflicted},showCode){
   const nav=add(top,'div','sessionSteps')
   const tabs=names.map((title,i)=>button(nav,title,()=>go(i)))
   const warnings=button(top,'',()=>{dialog.close();showCode()})
-  const back=button(top,'Undo',()=>undo(editor))
-  button(top,'Exit',()=>dialog.close(),null,'outline')
+  const back=button(top,'Undo',()=>{if(!previewSession()||session.canLeave())undo(editor)})
+  button(top,'Exit',()=>{if(!previewSession()||session.canLeave())dialog.close()},null,'outline exitSession')
   const stage=add(dialog,'div','sessionStage'),view=add(stage,'div','sessionCanvas')
   const side=add(stage,'div','sessionSide'),heading=add(side,'h2')
   const notice=add(side,'p','sessionNotice'),panel=add(side,'div','sessionPanel')
@@ -26,9 +27,11 @@ export function setupWorkshop({editor,source,api,conflicted},showCode){
   const footer=add(side,'div','sessionBar')
   const previous=button(footer,'Previous',()=>go(step-1),null,'outline')
   const next=button(footer,'Next',()=>go(step+1),null,'primary')
-  let root,code,step=0,selected,version=0,submit,report,focusedQuestion
+  let questionTarget,fromStage=false,root,code,step=0,selected,version=0,submit,report,focusedQuestion
   const skipped=new Set()
   const active=()=>dialog.open&&root&&code===source()&&!conflicted()
+  const session=sessionTools({current,dialog,top,stage,side,view,panel,next,nav,go,commit,active,get:()=>code,route})
+  dialog.oncancel=e=>{if(previewSession()&&!session.canLeave())e.preventDefault()}
   function status(){
     if(!dialog.open)return
     const stop=conflicted()
@@ -36,6 +39,7 @@ export function setupWorkshop({editor,source,api,conflicted},showCode){
     back.disabled=stop||$('#undo').disabled
     panel.inert=!active()
     footer.inert=nav.inert=stop
+    top.querySelector('.sessionLinks').inert=!active()
     if(stop)notice.textContent='Editing paused. Exit to resolve the conflict in Design.'
   }
   const monitor=new MutationObserver(status)
@@ -71,9 +75,10 @@ export function setupWorkshop({editor,source,api,conflicted},showCode){
     view.replaceChildren(svg)
   }
   view.onclick=e=>{
-    if(!active()||step!==1)return
+    if(!active()||step!==1&&!previewSession())return
     const g=e.target.closest('[data-id],[data-path]')
-    if(g){selected=g.dataset.path??g.dataset.id;go(1)}
+    if(g&&previewSession()&&!session.canLeave())return
+    if(g){selected=g.dataset.path??g.dataset.id;go(1,true)}
   }
   function outcomeStep(model){
     const area=input(panel,'Customer outcome',outcome(code),'textarea')
@@ -95,8 +100,9 @@ export function setupWorkshop({editor,source,api,conflicted},showCode){
     if(picker.selectedIndex<0)picker.selectedIndex=0
     selected=picker.value
     picker.onchange=()=>{
+      if(previewSession()&&!session.canLeave()){picker.value=selected;return}
       selected=picker.value
-      go(1)
+      go(1,true)
       panel.querySelector('select')?.focus()
     }
     highlight([selected])
@@ -125,6 +131,11 @@ export function setupWorkshop({editor,source,api,conflicted},showCode){
     }
     primary(panel,'Apply properties',()=>commit(()=>editFields(code,fields,
       Object.fromEntries(entries.map(([k,el])=>[k,el.value])),target,root.d2)))
+    if(previewSession())button(panel,'Ask about this',()=>{
+      if(!session.canLeave())return
+      questionTarget=edge?(edge.operation?['operation:'+edge.operation]:[target.edge.src,target.edge.dst]):[selected]
+      go(2,true)
+    },'CircleHelp','textButton')
   }
   async function questionsStep(model,token){
     notice.textContent='Reviewing the design…'
@@ -142,12 +153,16 @@ export function setupWorkshop({editor,source,api,conflicted},showCode){
     const visible=cards.filter(c=>!skipped.has(c.key))
     const card=visible.find(c=>c.key===focusedQuestion)||visible[0]
     const tracked=findings.filter(f=>f.tracked)
-    add(panel,'p','',visible.length+' to discuss · '+tracked.length+' tracked')
+    if(previewSession()){
+      session.discuss(model,visible,card,key=>focusedQuestion=key,questionTarget)
+      questionTarget=null
+    }
+    else add(panel,'p','',visible.length+' to discuss · '+tracked.length+' tracked')
     if(card){
       const select=input(panel,'Discussion item','','select')
-      for(const c of visible)select.add(new Option((c.q?'Open · ':'Review · ')+c.title,c.key))
+      for(const c of visible)if(!previewSession()||!!c.q===!!card.q)select.add(new Option((c.q?'Open · ':'Review · ')+c.title,c.key))
       select.value=card.key
-      select.onchange=()=>{focusedQuestion=select.value;go(2)}
+      select.onchange=()=>{if(previewSession()&&!session.canLeave()){select.value=card.key;return}focusedQuestion=select.value;go(2,true)}
       const operation=card.q?.on?.operation||card.f?.operation
       const edge=operation&&root.d2.edges.find(e=>e.operation===operation)
       highlight(operation?(edge?[edge.id]:[]):card.ids)
@@ -157,15 +172,27 @@ export function setupWorkshop({editor,source,api,conflicted},showCode){
       if(card.q){
         const reply=input(panel,'Answer',card.q.answer,'textarea')
         panel.append(actions)
-        primary(actions,'Answer',()=>commit(()=>answerQuestion(code,card.q,reply.value)))
-        if(!card.q.decision)button(actions,'Decide',()=>commit(()=>answerQuestion(code,card.q,reply.value,true)),null,'outline')
-        add(panel,'p','','Decide records the answer as an agreed decision.')
+        session.bindReply(card,reply)
+        if(previewSession()){
+          const save=(decide,title,why)=>commit(()=>session.answer(card,reply.value,decide,title,why))
+          const answer=session.reply(card,reply,actions,save)
+          submit=()=>answer.click()
+        }else{
+          const save=decide=>commit(()=>{
+            const text=answerQuestion(code,card.q,reply.value,decide)
+            session.forget(card)
+            return text
+          })
+          primary(actions,'Answer',()=>save(false))
+          if(!card.q.decision)button(actions,'Decide',()=>save(true),null,'outline')
+          add(panel,'p','','Decide records the answer as an agreed decision.')
+        }
       }else primary(actions,'Track',()=>commit(()=>{
         const result=trackFinding(code,card.f,flows)
         focusedQuestion='q-'+result.id
         return result.text
       }))
-      button(actions,'Skip',()=>{skipped.add(card.key);go(2)},null,'outline')
+      button(actions,'Skip',()=>{if(!previewSession()||session.canLeave()){skipped.add(card.key);go(2,true)}},null,'outline')
     }
     if(skipped.size)button(panel,'Show skipped items',()=>{skipped.clear();go(2)})
     if(tracked.length){
@@ -179,6 +206,7 @@ export function setupWorkshop({editor,source,api,conflicted},showCode){
     const {markdown}=await api('workshopSummary',{text:code})
     if(token!==version||!active())return
     notice.textContent='Review this exact text before sharing.'
+    if(previewSession())session.recap(root.d2.model)
     add(panel,'pre','',markdown)
     const actions=add(panel,'div','sessionActions')
     primary(actions,'Export .md',()=>{
@@ -188,14 +216,17 @@ export function setupWorkshop({editor,source,api,conflicted},showCode){
       a.click()
       setTimeout(()=>URL.revokeObjectURL(a.href),1000)
     })
+    if(previewSession())panel.querySelector('pre').before(actions)
     button(actions,'Copy',async()=>{
       try{await navigator.clipboard.writeText(markdown);notice.textContent='Copied.'}
       catch{notice.textContent='Select the preview text to copy it manually.'}
     },null,'outline')
   }
-  async function go(i){
+  async function go(i,force=false){
     if(!active()||!names[i])return
+    if(!force&&previewSession()&&!session.canLeave())return
     const token=++version
+    if(i!==2)questionTarget=null
     step=i
     submit=null
     panel.replaceChildren()
@@ -207,6 +238,12 @@ export function setupWorkshop({editor,source,api,conflicted},showCode){
     tabs.forEach((tab,j)=>tab.setAttribute('aria-pressed',String(i===j)))
     const model=root.d2.model
     tabs[2].querySelector('span').textContent='Questions · '+(model.questions||[]).filter(q=>q.status==='open').length
+    if(previewSession())session.render(i,heading)
+    else{
+      tabs.forEach((tab,j)=>{tab.removeAttribute('aria-label');if(j!==2)tab.querySelector('span').textContent=names[j]})
+      top.querySelector('.exitSession span').textContent='Exit'
+      next.querySelector('span').textContent='Next'
+    }
     highlight([])
     try{
       if(i===0)outcomeStep(model)
@@ -217,12 +254,17 @@ export function setupWorkshop({editor,source,api,conflicted},showCode){
   }
   start.onclick=()=>{
     if(!root||code!==source())return
-    selected=focusedQuestion=null
-    skipped.clear()
+    questionTarget=null
+    const state=previewSession()?session.start():{step:0}
+    if(!state.resume){
+      selected=focusedQuestion=null
+      skipped.clear()
+    }
     dialog.showModal()
     picture()
     status()
-    go(0)
+    go(fromStage?2:state.step,true)
+    fromStage=false
   }
   dialog.onclose=()=>{
     version++
@@ -241,7 +283,9 @@ export function setupWorkshop({editor,source,api,conflicted},showCode){
     }
   },true)
   return {
+    discuss(){if(!start.disabled){fromStage=true;start.click()}},
     invalidate(reset){
+      if(reset)session.reset()
       if(reset&&dialog.open)dialog.close()
       root=null
       version++
@@ -260,7 +304,7 @@ export function setupWorkshop({editor,source,api,conflicted},showCode){
       code=text
       warnings.hidden=!count
       warnings.textContent=count+' source warnings'
-      if(dialog.open){picture();status();if(changed||panel.inert)go(step)}
+      if(dialog.open){picture();status();if(changed||panel.inert||previewSession()&&!panel.childElementCount)go(step,true)}
     }
   }
 }

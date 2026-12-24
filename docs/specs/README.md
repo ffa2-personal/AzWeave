@@ -12,7 +12,7 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 
 | Track | Done | In progress | Next up |
 | --- | --- | --- | --- |
-| Studio integration | [Phase 8 shared functionality](Studio-integration.md) verified locally on `codex/studio-integration` | — | Phase 9 dual interface requires a separate decision. Classic is the only installed UI. |
+| Studio integration | [Phases 8 and 9](Studio-integration.md) verified locally on `codex/studio-integration` | — | Hands-on review of switching. Classic remains the default. |
 | Visual editing | [AW-39 through AW-45](../ROADMAP.md#visual-editing-milestones) in both file formats | — | Live rehearsal and [manual accessibility checks](../STUDIO_UI.md#verification). |
 | Native diagram formats | [AW-38](AW-38-native-diagrams.md) AzWeave defaults and dual-format flowchart and sequence editing | — | Rehearse both formats before release. |
 | Blank architecture | [AW-37](AW-37-blank-architecture.md) blank default, visual first steps and native architecture examples | — | Rehearse the first edit. |
@@ -55,7 +55,7 @@ Follow the [roadmap](../ROADMAP.md) for wave exit tests. The Wave 2A visual edit
 | 4 | [AW-14](AW-14-pricing-export.md) | Pricing worksheet | P2 | M | AW-08 | Prepare a rough estimate with explicit assumptions. |
 | 5 | [AW-33](AW-33-distribution.md) | Installation and upgrades | P2 | M | AW-21 | Verify local setup, upgrades and rollback. |
 
-AW-31 covers versioned conformance fixtures and the Studio and MCP upgrade preview. The integration branch includes separate D2 Workshop copies through the shared API and MCP. The guided control, grammar and deprecation rules remain open. AW-11 builds on Studio’s existing semantic comparison. AW-28 can use normalized fixtures while AW-13 is in development.
+AW-31 covers versioned conformance fixtures and the Studio and MCP upgrade preview. The integration branch supports separate D2 Workshop copies through Enable Workshop, the shared API and MCP. Grammar and deprecation rules remain open. AW-11 builds on Studio’s existing semantic comparison. AW-28 can use normalized fixtures while AW-13 is in development.
 
 ## Implemented feature index
 
@@ -63,6 +63,7 @@ Priorities below describe the original implementation order. See the [SDA index]
 
 | ID | Spec | Priority | Size | Depends on | Relevance |
 | --- | --- | --- | --- | --- | --- |
+| [Studio Phase 9](Studio-integration.md#phase-9-switching-contract) | Two interfaces in one editor | P0 | L | Phase 8 | Keep Classic as the default and preserve work when switching. |
 | [Studio Phase 8](Studio-integration.md) | Shared rendering, editing and Workshop copy checks | P0 | L | Phase 7 | One local engine and file contract for Classic, the isolated client and MCP. |
 | [AW-39](AW-39-database-designer.md) | Visual database and ERD designer | P0 | L | AW-38 | Edit tables, columns, keys and relationships on the canvas. |
 | [AW-40](AW-40-advanced-sequences.md) | Advanced visual sequences | P0 | L | AW-22, AW-38 | Edit activation spans, notes, waits and nested alternatives. |

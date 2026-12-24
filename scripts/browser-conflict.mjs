@@ -17,7 +17,7 @@ export async function checkConflict(browser,base,dir){
   writeFileSync(join(dir,'Other.d2'),'x -> y\n')
   try{
     await page.goto(base)
-    await page.locator('#workspaces [data-page=home]').click()
+    await page.locator(base.endsWith('#studio')?'.previewBrand':'#workspaces [data-page=home]').click()
     await page.getByRole('button',{name:'Open '+name,exact:true}).click()
     await page.locator('button[data-mode=code]').click()
     await page.locator('.cm-content').filter({hasText:'a -> b'}).waitFor()
@@ -50,7 +50,8 @@ export async function checkConflict(browser,base,dir){
     await page.keyboard.press('Control+s')
     await dialog.waitFor({state:'visible'})
     await dialog.locator('[data-close]').first().click()
-    await page.locator('#recent button[title="Other.d2"]').click()
+    if(base.endsWith('#studio')){await page.click('#fileSwitch');await page.locator('#studioDialog .studioLink').filter({hasText:'Other.d2'}).click()}
+    else await page.locator('#recent button[title="Other.d2"]').click()
     await dialog.waitFor({state:'visible'})
     assert.equal(await page.locator('#fileSwitch').getAttribute('data-filename'),name)
     assert.match(await code(),/a -> b # mine!/)

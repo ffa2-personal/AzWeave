@@ -22,7 +22,8 @@ export async function checkJourneys(browser,base,dir){
     'api -> db: Read {operation: read-order}',
     'api -> db: Write {operation: write-order}'].join('\n')
   async function journeys(){
-    await loc('#workspaces [data-page=review]').click()
+    await loc(base.endsWith('#studio')?'#go-review':'#workspaces [data-page=review]').click()
+    if(base.endsWith('#studio')&&await loc('[data-review-tab=journeys]').isHidden())await loc('.reviewExtra summary').click()
     await loc('[data-review-tab=journeys]').click()
     await loc('#ideas[data-view=journeys]').waitFor()
   }
@@ -65,7 +66,7 @@ export async function checkJourneys(browser,base,dir){
     await card.waitFor({state:'detached'})
     await saved()
     assert.equal(compileAzWeave(source()).model.journeys,undefined)
-    await loc('#workspaces [data-page=design]').click()
+    await loc(base.endsWith('#studio')?'#go-design':'#workspaces [data-page=design]').click()
     await loc('#undo').click()
     await page.waitForFunction(()=>document.querySelector('#drawing > svg')?.d2.model.journeys?.[0].title==='Revised title')
     await saved()

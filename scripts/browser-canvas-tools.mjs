@@ -32,7 +32,7 @@ export async function checkCanvasTools(browser,base,dir){
     await ready()
   }
   const importDrawing=async(name,text)=>{
-    await loc('#workspaces [data-page=home]').click()
+    await loc(base.endsWith('#studio')?'.previewBrand':'#workspaces [data-page=home]').click()
     await loc('#file').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(text)})
     files.push(join(dir,name))
     await loc('#diagramDialog .primary').click()

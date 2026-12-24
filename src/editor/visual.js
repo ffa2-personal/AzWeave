@@ -414,11 +414,11 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     g.addEventListener('lostpointercapture',cancel)
   }
 
-  function connect(from,to){
+  function connect(from,to,ordinary=false){
     try{
       if(!editMode||source()!==renderedCode)throw Error('Wait for the preview to finish.')
       if(![from,to].every(k=>/^[\w.-]+$/.test(k)&&nodeEl(k)))throw Error('Connect quoted D2 keys in Code.')
-      if(flowConnect?.(from,to))return
+      if(flowConnect?.(from,to,ordinary))return
       if(svg.d2.edges.some(e=>e.src===from&&e.dst===to))throw Error('These nodes are already connected.')
       replace(append(source(),`${from} -> ${to}`))
       notify(`Connected ${from} → ${to}`)
@@ -558,6 +558,11 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
       select(null)
     }
   })
-  return {beforeRender,afterRender,enter,exit,canEdit,select,connect,editPorts,insertGroup:groups.insert,get selected(){return selected},
+  return {beforeRender,afterRender,enter,exit,canEdit,select,connect,editPorts,insertGroup:groups.insert,get selected(){return selected},nodeAction,
+    dropPoint(x,y){
+      if(!svg?.isConnected)return
+      const point=toSvg(x,y)
+      return [Math.round(point.x-offset[0]),Math.round(point.y-offset[1])]
+    },
     get active(){return editMode},get busy(){return !!(drag||link)}}
 }

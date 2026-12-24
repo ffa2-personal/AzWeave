@@ -38,6 +38,7 @@ import {checkViews} from './browser-views.mjs'
 import {checkVisualMcp} from './browser-mcp-visual.mjs'
 import {checkVisualA11y} from './browser-visual-a11y.mjs'
 import {checkStudio} from './browser-studio.mjs'
+import {checkStudioSwitch} from './browser-studio-switch.mjs'
 import {checkConflict} from './browser-conflict.mjs'
 
 const root=new URL('../',import.meta.url)
@@ -53,7 +54,8 @@ const listener=net.createServer().listen(0,'127.0.0.1')
 await once(listener,'listening')
 const port=listener.address().port
 await new Promise(resolve=>listener.close(resolve))
-const base=`http://127.0.0.1:${port}`
+const newStudio=process.argv.includes('--new-studio')
+const base=`http://127.0.0.1:${port}`+(newStudio?'/#studio':'')
 const file=join(dir,'Icons.mmd')
 fs.copyFileSync(new URL('../examples/Fabric and Foundry.mmd',import.meta.url),file)
 const server=spawn(process.execPath,['server.mjs'],{
@@ -68,6 +70,7 @@ try{
     once(server,'exit').then(([code])=>{throw Error(`Test server exited: ${code}`)})
   ])
   browser=await chromium.launch({executablePath,headless:true})
+  if(!newStudio)await checkStudioSwitch(browser,base,dir)
   await checkOperations(browser,base,dir)
   await checkLabels(browser,base,dir)
   await checkFlowchart(browser,base,dir)
@@ -75,20 +78,34 @@ try{
     await checkSwimlanes(browser,base,dir,format)
     await checkSequence(browser,base,dir,format)
   }
-  await checkAccessibility(browser,base,dir)
+  if(!newStudio)await checkAccessibility(browser,base,dir)
   await checkBlank(browser,base,dir)
   await checkDesigners(browser,base,dir)
   await checkCanvasTools(browser,base,dir)
   await checkViews(browser,base,dir)
   await checkVisualMcp(browser,base,dir)
   await checkVisualA11y(browser,base,dir)
-  await checkStudio(browser,base,dir)
+  if(!newStudio)await checkStudio(browser,base,dir)
   await checkConflict(browser,base,dir)
   await checkJourneys(browser,base,dir)
   await checkDocumentation(browser,base,dir)
   await checkObjectives(browser,base,dir)
   await checkInteractions(browser,base,dir)
   await checkIntent(browser,base,dir)
+  if(!newStudio)await checkClassicWorkspace()
+}finally{
+  await browser?.close()
+  await disposeD2()
+  if(server.exitCode===null&&server.signalCode===null){
+    const stopped=once(server,'exit')
+    server.kill()
+    await stopped
+  }
+  fs.rmSync(dir,{recursive:true,force:true})
+}
+
+// These scenarios exercise the Classic navigation rail and its export actions.
+async function checkClassicWorkspace(){
   const page=await browser.newPage({viewport:{width:1440,height:1000},deviceScaleFactor:1.25})
   page.on('pageerror',e=>errors.push(e.message))
   page.on('requestfailed',r=>{
@@ -140,7 +157,8 @@ try{
   const downloadFile=async(format,warning)=>{
     await page.locator('#export').click()
     if(format==='html')page.once('dialog',dialog=>dialog.accept())
-    const done=page.waitForEvent('download')
+    // Rasterizing the largest routed SVG can exceed the default UI action timeout.
+    const done=page.waitForEvent('download',{timeout:format==='png'?45000:8000})
     await page.locator(`#studioDialog [data-format=${format}]`).click()
     if(warning)await page.locator('#studioDialog .error').filter({hasText:warning}).waitFor()
     if(format==='md')await page.locator('#studioDialog .primary').click()
@@ -2342,13 +2360,4 @@ west: { apps: Apps { c } }`
   await stopped
   await checkOffline(browser,dir,{presets,design:design(true),fullRoutes,iconLabels})
   console.log('PASS: Mermaid migration; D2 templates, references, canvas, stories and exports; AzWeave editing, model, exports, reimport and rename.')
-}finally{
-  await browser?.close()
-  await disposeD2()
-  if(server.exitCode===null&&server.signalCode===null){
-    const stopped=once(server,'exit')
-    server.kill()
-    await stopped
-  }
-  fs.rmSync(dir,{recursive:true,force:true})
 }

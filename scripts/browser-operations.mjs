@@ -17,8 +17,9 @@ export async function checkOperations(browser,base,dir){
     'decisions: {commit: "Wait for commit" {status: agreed; on: "operation:write-order"}}'].join('\n')
   const operation=loc('#inspectorBody:not([inert]) [data-field=operation]')
   async function inspectCommit(index){
-    await click('#workspaces [data-page=review]')
+    await click(base.endsWith('#studio')?'#go-review':'#workspaces [data-page=review]')
     await click('[data-review-tab=decisions]')
+    if(base.endsWith('#studio'))await click('.reviewRow[data-key=commit]')
     const target=loc('[data-decision=commit] .locateTarget')
     assert.match(await target.innerText(),/write-order/)
     await target.click()
@@ -68,6 +69,7 @@ export async function checkOperations(browser,base,dir){
     assert.equal(await dialog.getByLabel('Linked to').inputValue(),'operation:read-order')
     await dialog.getByLabel('Question',{exact:true}).fill('Cache this read?')
     await dialog.getByRole('button',{name:'Add question'}).click()
+    if(base.endsWith('#studio'))await click('.reviewRow[data-key="cache-this-read"]')
     await click('[data-question=cache-this-read] .locateTarget')
     assert.equal(await operation.inputValue(),'read-order')
     await loc('#status:not(.busy)').waitFor({state:'attached'})
@@ -76,12 +78,18 @@ export async function checkOperations(browser,base,dir){
     assert.equal(model.decisions[0].on.operation,'write-order')
     if(await loc('#designTools').isHidden())await click('[data-action=tools]')
     await click('#startWorkshop')
-    await loc('#workshop').getByRole('button',{name:/Questions/}).click()
+    await loc('#workshop').getByRole('button',{name:base.endsWith('#studio')?'Discussion':/Questions/}).click()
     await loc('#workshop .sessionPanel h3').filter({hasText:'Cache this read?'}).waitFor()
     const focused=await loc('#workshop .sessionFocus').evaluateAll(els=>els.map(e=>e.dataset.path))
     assert.deepEqual(focused,[await loc('#drawing > svg').evaluate(svg=>svg.d2.edges[1].id)])
-    await loc('#workshop').getByRole('button',{name:'Exit'}).click()
+    await loc('#workshop').getByRole('button',{name:base.endsWith('#studio')?'Back to Design':'Exit'}).click()
     assert.deepEqual(errors,[])
     console.log('PASS: Named operations survive parallel call reordering, targeted edits and Studio review.')
+  }catch(error){
+    if(base.endsWith('#studio')){
+      console.log(errors,(await loc('body').innerText()).slice(-850))
+      await page.screenshot({path:'evidence/phase6-operation-error.png'})
+    }
+    throw error
   }finally{await page.close()}
 }

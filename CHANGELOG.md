@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Both Studio interfaces and MCP now show explanatory links in saved views and inherited boards when both endpoints are visible. Presentations hide or dim them with their endpoints. Mermaid exports warn when these links are omitted.
+
 - Classic Studio remains the default. **Try new Studio** and **Return to Classic Studio** switch interfaces in the open tab. [The Studio guide](docs/STUDIO_UI.md#switching-safely) covers browser preferences, drafts, undo and recovery.
 
 - [Studio integration](docs/specs/Studio-integration.md) adds shared support for standalone content, explanatory links, selected proposal questions and revision-checked D2 Workshop copies. Classic remains the default. Restart local MCP clients after upgrading to pick up the optional inputs.

@@ -2,7 +2,7 @@ import {setupStage} from './preview-stage.js'
 import {previewSession} from './preview-session.js'
 import {readStory,writeStory,sceneIds} from '../core/story-source.mjs'
 import {isolateHistory} from '@codemirror/commands'
-import {readViews,namedProjection} from '../core/named-views.mjs'
+import {readViews,namedDrawing} from '../core/named-views.mjs'
 
 const $=s=>document.querySelector(s)
 const NS='http://www.w3.org/2000/svg'
@@ -27,7 +27,8 @@ function drawingModel(svg,rendered){
     if(g){g.dataset.storyEdge=edges.length;edges.push({src,dst,r:group.getBoundingClientRect()})}
   }
   const questions=svg.d2.model&&(svg.d2.model.questions||[]).filter(q=>q.status==='open').map(q=>q.text)
-  return {nodes,groups,edges,questions,boards:svg.d2?.boards||new Map(),root:xml.documentElement,inverse:svg.getScreenCTM().inverse()}
+  const explanations=svg.d2.content?.explanations?.filter(link=>!link.broken)||[]
+  return {nodes,groups,edges,questions,explanations,boards:svg.d2?.boards||new Map(),root:xml.documentElement,inverse:svg.getScreenCTM().inverse()}
 }
 
 // Resolve the current questions for both Present and the offline slide export.
@@ -68,6 +69,12 @@ function sceneImage(model,scenes,index,projection){
   for(const g of root.querySelectorAll('g.node[data-id],g.cluster[data-id]')){
     if(!active.has(g.dataset.id))mute(g)
   }
+  if(!board&&!projection&&scene.mode!=='all'){
+    root.querySelectorAll('path.explanatory').forEach((path,i)=>{
+      const link=model.explanations[i]
+      if(!link||!active.has(link.from)||!active.has(link.to))mute(path)
+    })
+  }
   for(const g of root.querySelectorAll('[data-story-edge]')){
     const {src,dst}=model.edges[g.dataset.storyEdge]
     if(scene.mode!=='all'&&(!active.has(src)||!active.has(dst)))mute(g)
@@ -98,7 +105,7 @@ export function setupStory(editor,{source,rendered,notify,project}){
     function get(id){
       const view=views.find(v=>v.id===id)
       if(!view)throw Error('Missing saved view. Choose another diagram view.')
-      if(!cache.has(id))cache.set(id,project(namedProjection(svg.d2,view)))
+      if(!cache.has(id))cache.set(id,project(namedDrawing(svg.d2,view)))
       return cache.get(id)
     }
     return {views,get}

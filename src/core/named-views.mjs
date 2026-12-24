@@ -61,7 +61,11 @@ export function resolveNamed(graph,view,extra=[]){
   return result
 }
 export function namedProjection(graph,view){
-  const {included,collapsed}=resolveNamed(graph,view)
+  return namedDrawing(graph,view).text
+}
+export function namedDrawing(graph,view){
+  const {included,collapsed,notice}=resolveNamed(graph,view)
   if(!included.size)throw Error('No visible components in “'+view.name+'”. Edit it in Explore.')
-  return projectionSource(visibleGraph(graph,collapsed,included)).text
+  const projection=visibleGraph(graph,collapsed,included)
+  return {...projectionSource(projection),projection,notice}
 }

@@ -1,4 +1,3 @@
-import {route} from './routing.mjs'
 import {parseAzWeave} from './azweave.mjs'
 import {labelLiteral,nodeLabel} from './node-label.mjs'
 
@@ -96,19 +95,6 @@ export function blockInventory(text,shapes,model){
   const explanations=data.links.map(([from,to])=>({from,to,broken:!keys.has(from)||!nodes.has(to)}))
   return {blocks,explanations,notice}
 }
-export function explainSvg(svg,shapes,links){
-  if(!links?.length)return svg
-  const nodes=new Map(shapes.map(n=>[n.id,n]))
-  let budget=250000
-  const spend=n=>(budget-=n)>0
-  const paths=links.filter(x=>!x.broken).map(({from,to})=>{
-    const a=nodes.get(from),b=nodes.get(to)
-    const points=route(a,b,shapes,[],spend).map(p=>p.x+','+p.y).join(' L')
-    return '<path class="explanatory" pointer-events="none" fill="none" stroke="#7359ba" stroke-dasharray="2 6" stroke-linecap="round" stroke-width="2.3" d="M'+points+'"/>'
-  }).join('')
-  return svg.replace(/<\/svg><\/svg>\s*$/,paths+'</svg></svg>')
-}
-
 export function planBlock(text,before,edit){
   const {action:a}=edit
   const inventory=blockInventory(text,before.shapes,before.model)

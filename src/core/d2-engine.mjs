@@ -7,7 +7,8 @@ import {route,readPorts} from './routing.mjs'
 import {fileBudget} from './connector-router.mjs'
 import {routeBoard,boardInventory} from './board.mjs'
 import {moveD2,remapPorts,groupKey} from './group-source.mjs'
-import {blockInventory,explainSvg,remapExplanations} from './content-blocks.mjs'
+import {explainSvg} from './explanation-svg.mjs'
+import {blockInventory,blockType,remapExplanations} from './content-blocks.mjs'
 import {remapViews} from './named-views.mjs'
 import {compileAzWeave,modelSignature} from './azweave.mjs'
 import {mapTarget,targetEdits} from './azweave-records.mjs'
@@ -231,12 +232,13 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
     }
     const boardIndex=['layers','scenarios','steps'].flatMap(kind=>(diagram[kind]||[]).map(b=>({kind,name:b.name})))
     if(check)return {...extra,layout,shapes,edges,direction,sequence,boards:boardIndex}
+    const content=sequence?{}:blockInventory(text,shapes,extra.model)
     const boards=[]
     // A scenario or step starts from its parent's shapes and connectors, so
     // a fixed side still names the same connector there. A layer starts
     // empty: the same ID in it is another connector.
     const none=new Map()
-    async function collect(parent,path,fixed,above){
+    async function collect(parent,path,fixed,above,inherited){
       for(const kind of ['layers','scenarios','steps']){
         for(const child of parent[kind]||[]){
           const keys=[...path,kind,child.name],own=kind==='layers'?none:fixed
@@ -247,20 +249,24 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
             const nodes=new Map(child.shapes.map(s=>[s.id,s]))
             applyFallback(child,own,routed,nodes,routed.input.boxes.filter(b=>!b.group).map(b=>nodes.get(b.id)),false)
           }
+          let links=[]
+          if(kind!=='layers'&&inherited?.length){
+            const nodes=new Map(boardInventory(child).shapes.map(s=>[s.id,s]))
+            links=inherited.filter(({from,to,broken})=>!broken&&blockType(nodes.get(from))&&nodes.has(to))
+          }
           if(child.shapes.length)boards.push({key:JSON.stringify(keys),title:keys.filter((_,i)=>i%2).join(' / '),
             ...(boardDetails?{nodes:child.shapes.map(({id,label})=>({id,label})),links:child.connections.map(e=>e.id),
               ...(boardDetails==='inventory'?boardInventory(child):{})}:{}),
-            kind:kind.slice(0,-1),svg:await engine.render(child,renderOptions),...routed?.report})
-          await collect(child,keys,own,routed)
+            kind:kind.slice(0,-1),svg:explainSvg(await engine.render(child,renderOptions),child.shapes,links),...routed?.report})
+          await collect(child,keys,own,routed,links)
         }
       }
     }
-    if(!baseOnly)await collect(diagram,[],ports,base)
+    if(!baseOnly)await collect(diagram,[],ports,base,content.explanations)
     else if(count)extra.skippedBoards=count
     const fragments=d2Fragments(text,graph.ast,shapes)
     extra.baseRefs=baseReferences(graph.ast,nodes)
     extra.markdownEdges=diagram.connections.filter(e=>e.language==='markdown').map(e=>e.id)
-    const content=sequence?{}:blockInventory(text,shapes,extra.model)
     const svg=explainSvg(renderLanes(await engine.render(diagram,renderOptions),lanes),shapes,content.explanations)
     return {...extra,layout,shapes,edges,boards,boardIndex,direction,sequence,fragments,svg,content}
   }catch(error){

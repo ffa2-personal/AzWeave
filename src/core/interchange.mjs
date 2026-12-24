@@ -1,4 +1,5 @@
 import flowchart from '@mermaid-js/diagram-flowchart'
+import {blockInventory} from './content-blocks.mjs'
 import {runD2} from './d2-engine.mjs'
 import {references,refLine,reference} from './references.mjs'
 import {parseSequence,timeline,verifySequence} from './sequence.mjs'
@@ -190,6 +191,8 @@ const escape=s=>s.replace(/\s+/g,' ').replace(/["<>|#;&`]/g,c=>`#${c.charCodeAt(
 export async function exportMermaid(text){
   const {shapes:nodes,edges,direction,sequence,boards}=await runD2({text,check:true})
   const key=identifiers(),ids=new Map(nodes.map(n=>[n.id,key(n.id)])),warnings=new Set()
+  if(text.includes('# @explain ')&&blockInventory(text,nodes).explanations.length)
+    warnings.add('Mermaid omits explanatory links. Keep the original source to preserve them.')
   if(/^# @flowchart /m.test(text))warnings.add('Mermaid omits explicit Start and End roles and swimlane ownership. Keep the D2 file to preserve them.')
   const lines=[sequence?'sequenceDiagram':`flowchart ${{right:'LR',left:'RL',up:'BT',down:'TD'}[direction]||'TD'}`]
   const parent=n=>n.id.includes('.')?n.id.slice(0,n.id.lastIndexOf('.')):''

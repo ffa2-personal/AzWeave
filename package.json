@@ -19,7 +19,8 @@
     "knowledge:check": "node scripts/sync-knowledge.mjs --check",
     "mcp": "node mcp.mjs",
     "test": "node --test",
-    "test:browser": "node scripts/browser-drag.mjs"
+    "test:browser": "node scripts/browser-drag.mjs",
+    "test:parity": "node scripts/parity/run.mjs"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",

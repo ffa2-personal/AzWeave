@@ -1,3 +1,4 @@
+import {withExplanations} from '../core/explanation-svg.mjs'
 import {visibleGraph,projectionSource,hierarchy} from '../core/visibility.mjs'
 import {checkDrawing,copyGeometry} from './diagram-checks.js'
 import {isConflict} from '../core/collisions.mjs'
@@ -238,6 +239,8 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
           if(cache.size>=8)cache.delete(cache.keys().next().value)
           cache.set(source.text,result)
         }
+        // Cache layout only. Two views may have identical text but different links.
+        result=withExplanations(result,source.explanations)
       }
       const drawing=buildD2({...result,warnings:[]})
       if(drawing.d2.nodes.size!==byKey.size||drawing.d2.edges.length!==projection.links.length)

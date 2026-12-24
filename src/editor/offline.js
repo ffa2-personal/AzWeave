@@ -25,7 +25,7 @@ async function project(text,byKey,clear){
   return {...boardInventory(diagram,groups),routing,svg:await engine.render(diagram,renderOptions)}
 }
 
-function start({name,shapes,edges,icons,presets,routing,refs,svg}){
+function start({name,shapes,edges,icons,presets,routing,refs,svg,explanations}){
   const artwork=new Map(icons)
   const icon=code=>artwork.get(code)
   if(shapes.some(s=>s.label===null)||edges.some(e=>e.label===null)){
@@ -59,7 +59,7 @@ function start({name,shapes,edges,icons,presets,routing,refs,svg}){
     links.append(link)
   }
   links.hidden=!links.querySelector('a')
-  explorer.update(name,{d2:{nodes:new Map(shapes.map(s=>[s.id,s])),edges,routing,boards:new Map()}},svg)
+  explorer.update(name,{d2:{nodes:new Map(shapes.map(s=>[s.id,s])),edges,routing,content:{explanations},boards:new Map()}},svg)
   explorer.open()
 }
 const data=document.querySelector('#viewerGraph').textContent

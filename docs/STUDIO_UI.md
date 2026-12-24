@@ -14,7 +14,9 @@ In the new Studio, use **Design → Insert** to create shapes, services, Markdow
 
 ## Opening designs created by an assistant
 
-Classic Studio continues to open both D2 and AzWeave. Select a standalone Markdown or code block and use **Edit label** to change its content. Dotted purple links on the base canvas explain a component and move with it. The normal connection tool still draws an architecture arrow. The full SVG includes these links. Check alternate views and interchange exports before sharing.
+Classic Studio continues to open both D2 and AzWeave. Select a standalone Markdown or code block and use **Edit label** to change its content. Dotted purple links on the base canvas explain a component and move with it. The normal connection tool still draws an architecture arrow. A saved view shows the dotted link when both items are visible. Hiding a block or folding its target into a group hides the link. A presentation dims the link with an unfocused item and removes it when an endpoint is hidden. Scenarios and steps inherit links. Independent layers start separately. Mermaid omits the dotted links and displays a warning.
+
+To share just one perspective, export that view as SVG or PNG. An interactive offline viewer lets the recipient reveal the entire base diagram. Keep private notes in attached documentation. Editable source includes comments and presenter notes.
 
 For a compatible D2 diagram, choose **Enable Workshop** in the new Studio and review the proposed copy before creating it. Either interface can open the separate AzWeave file to save questions and decisions. A copy keeps inline comments and speaker notes. Attached documentation stays with the original D2. Saved questions can be included in the recap. Classic's proposal form continues to treat free-text clarifications as temporary. In the new proposal form, choose which lines should become public open questions. Only selected lines are retained. The [shared integration](specs/Studio-integration.md) supports this selection through the proposal API and MCP.
 
@@ -53,7 +55,7 @@ Use the [Studio styles](../public/studio.css) and [control helpers](../src/edito
 
 ## Verification
 
-Run `npm run build`, `npm test` and `npm run test:browser` with an isolated `AZWEAVE_DIR`. The [browser runner](../scripts/browser-drag.mjs) uses a temporary library. Run `npm run test:browser -- --new-studio` to repeat the shared editing checks in the new interface.
+Run `npm run build`, `npm test` and `npm run test:browser` with an isolated `AZWEAVE_DIR`. The [browser runner](../scripts/browser-drag.mjs) uses a temporary library. Run `npm run test:browser -- --new-studio` to repeat the shared editing checks in the new interface. Run `npm run test:parity` for the [workflow, export and rollback checks](specs/Studio-integration.md#phase-10-functional-parity).
 
 | Walkthrough | What to check |
 | --- | --- |

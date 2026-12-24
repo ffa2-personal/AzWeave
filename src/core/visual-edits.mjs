@@ -1,13 +1,14 @@
-import {planBlock} from './content-blocks.mjs'
+import {withExplanations} from './explanation-svg.mjs'
+import {visibleGraph} from './visibility.mjs'
+import {blockInventory,planBlock} from './content-blocks.mjs'
 import {runD2} from './d2-engine.mjs'
 import {readDesign,planEntity,verifyDesign,addRelationship,removeRelationship} from './designers.mjs'
 import {parseSequence,verifySequence,editSequence} from './sequence.mjs'
 import {inspectLayout,styleDraft,styleProps,contrast,gridPins,gridDraft} from './layout-designer.mjs'
 import {layoutSignature} from './layout-options.mjs'
-import {presets,readViews,writeViews,resolveNamed,namedProjection} from './named-views.mjs'
+import {presets,readViews,writeViews,resolveNamed,namedDrawing} from './named-views.mjs'
 import {planBoard,boardPath,verifyBoard,removeBoard,boardScenes} from './visual-boards.mjs'
 import {readStory} from './story-source.mjs'
-import {visibleGraph} from './visibility.mjs'
 
 function graphOf(result){
   return {nodes:new Map(result.shapes.map(n=>[n.id,n])),edges:result.edges,model:result.model}
@@ -74,10 +75,12 @@ export async function renderVisual({text,format},{view,board}){
   if(view){
     const v=readViews(text).find(v=>v.id===view)
     if(!v)throw Error('Unknown saved view. Use a view ID from inspect_visual.')
-    const graph=graphOf(await compile(text,format))
-    const {notice,included,collapsed}=resolveNamed(graph,v)
-    const result=await runD2({text:namedProjection(graph,v),sourceFormat:'d2',previewLayout:'elk'})
-    const projection=visibleGraph(graph,collapsed,included)
+    const base=await compile(text,format)
+    const graph=graphOf(base)
+    graph.content=blockInventory(text,base.shapes,base.model)
+    const source=namedDrawing(graph,v)
+    const {projection,notice}=source
+    const result=withExplanations(await runD2({text:source.text,sourceFormat:'d2',previewLayout:'elk'}),source.explanations)
     if(result.shapes.length!==projection.visible.size||result.edges.length!==projection.links.length)
       throw Error('The visible graph changed during layout.')
     return {...result,visible:[...projection.visible.keys()],warnings:[...(result.warnings||[]),...(notice?[notice]:[])]}

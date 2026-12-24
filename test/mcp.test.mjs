@@ -136,6 +136,11 @@ for(const format of ['azweave','d2'])test('visual MCP previews and revisioned ed
   const updated=await inspect()
   assert.deepEqual(updated.explanations,[{from:'brief',to:'app',broken:false}])
   assert.deepEqual(updated.edges,original.edges)
+  const publicView=await apply({kind:'view',action:{op:'create',preset:'selection',include:['brief','app'],name:'Notes'}})
+  const linked=await reader.callTool({name:'render_diagram',arguments:{name,view:publicView.view}})
+  assert.match(linked.content.find(c=>c.type==='resource').resource.text,/class="explanatory"/)
+  assert.deepEqual(linked.structuredContent.edges,[])
+  await apply({kind:'view',action:{op:'remove',id:publicView.view}})
   const removeBlock={kind:'content',action:{op:'remove',id:'brief'}}
   await apply(removeBlock,true)
   await apply({kind:'content',action:{op:'resize',id:'brief',width:440}})

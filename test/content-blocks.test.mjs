@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {runD2,disposeD2} from '../src/core/d2-engine.mjs'
 import {blockInventory,remapExplanations,planBlock} from '../src/core/content-blocks.mjs'
 import {previewVisual,renderVisual} from '../src/core/visual-edits.mjs'
+import {writeViews} from '../src/core/named-views.mjs'
+import {exportMermaid} from '../src/core/interchange.mjs'
 import {visualEdit} from '../src/server/visual-schema.mjs'
 
 after(disposeD2)
@@ -47,6 +49,29 @@ for(const format of ['d2','azweave']){
     assert.equal(after.edges[0].src,'shop.brief')
     assert.equal(after.edges[0].dst,'shop.a')
   })
+  test(format+' projections keep explanations only between visible endpoints',async()=>{
+    const view={id:'view-1',name:'Agenda',preset:'full',include:[],exclude:[],collapsed:[]}
+    const project=options=>renderVisual({format,text:writeViews(text+marker+'\n',[{...view,...options}])},{view:view.id})
+    const full=await project({})
+    assert.match(full.svg,/class="explanatory"/)
+    assert.equal(full.edges.length,1)
+    assert.equal(full.edges[0].label,'Existing arrow')
+    for(const options of [{exclude:['brief']},{exclude:['team.a']},{collapsed:['team']}]){
+      const filtered=await project(options)
+      assert.doesNotMatch(filtered.svg,/class="explanatory"/)
+      assert.equal(filtered.edges.length,options.collapsed?1:0)
+    }
+  })
+  test(format+' inherited boards keep explanations separate from arrows and independent layers',async()=>{
+    const code=text+marker+'\nscenarios: {later: {task: Delivery}}\nsteps: {first: {task: Delivery}}\nlayers: {copy: {brief: Other; team.a: Other}}\n'
+    const {boards}=await runD2({text:code,sourceFormat:format,boardDetails:'inventory'})
+    assert.equal(boards.length,3)
+    for(const board of boards){
+      const inherited=board.kind!=='layer'
+      assert.equal(board.svg.includes('class="explanatory"'),inherited,board.key)
+      assert.equal(board.edges.length,inherited?1:0)
+    }
+  })
   test(format+' repeated width edits and removal protect comments, references and pins',async()=>{
     const pinned=text.replaceAll('\n','\r\n')+'# @azweave {"version":1,"positions":{"brief":[13,27]},"extra":true}\r\n'
     const block={kind:'content',action:{op:'create',format:'text',id:'user_note',content:'Summary',position:[14,28]}}
@@ -76,3 +101,10 @@ for(const format of ['d2','azweave']){
     assert.equal(r.shapes.find(b=>b.id==='query').pos.x,50)
   })
 }
+
+test('Mermaid reports omitted explanations without inventing runtime edges',async()=>{
+  const converted=await exportMermaid(source+marker+'\n')
+  assert.ok(converted.warnings.some(w=>w.includes('explanatory links')))
+  assert.equal(converted.text.match(/-->/g)?.length,1)
+  assert.doesNotMatch(converted.text,/@explain/)
+})

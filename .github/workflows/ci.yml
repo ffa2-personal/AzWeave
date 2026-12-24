@@ -1,7 +1,7 @@
 name: Verify AzWeave
 on:
   push:
-    branches: [main]
+    branches: [main, codex/studio-integration]
   pull_request:
 permissions:
   contents: read
@@ -27,5 +27,32 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
-      - if: runner.os == 'Windows'
-        run: npm run test:browser
+  studio:
+    name: Studio / ${{ matrix.name }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Classic
+            command: npm run test:browser
+          - name: New Studio
+            command: npm run test:browser -- --new-studio
+          - name: Workflows and rollback
+            command: npm run test:parity
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          # The rollback job builds pinned ancestors from local Git objects.
+          fetch-depth: ${{ matrix.command == 'npm run test:parity' && '0' || '1' }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: ${{ matrix.command }}
+        env:
+          AZWEAVE_DIR: ${{ runner.temp }}/isolated-library

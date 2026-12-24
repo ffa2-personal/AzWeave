@@ -26,7 +26,11 @@ npm ci
 npm run build
 npm test
 npm run test:browser
+npm run test:browser -- --new-studio
+npm run test:parity
 ```
+
+The [Studio workflow suite](docs/specs/Studio-integration.md#phase-10-functional-parity) builds pinned historical versions for rollback. Use a checkout with full history. To repeat individual journeys, pass their names, for example `npm run test:parity -- studio review session delivery`.
 
 Rebuild after editing browser modules. Restart the local server and any MCP clients after server changes. Browser tests use Chrome or Edge, or a Chromium executable set in `AZWEAVE_BROWSER`. They start a temporary server, create an isolated library and remove it afterwards. Use a disposable `AZWEAVE_DIR` for manual testing too.
 

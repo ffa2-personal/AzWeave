@@ -1,0 +1,550 @@
+[
+  {
+    "destination": "Return to Classic Studio → Collapse sidebar",
+    "entry": ".previewStatus button:last-of-type",
+    "controls": [
+      ["rail","","Collapse sidebar","rail"]
+    ]
+  },
+  {
+    "destination": "My diagrams",
+    "entry": ".previewBrand",
+    "controls": [
+      ["workspaces","","Home","home"]
+    ]
+  },
+  {
+    "destination": "Design",
+    "entry": "#go-design",
+    "controls": [
+      ["workspaces","","Design","design"]
+    ]
+  },
+  {
+    "destination": "Views",
+    "entry": "#modebar .front .outline",
+    "controls": [
+      ["workspaces","","Explore","explore"]
+    ]
+  },
+  {
+    "destination": "Review",
+    "entry": "#go-review",
+    "controls": [
+      ["workspaces","","Review","review"]
+    ]
+  },
+  {
+    "destination": "Studio menu → Requirements",
+    "entry": "#previewMenu",
+    "controls": [
+      ["workspaces","","Requirements","requirements"]
+    ]
+  },
+  {
+    "destination": "Deliver",
+    "entry": "#go-deliver",
+    "controls": [
+      ["workspaces","","Handoff","handoff"]
+    ]
+  },
+  {
+    "destination": "Present",
+    "entry": "#presentNow",
+    "controls": [
+      ["workspaces","","Present","present"]
+    ]
+  },
+  {
+    "destination": "Switch diagram",
+    "entry": "#fileSwitch",
+    "controls": [
+      ["recent","","Orders platform.azweave",""],
+      ["recent","","Fabric sales intelligence.azweave",""]
+    ]
+  },
+  {
+    "destination": "Studio menu → Shortcuts",
+    "entry": "#previewMenu",
+    "controls": [
+      ["workspaces","","Shortcuts","shortcuts"]
+    ]
+  },
+  {
+    "destination": "Studio menu → Settings",
+    "entry": "#previewMenu",
+    "controls": [
+      ["workspaces","","Settings","settings"],
+      ["workspaces","folder","Open local folder",""]
+    ]
+  },
+  {
+    "destination": "Return to Classic Studio → Expand sidebar",
+    "entry": ".previewStatus button:last-of-type",
+    "controls": [
+      ["studioTop","openRail","Expand sidebar","rail"]
+    ]
+  },
+  {
+    "destination": "My diagrams",
+    "entry": ".previewBrand",
+    "controls": [
+      ["studioTop","","My diagrams","home"]
+    ]
+  },
+  {
+    "destination": "Switch diagram",
+    "entry": "#fileSwitch",
+    "controls": [
+      ["studioTop","fileSwitch","Orders platform.azweave · Switch diagram","switch"]
+    ]
+  },
+  {
+    "destination": "Quick find",
+    "entry": "#quick",
+    "controls": [
+      ["studioTop","quick","Quick find · Ctrl K","find"]
+    ]
+  },
+  {
+    "destination": "Export",
+    "entry": "#export",
+    "controls": [
+      ["studioTop","export","Export",""]
+    ]
+  },
+  {
+    "destination": "Present",
+    "entry": "#presentNow",
+    "controls": [
+      ["studioTop","presentNow","Present","play"]
+    ]
+  },
+  {
+    "destination": "New diagram",
+    "entry": "#createDiagram",
+    "controls": [
+      ["studioTop","createDiagram","New diagram",""]
+    ]
+  },
+  {
+    "destination": "My diagrams → Import or Convert Mermaid",
+    "entry": ".previewBrand",
+    "controls": [
+      ["homePage","import","Import",""],
+      ["homePage","legacy","Convert Mermaid files (0)",""]
+    ]
+  },
+  {
+    "destination": "Design mode switcher",
+    "entry": "#modebar .segments",
+    "controls": [
+      ["modebar","","Canvas",""],
+      ["modebar","","Code",""],
+      ["modebar","","Split",""]
+    ]
+  },
+  {
+    "destination": "Design toolbar",
+    "entry": "#modebar .tools",
+    "controls": [
+      ["modebar","","More design tools","tools"],
+      ["modebar","","Fit to view","fit"],
+      ["modebar","","Toggle inspector","inspector"]
+    ]
+  },
+  {
+    "destination": "Insert → Structure",
+    "entry": "#insertObjects",
+    "controls": [
+      ["designTools","tableDesigner","Database tables",""],
+      ["designTools","classDesigner","UML classes",""]
+    ]
+  },
+  {
+    "destination": "More design tools",
+    "entry": "[data-action=tools]",
+    "controls": [
+      ["designTools","","Shared styles",""],
+      ["designTools","","Grid layout",""],
+      ["designTools","editBoards","Scenarios & steps",""]
+    ]
+  },
+  {
+    "destination": "Insert → Boundary",
+    "entry": "#insertObjects",
+    "controls": [
+      ["designTools","addBoundary","Add a boundary",""]
+    ]
+  },
+  {
+    "destination": "More design tools → Language upgrade",
+    "entry": "[data-action=tools]",
+    "controls": [
+      ["designTools","upgradeLanguage","Preview language upgrade",""]
+    ]
+  },
+  {
+    "destination": "Workshop",
+    "entry": ".meet",
+    "controls": [
+      ["designTools","startWorkshop","Start workshop",""]
+    ]
+  },
+  {
+    "destination": "More design tools",
+    "entry": "[data-action=tools]",
+    "controls": [
+      ["designTools","refs","References 0",""],
+      ["designTools","azure","Microsoft icons",""],
+      ["designTools","","Model",""],
+      ["designTools","","Guidance",""],
+      ["designTools","rename","Rename diagram",""],
+      ["designTools","","Outline","outline"],
+      ["designTools","groups","Focus on subgraph",""]
+    ]
+  },
+  {
+    "destination": "Insert → Microsoft icons",
+    "entry": "#insertObjects",
+    "controls": [
+      ["palette","hidePalette","Close palette",""],
+      ["palette","paletteFamily","Palette collection",""]
+    ]
+  },
+  {
+    "destination": "Code or Split",
+    "entry": "#modebar [data-mode=split]",
+    "controls": [
+      ["source","codeTab","Code",""],
+      ["source","treeTab","Outline",""],
+      ["source","copy","Copy code",""]
+    ]
+  },
+  {
+    "destination": "Code → D2 tools (D2 diagram)",
+    "entry": "#modebar [data-mode=code]",
+    "controls": [
+      ["d2Tools","d2Layout","D2 layout",""],
+      ["d2Tools","d2Routing","Clear lines keep every connector and caption off boxes, titles and other captions. Boxes stay where they are.",""],
+      ["d2Tools","d2Insert","Insert D2 snippet",""],
+      ["d2Tools","d2Format","Format D2 source",""]
+    ]
+  },
+  {
+    "destination": "Split → Outline",
+    "entry": "#modebar [data-mode=split]",
+    "controls": [
+      ["tree","","platform",""],
+      ["tree","","Collapse Orders platform in Explore",""],
+      ["tree","","platform.gateway",""],
+      ["tree","","platform.vault",""],
+      ["tree","","platform.monitor",""],
+      ["tree","","platform.auth",""],
+      ["tree","","platform.api",""],
+      ["tree","","platform.insights",""],
+      ["tree","","platform.db",""],
+      ["tree","","user",""]
+    ]
+  },
+  {
+    "destination": "Insert → Services, shapes and groups",
+    "entry": "#insertObjects",
+    "controls": [
+      ["visualBar","paletteBtn","Drag Microsoft icons onto the canvas",""],
+      ["visualBar","addNodeBtn","Add a node at the center of the view",""],
+      ["visualBar","groupBtn","Edit groups or move selected nodes",""]
+    ]
+  },
+  {
+    "destination": "More design tools → Selection tools",
+    "entry": "[data-action=tools]",
+    "controls": [
+      ["visualBar","portsBtn","Adjust connection points",""],
+      ["visualBar","snapMode","Snap while dragging · Hold Alt to bypass",""],
+      ["visualBar","arrange","Arrange selection",""],
+      ["visualBar","nodeActions","Selection actions",""],
+      ["selectionTools","nodeIconBtn","Choose a Microsoft icon for this node",""],
+      ["visualBar","resetLayoutBtn","Return to automatic layout",""]
+    ]
+  },
+  {
+    "destination": "Canvas toolbar",
+    "entry": "#floatBar",
+    "controls": [
+      ["floatBar","","Select and move · V","select"],
+      ["floatBar","","Pan · H","pan"]
+    ]
+  },
+  {
+    "destination": "Insert → Services",
+    "entry": "#insertObjects",
+    "controls": [
+      ["floatBar","","Add service",""]
+    ]
+  },
+  {
+    "destination": "Canvas toolbar",
+    "entry": "#floatBar",
+    "controls": [
+      ["floatBar","","Connect services · C","connect"],
+      ["floatBar","","Flowchart tools",""],
+      ["floatBar","undo","Undo",""],
+      ["floatBar","redo","Redo",""]
+    ]
+  },
+  {
+    "destination": "Canvas zoom controls",
+    "entry": "#zoom",
+    "controls": [
+      ["zoom","minus","Zoom out",""],
+      ["zoom","percent","Actual size",""],
+      ["zoom","plus","Zoom in",""],
+      ["zoom","fit","Fit to view",""],
+      ["zoom","mapBtn","Toggle minimap",""]
+    ]
+  },
+  {
+    "destination": "New diagram → Blank architecture",
+    "entry": "#createDiagram",
+    "controls": [
+      ["blankArchitecture","","Add a service",""],
+      ["blankArchitecture","","Add a boundary",""],
+      ["blankArchitecture","","Define requirements",""]
+    ]
+  },
+  {
+    "destination": "Selection inspector",
+    "entry": "#modebar [data-action=inspector]",
+    "controls": [
+      ["inspector","","Hide inspector","inspector"],
+      ["inspectorBody","","Edit label",""],
+      ["inspectorBody","","Properties",""],
+      ["inspectorBody","","Connections\n4",""],
+      ["inspectorBody","","Documentation\n0",""],
+      ["inspectorBody","","Environment",""],
+      ["inspectorBody","","Region",""],
+      ["inspectorBody","","Identity",""],
+      ["inspectorBody","","Will the API reach SQL over a private endpoint?\nOpen question",""],
+      ["inspectorBody","","How was 500/s at 200ms validated?\nOpen question",""],
+      ["inspectorBody","","Use managed identity for SQL\nAgreed decision",""],
+      ["inspectorBody","","Add question",""],
+      ["inspectorBody","","References",""],
+      ["inspectorBody","","Show code",""]
+    ]
+  },
+  {
+    "destination": "My diagrams → File options",
+    "entry": ".previewBrand",
+    "controls": [
+      ["actions","edit","Rename",""],
+      ["actions","duplicate","Duplicate",""],
+      ["actions","delete","Delete",""]
+    ]
+  },
+  {
+    "destination": "New diagram",
+    "entry": "#createDiagram",
+    "controls": [
+      ["diagramDialog","starter","Diagram template",""],
+      ["diagramDialog","diagramFormat","AzWeave (.azweave)\n  D2 (.d2)",""],
+      ["diagramDialog","","Cancel",""],
+      ["diagramDialog","","Create",""]
+    ]
+  },
+  {
+    "destination": "New diagram → Requirements proposal",
+    "entry": "#createDiagram",
+    "controls": [
+      ["proposal","","Cancel",""],
+      ["proposal","","Preview draft",""],
+      ["proposal","","Download companion",""],
+      ["proposal","","Create new design",""]
+    ]
+  },
+  {
+    "destination": "Save conflict dialog",
+    "entry": "#fileSwitch",
+    "controls": [
+      ["conflictDialog","","Decide later",""],
+      ["conflictDialog","","Decide later",""],
+      ["conflictDialog","conflictLoad","Load version on disk",""],
+      ["conflictDialog","conflictCopy","Save a copy",""],
+      ["conflictDialog","conflictKeep","Keep my version",""]
+    ]
+  },
+  {
+    "destination": "Views → View and outline controls",
+    "entry": "#modebar .front .outline",
+    "controls": [
+      ["explorer","perspective","Architecture view",""],
+      ["explorer","manageViews","Save view",""],
+      ["explorer","","Fit view to canvas",""],
+      ["explorer","","Toggle outline",""],
+      ["explorer","closeExplore","Close explorer",""],
+      ["exploreSide","","Hide outline",""],
+      ["exploreSide","foldAll","Collapse all",""],
+      ["exploreSide","unfoldAll","Expand all",""],
+      ["exploreSide","resetView","Reset view",""]
+    ]
+  },
+  {
+    "destination": "Views → Export",
+    "entry": "#modebar .front .outline",
+    "controls": [
+      ["exploreTools","saveViewSvg","Export view SVG",""],
+      ["exploreTools","saveViewPng","PNG",""]
+    ]
+  },
+  {
+    "destination": "Views → Zoom controls",
+    "entry": "#modebar .front .outline",
+    "controls": [
+      ["exploreMain","exploreMinus","Explore zoom out",""],
+      ["exploreMain","exploreFit","Fit view",""],
+      ["exploreMain","explorePlus","Explore zoom in",""],
+      ["exploreMain","","Fit view to canvas",""]
+    ]
+  },
+  {
+    "destination": "Compare D2 layouts",
+    "entry": "#modebar [data-mode=code]",
+    "controls": [
+      ["compareLayouts","","Close",""]
+    ]
+  },
+  {
+    "destination": "My diagrams → Convert Mermaid",
+    "entry": ".previewBrand",
+    "controls": [
+      ["legacyDialog","","Close",""]
+    ]
+  },
+  {
+    "destination": "Edit story",
+    "entry": ".storyChoice",
+    "controls": [
+      ["storyTop","","Edit story",""],
+      ["storyTop","storyPlay","Start presentation",""],
+      ["storyTop","storySave","Save story",""],
+      ["storyTop","storyClose","Discard changes and close",""]
+    ]
+  },
+  {
+    "destination": "Edit story → Scenes",
+    "entry": ".storyChoice",
+    "controls": [
+      ["sceneEditor","sceneList","Scenes",""],
+      ["sceneEditor","sceneAdd","+ Scene",""],
+      ["sceneEditor","sceneUp","↑ Earlier",""],
+      ["sceneEditor","sceneDown","↓ Later",""],
+      ["sceneEditor","sceneRemove","Remove",""],
+      ["sceneEditor","sceneMode","Diagram view",""],
+      ["scenePicker","sceneSelection","Use selection",""],
+      ["scenePicker","sceneNeighbors","+ Neighbors",""],
+      ["scenePicker","sceneClear","Clear",""]
+    ]
+  },
+  {
+    "destination": "Presentation controls",
+    "entry": "#presentNow",
+    "controls": [
+      ["sceneControls","scenePrev","Previous scene",""],
+      ["sceneControls","sceneNext","Next →",""],
+      ["sceneControls","sceneShowNotes","Notes",""],
+      ["sceneControls","storyStop","Exit",""]
+    ]
+  },
+  {
+    "destination": "Insert → Group",
+    "entry": "#insertObjects",
+    "controls": [
+      ["groupDialog","","Close",""],
+      ["groupDialog","groupTarget","Group",""],
+      ["groupSettings","groupFill","Group background",""],
+      ["groupIcons","groupAdd","+ Add icon inside",""],
+      ["groupIcons","groupBadge","Group icon",""],
+      ["groupIcons","clearBadge","Remove icon",""],
+      ["groupDialog","applyGroup","Apply",""]
+    ]
+  },
+  {
+    "destination": "More design tools → Connection points",
+    "entry": "[data-action=tools]",
+    "controls": [
+      ["portsDialog","","Close",""],
+      ["portsDialog","portEdge","Connection",""],
+      ["portsDialog","portFrom","Source side",""],
+      ["portsDialog","portTo","Target side",""],
+      ["portsDialog","savePorts","Apply",""]
+    ]
+  },
+  {
+    "destination": "Insert → Microsoft icons",
+    "entry": "#insertObjects",
+    "controls": [
+      ["library","azClose","Close",""],
+      ["azPacks","","All",""],
+      ["azPacks","","Microsoft Fabric",""],
+      ["azPacks","","Microsoft Foundry",""],
+      ["azPacks","","Azure",""],
+      ["azPacks","","Power Platform",""],
+      ["azPacks","","Entra",""],
+      ["library","azCategory","Category",""],
+      ["library","azTarget","Add to",""]
+    ]
+  },
+  {
+    "destination": "More design tools → References",
+    "entry": "[data-action=tools]",
+    "controls": [
+      ["refDialog","","Close",""],
+      ["refForm","refNode","Attach to",""],
+      ["refForm","resetRef","Cancel edit",""],
+      ["refForm","","Add link",""]
+    ]
+  },
+  {
+    "destination": "Studio menu → Settings → Connect assistant",
+    "entry": "#previewMenu",
+    "controls": [
+      ["setup","","Close",""],
+      ["setup","client","Assistant configuration",""],
+      ["localSetup","installPlugin","Install plugin",""],
+      ["localSetup","installAssistant","",""],
+      ["localSetup","testAssistant","Test local MCP",""],
+      ["manualSetup","copyConfig","Copy configuration",""],
+      ["setupTry","copyPrompt","Copy prompt",""]
+    ]
+  },
+  {
+    "destination": "Review → Questions",
+    "entry": "#go-review",
+    "controls": [
+      ["ideas","","Add question",""],
+      ["ideas","","Back to Design",""]
+    ]
+  },
+  {
+    "destination": "Studio menu dialog",
+    "entry": "#previewMenu",
+    "controls": [
+      ["studioDialog","","Close",""]
+    ]
+  },
+  {
+    "destination": "Workshop → Outcome, Design, Discussion, Recap",
+    "entry": ".meet",
+    "controls": [
+      ["workshop","","Outcome",""],
+      ["workshop","","Services",""],
+      ["workshop","","Questions",""],
+      ["workshop","","Summary",""],
+      ["workshop","","0 source warnings",""],
+      ["workshop","","Undo",""],
+      ["workshop","","Exit",""],
+      ["workshop","","Previous",""],
+      ["workshop","","Next",""]
+    ]
+  }
+]

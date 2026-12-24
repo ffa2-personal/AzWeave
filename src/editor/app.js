@@ -6,6 +6,7 @@ import {foldService,foldGutter,foldKeymap} from '@codemirror/language'
 import {Blocks,X,Sparkles} from 'lucide'
 import {setupIntelligence} from './intelligence.js'
 import {setupExplorer,routeActions} from './explorer.js'
+import {withExplanations} from '../core/explanation-svg.mjs'
 import {selectView} from '../core/architecture-views.mjs'
 import {offlineViewer,viewerWarning} from '../core/offline-viewer.mjs'
 import {copyGeometry} from './diagram-checks.js'
@@ -244,7 +245,10 @@ function showLayoutInfo(layout,engine,warnings=[]){
 const canvas=$('#canvas'),drawing=$('#drawing')
 let scale=1,x=0,y=0,w,h,auto=true,rendered
 const storySlides=setupStory(editor,{source,rendered:()=>rendered,notify,
-  project:async text=>buildD2(await api('d2',{text,sourceFormat:'d2',previewLayout:'elk'}))})
+  project:async({text,explanations})=>{
+    const result=await api('d2',{text,sourceFormat:'d2',previewLayout:'elk'})
+    return buildD2(withExplanations(result,explanations))
+  }})
 const minimap=setupMinimap(canvas,drawing,(dx,dy)=>{
   if(visual.busy)return
   auto=false

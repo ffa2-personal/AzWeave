@@ -36,7 +36,7 @@ export function resolveView(nodes,evidence,extra=[]){
   return {included:new Set(reasons.keys()),reasons,collapsed:new Set(evidence.collapsed),omitted:nodes.size-reasons.size,notice:evidence.notice}
 }
 
-export function visibleGraph({nodes,edges},collapsed=new Set(),included=new Set(nodes.keys())){
+export function visibleGraph({nodes,edges,content},collapsed=new Set(),included=new Set(nodes.keys())){
   const ancestors=hierarchy(nodes),visible=new Map(),representative=new Map()
   for(const id of included){
     if(!nodes.has(id))continue
@@ -69,7 +69,9 @@ export function visibleGraph({nodes,edges},collapsed=new Set(),included=new Set(
     }
     link.originals.push(e)
   }
-  return {visible,links,omitted,ancestors,representative}
+  // Explanations never join flow bundles or point to a collapsed substitute.
+  const explanations=(content?.explanations||[]).filter(({from,to,broken})=>!broken&&visible.has(from)&&visible.has(to))
+  return {visible,links,omitted,ancestors,representative,explanations}
 }
 
 // Opaque keys keep source IDs out of the generated D2 syntax.
@@ -83,7 +85,7 @@ function caption(text){
   }
   return lines.join('\n')
 }
-export function projectionSource({visible,links,ancestors}){
+export function projectionSource({visible,links,ancestors,explanations=[]}){
   const keys=new Map(),byKey=new Map()
   const lines=['# @layout elk','direction: right']
   const ordered=[...visible.values()].sort((a,b)=>ancestors.get(a.id).length-ancestors.get(b.id).length)
@@ -106,5 +108,6 @@ export function projectionSource({visible,links,ancestors}){
     const label=link.originals.length>1?`${link.originals.length} flows`:caption(link.originals[0].label||'')
     lines.push(`${src} ${link.arrow} ${dst}`+(label?`: ${literal(label)}`:''))
   }
-  return {text:lines.join('\n'),byKey}
+  return {text:lines.join('\n'),byKey,
+    explanations:explanations.map(({from,to})=>({from:keys.get(from),to:keys.get(to)}))}
 }

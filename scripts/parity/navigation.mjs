@@ -33,7 +33,7 @@ export default async function run({browser,dir,origin}){
     await $('#fileSwitch[data-filename="'+name+'"]').waitFor({state:'attached'})
     await saved()
   }
-  await page.goto(origin+'/#studio')
+  await page.goto(origin)
   await saved()
   await switchFile(file)
   await click('#go-review')

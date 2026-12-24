@@ -13,7 +13,7 @@ export default async function labels({browser,dir,origin,env}){
       const before=await inspect()
       const target=before.edges.find(e=>e.src===api&&e.dst===hidden&&e.label===(format==='d2'?'Write':'TDS'))
       const id=target.id
-      const page=await openDiagram(browser,origin,name,'#studio')
+      const page=await openDiagram(browser,origin,name)
       const errors=[]
       page.on('pageerror',e=>errors.push(e.message))
       const caption=label=>page.locator('#drawing text.edgeCaption').filter({hasText:new RegExp('^'+label+'$')})
@@ -49,15 +49,15 @@ export default async function labels({browser,dir,origin,env}){
       assert.ok(!source().includes('Cancelled'))
       await page.keyboard.press('F2')
       await change('Write order v2')
-      await page.click('#previewMenu')
-      await page.locator('#studioDialog').getByRole('button',{name:/Return to Classic Studio/}).click()
+      await page.click('#go-review')
+      await page.click('#go-design')
       await caption('Write order v2').click()
       await page.getByRole('button',{name:/^Edit connection label/}).click()
-      await change('Classic write')
+      await change('Saved write')
       await page.reload()
-      await page.locator('.returnPreview').waitFor()
-      await caption('Classic write').waitFor()
-      await caption('Classic write').dblclick()
+      await page.locator('#previewMenu').waitFor()
+      await caption('Saved write').waitFor()
+      await caption('Saved write').dblclick()
       await field.waitFor()
       await page.keyboard.press('Escape')
       const {revision}=await inspect(),edit={kind:'connectionLabel',id,label:'Assistant write'}
@@ -74,7 +74,7 @@ export default async function labels({browser,dir,origin,env}){
       await wait('Assistant write')
       assert.deepEqual(errors,[])
       await page.close()
-      console.log('PASS connection labels, Classic, new Studio, MCP, undo and reopen',name)
+      console.log('PASS connection labels, Studio, MCP, undo and reopen',name)
     }
   })
 }

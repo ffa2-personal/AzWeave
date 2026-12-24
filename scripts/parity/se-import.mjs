@@ -42,7 +42,7 @@ export default async function run({browser,dir,env,origin,base}){
       const [file]=await Promise.all([page.waitForEvent('download',{timeout:30000}),click('#studioDialog [data-format='+format+']')])
       return readFileSync(await file.path())
     }
-    await page.goto(origin+'/#studio')
+    await page.goto(origin)
     await click('.previewBrand')
     await click('#legacy');await click('#legacyFiles button')
     await click('dialog[open] form button.primary:text-is("Import")')

@@ -9,7 +9,6 @@ export async function checkInteractions(browser,base,dir){
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   const loc=s=>page.locator(s)
-  const preview=base.endsWith('#studio')
   const name='Delivery checks.azweave'
   const operation='publish-order-'+'x'.repeat(50)
   const text=['# azweave: 0.6','# @layout elk',
@@ -35,9 +34,9 @@ export async function checkInteractions(browser,base,dir){
     await loc('#studioDialog .studioLink').filter({hasText:label}).first().click()
   }
   async function review(){
-    await loc(preview?'#go-review':'#workspaces [data-page=review]').click()
+    await loc('#go-review').click()
     await loc('[data-review-tab=review]').click()
-    await loc(preview?'.reviewRow':'#ideaBody > .reviewIndex .studioLink').filter({hasText:'publish-order'}).first().click()
+    await loc('.reviewRow').filter({hasText:'publish-order'}).first().click()
   }
   async function located(){
     await loc('#drawing .located').waitFor()
@@ -78,17 +77,11 @@ export async function checkInteractions(browser,base,dir){
     const inspect=finding.getByRole('button',{name:/Inspect operation/})
     assert.ok(await inspect.evaluate(el=>el.scrollWidth<=el.clientWidth&&el.getBoundingClientRect().right<=innerWidth),'Long operation must fit Review')
     await finding.getByRole('button',{name:'Track question'}).press('Enter')
-    if(preview){
-      await loc('#studioDialog').getByRole('button',{name:'Add question',exact:true}).click()
-      await loc('[data-question]:visible .locateTarget').waitFor()
-      await loc('[data-review-tab=review]').click()
-      await loc('.reviewRow').filter({hasText:operation}).first().click()
-      await finding.getByText(/Tracked question/).waitFor()
-    }else{
-      await finding.getByText(/Tracked by question/).waitFor()
-      assert.equal(await loc('#ideaList [data-finding=repeat-delivery].tracked').count(),1)
-      assert.ok(await inspect.evaluate(el=>el===document.activeElement),'Tracking restores focus to the same finding')
-    }
+    await loc('#studioDialog').getByRole('button',{name:'Add question',exact:true}).click()
+    await loc('[data-question]:visible .locateTarget').waitFor()
+    await loc('[data-review-tab=review]').click()
+    await loc('.reviewRow').filter({hasText:operation}).first().click()
+    await finding.getByText(/Tracked question/).waitFor()
     await saved()
     assert.equal(model().questions[0].on.operation,operation)
     await loc('[data-review-tab=questions]').click()

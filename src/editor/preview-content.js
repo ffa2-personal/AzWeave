@@ -16,9 +16,8 @@ const definitions={
 export function setupContent(app){
   const {dialog,api,current,source,editor,visual,notify,graph,added,conflicted,mode,insertService}=app
   const popup=$('#studioDialog')
-  const active=()=>document.body.classList.contains('v2')
   const data=()=>graph()?.content||{}
-  const block=id=>active()&&data().blocks?.find(b=>b.id===id)
+  const block=id=>data().blocks?.find(b=>b.id===id)
   const title=b=>definitions[b.format]?.[0]||'Content'
   const supported=()=>current()&&!graph()?.sequence&&!/^# @flowchart /m.test(source())
   const check=(text,name)=>{
@@ -84,8 +83,7 @@ export function setupContent(app){
     const width=input(piece,'Width',Math.round(n.width))
     width.type='number';width.min=40;width.max=4000
     const originalWidth=width.value
-    width.oninput=()=>width.toggleAttribute('data-pending-studio-edit',width.value!==originalWidth)
-    width.onkeydown=e=>{if(e.key==='Escape'){width.value=originalWidth;width.oninput()}}
+    width.onkeydown=e=>{if(e.key==='Escape')width.value=originalWidth}
     const err=add(piece,'small','error')
     const change=button(piece,'Apply width',async()=>{
       try{await apply({kind:'content',action:{op:'resize',id:n.id,width:width.valueAsNumber}},()=>piece.isConnected,change)}
@@ -191,7 +189,7 @@ export function setupContent(app){
     run(item,visual.dropPoint(e.clientX,e.clientY))
   },true)
   canvas.addEventListener('contextmenu',e=>{
-    if(!active()||e.target.closest('g.node,g.cluster,a,button')||!supported())return
+    if(e.target.closest('g.node,g.cluster,a,button')||!supported())return
     e.preventDefault();show(visual.dropPoint(e.clientX,e.clientY))
   })
   function show(point){
@@ -215,7 +213,6 @@ export function setupContent(app){
     button(box,'Show source',()=>{popup.close();mode('split')},'FileCode','textButton')
   }
   function incoming(piece,id,choose){
-    if(!active())return
     for(const item of data().explanations||[]){
       if(item.broken||item.to!==id)continue
       const from=block(item.from)

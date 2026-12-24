@@ -6,10 +6,9 @@ import {isAzWeave} from '../core/formats.mjs'
 import {createElement,StickyNote,Type,Users,SquareDashed,Layers,TextQuote} from 'lucide'
 
 const doc=document.body
-export function setupPreview(app){
+export function setupStudioShell(app){
   const {navigate,dialog,actions,mode,current,openView,contentTools,showPanel,visual}=app
   const top=$('#studioTop'),bar=$('#modebar'),floating=$('#floatBar'),popup=$('#studioDialog')
-  const enabled=()=>doc.classList.contains('v2')
   const adoption=workshopAdoption(app)
   const commands=new Map()
   function register(key,name,run,ic,terms=''){
@@ -73,7 +72,7 @@ export function setupPreview(app){
   }),'ListChecks',terms)
   function available(key){
     const graph=app.graph()
-    if(!current())return ['home','files','new','settings','assistant','shortcuts','theme','classic','more','directory'].includes(key)
+    if(!current())return ['home','files','new','settings','assistant','shortcuts','theme','more','directory'].includes(key)
     if(key==='outline')return !!graph?.nodes.size
     if(['arrange','nodeActions'].includes(key))return !$('#'+key).hidden
     if((graph?.sequence||/^# @flowchart /m.test(app.source()))&&(key==='insert'||key.startsWith('add-')||key==='explanations'))return false
@@ -102,8 +101,6 @@ export function setupPreview(app){
   },'ClipboardCheck','start workshop')
   register('play','Start presentation',actions.play,'Play')
   register('explanations','Explanatory links',inDesign(()=>contentTools.manage()),'Link','Block links')
-  const newLabel='Try new Studio',classicLabel='Return to Classic Studio'
-  register('classic',classicLabel,switchStudio,'ArrowLeft')
   register('theme','Toggle dark theme',()=>{
     doc.classList.toggle('evening')
     localStorage.setItem('preview.dark',String(doc.classList.contains('evening')))
@@ -129,35 +126,29 @@ export function setupPreview(app){
     }
   }
   register('deliver','Deliver',()=>navigate('handoff'),'PackageCheck','Handoff')
-  register('more','Studio menu',()=>menu('Studio menu',['directory','home','files','new','requirements','explore','present','view-guidance','explanations','export','settings','shortcuts','theme','classic']),'Ellipsis')
-  const brand=button(top,'AzWeave',exec('home'),null,'previewOnly previewBrand')
-  brand.prepend($('.brand img').cloneNode());brand.title='My diagrams'
+  register('more','Studio menu',()=>menu('Studio menu',['directory','home','files','new','requirements','explore','present','view-guidance','explanations','export','settings','shortcuts','theme']),'Ellipsis')
+  const brand=button(top,'AzWeave',exec('home'),null,'studioControl previewBrand')
+  const logo=document.createElement('img')
+  logo.src='logo.svg';logo.alt=''
+  brand.prepend(logo);brand.title='My diagrams'
   top.prepend(brand)
-  const nav=add(top,'nav','previewOnly previewNav')
+  const nav=add(top,'nav','studioControl previewNav')
   nav.setAttribute('aria-label','Studio activities')
   for(const key of ['design','review','deliver']){
     const {name,ic}=commands.get(key)
     const tab=button(nav,name,exec(key),ic)
     tab.id='go-'+key
-    if(key==='review')add(tab,'b','reviewBadge')
+    if(key==='review')add(tab,'b','reviewBadge').id='questionCount'
   }
   const more=tool(top,'Studio menu',exec('more'),'Ellipsis')
-  more.classList.add('previewOnly');more.id='previewMenu'
+  more.classList.add('studioControl');more.id='previewMenu'
   $('#export').before(more)
-  const meet=button(top,'Workshop',exec('workshop'),null,'primary previewOnly meet')
+  const meet=button(top,'Workshop',exec('workshop'),null,'primary studioControl meet')
   meet.prepend(createElement(Users,{class:'lucide','aria-hidden':'true'}))
   meet.title='Start workshop';meet.setAttribute('aria-label','Workshop')
   const editStory=tool(top,'Edit story',exec('present'),'ChevronRight')
-  editStory.classList.add('previewOnly','storyChoice');meet.before(editStory)
-  const back=button(top,newLabel,switchStudio,'ArrowLeftRight','returnPreview')
-  back.title=newLabel
-  back.setAttribute('aria-label',newLabel)
-  $('#quick').before(back)
-  const returnHome=button(top,classicLabel,switchStudio,'ArrowLeft','previewOnly classicHome')
-  returnHome.title=classicLabel
-  returnHome.setAttribute('aria-label',classicLabel)
-  more.before(returnHome)
-  const front=add(bar,'div','previewOnly front')
+  editStory.classList.add('studioControl','storyChoice');meet.before(editStory)
+  const front=add(bar,'div','studioControl front')
   bar.prepend(front)
   const insert=button(front,'Insert',()=>contentTools.visible()?contentTools.hide():run('insert'),'Plus','primary')
   insert.id='insertObjects';insert.setAttribute('aria-expanded','false')
@@ -173,107 +164,24 @@ export function setupPreview(app){
   button(viewBar,'Back to Design',()=>{
     run('design')
     if(doc.dataset.page==='design')views.focus({preventScroll:true})
-  },'ArrowLeft','previewOnly outline viewsBack')
+  },'ArrowLeft','studioControl outline viewsBack')
   viewBar.append(viewHeader)
-  $('#explorer').addEventListener('close',()=>{if(enabled())viewHeader.scrollLeft=0})
+  $('#explorer').addEventListener('close',()=>{viewHeader.scrollLeft=0})
   for(const [key,ic,tip] of [['add-Text',Type,'Text'],['add-Markdown',TextQuote,'Markdown'],['add-Sticky note',StickyNote,'Sticky note'],['addBoundary',SquareDashed,'Boundary']]){
-    const b=button(floating,'',exec(key),null,'previewOnly')
+    const b=button(floating,'',exec(key),null,'studioControl')
     b.append(createElement(ic,{class:'lucide','aria-hidden':'true'}))
     b.title=tip;b.setAttribute('aria-label',tip)
     if(key==='addBoundary')b.id='previewBoundary'
   }
-  const status=add($('main'),'div','previewOnly previewStatus')
-  button(status,'New Studio',exec('more'),'PanelRight')
+  const status=add($('main'),'div','studioControl previewStatus')
+  button(status,'AzWeave Studio',exec('more'),'PanelRight')
   const stats=add(status,'span','previewStats')
   const issues=button(status,'Open questions',exec('review'),'CircleHelp')
-  const home=button(status,classicLabel,switchStudio,'ArrowLeft')
-  home.title='Switch back without reloading'
-  // Switching changes chrome only. CodeMirror, autosave, the current revision
-  // and any outstanding conflict stay with the same editor in this tab.
-  const preferenceKey='studio.experience'
-  const override=['#studio','#preview','#classic'].includes(location.hash)
-  function preference(){
-    try{
-      const value=localStorage.getItem(preferenceKey)
-      return ['classic','new'].includes(value)?value:null
-    }catch{return null}
-  }
-  function remember(checked){
-    try{
-      if(checked)localStorage.setItem(preferenceKey,enabled()?'new':'classic')
-      else localStorage.removeItem(preferenceKey)
-    }catch{app.notify('This browser could not save your Studio preference.')}
-  }
-  function settings(panel){
-    const section=add(panel,'div','studioChoice')
-    const label=enabled()?classicLabel:newLabel
-    link(section,label,'Keep this diagram and undo history',()=>{
-      popup.close()
-      switchStudio()
-    },'ArrowLeftRight')
-    const row=add(section,'label','checkRow'),input=add(row,'input')
-    input.id='rememberStudio'
-    input.type='checkbox'
-    row.append('Remember my preference')
-    const help=add(section,'small')
-    help.id='studioDefault'
-    input.setAttribute('aria-describedby',help.id)
-    function update(){
-      const saved=preference()
-      input.checked=!!saved
-      const name=saved==='new'?'New Studio':'Classic Studio'
-      help.textContent=name+' opens by default in this browser.'+(saved?' Switching updates your preference.':'')
-    }
-    input.onchange=()=>{remember(input.checked);update()}
-    update()
-  }
-  const ideas=$('#ideas'),story=$('#story')
-  // Inline Review and handoff forms can live outside a modal. A submitted
-  // form is replaced by its controller, removing the marker with the field.
-  ideas.addEventListener('input',e=>{
-    if(e.target.matches('[data-studio-draft]')||e.target.closest('.reviewFilters'))return
-    if(e.target.matches('textarea,input:not([type=search]),select'))
-      e.target.dataset.pendingStudioEdit='true'
-  })
-  function switchStudio(){
-    if($('dialog:modal')||visual.busy)return app.notify('Finish the current action before switching Studio.')
-    if(story.open&&app.storySlides.dirty())return app.notify('Save your story before switching Studio.')
-    if(ideas.open&&ideas.querySelector('[data-pending-studio-edit]'))
-      return app.notify('Finish your changes and return to Design before switching Studio.')
-    if($('#inspectorBody [data-pending-studio-edit]'))
-      return app.notify('Apply the width or press Escape in the width field before switching Studio.')
-    const review=ideas.open&&app.reviewSnapshot()
-    const keepReview=review&&!(review.view==='baseline'&&isD2Name(current()))
-    if((ideas.open&&!keepReview)||story.open)navigate('design')
-    if(story.open||(!keepReview&&ideas.open))return
-    const on=!enabled()
-    showStudio(on)
-    if(keepReview)openView(review.view,review.id)
-    if(preference())remember(true)
-    if(override)history.replaceState(history.state,'',location.pathname+location.search)
-    const target=on?(home.getClientRects().length?home:more):back
-    target.focus({preventScroll:true})
-  }
-  function showStudio(on){
-    contentTools.hide()
-    doc.classList.toggle('v2',on)
-    if(!on)$('#startWorkshop').hidden=false
-    $('#exploreTitle').textContent=on?'Views':'Explore'
-    doc.classList.toggle('evening',on&&localStorage.getItem('preview.dark')==='true')
-    if(on){
-      $('#fileSwitch').after($('#createDiagram'),nav)
-      status.append($('#status'))
-    }else{
-      $('#presentNow').after($('#createDiagram'))
-      $('#fileSwitch').after($('#status'))
-    }
-    app.refreshInspector()
-    showPanel((!on||!!app.graph()?.sequence)&&innerWidth>800)
-    app.editor.requestMeasure()
-    refresh()
-  }
+  $('#exploreTitle').textContent='Views'
+  doc.classList.toggle('evening',localStorage.getItem('preview.dark')==='true')
+  $('#fileSwitch').after($('#createDiagram'),nav)
+  status.append($('#status'))
   function refresh(){
-    if(!enabled())return
     const page=doc.dataset.page
     for(const b of nav.children){
       const k=({requirements:'review',handoff:'deliver'})[page]||page
@@ -292,7 +200,9 @@ export function setupPreview(app){
     issues.querySelector('span').textContent=problem?'Review explanation links':!isAzWeave(current())?'Review findings':quantity(count,'open question')
     issues.onclick=problem?()=>contentTools.manage():exec('review')
     issues.hidden=!current()
-    $('.reviewBadge').textContent=count||''
+    $('#questionCount').hidden=!count
+    $('#questionCount').textContent=count||''
+    $('#go-review').setAttribute('aria-label',count?'Review '+quantity(count,'open question'):'Review')
     $('#previewBoundary').hidden=$('#addBoundary').hidden
     const d2=isD2Name(current()),label=d2?'Enable Workshop':'Workshop'
     commands.get('workshop').name=label
@@ -306,23 +216,22 @@ export function setupPreview(app){
     insert.disabled=!!graph?.sequence||/^# @flowchart /m.test(app.source())
     if(!graph||page!=='design')contentTools.hide()
     if(doc.dataset.page==='home')return
-    for(const btn of document.querySelectorAll('#floatBar .previewOnly:not(#previewBoundary)'))btn.hidden=insert.disabled
+    for(const btn of document.querySelectorAll('#floatBar .studioControl:not(#previewBoundary)'))btn.hidden=insert.disabled
   }
   document.addEventListener('keydown',e=>{
-    if(!enabled()||e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.target.closest('input,textarea,select,[contenteditable=true]')||$('dialog[open]'))return
+    if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.target.closest('input,textarea,select,[contenteditable=true]')||$('dialog[open]'))return
     if(e.key==='Escape')contentTools.hide()
     if(doc.dataset.page!=='design'||localStorage.getItem('studio.shortcuts')==='off')return
     const key={a:'insert',t:'add-Text',m:'add-Markdown'}[e.key.toLowerCase()]
     if(key){e.preventDefault();run(key)}
   })
   $('#drawing').addEventListener('dblclick',e=>{
-    if(!enabled())return
     const id=e.target.closest('g.node')?.dataset.id
     if(id&&contentTools.block(id)){
       visual.select(id);showPanel(true)
       $('#inspectorBody [aria-label="Edit label"]')?.click()
     }
   })
-  if(override?location.hash!=='#classic':preference()==='new')showStudio(true)
-  return {refresh,enabled,run,commands,available,settings,workshopReady:adoption.ready}
+  refresh()
+  return {refresh,run,commands,available,workshopReady:adoption.ready}
 }

@@ -529,7 +529,7 @@ A check reads only what the `.azweave` source declares on the base diagram: the 
 
 **Requirements** shows a **Checks** line such as `1 satisfied · 0 violated · 0 unknown` with the requirements that are not verified, and lists each check under its requirement with its outcome, the expected and observed values and the reason. Assistants read the same results from [`evaluate_architecture`](MCP.md#evaluate-checks).
 
-**Review readiness** shows the blockers and the default and strict exit codes of the [local CI command](ARCHITECTURE_CI.md). Expand **CI results in report order** to compare IDs and outcomes. A default exit of 0 can still leave review incomplete. Approval is a separate step in **Handoff → Baseline**.
+**Review readiness** shows the blockers and the default and strict exit codes of the [local CI command](ARCHITECTURE_CI.md). Expand **CI results in report order** to compare IDs and outcomes. A default exit of 0 can still leave review incomplete. Approval is a separate step in **Deliver → Baseline & approval**.
 
 | Diagnostic | Action |
 | --- | --- |
@@ -658,7 +658,7 @@ A baseline is a record of the design a named reviewer approved: the compiled des
 | `approved` | A reviewer approved that exact candidate. The record carries the `approval` and a `baselineDigest`. |
 | `superseded` | A later approved record names this one in `supersedes`. The state is read from the chain and is never written into the earlier record. |
 
-In **Handoff → Baseline**, with the companion, any [policy packs](#policy-packs) and any [evidence](#evidence) file selected under Requirements:
+In **Deliver → Baseline & approval**, with the companion, any [policy packs](#policy-packs) and any [evidence](#evidence) file selected under Requirements:
 
 1. Resolve each item under **Blockers**. Every blocker names the requirement, link, question or input it is about.
 2. Enter the evaluation time in UTC, such as `2026-12-18T09:30:00Z`, and choose **Set time**. **Use current time** fills it from the device clock; nothing else reads the clock. Evidence is read as of this time, whatever time was entered under Requirements.
@@ -718,19 +718,19 @@ Assistants use the MCP tools [`prepare_baseline`, `verify_baseline` and `approve
 ### Implementation contract
 
 1. Open an `.azweave` design. In **Requirements**, select its companion and any evidence bundle.
-2. In **Handoff → Baseline**, approve a reviewed candidate or select an existing approved record as the previous baseline. Skip this step for a draft.
-3. Under **Implementation contract**, enter the UTC export time or choose **Use current export time**. Select **Preview draft contract** for exploration or **Preview approved contract** for handoff. An approved preview requires the reviewed inputs and current mandatory evidence at export. Changing the export time clears the preview.
+2. In **Deliver → Baseline & approval**, approve a reviewed candidate or use **Compare baseline** to select a previous approval. Skip this step for a draft.
+3. Under **Deliver → Contract**, enter the UTC export time or choose **Use current export time**. Select **Preview draft contract** for exploration or **Preview approved contract** for handoff. An approved preview requires the reviewed inputs and current mandatory evidence at export. Changing the export time clears the preview.
 4. Check owner names, decision rationale, unresolved items and the contents of each file. Select **Download contract** to keep the [complete JSON package](MCP.md#export-an-implementation-contract). Share the full **Contract SHA-256** from the preview over a trusted channel so recipients can verify the package. AzWeave keeps no copy.
 
 The brief covers the base diagram. The package excludes raw source, comments, story notes, reference metadata and raw evidence. Text containing recognizable local paths or links is withheld; remove such paths from identifiers before export. Review free text for sensitive information. Hashes detect changes but cannot verify who approved a design or whether it was deployed.
 
 ### GitHub Spec Kit
 
-Under **Handoff → GitHub Spec Kit**, select a contract and optionally a previous `mapping.json`. Preview the architecture context, acceptance checklist and proposed mapping before downloading them. A changed or removed requirement keeps its task and test references for review. Drafts are for exploration only. See the [planning prompt and worked Orders example](SPEC_KIT.md).
+Under **Deliver → Spec Kit**, select a contract and optionally a previous `mapping.json`. Preview the architecture context, acceptance checklist and proposed mapping before downloading them. A changed or removed requirement keeps its task and test references for review. Drafts are for exploration only. See the [planning prompt and worked Orders example](SPEC_KIT.md).
 
 ### Compare implementation
 
-In **Handoff → Compare implementation**, select an approved contract and one [normalized snapshot](MCP.md#compare-implementation). Supply the baseline digest from the independent approval record, the expected environment, a UTC comparison time and a maximum snapshot age in milliseconds. Use the contract digest from the reviewer to pin the exact export. The open diagram and its companion are independent of this report.
+In **Deliver → Verify implementation**, select an approved contract and one [normalized snapshot](MCP.md#compare-implementation). Supply the baseline digest from the independent approval record, the expected environment, a UTC comparison time and a maximum snapshot age in milliseconds. Use the contract digest from the reviewer to pin the exact export. The open diagram and its companion are independent of this report.
 
 Run separate comparisons for declared infrastructure (`iac`) and user-supplied observations (`observed`). The report compares region and system-assigned identity for explicitly mapped services. Follow a linked requirement or decision to inspect the approved intent. Stale or ambiguous data yields `unknown`. Only a complete inventory can establish that a mapped resource is missing. See the [synthetic example](../examples/drift/).
 
@@ -763,7 +763,7 @@ In a decision or question, `invalid-field` also covers a missing or unknown deci
 
 ### Connector routing
 
-An `.azweave` drawing uses Clear lines. Once the shapes are in place, AzWeave looks for right-angle paths around shapes, container titles and captions. Shapes stay put, `# @ports` sides are kept, and layers, scenarios and steps share the same routing limit. Straight lines may cross; `check_layout` counts those crossings separately from conflicts. A connection with no clear path, no free attachment point or no remaining search budget keeps its original route. **Explore → Check layout** lists these connections. The MCP tools `render_diagram` and `check_layout` cover the base drawing only.
+An `.azweave` drawing uses Clear lines. Once the shapes are in place, AzWeave looks for right-angle paths around shapes, container titles and captions. Shapes stay put, `# @ports` sides are kept, and layers, scenarios and steps share the same routing limit. Straight lines may cross; `check_layout` counts those crossings separately from conflicts. A connection with no clear path, no free attachment point or no remaining search budget keeps its original route. **Views → Check layout** lists these connections. The MCP tools `render_diagram` and `check_layout` cover the base drawing only.
 
 To keep the layout engine's own lines, add this comment on its own line, or choose **Engine lines** beside the layout menu:
 

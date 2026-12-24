@@ -1,95 +1,9 @@
 [
   {
-    "destination": "Return to Classic Studio → Collapse sidebar",
-    "entry": ".previewStatus button:last-of-type",
-    "controls": [
-      ["rail","","Collapse sidebar","rail"]
-    ]
-  },
-  {
     "destination": "My diagrams",
     "entry": ".previewBrand",
     "controls": [
-      ["workspaces","","Home","home"]
-    ]
-  },
-  {
-    "destination": "Design",
-    "entry": "#go-design",
-    "controls": [
-      ["workspaces","","Design","design"]
-    ]
-  },
-  {
-    "destination": "Views",
-    "entry": "#modebar .front .outline",
-    "controls": [
-      ["workspaces","","Explore","explore"]
-    ]
-  },
-  {
-    "destination": "Review",
-    "entry": "#go-review",
-    "controls": [
-      ["workspaces","","Review","review"]
-    ]
-  },
-  {
-    "destination": "Studio menu → Requirements",
-    "entry": "#previewMenu",
-    "controls": [
-      ["workspaces","","Requirements","requirements"]
-    ]
-  },
-  {
-    "destination": "Deliver",
-    "entry": "#go-deliver",
-    "controls": [
-      ["workspaces","","Handoff","handoff"]
-    ]
-  },
-  {
-    "destination": "Present",
-    "entry": "#presentNow",
-    "controls": [
-      ["workspaces","","Present","present"]
-    ]
-  },
-  {
-    "destination": "Switch diagram",
-    "entry": "#fileSwitch",
-    "controls": [
-      ["recent","","Orders platform.azweave",""],
-      ["recent","","Fabric sales intelligence.azweave",""]
-    ]
-  },
-  {
-    "destination": "Studio menu → Shortcuts",
-    "entry": "#previewMenu",
-    "controls": [
-      ["workspaces","","Shortcuts","shortcuts"]
-    ]
-  },
-  {
-    "destination": "Studio menu → Settings",
-    "entry": "#previewMenu",
-    "controls": [
-      ["workspaces","","Settings","settings"],
-      ["workspaces","folder","Open local folder",""]
-    ]
-  },
-  {
-    "destination": "Return to Classic Studio → Expand sidebar",
-    "entry": ".previewStatus button:last-of-type",
-    "controls": [
-      ["studioTop","openRail","Expand sidebar","rail"]
-    ]
-  },
-  {
-    "destination": "My diagrams",
-    "entry": ".previewBrand",
-    "controls": [
-      ["studioTop","","My diagrams","home"]
+      ["studioTop","","My diagrams",""]
     ]
   },
   {
@@ -521,7 +435,6 @@
     "destination": "Review → Questions",
     "entry": "#go-review",
     "controls": [
-      ["ideas","","Add question",""],
       ["ideas","","Back to Design",""]
     ]
   },

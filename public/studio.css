@@ -63,44 +63,20 @@ body.studio{
 .studio .separator{height:20px;width:1px;background:var(--line);margin-inline:4px}
 .studio kbd{border-radius:4px;border:1px solid #dbe2ed;background:white;color:var(--muted);font:500 10.5px/1.6 Inter,sans-serif;padding:0 5px;margin-left:12px}
 .studio .eyebrow{font-size:10.5px;color:var(--muted);font-weight:650;text-transform:uppercase;letter-spacing:.085em}
-#rail{background:#f7f9fc;display:flex;flex-direction:column;border-right:1px solid var(--line);flex:none;width:var(--rail);min-height:0}
-#rail .brand{height:var(--bar);flex:none;letter-spacing:-.047em;font-size:19px;color:var(--ink);font-weight:690;padding:0 13px 0 19px}
-#rail .brand img{width:30px;height:30px}
-#rail .brand button{margin-left:auto;color:#738097}
-#workspaces{padding:13px 12px 12px;display:flex;flex:1;flex-direction:column;min-height:0;overflow:auto;scrollbar-width:thin}
-#workspaces button{flex:none;justify-content:flex-start;width:100%;gap:12px;padding:8px 12px;color:#43516a;font-weight:500;min-height:39px;font-size:13.5px;margin-bottom:3px}
-#workspaces .lucide{width:18px;height:18px}
-#workspaces [aria-current=page]{background:var(--selected);color:var(--accent);font-weight:620}
-#workspaces .eyebrow{padding:23px 12px 10px;font-size:10px;color:var(--muted);letter-spacing:.12em}
 .studio .counter,.studio #questionCount{background:#e9edf5;font-size:11px;line-height:19px;padding:0 6px;min-width:19px;border-radius:6px;font-weight:610;text-align:center;font-variant-numeric:tabular-nums}
 .studio #questionCount{background:#fff3d9;color:#985704}
-#recent button{font-size:12.5px;min-height:32px;gap:9px;padding-block:5px}
-#recent button span,#fileSwitch span,.caption b{min-width:0;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#recent .lucide{width:15px;height:15px;color:#74859e}
-#recent .current{font-weight:600;color:var(--ink)}
-#recent .current .lucide{color:var(--accent)}
-#workspaces .utilities{margin-top:auto;padding-top:24px}
-#workspaces .utilities button{font-size:13px;min-height:34px}
-#workspaces button.storage{border-top:1px solid var(--line);border-radius:0;margin:12px 0 0;padding:16px 6px 3px;gap:10px;text-align:left;font-weight:600;font-size:12px;color:var(--ink)}
-#workspaces .storage small{font-size:11px}
-#workspaces .storage .lucide{border-radius:9px;color:#4268b3;background:#e5ecf9;width:32px;height:32px;padding:7px}
-.studio.folded{--rail:0px}
-.studio.folded #rail,.studio:not(.folded) #openRail{display:none}
+#fileSwitch span,.caption b{min-width:0;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #studioTop,#modebar,.inspectorTop,#floatBar,.tools,#designTools,.inspectorTabs,.pageHead,.shortcut,.reviewTools,.entity{display:flex;align-items:center;gap:9px}
 #studioTop{height:var(--bar);flex:none;padding:0 20px;white-space:nowrap;background:white;border-bottom:1px solid var(--line)}
 #studioTop button:not(.menu button),#floatBar button,#modebar button,.studio .iconButton{min-height:33px;font-weight:510;gap:8px}
 #studioTop :is(.primary,.outline){height:34px;padding:5px 12px}
 #studioTop .lucide{width:16px;height:16px}
 #studioTop>.lucide{color:#9ba8b9;width:13px}
-#studioTop .breadcrumb{color:var(--muted);font-weight:480;padding-inline:4px}
 #studioTop #fileSwitch{font-size:14px;font-weight:630;min-width:0;max-width:280px;padding:4px;letter-spacing:-.021em}
 #studioTop #status{font-size:11.5px;padding-left:5px}
 #studioTop #quick{color:var(--muted);font-size:12px;background:#f6f8fb;border:1px solid #e7ebf3;padding:5px 8px;gap:7px}
 #studioTop :is(#export,#createDiagram){font-size:13px}
 .studio:not([data-page=home]) :is(#homePage,#createDiagram),.studio[data-page=home] #studioTop :is(#status,#fileSwitch,#presentNow,#export,.separator,svg.lucide-chevron-right){display:none}
-.studio[data-page=home] #studioTop .breadcrumb{font-size:17px;font-weight:640;color:var(--ink)}
-.studio[data-page=home] #studioTop .breadcrumb .lucide{display:none}
-.studio[data-page=home] #studioTop .breadcrumb span{display:block}
 #designArea,#work{display:flex;flex:1;min-width:0;min-height:0}
 #work{flex-direction:column}
 .studio:not([data-page=design]) #designArea,.studio:has(#ideas[open]:not(:modal)) #designArea{visibility:hidden;pointer-events:none}
@@ -157,10 +133,7 @@ body.studio{
 .inspectorTop{padding:0 var(--panel-padding);position:sticky;top:0;z-index:2}
 #inspector{scroll-padding-top:var(--subbar);container-type:inline-size}
 #inspector .piece summary{line-height:26px}
-#workspaces [aria-current=page]:hover{color:var(--accent);background:var(--selected)}
-#workspaces [aria-current=page]{box-shadow:inset 3px 0 var(--accent)}
-#workspaces .eyebrow,.piece .eyebrow{font-size:11px;letter-spacing:.065em}
-#rail .brand button,#recent .lucide{color:var(--muted)}
+.piece .eyebrow{font-size:11px;letter-spacing:.065em}
 .inspectorTop button{margin-right:-5px;color:#52627a}
 .entity{padding:20px 19px 14px;gap:12px}
 .entity img{width:34px;height:34px}
@@ -363,30 +336,22 @@ body.studio{
 @media(min-width:1550px){body.studio{--panel:325px;--rail:218px}}
 @media(max-width:1260px){
   body.studio{--rail:185px;--panel:280px}
-  #workspaces{padding-inline:8px}
   .piece,.entity{padding-inline:15px}
-  #rail .brand{padding-inline:13px 6px}
   #quick kbd{display:none}
 }
 @media(max-width:1120px){
   body.studio{--rail:177px;--panel:267px}
-  #rail .brand{font-size:17px;gap:6px}
-  #quick span,.breadcrumb span{display:none}
+  #quick span{display:none}
   #modebar .segments{position:static;transform:none}
   #modebar .segments button{font-size:11.5px;padding:3px 8px}
   .inspectorTabs{gap:12px;padding-inline:14px}
   .studio label.studioField{grid-template-columns:35% minmax(0,1fr)}
   .studio .studioField :is(select,input){font-size:11.5px;padding-left:6px}
-  #workspaces button{font-size:13px;gap:10px;padding-inline:9px}
-  #recent button{font-size:11.5px}
 }
 @media(max-width:959px){
   body.studio{--rail:92px;--bar:54px;--panel:261px}
   .studio .storyBadge{display:none}
-  #rail .brand{font-size:0;padding:0;justify-content:center;gap:0}
-  #rail .brand button,#recent,#rail .eyebrow,#workspaces button.storage,.segments .lucide,.legend{display:none}
-  #workspaces{padding:8px 5px}
-  #workspaces button,#workspaces .utilities button{position:relative;flex-direction:column;justify-content:center;gap:4px;min-height:52px;padding:6px 0;font-size:10.5px}
+  .segments .lucide,.legend{display:none}
   .studio #questionCount{position:absolute;top:1px;right:10px;font-size:9px;padding:0 3px;line-height:15px;min-width:15px}
   #modebar [data-command=fit]{display:none}
   #floatBar{top:12px}
@@ -409,11 +374,9 @@ body.studio{
 }
 @media(max-width:640px){
   body.studio{--rail:49px;--bar:50px;--subbar:46px}
-  #rail .brand img{width:25px}
-  #workspaces button,#workspaces .utilities button{min-height:39px}
   .studio #questionCount{right:0}
   .studio #createDiagram span{display:none}
-  #workspaces button span,.studio:not([data-page=home]) #studioTop .breadcrumb,#studioTop :is(.separator,#export span,#presentNow span,.lucide-chevron-right),#floatBar span{display:none}
+  #studioTop :is(.separator,#export span,#presentNow span,.lucide-chevron-right),#floatBar span{display:none}
   #studioTop{padding:0 9px;gap:3px}
   #studioTop :is(.primary,.outline){gap:0;padding:5px 7px}
   #modebar{padding:0 6px;font-size:12px;gap:2px}
@@ -455,9 +418,6 @@ body.studio{
   .studio #storyTop{justify-content:space-between}
 }
 @media(max-height:780px){
-  #workspaces{padding-block:7px}
-  #workspaces .eyebrow{padding-block:14px 6px}
-  #workspaces .utilities{padding-top:12px}
   .piece{padding-block:14px}
   .studio .piece .studioField+.studioField{margin-top:7px}
   .entity{padding-block:14px 10px}
@@ -534,7 +494,7 @@ body.studio{
   .studio #designTools button{min-height:34px}
 }
 @media(max-width:640px){
-  .studio :is(#workspaces button,#floatBar button,#modebar button,#studioTop button,.iconButton,#zoom button,.outlineZoom button){min-width:32px;min-height:32px}
+  .studio :is(#floatBar button,#modebar button,#studioTop button,.iconButton,#zoom button,.outlineZoom button){min-width:32px;min-height:32px}
   .studio #modebar .segments button{padding-inline:5px}
   .studio .pageHead{justify-content:flex-start}
   .studio .inspectorTabs{flex-wrap:wrap;gap:0 12px}

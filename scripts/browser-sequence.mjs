@@ -38,7 +38,7 @@ export async function checkSequence(browser,base,dir,format='azweave'){
   }
   try{
     await page.goto(base)
-    await page.locator(base.endsWith('#studio')?'.previewBrand':'#workspaces [data-page=home]').press('Enter')
+    await page.locator('.previewBrand').press('Enter')
     for(const cancel of [true,false]){
       await page.locator('#createDiagram').press('Enter')
       await page.locator('#starter').selectOption('blankSequence')

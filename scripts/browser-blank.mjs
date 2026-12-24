@@ -13,7 +13,7 @@ export async function checkBlank(browser,base,dir){
     await loc('#status:not(.busy)').waitFor({state:'attached'})
   }
   const start=async()=>{
-    await click(base.endsWith('#studio')?'.previewBrand':'#workspaces [data-page=home]')
+    await click('.previewBrand')
     await click('#createDiagram')
     assert.equal(await loc('#starter').inputValue(),'blankAzWeave')
   }
@@ -75,7 +75,7 @@ export async function checkBlank(browser,base,dir){
     await page.getByRole('button',{name:'Save requirements'}).click()
     await ready()
     assert.equal(compileAzWeave(read()).model.requirements.availability,'99.9%')
-    await click(base.endsWith('#studio')?'#go-design':'#workspaces [data-page=design]')
+    await click('#go-design')
     await empty.getByText('Add a boundary').click()
     await click('#studioDialog .primary')
     await loc('#studioDialog [role=alert]').waitFor()
@@ -85,11 +85,9 @@ export async function checkBlank(browser,base,dir){
     await loc('#drawing [data-id="zone"]').first().waitFor()
     await ready()
     assert.equal(compileAzWeave(read()).model.boundaries[0].boundary,'subscription')
-    if(base.endsWith('#studio')){
-      await page.keyboard.press('Control+k')
-      await loc('#studioDialog input').fill('Service catalog')
-      await loc('#studioDialog input').press('Enter')
-    }else await click('#floatBar [data-view-link=catalog]')
+    await page.keyboard.press('Control+k')
+    await loc('#studioDialog input').fill('Service catalog')
+    await loc('#studioDialog input').press('Enter')
     await service()
     await click('[data-action=tools]')
     await click('#groupBtn')

@@ -1,3 +1,4 @@
+import {historical,lastClassic} from './rollback.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
@@ -74,8 +75,8 @@ async function offlineViewer(browser,base,bytes){
   }finally{await page.close()}
 }
 
-async function downloads(browser,origin,doc,shell,base){
-  const page=await openDiagram(browser,origin,doc.name,shell)
+async function downloads(browser,origin,doc,studio,base){
+  const page=await openDiagram(browser,origin,doc.name)
   const results={},errors=[]
   page.on('pageerror',error=>errors.push(error.message))
   const formats=['svg','png','story','html','mmd','md','portable','d2']
@@ -99,7 +100,7 @@ async function downloads(browser,origin,doc,shell,base){
         assert.ok(text.includes('Orders DB')&&text.includes('Public scope')&&text.includes('class="explanatory"'))
       }
       if(format==='html'){
-        if(shell)await offlineViewer(browser,base,bytes)
+        if(studio)await offlineViewer(browser,base,bytes)
         const data=await page.evaluate(html=>{
           const graph=new DOMParser().parseFromString(html,'text/html').querySelector('#viewerGraph')
           const {shapes,edges,explanations}=JSON.parse(graph.textContent)
@@ -109,9 +110,13 @@ async function downloads(browser,origin,doc,shell,base){
       }
       if(format==='png')assert.equal(bytes.toString('ascii',1,4),'PNG')
       if(format==='json')assert.equal(JSON.parse(text).connections.length,doc.topology.edges.length)
-      results[format]={file,content:format==='story'?await presentation(page,text,doc):digest(bytes)}
+      // The offline app embeds the stylesheet of its own build. Compare all
+      // public graph data and rendered SVG, excluding the application shell.
+      const content=format==='story'?await presentation(page,text,doc):
+        format==='html'?JSON.parse(text.match(/id="viewerGraph">([^<]+)<\/script>/)[1]):digest(bytes)
+      results[format]={file,content}
     }
-    await page.click(shell?'#modebar .front .outline':'#workspaces [data-page=explore]')
+    await page.click(studio?'#modebar .front .outline':'#workspaces [data-page=explore]')
     await page.selectOption('#perspective','view-1')
     await page.locator('#saveViewSvg:enabled').waitFor()
     for(const format of ['Svg','Png']){
@@ -135,13 +140,16 @@ export default async function exports({browser,origin,dir,env,base}){
   await withMcp(env,async call=>{
     for(const format of ['d2','azweave']){
       const doc=await seed(call,dir,format)
-      const classic=await downloads(browser,origin,doc,'',base)
-      const modern=await downloads(browser,origin,doc,'#studio',base)
+      let classic
+      await historical(base,dir,lastClassic,async previous=>{
+        classic=await downloads(browser,previous,doc,false,base)
+      })
+      const modern=await downloads(browser,origin,doc,true,base)
       assert.deepEqual(modern,classic)
       assert.equal(readFileSync(join(dir,doc.name),'utf8'),doc.text)
       const result=await call('render_diagram',{name:doc.name,view:'view-1'})
       assert.ok(result.visible.includes('brief')&&result.visible.includes(doc.api)&&!result.visible.includes(doc.hidden))
-      console.log('PASS',Object.keys(classic).length,'matching downloads per interface for',doc.name)
+      console.log('PASS',Object.keys(classic).length,'downloads match archived Classic for',doc.name)
     }
   })
 }

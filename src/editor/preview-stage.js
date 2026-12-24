@@ -1,16 +1,15 @@
 import {$,add,button} from './studio-controls.js'
-import {previewSession} from './preview-session.js'
 
 export function setupStage({editStory,exportStory,discuss,show,play,duplicate,read}){
   const story=$('#story'),top=$('#storyTop'),body=$('#storyBody'),stage=$('#stage')
-  const back=button(top,'Back to Design',()=>$('#storyClose').click(),'ArrowLeft','previewOnly outline')
+  const back=button(top,'Back to Design',()=>$('#storyClose').click(),'ArrowLeft','studioControl outline')
   top.prepend(back)
-  const status=add(top,'span','previewOnly storyState')
+  const status=add(top,'span','studioControl storyState')
   status.setAttribute('role','status')
   editStory.before(status)
-  const download=button(top,'Export HTML',exportStory,'Download','previewOnly outline')
+  const download=button(top,'Export HTML',exportStory,'Download','studioControl outline')
   editStory.before(download)
-  const rail=add(body,'section','previewOnly storyRail')
+  const rail=add(body,'section','studioControl storyRail')
   body.prepend(rail)
   const head=add(rail,'div','railHeading')
   add(head,'strong','','Scenes')
@@ -19,23 +18,22 @@ export function setupStage({editStory,exportStory,discuss,show,play,duplicate,re
   nav.setAttribute('aria-label','Presentation outline')
   const bottom=add(rail,'div','railBottom')
   button(bottom,'From beginning',()=>play(true,0),'Play','outline')
-  const dup=button($('#sceneUp').parentElement,'Duplicate',duplicate,null,'previewOnly')
+  const dup=button($('#sceneUp').parentElement,'Duplicate',duplicate,null,'studioControl')
   $('#sceneRemove').before(dup)
-  const jump=add(stage,'select','previewOnly stageJump')
+  const jump=add(stage,'select','studioControl stageJump')
   jump.setAttribute('aria-label','Jump to scene')
   jump.onchange=()=>show(jump.selectedIndex)
   const workshop=button($('#sceneControls'),'Discuss',()=>{
     if(read().dirty)return
     play(false)
     discuss()
-  },null,'previewOnly outline')
+  },null,'studioControl outline')
   $('#storyStop').before(workshop)
-  const track=add(stage,'div','previewOnly stageTrack')
+  const track=add(stage,'div','studioControl stageTrack')
   const progress=add(track,'div')
   $('#sceneControls').before(track)
   const labels={all:'Overview',focus:'Highlight',only:'Isolate',reveal:'Reveal'}
   function update(){
-    if(!previewSession())return
     const {scenes,index,dirty,hasStory}=read()
     const current=scenes[index]
     workshop.hidden=!story.classList.contains('playing')||$('#startWorkshop').disabled

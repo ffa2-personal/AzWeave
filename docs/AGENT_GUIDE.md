@@ -4,7 +4,9 @@ AzWeave supports **D2 (`.d2`)** and the **[AzWeave language previews v0.1 throug
 
 Preserve the existing format when editing. Choose D2 for a diagram alone or `.azweave` to record service identities, connection details and workload objectives alongside the diagram. Renaming a D2 file does not add those details.
 
-Classic and the optional new Studio edit the same library. A user can switch interfaces while a save is in progress. Wait for **Saved locally** before checking the result with MCP. If the revision changed, read and preview again. Review replies, Workshop replies and story edits may still be drafts in the browser. Only the saved source establishes what was recorded.
+The primary user is a Microsoft Azure Solution Engineer in vendor presales. Help them explain an Azure recommendation, distinguish assumptions from agreements, and leave the customer or partner with clear next steps. Keep implementation planning optional.
+
+Studio and MCP edit the same library. Wait for **Saved locally** before checking the result with MCP. If the revision changed, read and preview again. Review replies, Workshop replies and story edits may still be drafts in the browser. Only the saved source establishes what was recorded.
 
 ## Research dependencies before design
 

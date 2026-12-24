@@ -2,14 +2,14 @@
 
 ## Unreleased
 
-- Edit an individual arrow label in Classic, new Studio or MCP while keeping its protocol and other connections intact.
+- Edit an individual arrow label in Studio or MCP while keeping its protocol and other connections intact.
 - Preserve formatted Markdown, code and sticky notes in scoped views and presentations. Offline views reuse the public Markdown drawing.
 
-- Both Studio interfaces and MCP now show explanatory links in saved views and inherited boards when both endpoints are visible. Presentations hide or dim them with their endpoints. Mermaid exports warn when these links are omitted.
+- Studio and MCP now show explanatory links in saved views and inherited boards when both endpoints are visible. Presentations hide or dim them with their endpoints. Mermaid exports warn when these links are omitted.
 
-- Classic Studio remains the default. **Try new Studio** and **Return to Classic Studio** switch interfaces in the open tab. [The Studio guide](docs/STUDIO_UI.md#switching-safely) covers browser preferences, drafts, undo and recovery.
+- One [Studio](docs/STUDIO_UI.md) for Microsoft Azure Solution Engineers in vendor presales. Legacy bookmarks open the same editor. [Phase 11B](docs/specs/Studio-integration.md#phase-11b) records how to recover Classic separately.
 
-- [Studio integration](docs/specs/Studio-integration.md) adds shared support for standalone content, explanatory links, selected proposal questions and revision-checked D2 Workshop copies. Classic remains the default. Restart local MCP clients after upgrading to pick up the optional inputs.
+- [Studio integration](docs/specs/Studio-integration.md) adds shared support for standalone content, explanatory links, selected proposal questions and revision-checked D2 Workshop copies. Restart local MCP clients after upgrading to pick up the optional inputs.
 
 - MCP now inspects, previews and applies edits for all seven visual editors (AW-39 through AW-45). `render_diagram` can render one saved view or board. Reconnect existing MCP clients to discover the new tools.
 

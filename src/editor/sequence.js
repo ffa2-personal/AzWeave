@@ -343,7 +343,7 @@ export function setupSequence({source,current,api,editor,mode,showPanel,conflict
       document.body.classList.toggle('seqMode',active)
       panel.hidden=!active
       if(!active)return
-      if(opening&&document.body.classList.contains('v2')&&innerWidth>800)showPanel(true)
+      if(opening&&innerWidth>800)showPanel(true)
       $('#inspectorBody').hidden=true
       root=svg;code=text;panel.inert=false
       panel.replaceChildren()

@@ -1,5 +1,11 @@
 # AzWeave
 
+## Product purpose
+
+The primary user is a **Microsoft Azure Solution Engineer in vendor presales**. Optimize for preparing, explaining and revising a reviewable Azure recommendation with a customer. Keep assumptions, proposed decisions, agreements and open questions distinct. Support manual design and editing an assistant’s work. Make it easy for a customer or partner to continue. Keep consulting workflows, implementation specifications, deployment and baseline approval optional.
+
+## Repository guidance
+
 For architecture work, read [the agent guide](docs/AGENT_GUIDE.md) and [D2 field guide](docs/D2.md), or call `get_agent_guide` and `d2_reference` on the AzWeave MCP server. Preserve `.d2` and [`.azweave`](docs/AZWEAVE.md) source formats. Use `validate_d2` or `compile_azweave` respectively and check actual shape and edge IDs before saving. Keep original Mermaid files read-only.
 
 Before designing or changing service dependencies, follow [dependency research](docs/AGENT_GUIDE.md#research-dependencies-before-design). Check current Microsoft documentation when available, distinguish required dependencies from options, and validate the diagram against the resulting map.

@@ -74,9 +74,9 @@ Suppose the team runs a recovery drill and the store takes its first order after
 
 ### What can I show the team?
 
-- **Handoff → Baseline** shows what still needs attention before someone can approve the plan. A *baseline* is a record of a particular version of the design. Once a reviewer approves it, the team can export that record and refer back to it when the design changes.
+- **Deliver → Baseline & approval** shows what still needs attention before someone can approve the plan. A *baseline* is a record of a particular version of the design. Once a reviewer approves it, the team can export that record and refer back to it when the design changes.
 - **Present** walks people through the plan one scene at a time. Start the five-scene presentation in your Orders platform copy. The last scene lists the questions still open. You should see the question about the last recovery drill. The private endpoint question you answered should be gone.
-- **Explore** lets you follow a connection or fold groups to see the big picture. Try **Home → New diagram → AzWeave · Commerce landing zone** for a [larger example](../examples/Commerce%20landing%20zone.azweave). In **Explore**, choose **Executive** to see eight shapes. Search for `orders.api` and press **Enter** to reveal the service inside its group. Your original drawing stays the same.
+- **Views** lets you follow a connection or fold groups to see the big picture. Try **Home → New diagram → AzWeave · Commerce landing zone** for a [larger example](../examples/Commerce%20landing%20zone.azweave). In **Views**, choose **Executive** to see eight shapes. Search for `orders.api` and press **Enter** to reveal the service inside its group. Your original drawing stays the same.
 
 ## How can a customer or partner use this during development?
 
@@ -100,7 +100,7 @@ Keep the editable `.azweave` or `.d2` file in your library. Keep any separate ch
 | --- | --- |
 | Follow the story you presented | Open a diagram with a saved story, such as Orders platform, and choose **Export → Presentation (.html)**. They can step through the scenes offline. Your presenter notes stay out of the file. |
 | Explore the design themselves | **Export → Offline viewer (.html)**. Send one file. They can open it in a browser, expand groups, search and follow connections without installing AzWeave. |
-| See just the part on screen | **Explore → Export → View (.png)** or **View (.svg)**. This saves a picture of the current view. |
+| See just the part on screen | **Views → Export → View (.png)** or **View (.svg)**. This saves a picture of the current view. |
 
 **Before sharing:** the offline viewer includes the whole underlying diagram. Anyone who opens it can reveal parts you folded or filtered out, including their labels and links. If your colleague should see only the overview, send a picture of that view.
 

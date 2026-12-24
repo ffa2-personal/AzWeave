@@ -2,7 +2,9 @@
 
 **Architecture as code. Woven together.**
 
-Turn a customer conversation into an architecture your team can check. Start with an AI agent and workshop notes, or draw the design in Studio. Microsoft solution engineers, customers and partners can review the same editable plan, see which decisions still need evidence and carry agreed requirements into development.
+**AzWeave is built first and foremost for Microsoft Azure Solution Engineers in vendor presales.** Use Studio to turn a customer conversation into a reviewable Azure recommendation. Draw it yourself or revise an AI draft, explain the trade-offs, and distinguish assumptions and open questions from agreements. A customer or partner can take the design forward.
+
+A successful presales conversation can end with a proposal. A consulting engagement, approved baseline, implementation specification or deployment is optional.
 
 **[Start with an agent](docs/HOW_IT_WORKS.md#from-a-customer-call-to-a-design-you-can-check)** · **[Start in Studio](#quick-start)** · **[Plan implementation with GitHub Spec Kit](docs/SPEC_KIT.md)**
 
@@ -30,29 +32,28 @@ npm start
 
 Open **[http://127.0.0.1:3789](http://127.0.0.1:3789)**. Keep the terminal open. After setup the editor works offline. Next time, run `npm start` or double-click `Start AzWeave.cmd` on Windows. No Git? [Download the source ZIP](https://github.com/ffa2-personal/AzWeave/archive/refs/heads/main.zip), extract it and run the three npm commands inside the extracted folder.
 
-**First session:** open **Orders platform** or create a copy with **Home → New diagram → AzWeave · Orders platform**. In **Design**, select **Orders API → Connections → Orders DB** and set **Network** to **Private endpoint**. Open the linked question and enter a workshop answer. **Record decision** saves the answer and an agreed decision together. Under **Requirements**, choose **Use Orders example** to evaluate the [example companion](examples/Orders%20platform.spec.json). The SQL check reads the declared connection. Recovery still needs a measurement.
+**First session:** open **Orders platform** or create a copy with **Home → New diagram → AzWeave · Orders platform**. In **Design**, select **Orders API → Connections → Orders DB** and set **Network** to **Private endpoint**. Open the linked question and enter a workshop answer. Use **Save answer** for the reply alone. Use **Record decision** only after participants explicitly agree. Under **Requirements**, choose **Use Orders example** to evaluate the [example companion](examples/Orders%20platform.spec.json). The SQL check reads the declared connection. Recovery still needs a measurement.
 
-**Try a larger diagram:** choose **Home → New diagram → AzWeave · Commerce landing zone**. This [fictional example](examples/Commerce%20landing%20zone.azweave) has 34 components, 10 groups and 55 connections. [See the full canvas](docs/commerce.png). Press **Ctrl+K**, enter `orders.api` and press **Enter** to zoom to that API. Open **Connections** to follow a flow into another spoke. Use **Explore → Executive** to fold the diagram into eight shapes, then expand **Orders spoke** in the outline.
+**Try a larger diagram:** choose **Home → New diagram → AzWeave · Commerce landing zone**. This [fictional example](examples/Commerce%20landing%20zone.azweave) has 34 components, 10 groups and 55 connections. [See the full canvas](docs/commerce.png). Press **Ctrl+K**, enter `orders.api` and press **Enter** to zoom to that API. Open **Connections** to follow a flow into another spoke. Use **Views → Executive** to fold the diagram into eight shapes, then expand **Orders spoke** in the outline.
 
 To choose another library, set `AZWEAVE_DIR` to an absolute path before starting. The default library is seeded from `examples/` once. A custom library starts empty. Keep personal files out of `examples/`; `Diagrams/` is ignored by Git.
 
-## Switching Studio interfaces
-
-Classic Studio opens by default. Choose **Try new Studio** to keep editing the same diagram. Use **Return to Classic Studio** in the footer or Studio menu to go back. Both use the same local library, undo history and save queue. See [switching safely](docs/STUDIO_UI.md#switching-safely) for preferences and drafts.
-
 ## Studio workspaces
+
+Open [AzWeave Studio](docs/STUDIO_UI.md) to design, review, present and share a recommendation. Existing `.d2` and `.azweave` files open in place.
 
 | Workspace | What you can do |
 | --- | --- |
 | Home | Search, create or import diagrams. Use the menu on a card to rename, duplicate or delete a file. |
-| Design | Edit in Canvas, Code or Split. Use **Service** for the catalog and **…** for references, icons, groups, layout tools, guidance and the AzWeave model. |
-| Explore | Choose a perspective, collapse groups, inspect connections and export a view. **Inspect in Design** returns to the source diagram. |
+| Design | Edit in Canvas, Code or Split. Use **Insert** for services, Markdown, code and notes. Find references, groups and layout tools under **…**. |
+| Views | Choose a perspective, collapse groups, inspect connections and export a view. **Inspect in Design** returns to the source diagram. |
 | Review | Browse findings, track questions, record decisions, apply suggestions and compare architecture changes. |
-| Requirements | Edit workload targets and review links, checks, policies and evidence from selected local files. |
-| Handoff | Inspect blockers, review a baseline, export a candidate or approved record, and prepare delivery files. |
+| Review → Requirements | Edit workload targets and review links, checks, policies and evidence from selected local files. |
+| Workshop | Discuss the design, keep unanswered questions and prepare a recap. |
+| Deliver | Preview a draft for a customer or partner. Optional engineering tools include baselines, contracts and implementation checks. |
 | Present | Preview scenes, edit and save a story, or start a full-screen presentation. |
 
-Use **Ctrl+K** for Quick find. On the canvas use **V** to select, **H** to pan, **C** to connect and **F** to fit. In **Settings**, adjust the dot grid, service cards and open question markers or open **Connect assistant**.
+Choose the AzWeave logo for Home, the diagram name to switch files or the Studio menu for Settings. Use **Ctrl+K** for Quick find. On the canvas use **V** to select, **H** to pan, **C** to connect and **F** to fit. In **Settings**, adjust the dot grid, service cards and open question markers or open **Connect assistant**.
 
 ## D2 for customer workshops
 
@@ -60,17 +61,17 @@ Use **Ctrl+K** for Quick find. On the canvas use **V** to select, **H** to pan, 
 
 ### Try the `.azweave` preview
 
-Open [Order intent](examples/Order%20intent.azweave) in **Review → Intent** to trace the order asset, compare requested permissions and simulate a failed write. Set the review date to `2027-01-16` to see which decision depends on an overdue assumption. [MCP](docs/MCP.md#design-intent) supports the same workflow.
+Open [Order intent](examples/Order%20intent.azweave) in **Review → More tools → Intent** to trace the order asset, compare requested permissions and simulate a failed write. Set the review date to `2027-01-16` to see which decision depends on an overdue assumption. [MCP](docs/MCP.md#design-intent) supports the same workflow.
 
 Open [Order interactions](examples/Order%20interactions.azweave) to compare a request, an event and a batch transfer over HTTPS. Select a connection in Studio or use [MCP](docs/MCP.md#interaction-and-delivery) to edit delivery intent. Review asks how the inventory service handles duplicate order confirmations.
 
-Open [Checkout objectives](examples/Checkout%20objectives.azweave) in **Review → Objectives** to compare checkout, order status and API latency targets in the 0.5 preview. Load its [requirements companion](examples/Checkout%20objectives.spec.json) in **Requirements** to trace each journey target. [MCP](docs/MCP.md#scoped-latency-objectives) supports the same scopes.
+Open [Checkout objectives](examples/Checkout%20objectives.azweave) in **Review → More tools → Objectives** to compare checkout, order status and API latency targets in the 0.5 preview. Load its [requirements companion](examples/Checkout%20objectives.spec.json) in **Requirements** to trace each journey target. [MCP](docs/MCP.md#scoped-latency-objectives) supports the same scopes.
 
-Open [Checkout journeys](examples/Checkout%20journeys.azweave) in **Review → Journeys** to follow a checkout or status lookup in the 0.4 preview. Choose each numbered call to see its connection. Use [MCP journey tools](docs/MCP.md#journeys) to inspect or edit the same paths.
+Open [Checkout journeys](examples/Checkout%20journeys.azweave) in **Review → More tools → Journeys** to follow a checkout or status lookup in the 0.4 preview. Choose each numbered call to see its connection. Use [MCP journey tools](docs/MCP.md#journeys) to inspect or edit the same paths.
 
 Open [Order operations](examples/Order%20operations.azweave) to try the [0.3 preview](docs/AZWEAVE.md#named-operations). Swap the two connection lines. The decision still points to the write and the question still points to the read. Studio and MCP both use the operation names.
 
-Choose **New diagram → AzWeave · API + SQL**. Open **Design → … → Model** to see the service identities, authentication method and recovery targets in the [Orders API example](examples/Orders%20API.azweave). Change `recovery-point` in Code and reopen **Review → Findings** to see the updated recovery question.
+Choose **New diagram → AzWeave · API + SQL**. Open **Review → More tools → Model** to see the service identities, authentication method and recovery targets in the [Orders API example](examples/Orders%20API.azweave). Change `recovery-point` in Code and reopen **Review → Findings** to see the updated recovery question.
 
 To start from a Microsoft baseline, choose one of the [reference architectures](knowledge/README.md#reference-architecture-starters) under **New diagram**: App Service, AKS, a Foundry chat application, a Fabric medallion lakehouse or a hub-and-spoke network. Each names its Microsoft Learn source and the date it was checked, and lists the baseline's usual open questions under **Review → Questions**.
 
@@ -99,19 +100,19 @@ Choose **TALA**, **ELK** or **Dagre** in Code for automatic layout. On the canva
 
 You can open **Review** while a large TALA drawing is still loading. The tabs share one review and reopening the same unchanged diagram reuses it. A source edit starts a fresh review the next time you open it. If you pinned shapes by hand, overlap warnings may need to wait for the selected layout.
 
-**Where do the services come from?** Search **Design → Service** for `Microsoft.Web/sites`. Both App Service and Azure Functions use that Azure resource type. Expand **Bicep** on either profile to see the API version and fields from Microsoft's published definitions. The [local knowledge base](knowledge/README.md) also indexes thousands of Azure resource types beyond the curated profiles. No Azure sign-in is needed.
+**Where do the services come from?** Press **Ctrl+K**, open **Service catalog** and search for `Microsoft.Web/sites`. Both App Service and Azure Functions use that Azure resource type. Expand **Bicep** on either profile to see the API version and fields from Microsoft's published definitions. The [local knowledge base](knowledge/README.md) also indexes thousands of Azure resource types beyond the curated profiles. No Azure sign-in is needed.
 
 **Review → Findings** checks the base diagram and suggests customer questions tied to real node IDs. Use the prompts to guide a workshop. **Suggestions** offers Learn links and possible connections as editable D2. **Services** searches 81 curated profiles, including Azure, Fabric, Foundry, Entra and Power Platform. Microsoft Learn articles open online. Profiles are matched by icon code.
 
 **Guidance** searches a curated knowledge base spanning Azure Architecture Center patterns and reference architectures, Well-Architected recommendations, the Cloud Adoption Framework and service documentation. In Review and Suggestions, expand **Why this matters** for the trade-off and Microsoft sources. Rules use observed icons, group membership and connections. For example, an App Service → Azure SQL connection prompts a question about managed identity; it doesn't establish how the application authenticates.
 
-For an `.azweave` file, **Requirements** lists customer requirements from a [companion JSON file](docs/AZWEAVE.md#requirements-companion) you select, with the current value of any goal they reference. Its links show which connection, service or decision addresses each requirement, how many agreed mandatory requirements are traced, and which links are broken. Its [checks](docs/AZWEAVE.md#checks) compare a declared field, such as a connection's `connectivity`, with the value a requirement expects, and show each as satisfied, violated or unknown. A check describes the declared design, not a deployment. The companion is read, never changed.
+For an `.azweave` file, **Requirements** lists customer requirements from a [companion JSON file](docs/AZWEAVE.md#requirements-companion) you select, with the current value of any goal they reference. Its links show which connection, service or decision addresses each requirement, how many agreed mandatory requirements are traced, and which links are broken. Its [checks](docs/AZWEAVE.md#checks) compare a declared field, such as a connection's `connectivity`, with the value a requirement expects, and show each as satisfied, violated or unknown. A check describes the declared design, not a deployment. Edits stay in memory. Use **Download companion** to keep a working copy before reloading or changing diagrams. The original companion file stays unchanged.
 
-For a recovery-time requirement verified by observation, select an [evidence file](docs/AZWEAVE.md#evidence) and enter a UTC time in **Requirements**. AzWeave compares the user-supplied measurement with the goal for that design. **Handoff → Baseline** lists blockers and lets a named reviewer [approve and export the revision](docs/AZWEAVE.md#baselines). Assistants can use `evaluate_architecture`, `prepare_baseline` and `verify_baseline`; `approve_baseline` requires a write session and explicit user approval.
+For a recovery-time requirement verified by observation, select an [evidence file](docs/AZWEAVE.md#evidence) and enter a UTC time in **Requirements**. AzWeave compares the user-supplied measurement with the goal for that design. **Deliver → Baseline & approval** lists blockers and lets a named reviewer [approve and export the revision](docs/AZWEAVE.md#baselines). Assistants can use `evaluate_architecture`, `prepare_baseline` and `verify_baseline`; `approve_baseline` requires a write session and explicit user approval.
 
 Run the same [checks in CI](docs/ARCHITECTURE_CI.md) with `node bin/azweave.mjs check Orders.azweave --spec Orders.spec.json --strict`. Add `--policy FILE` for each [pinned policy pack](docs/AZWEAVE.md#policy-packs).
 
-For engineering handoff, use **Handoff** to preview and download an [implementation contract](docs/AZWEAVE.md#implementation-contract), prepare [GitHub Spec Kit context](docs/SPEC_KIT.md), or [compare an approved design with an offline snapshot](docs/AZWEAVE.md#compare-implementation). Assistants can use `build_contract`, `prepare_spec_kit_context` and `compare_implementation` in read-only sessions.
+For engineering handoff, use **Deliver** to preview and download an [implementation contract](docs/AZWEAVE.md#implementation-contract), prepare [GitHub Spec Kit context](docs/SPEC_KIT.md), or [compare an approved design with an offline snapshot](docs/AZWEAVE.md#compare-implementation). Assistants can use `build_contract`, `prepare_spec_kit_context` and `compare_implementation` in read-only sessions.
 
 **Changes** lists what changed in the architecture since you opened the file, such as `Recovery point: 15m → 5m` or `api → db: connectivity added (private)`. Moving shapes and other layout edits are left out. With a companion selected in Requirements, it also lists the [requirements to review again](docs/AZWEAVE.md#links) and why, for example after a linked connection changes `connectivity`. Assistants get the same summary from `compare_designs`.
 
@@ -125,13 +126,13 @@ Open **Present → Edit story**. Try the five-scene [Fabric sales intelligence](
 
 1. Add a scene, give it a title and customer caption, and choose a view. **Highlight selected** dims the rest. **Show selected only** starts a reveal sequence. **Reveal with previous scene** adds to the previous selection, keeping the same canvas positions. **Whole architecture** shows everything.
 2. Check components or use **+ Neighbors** to include directly connected nodes. Optionally animate the active connections. In `.azweave` stories, **Include open questions in caption** adds the current workshop questions to the preview and exported presentation. The final scene in Orders platform uses this option. Reorder scenes with Earlier and Later.
-3. **Start presentation** starts at the first scene. Use left/right arrows, Home or End. **Notes** displays the presenter text on the same screen. **Exit** returns to editing.
+3. Use **From beginning** to start at the first scene or **Present from here** to continue from a selected scene. Use left/right arrows, Home or End. **Notes** displays the presenter text on the same screen. **Exit** returns to editing.
 4. **Save story** writes scenes and notes to a `# @story` source comment. Closing without saving discards story edits. **Export → Presentation (.html)** creates an offline slide viewer with customer captions and reference links, excluding presenter notes. Use Next/Back or select a scene dot and use the arrow keys.
 
 ### Share a design
 
 - **Offline viewer (.html)**: send one file to a colleague. Open it in a current browser, choose **Collapse all** in the outline, then search for a service and press Enter to reveal it. Select a connection to inspect its endpoints. Switch between Full, Executive, Logical, Network and Security, use **Check layout**, and download the current view as SVG or PNG. The file includes the layout engine (about 6 MB) and works offline with JavaScript and WebAssembly enabled. Following an external reference needs connectivity. Sequence diagrams retain the simple image viewer.
-  - **Before sharing:** anyone with the HTML can reveal the entire base diagram, including folded and filtered components, labels, links and the reasons for including components in each view. To share only the visible view, use **Explore → Export → View (.svg)** or **View (.png)**. The HTML excludes editable diagram source, child boards, presenter notes, companion files and review suggestions.
+  - **Before sharing:** anyone with the HTML can reveal the entire base diagram, including folded and filtered components, labels, links and the reasons for including components in each view. To share only the visible view, use **Views → Export → View (.svg)** or **View (.png)**. The HTML excludes editable diagram source, child boards, presenter notes, companion files and review suggestions.
 - **Design summary (.md)**: a Markdown handoff of what the source records: requirements, decisions, open and answered questions, services, connections and references, plus the Review questions that no record tracks yet. With a companion selected in Requirements, it also lists each active requirement with its links, how many are traced and which links are broken. It is dated with today's date and named `{diagram}-summary.md`. Assistants get the same text from `design_summary`.
 - **SVG**: vector artwork with clickable reference badges when opened directly. **PNG**: a flat image for presentations.
 - **D2 source**: compact editable file for AzWeave. **D2 with embedded icons**: embeds the local icon data in the source for other D2 renderers. AzWeave-specific layout and reference comments are ignored by standard D2 tools, so use SVG or HTML to preserve the exact drawing.
@@ -183,7 +184,7 @@ Open a blank architecture or simple diagram. In **Design**, open **More design t
 
 ## Save views and present changes
 
-In **Explore → Save view**, give a selection a name or choose a visibility rule and adjust the included components. The view remembers collapsed groups. Select it from **Architecture view** to update it, save a copy or export it with **Export → View**. A source file and the interactive offline viewer can contain the full diagram. Use the view SVG or PNG when you only want to share visible items.
+In **Views → Save view**, give a selection a name or choose a visibility rule and adjust the included components. The view remembers collapsed groups. Select it from **Architecture view** to update it, save a copy or export it with **Export → View**. A source file and the interactive offline viewer can contain the full diagram. Use the view SVG or PNG when you only want to share visible items.
 
 In **Design → More design tools → Scenarios & steps**, create a scenario to compare alternatives. Steps build on one another in order. Layers start empty. Choose a component or add one, optionally connect it, and use **Preview changes → Save board**. A service icon here is a visual proposal and leaves the base service model unchanged.
 
@@ -205,7 +206,7 @@ Labels are visible in the diagram and its exports. Keep secrets out of examples.
 
 ## D2 canvas tools
 
-**Explore** opens a read-only copy of the current base diagram. Use **Collapse all** to see the system boundaries, then expand one group or search for a component. **Connections** lists the original calls behind a bundled line. The **−** control beside a group in Outline opens Explore with that group folded.
+**Views** opens a read-only copy of the current base diagram. Use **Collapse all** to see the system boundaries, then expand one group or search for a component. **Connections** lists the original calls behind a bundled line. The **−** control beside a group in Outline opens Views with that group folded.
 
 | View | What you see |
 | --- | --- |
@@ -221,11 +222,11 @@ Use search to include additional components. Plain D2 has no declared fields, so
 
 **Clear lines:** use the menu beside the layout choice to route connections around shapes, group titles and captions without moving any boxes. AzWeave spreads arrowheads along each side and keeps the sides you chose with `# @ports`. Clear lines is on by default for `.azweave` files. Choose **Engine lines** (`# @routing engine`) to turn it off. For `.d2` files, choose **Clear lines** (`# @routing clear`) to turn it on. The choice also applies to layers, scenarios and steps. While you drag a box, only its connections follow it. Releasing it reroutes the drawing.
 
-**Explore → Check layout** lists connections that kept their original routes. Select one in the full drawing to find it. If a shape is crowded, try a wider rectangle or move its label. If you reach the routing limit, split the drawing into smaller files: all boards in a file share one limit. D2 handles connections to table rows and class members.
+**Views → Check layout** lists connections that kept their original routes. Select one in the full drawing to find it. If a shape is crowded, try a wider rectangle or move its label. If you reach the routing limit, split the drawing into smaller files: all boards in a file share one limit. D2 handles connections to table rows and class members.
 
 **Check layout** counts conflicts: lines through shapes or labels, shared routes, crowded captions and crossings that fall on a bend. Two lines crossing on straight runs are counted separately and need no fix. With **Engine lines**, **Improve connectors** tries moving captions and adding detours on straight lines, taking a caption along with the span it moves. It measures curves approximately and keeps their shape, and leaves a conflict listed when there is no room to avoid it. Inspect the result and use **Restore routes** to discard the changes.
 
-Use **Export view SVG** or **PNG** inside Explore to share the current view. The image contains only what the view shows, with the view name in a strip below the drawing. In **Full** with every group expanded, **Apply to preview** also updates the main drawing and its SVG, PNG and offline HTML exports. To undo this, reopen **Full → Check layout → Restore original preview**. Editing the source or reloading also resets these adjustments.
+Use **Export view SVG** or **PNG** inside Views to share the current view. The image contains only what the view shows, with the view name in a strip below the drawing. In **Full** with every group expanded, **Apply to preview** also updates the main drawing and its SVG, PNG and offline HTML exports. To undo this, reopen **Full → Check layout → Restore original preview**. Editing the source or reloading also resets these adjustments.
 
 **Slow previews:** TALA can take from seconds to minutes on a large diagram. If it takes more than 2.5 seconds, the editor shows an ELK preview with a notice and TALA carries on in the background. The preview switches to TALA when it finishes, once dialogs are closed and canvas edits are complete. An edit starts the layout again, and a layout that exceeds three minutes is abandoned with a notice (set `AZWEAVE_TALA_SECONDS` to change the limit). Finished layouts are stored in a hidden `.azweave-cache` folder beside your diagrams, so reopening an unchanged diagram is immediate; you can delete the folder at any time. Your saved layout stays unchanged. Visual exports use the displayed preview, so wait for the TALA badge before exporting.
 
@@ -233,7 +234,7 @@ Use **Export view SVG** or **PNG** inside Explore to share the current view. The
 
 Use **Outline** to search labels, dotted IDs or icon codes and click a result to zoom to it. **Fit** returns to the whole design.
 
-Studio opens editable diagrams in **Design → Canvas**. Choose **…** for the editing toolbar. Hide the inspector and collapse the sidebar for more room.
+Studio opens editable diagrams in **Design → Canvas**. Choose **…** for the editing toolbar. Hide the inspector for more room.
 
 - **Snap**: choose **Guides** to line up edges and centers with nearby nodes, or **Grid** for 16-unit steps. Hold **Alt** while dragging to bypass snapping. The setting starts off and is remembered on this browser.
 - **Arrange**: select two or more nodes to align their edges or centers. With three or more, choose **Space horizontally** or **Space vertically** to equalize gaps. Undo reverses the whole operation.

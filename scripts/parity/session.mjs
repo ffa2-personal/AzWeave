@@ -31,7 +31,7 @@ export default async function run({browser,dir,env,origin}){
     const source=()=>readFileSync(join(dir,file),'utf8')
     const model=()=>compileAzWeave(source()).model
     const start=source()
-    await page.goto(origin+'/#studio')
+    await page.goto(origin)
     await saved()
     const meet=name=>hit(name,'#workshop')
     const story=name=>hit(name,'#story')

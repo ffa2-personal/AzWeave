@@ -55,7 +55,8 @@ export async function checkDesigners(browser,base,dir){
     try{
       writeFileSync(path,(format==='azweave'?blankAzWeave:'')+'# keep me\nstart -> finish\n')
       await page.goto(base)
-      await loc(base.endsWith('#studio')?'.previewBrand':'#workspaces [data-page=home]').press('Enter')
+      await page.locator('#fileSwitch[data-filename]:not([data-filename=""])').first().waitFor({state:'attached'})
+      await loc('.previewBrand').press('Enter')
       await page.getByRole('button',{name:'Open '+name,exact:true}).press('Enter')
       await loc('#drawing [data-id="start"]').first().waitFor()
       await entity(false,'users',[['id','int','primary-key'],['code','int','unique']])

@@ -1,21 +1,22 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {copyFileSync,mkdirSync,readFileSync,symlinkSync,unlinkSync} from 'node:fs'
+import {copyFileSync,mkdirSync,mkdtempSync,readFileSync,symlinkSync,unlinkSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {startServer} from './fixture.mjs'
 import {openDiagram,privateNote,seed,topology,withMcp} from './documents.mjs'
 
 // Pin actual historical trees. Checking a second copy of today's renderer
 // would miss a new file that the previous implementation could no longer open.
+export const lastClassic='9a4728ecbac081a273500e7053984ada56b3ecaa'
 const releases=[
+  [lastClassic,true], // last release with the Classic interface
   ['3a9cc57caa0f65781b09b08fdb6e80689873dab3',false], // remote baseline, 0.1 and 0.2
   ['02bad1fcf4bc3ba45ff42444ebd3d749bbdb4012',true],  // preserved Classic
   ['2100343ea02d2265862a141b96e077d047d254af',true]   // shared engine before dual UI
 ]
 
-async function historical(base,dir,revision,run){
-  const cwd=join(base,revision.slice(0,7)),archive=cwd+'.tar'
-  mkdirSync(cwd)
+export async function historical(base,dir,revision,run){
+  const cwd=mkdtempSync(join(base,revision.slice(0,7)+'-')),archive=cwd+'.tar'
   execFileSync('git',['archive','--format=tar','--output='+archive,revision,
     'src','public','docs','examples','knowledge','schemas','scripts','bin','server.mjs','mcp.mjs','package.json','package-lock.json'])
   execFileSync('tar',['-xf',archive,'-C',cwd])
@@ -59,19 +60,19 @@ async function edit(browser,origin,doc,dir,marker,shell=''){
 export default async function rollback({browser,base,dir,env,origin}){
   await withMcp(env,async call=>{
     const docs=[await seed(call,dir,'d2'),await seed(call,dir,'azweave')]
-    for(const doc of docs)await edit(browser,origin,doc,dir,'New Studio','#studio')
+    for(const doc of docs)await edit(browser,origin,doc,dir,'Studio')
     const name='Intent.azweave',text=readFileSync('examples/Order intent.azweave','utf8')
     const validated=await call('compile_azweave',{text})
     await call('create_diagram',{name,text})
     const intent={name,text,topology:topology(validated)}
-    await edit(browser,origin,intent,dir,'New Studio','#studio')
+    await edit(browser,origin,intent,dir,'Studio')
     for(const [revision,modern] of releases){
       const supported=modern?[...docs,intent]:docs
       await historical(base,dir,revision,async older=>{
         for(const doc of supported)await edit(browser,older,doc,dir,'Rollback '+revision.slice(0,7))
       })
       for(const doc of supported){
-        const page=await openDiagram(browser,origin,doc.name,'#studio')
+        const page=await openDiagram(browser,origin,doc.name)
         const visual=await call('inspect_visual',{name:doc.name})
         assert.deepEqual(topology(visual),doc.topology)
         assert.equal(readFileSync(join(dir,doc.name),'utf8'),doc.text)

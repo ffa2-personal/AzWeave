@@ -16,7 +16,7 @@ export async function checkViews(browser,base,dir){
     const press=s=>loc(s).press('Enter')
     const field=name=>modal.getByLabel(name,{exact:true})
     const action=name=>modal.getByRole('button',{name,exact:true}).press('Enter')
-    const go=p=>press(base.endsWith('#studio')?{home:'.previewBrand',explore:'#modebar .front .outline',design:'#go-design',present:'.storyChoice'}[p]:'#workspaces [data-page='+p+']')
+    const go=p=>press({home:'.previewBrand',explore:'#modebar .front .outline',design:'#go-design',present:'.storyChoice'}[p])
     const read=()=>readFileSync(file,'utf8')
     const ready=async()=>{
       // A previous library entry can still have an enabled Present button during a switch.
@@ -99,7 +99,7 @@ export async function checkViews(browser,base,dir){
       await page.reload()
       await ready()
       await go('present')
-      if(!base.endsWith('#studio')||await loc('#sceneEditor').isHidden())await press('#storyTop [aria-label="Edit story"]')
+      if(await loc('#sceneEditor').isHidden())await press('#storyTop [aria-label="Edit story"]')
       const mode=loc('#sceneMode')
       const frame=async word=>{
         await page.waitForFunction(word=>{const img=document.querySelector('#sceneImage');return !img.hidden&&decodeURIComponent(img.src).includes(word)},word)

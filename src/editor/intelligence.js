@@ -5,9 +5,9 @@ import {d2Icon} from '../core/azure.js'
 import {isAzWeave,sourceFormat} from '../core/formats.mjs'
 import {guidance} from '../intelligence/guidance.mjs'
 import {resourceCount,searchResources} from '../intelligence/azure-resources.mjs'
-import {byStatus,overdue,targetLabel,findingTarget} from '../core/records.mjs'
+import {byStatus,overdue,targetLabel} from '../core/records.mjs'
 import {upsertRecord} from '../core/azweave-records.mjs'
-import {trackFinding,answerQuestion} from '../core/workshop.mjs'
+import {answerQuestion} from '../core/workshop.mjs'
 import {parseSpec,maxSpecSource} from '../core/architecture-spec.mjs'
 import {trace,coverageText,describe} from '../core/traceability.mjs'
 import {verificationSummary,checksText,fitnessScope} from '../intelligence/fitness.mjs'
@@ -88,20 +88,6 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
     }
   }
   // An inline form opened by its own button; build returns what Save runs.
-  function form(box,title,save,build){
-    const open=add(box,'button',title)
-    open.onclick=()=>{
-      open.hidden=true
-      const panel=add(box,'div','')
-      panel.className='recordForm'
-      action(panel,save,build(panel))
-      add(panel,'button','Cancel').onclick=()=>{
-        panel.remove()
-        open.hidden=false
-      }
-      panel.querySelector('input,textarea').focus()
-    }
-  }
   function field(panel,tag,label,value=''){
     const el=add(panel,tag,'')
     el.setAttribute('aria-label',label)
@@ -109,27 +95,6 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
     el.value=value
     return el
   }
-  // save receives upsertRecord arguments for the new decision.
-  function decide(box,title,{label,rationale,base,fields},save){
-    form(box,title,'Save decision',panel=>{
-      const name=field(panel,'input','Decision title',label),state=field(panel,'select','Status')
-      for(const status of ['proposed','agreed','rejected','superseded'])add(state,'option',status)
-      const why=field(panel,'textarea','Rationale (optional)',rationale)
-      return token=>save({kind:'decision',base,label:name.value,fields:{...fields,status:state.value,rationale:why.value.trim()||undefined}},token)
-    })
-  }
-  // Turn a Review finding into a question or a decision in Code.
-  function track(box,f,flows){
-    if(f.tracked){
-      box.classList.add('tracked')
-      const {kind,id,status}=f.tracked
-      return add(box,'p',[`Tracked by ${kind} ${id}`,status].filter(Boolean).join(' · ')).className='fine'
-    }
-    const fields={on:findingTarget(f,flows),rule:f.id}
-    action(box,'Track question',token=>edit(trackFinding(original,f,flows).text,token,'review'))
-    decide(box,'Record decision',{label:f.title,base:f.id,fields},(decision,token)=>edit(upsertRecord(original,decision).text,token,'review'))
-  }
-  const preview=()=>document.body.classList.contains('v2')
   function resolve(box,q){
     const set=(fields,token,text=original)=>{
       const next=upsertRecord(text,{kind:'question',id:q.id,fields}).text
@@ -139,27 +104,21 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
     if(q.status==='open'){
       const panel=add(box,'div','')
       panel.className='recordForm'
-      add(panel,'b',preview()?'Your answer':'Workshop answer')
+      add(panel,'b','Your answer')
       const draft=drafts.get(q.id)
       const reply=field(panel,'textarea','Answer',draft?.text===q.text?draft.value:q.answer)
-      reply.dataset.studioDraft=''
       reply.oninput=()=>drafts.set(q.id,{text:q.text,value:reply.value})
-      reply.placeholder=preview()?'Capture the response…':'Record what the team agreed…'
-      const submit=(token,decide)=>{
-        const next=answerQuestion(original,q,reply.value,decide)
+      reply.placeholder='Capture the response…'
+      const submit=token=>{
+        const next=answerQuestion(original,q,reply.value,false)
         drafts.delete(q.id)
         return edit(next,token,'questions')
       }
-      action(panel,'Save answer',token=>submit(token,false)).className='saveAnswer'
-      if(!preview()&&!q.decision)action(panel,'Record decision',token=>submit(token,true)).title='Save this answer and record it as an agreed decision'
+      action(panel,'Save answer',submit).className='saveAnswer'
       action(panel,'Drop',token=>set({status:'dropped'},token))
       return
     }
     action(box,'Reopen question',token=>set({status:'open'},token))
-    if(!preview()&&q.status!=='dropped'&&!q.decision)decide(box,'Promote to decision',{label:q.text,rationale:q.answer,base:q.id,fields:{on:q.on,rule:q.rule}},(decision,token)=>{
-      const made=upsertRecord(original,decision)
-      return set({decision:made.id},token,made.text)
-    })
   }
   function showCatalog(){
     list.replaceChildren()
@@ -543,7 +502,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
       if(companion?.file===file)return parseSpec(companion.text,data.model)
       return
     }
-    if(view==='baseline'&&preview()&&!isAzWeave(file))return {}
+    if(view==='baseline'&&!isAzWeave(file))return {}
     if(view==='baseline')return baselines.show({file,source:original,data,companion:companion?.file===file?companion:null,policies:policies(),evidence:evidence?.file===file&&evidence.name?evidence:null})
     if(view==='model')return showModel(data)
     if(view==='decisions'){
@@ -557,7 +516,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
     const {nodes,flows,findings,warnings,suggestions}=data
     const known=nodes.filter(n=>n.service)
     message(`${nodes.length} shapes · ${flows.length} connections · ${known.length} recognized services`)
-    if(preview()&&view==='dependencies'){
+    if(view==='dependencies'){
       for(const r of data.dependencies?.results||[]){
         const box=card(r.title,r.question)
         box.dataset.finding=r.id
@@ -587,23 +546,8 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
           add(inspect.querySelector('span'),'code',f.operation)
         }
         explain(box,f)
-        if(isAzWeave(file)&&!preview())track(box,f,flows)
       }
       if(!findings.length&&!warnings.length)card('No matching review rules','Add service icons for targeted questions. This is not a deployment assessment.')
-      if(preview())return
-      if(data.dependencies){
-        const {revision,results,gaps,unsupported}=data.dependencies
-        const box=card('Dependency coverage · v'+revision,gaps+' paths to clarify · '+results.length+' evaluated. Declarations only.')
-        for(const r of results){
-          add(box,'p',r.evidence+' · checked '+r.checked)
-          explain(box,r)
-        }
-        if(unsupported.length)add(box,'p','Outside dependency coverage · '+unsupported.join(', '))
-      }
-      for(const n of known){
-        const box=card(`${n.id} · ${n.service.title}`,n.service.description)
-        learn(box,n.service)
-      }
       return
     }
     for(const n of known.filter(n=>!n.linked)){
@@ -685,7 +629,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
       if(!original.trim())return message('Open or create a diagram to see reviews and suggestions.')
       if(view==='changes'){
         await showChanges(token)
-        if(preview()&&token===version)workspace.ready(view,{},null)
+        if(token===version)workspace.ready(view,{},null)
         return
       }
       message('Checking the diagram locally…')
@@ -723,14 +667,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
     }
     return show(view||(original.trim()?'review':'catalog'))
   }
-  // Count from the model of the current preview; nothing is stored.
-  return {open,show,selectCompanion,forgetDraft:id=>drafts.delete(id),attachCompanion(name,text){companion={file:current(),name,text}},questions(model){
-    const badge=$('#questionCount'),open=model?.questions?.filter(q=>q.status==='open').length||0
-    badge.parentElement.setAttribute('aria-label',open?`Review ${open} open questions`:'Review')
-    badge.hidden=!open
-    badge.textContent=open
-    badge.title=`Open questions: ${open}`
-  },
+  return {open,show,selectCompanion,forgetDraft:id=>drafts.delete(id),attachCompanion(name,text){companion={file:current(),name,text}},
   // The companion selected for the open diagram, for an export that lists its requirements.
   companion:()=>companion?.file===current()?companion.text:undefined,
   companionDraft:()=>companion?.file===current()&&!!companion.draft,

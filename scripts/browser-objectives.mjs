@@ -28,8 +28,8 @@ export async function checkObjectives(browser,base,dir){
     await loc('dialog[open] form button.primary:text-is("Import")').click()
     await page.waitForFunction(n=>document.querySelector('#fileSwitch').dataset.filename===n&&
       document.querySelector('#drawing > svg')?.d2?.model?.version==='0.5',name)
-    await loc(base.endsWith('#studio')?'#go-review':'#workspaces [data-page=review]').click()
-    if(base.endsWith('#studio')&&await loc('[data-review-tab=objectives]').isHidden())await loc('.reviewExtra summary').click()
+    await loc('#go-review').click()
+    if(await loc('[data-review-tab=objectives]').isHidden())await loc('.reviewExtra summary').click()
     await loc('[data-review-tab=objectives]').click()
     await loc('#ideaList [data-objective=api-speed]').waitFor()
     assert.match(await loc('#ideaContext').textContent(),/does not measure/)
@@ -55,10 +55,8 @@ export async function checkObjectives(browser,base,dir){
     await loc('[data-review-tab=objectives]').click()
     await loc('#ideaList [data-objective=api-speed] .studioLink').click()
     await loc('#drawing g.located[data-id="cloud.api"]').waitFor()
-    if(base.endsWith('#studio')){
-      await loc('#go-review').click()
-      await loc('[data-review-tab=requirements]').click()
-    }else await loc('#workspaces [data-page=requirements]').click()
+    await loc('#go-review').click()
+    await loc('[data-review-tab=requirements]').click()
     const spec={schemaVersion:1,requirements:[{id:'fast-order',kind:'quality',priority:'recommended',status:'proposed',
       statement:'Keep checkout responsive.',goalRef:'objective:checkout-speed'}]}
     await loc('#specFile').setInputFiles({name:'Checkout.spec.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(spec))})
@@ -77,7 +75,7 @@ export async function checkObjectives(browser,base,dir){
     await card.waitFor({state:'detached'})
     await saved()
     assert.deepEqual(compileAzWeave(source()).model.objectives.map(t=>t.id),['api-speed'])
-    await loc(base.endsWith('#studio')?'#go-design':'#workspaces [data-page=design]').click()
+    await loc('#go-design').click()
     await loc('#undo').click()
     await page.waitForFunction(()=>document.querySelector('#drawing > svg')?.d2.model.objectives?.[1]?.latency==='175ms')
     await saved()

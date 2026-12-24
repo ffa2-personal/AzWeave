@@ -15,17 +15,16 @@ const sections={
 const minimum={journeys:'0.4',objectives:'0.5',intent:'0.7'}
 const basic=new Set(['review','suggest','changes','guidance'])
 const narrow=()=>matchMedia('(max-width:800px)').matches
-const enabled=()=>document.body.classList.contains('v2')
 const titleCase=s=>s.charAt(0).toUpperCase()+s.slice(1)
 const label=s=>String(s||'').split('\n')[0].slice(0,85)
 const statusName=s=>({open:'Open',unconfirmed:'Needs confirmation',declared:'Declared',contradicted:'Conflict',inapplicable:'Does not apply',untracked:'Untracked',tracked:'Tracked',unassigned:'Unassigned'})[s]||titleCase(s)
 const counts=(n,word)=>n+' '+word+(n===1?'':'s')
 const keyOf=f=>JSON.stringify([f.id,f.operation,f.edge,f.ids])
 export function setupReviewPreview(app){
-  const {ideas,list,index,top,targets,tools,description,askButton,close,current,source,graph,openView,intelligence,summary,locate,remember,targetName,notify}=app
+  const {ideas,list,index,top,targets,tools,description,close,current,source,graph,openView,intelligence,summary,locate,remember,targetName,notify}=app
   const body=$('#ideaBody'),head=ideas.querySelector('.panelHead')
   const forms=reviewForms(app)
-  const handles=view=>enabled()&&Object.hasOwn(sections,view)
+  const handles=view=>Object.hasOwn(sections,view)
   const actions=add(head,'div','reviewHeaderActions')
   const toolbar=add(body,'div','reviewFilters')
   index.before(toolbar)
@@ -38,7 +37,7 @@ export function setupReviewPreview(app){
     const {view,id,scope:previous}=returnPoint
     returnPoint=null;resume.hidden=true
     openView(view,{selected:id,scope:previous})
-  },'ArrowLeft','outline previewOnly reviewResume')
+  },'ArrowLeft','outline studioControl reviewResume')
   resume.hidden=true
   resume.title='Return to Review'
   resume.setAttribute('aria-label',resume.title)
@@ -124,7 +123,6 @@ export function setupReviewPreview(app){
     active=view
     if(reportSource!==source())report=null
     $('#ideasTitle').textContent=sections[view][0]
-    askButton.hidden=true
     nav(view,report)
     ideas.scrollTop=0
     if(view==='guidance')description.textContent='Browse the local guidance library and its Microsoft sources.'
@@ -152,6 +150,7 @@ export function setupReviewPreview(app){
       if(r.on&&target){
         const jump=link(card,targetName(r.on),'Inspect on canvas',()=>inspect(r.on),'LocateFixed')
         jump.classList.add('locateTarget')
+        jump.title=target.textContent
         target.replaceWith(jump)
       }
       if(question){

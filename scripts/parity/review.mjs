@@ -30,7 +30,7 @@ export default async function run({browser,dir,env,origin}){
     const source=()=>readFileSync(join(dir,file),'utf8')
     const model=()=>compileAzWeave(source()).model
     const start=source()
-    await page.goto(origin+'/#studio')
+    await page.goto(origin)
     await saved()
     await click('#go-review')
     await $('.reviewRow').waitFor()
@@ -137,7 +137,8 @@ export default async function run({browser,dir,env,origin}){
     await click('.reviewEvidence summary')
     await btn('Select policy packs').waitFor()
     await $('#evidenceFile').setInputFiles({name:'broken.json',mimeType:'application/json',buffer:Buffer.from('{')})
-    await $('.reviewEvidence[open]').waitFor()
+    // Wait for the file read, not the already-open details element.
+    await $('.reviewEvidence[open] [data-evidence-diagnostic]').waitFor()
     await $('#specFile').setInputFiles({name:'bad.spec.json',mimeType:'application/json',buffer:Buffer.from('{')})
     await $('[data-diagnostic]').waitFor()
     assert.equal(await btn('Add requirement').count(),0)

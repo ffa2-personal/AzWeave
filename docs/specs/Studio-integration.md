@@ -1,8 +1,41 @@
-# Studio integration · Phases 8–11A
+# Studio integration · Phases 8–11B
 
-## Release boundary
+## Phase 11B
 
-Phase 8 (`2100343`) established the shared engine from the preserved Classic (`02bad1f`) and isolated preview (`a58a0e1`) checkpoints. Phase 9 adds both interfaces to one integration build. Classic is the default. The archived preview launcher, test-only assistant setup and disposable libraries stay outside the branch. Any release or change to the default needs a separate decision.
+**The primary user is a Microsoft Azure Solution Engineer in vendor presales.** The goal is to shape, explain and share an Azure recommendation that a customer or partner can take forward. Keep manual design and editing an assistant draft equally accessible. A proposal may have open questions. Baseline approval, contracts and implementation verification remain optional.
+
+This change consolidates the integration build on `codex/studio-integration`. Production requires a separate decision. Studio has one navigation system. Old launch fragments and stored interface preferences have no effect. No file conversion, new MCP tool or extra presales workflow is introduced.
+
+| Previous access | Current access |
+| --- | --- |
+| Sidebar and file picker | Studio menu, diagram name and Ctrl+K |
+| Manual or assisted editing | Design, Insert, inspector, Code and Split |
+| Explore and saved views | Views and Back to Design |
+| Findings, questions, requirements and decisions | Review, including More tools for advanced checks |
+| Story editor and playback | Menu beside Present and the Present button |
+| Workshops, including imported D2 | Workshop, with an explicit separate copy for compatible D2 |
+| Handoff and file exports | Deliver for packages and engineering tools, Export for individual files |
+
+### Recovering Classic
+
+The final build containing Classic is pinned by the local annotated tag `studio-classic-final-9a4728e` at `9a4728ecbac081a273500e7053984ada56b3ecaa`. The independent full-history file `Classic-Studio.bundle` carries the same tag. Its SHA-256 is `D5747A4D920763128267CF4AC3570A468F988121486FA259124DBC009541B79C`. These checkpoints cover source history. They contain no unsaved session drafts.
+
+Save edits and download working companions before leaving Studio. Use a separate directory, port and disposable library for recovery. Leave the current checkout and original designs intact.
+
+```powershell
+git worktree add --detach ..\azweave-classic studio-classic-final-9a4728e
+# Alternatively, from the backup directory, into a new location
+# git clone --branch studio-classic-final-9a4728e Classic-Studio.bundle ..\azweave-classic
+Set-Location ..\azweave-classic
+$env:AZWEAVE_DIR = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $env:AZWEAVE_DIR
+$env:AZWEAVE_PORT = '43961'
+npm ci
+npm run build
+node server.mjs
+```
+
+Open the restored build at `http://127.0.0.1:43961/#classic`. Check copies of saved designs before using a previous build with a library.
 
 Existing files open in place. A normal save retains its native suffix. No library scan, bulk conversion or new language version is needed. Preserve original Mermaid files. A Workshop copy from D2 is an explicit, independent new file.
 
@@ -13,34 +46,41 @@ Existing files open in place. A normal save retains its native suffix. No librar
 | Inspect native text, Markdown, code and notes | Base canvas and existing label inspector | `inspect_visual` returns blocks and explanations |
 | Preview a new block or explanation | Local `studioPreview` returns a checked draft for the editor | `preview_visual_edit` uses the same schema and planner |
 | Apply an edit | Existing editor history and revision-checked save | `apply_visual_edit` recomputes the edit with a matching revision |
-| Review selected clarification lines | The proposal endpoint accepts an explicit subset. Classic keeps its previous default. | `propose_design` takes the same subset and returns question IDs |
+| Review selected clarification lines | The proposal endpoint accepts an explicit subset. | `propose_design` takes the same subset and returns question IDs |
 | Prepare a Workshop copy | `workshopCopy` checks the saved D2 revision and optionally creates a separate file | `migrate_azweave` previews a saved D2. `create_diagram` checks the candidate and source revision. |
 | Discuss a saved design, review it and hand it off | Existing Workshop, Review, presentation and export controls | Same source records, design summary, evaluation, baseline, contract and Spec Kit tools |
 
-The browser owns its current selection, undo history, local file pickers, playback and downloads because these require an interactive session. MCP works with the same saved records and revision checks. Phase 9 adds the guided controls. Interface selection belongs to each browser because a shared MCP connection cannot choose a layout for another open tab. No tool was added to read-only sessions for saving. A proposal or compatibility preview alone never writes.
-
-## Phase 9 switching contract
-
-- Both interfaces share the existing CodeMirror instance, source, save timer, revision and conflict state. A switch changes the controls and inspector. It never calls load, saves a copy, converts a file, clears undo or resolves a conflict.
-- A normal launch defaults to Classic. Only **Remember my preference** opts in to storing `studio.experience` in local storage. After opt-in, explicit switches update it. Unchecking removes it. An explicit `#classic` or `#studio` launch overrides the preference for that opening. `#preview` remains a compatibility alias for archived walkthroughs. No draft text is stored with the preference.
-- Review uses the existing per-question draft and selection. The two Workshop layouts share an in-memory reply for the same open document and matching question. Loading a document resets Workshop drafts. Unapplied story, block width or inline form edits stop the switch with guidance. Finish or close modal activities first.
-- Keep the original assistant setup and permissions. Switching requires no change to the MCP contract, server write policy or source syntax.
+The browser owns its current selection, undo history, local file pickers, playback and downloads because these require an interactive session. MCP works with the same saved records and revision checks. No tool was added to read-only sessions for saving. A proposal or compatibility preview alone never writes.
 
 ## Source and data safeguards
 
 - Existing arrows keep their IDs, endpoints, labels and direction. An explanation is a display-only association. It never contributes a service dependency, an operation or an additional runtime arrow.
-- In both interfaces and MCP, dotted links follow the original visible endpoints in saved views, inherited scenarios and steps. Filtering or folding away an endpoint hides the link. Independent layers have their own IDs. Mermaid warns that it omits explanations. Never substitute the full design for a missing projection. Preserve malformed metadata, report it and refuse conflicting link edits.
+- In Studio and MCP, dotted links follow the original visible endpoints in saved views, inherited scenarios and steps. Filtering or folding away an endpoint hides the link. Independent layers have their own IDs. Mermaid warns that it omits explanations. Never substitute the full design for a missing projection. Preserve malformed metadata, report it and refuse conflicting link edits.
 - Retained clarifications are public open questions. They have no inferred owner, decision, status of agreement or new companion link. Existing proposals without selection retain their previous behavior.
 - D2 adoption compares the compiled body, graph, views, references, scenes and diagnostics. Add a header and preserve the routing choice. Block reserved record IDs and changed semantics. Only unknown fields and unsupported scopes with an otherwise unchanged drawing can remain as new advisories. Inline comments and speaker notes are part of the source. Private documentation stays with the original.
 - A Workshop write repeats the compatibility check. The store checks the original revision again inside the write lock and creates the destination exclusively, respecting any existing documentation. On a conflict, re-read and preview again.
 
 ## Verification and rollback
 
-Run `npm run build`, `npm test` and `npm run test:browser` using a fresh temporary `AZWEAVE_DIR`. [Core checks](../../test/content-blocks.test.mjs), [Workshop checks](../../test/workshop-copy.test.mjs), [local server checks](../../test/studio-integration.test.mjs), [MCP tests](../../test/mcp.test.mjs) and the [Classic browser round trip](../../scripts/browser-mcp-visual.mjs) cover both formats and the editor boundary.
+Run `npm run build`, `npm test` and `npm run test:browser` using a fresh temporary `AZWEAVE_DIR`. [Core checks](../../test/content-blocks.test.mjs), [Workshop checks](../../test/workshop-copy.test.mjs), [local server checks](../../test/studio-integration.test.mjs), [MCP tests](../../test/mcp.test.mjs) and the [Studio browser round trip](../../scripts/browser-mcp-visual.mjs) cover both formats and the editor boundary.
 
-The [switching regression](../../scripts/browser-studio-switch.mjs) runs with the default browser suite. Run `npm run test:browser -- --new-studio` for the shared journeys in the new interface. The [Studio guide](../STUDIO_UI.md#switching-safely) gives the hands-on checks. In a fresh library, exercise a proposal, import, Workshop copy, customer presentation and handoff package. Check the saved source via MCP, including the original edge IDs and private documentation boundary.
+The [continuity checks](../../scripts/browser-continuity.mjs) exercise pending edits, failed saves, undo, draft protection and old launch links. Run `npm run test:parity` with full history for Studio workflows, exports and rollback. The export suite compares the embedded graph and rendered SVG of offline HTML against archived Classic and exercises the viewer offline. Its surrounding CSS changes with Studio. Presentation checks inspect each slide, including the embedded diagram, links and caption.
 
-For immediate recovery, choose **Return to Classic Studio**. For the next launch, clear the preference or open with `#classic`. For a build rollback, first save pending edits. Rebuild Phase 8 (`2100343`) in a separate checkout and restart from it. Retain newer saves. The older Phase 7 Classic build can retain explanation comments but does not display the overlay. Verify edited files on disposable copies before using a different version with a library.
+### Phase 11B verification record
+
+The local Windows build passed all 606 unit and integration tests, the unified browser suite and all 12 workflow scenarios. Browser and MCP tests exercised the seven visual editors in both formats. The 10 D2 and 12 AzWeave export comparisons used the last build with Classic. Recovery passed against all four pinned builds for the files each supports.
+
+The [control inventory](../../scripts/parity/controls.json) now covers 179 static controls. The separate [browser checks](../../scripts/parity/studio.mjs) exercise the diagram picker, Studio menu, Settings and the live Add question action. Only the retired shell had sidebar collapse and interface switching.
+
+**Scope for presales.** Check the actual customer package before sharing. Its executive summary lists design targets and agreed decisions. It still omits proposed decision rationale and does not identify each provisional target as an assumption. Working requirements still need a separate companion download. This consolidation leaves those behaviors unchanged.
+
+## Historical checkpoints through Phase 11A
+
+The remaining sections describe earlier builds. Switching and dual-interface test instructions applied only before Phase 11B.
+
+### Phase 9 switching contract
+
+Phase 9 introduced the opt-in interface alongside Classic. The archived build retains the preference, same-tab switching and legacy launch links. Phase 11B retires all three.
 
 ## Phase 11A acceptance fixes
 
@@ -61,8 +101,8 @@ Classic remains the default. Keep the same saved document, revision protection, 
 
 | Outcome | Permanent check |
 | --- | --- |
-| Reach existing Studio capabilities | [194 captured buttons and selectors](../../scripts/parity/controls.json) and [the inventory check](../../scripts/parity/studio.mjs) match by container, ID, caption and action, including duplicates and contextual controls. The check also requires visible entry points in the new interface. This is an inventory count. Functional scenarios exercise the workflows below. |
-| Switch and reopen | [Switching](../../scripts/browser-studio-switch.mjs) and [Design](../../scripts/parity/design.mjs) cover both directions, simultaneous edits, save failures, undo, drafts, Markdown, code, separate explanatory links and original arrow IDs. |
+| Reach existing Studio capabilities | [Captured buttons and selectors](../../scripts/parity/controls.json) and [the inventory check](../../scripts/parity/studio.mjs) match by container, ID, caption and action, including duplicates and contextual controls. The check also requires visible entry points in the new interface. This is an inventory count. Functional scenarios exercise the workflows below. |
+| Switch and reopen | [Session continuity](../../scripts/browser-continuity.mjs) and [Design](../../scripts/parity/design.mjs) cover both directions, simultaneous edits, save failures, undo, drafts, Markdown, code, separate explanatory links and original arrow IDs. |
 | Work with an assistant | [MCP round trips](../../scripts/browser-mcp-visual.mjs) cover seven visual editors in both source formats. [The access inventory](../../scripts/parity/tools.json) checks all 43 reader tools and 64 writer tools, including their access annotations. |
 | Review and present | [Navigation](../../scripts/parity/navigation.mjs), [Review](../../scripts/parity/review.mjs) and [Workshop and presentation](../../scripts/parity/session.mjs) cover answers, decisions, ownership, checks, discussion, scenes, playback, live questions and offline slides. |
 | Start from an existing diagram | [Import](../../scripts/parity/se-import.mjs) and [Workshop guards](../../scripts/parity/workshop-guards.mjs) check immutable Mermaid input, explicit D2 adoption, selected clarifications, naming collisions and stale revisions. |
@@ -70,15 +110,15 @@ Classic remains the default. Keep the same saved document, revision protection, 
 | Share only the intended material | [Export comparison](../../scripts/parity/exports.mjs) compares 10 D2 and 12 AzWeave downloads per interface. It checks exact native source, hashes of matching downloads and each slide’s content separately from camera framing. It inspects embedded drawings and the offline graph and checks for private markers. Source contains comments and speaker notes. Customer presentations and visible-view images exclude them. |
 | Recover on a previous build | [Rollback](../../scripts/parity/rollback.mjs) builds real historical commits in temporary directories using identical locked packages. It edits files in the new interface, opens and edits them in historical Classic, then reopens in the current interface. It compares exact source after each edit, graph IDs and endpoints, link recovery and attached documentation. |
 
-**Interface boundaries.** The large Classic sidebar belongs to Classic. Return to Classic to expand or collapse that sidebar. The new layout uses its own navigation. File picking, focus, live selection, playback, browser preferences and unsaved draft recovery remain local to the browser. MCP operates on the same saved source and attachments. The installed assistant setup is tested without registering a client.
+**Interface boundaries.** The archived Classic build includes its sidebar. Studio uses the shared navigation. File picking, focus, live selection, playback, browser preferences and unsaved draft recovery remain local to the browser. MCP operates on the same saved source and attachments. The installed assistant setup is tested without registering a client.
 
 **Version boundaries.** The remote snapshot at `3a9cc57` supports AzWeave through 0.2. Its rollback fixtures use D2 and 0.2. Preserved Classic `02bad1f` and Phase 8 `2100343` also exercise 0.7 design intent. An older reader can preserve metadata it cannot display. Never downgrade a newer document to force it through an older reader.
 
 ### Running the checks
 
-Run the build, unit tests and both browser commands above, followed by `npm run test:parity`. Each workflow creates a disposable library, loopback server and browser profile. To repeat a subset, use `npm run test:parity -- review session delivery` or `npm run test:parity -- exports rollback`. The runner reports each failed workflow, continues with independent checks and exits unsuccessfully on any failure.
+Run the build, unit tests and browser suite, followed by `npm run test:parity`. Each workflow creates a disposable library, loopback server and browser profile. To repeat a subset, use `npm run test:parity -- review session delivery` or `npm run test:parity -- exports rollback`. The runner reports each failed workflow, continues with independent checks and exits unsuccessfully on any failure.
 
-[CI](../../.github/workflows/ci.yml) keeps Linux and Windows unit tests and runs Classic, new Studio and workflow parity independently on Windows. The rollback job requires full Git history. Keep the three pinned commits reachable when publishing the branch. A shallow clone or changed dependency lock requires restoring that history or provisioning the historical dependencies separately. Never skip rollback or replace a missing snapshot with the current renderer.
+[CI](../../.github/workflows/ci.yml) keeps Linux and Windows unit tests and runs Studio and workflow parity independently on Windows. The rollback job requires full Git history. Keep the four pinned commits reachable when publishing the branch. A shallow clone or changed dependency lock requires restoring that history or provisioning the historical dependencies separately. Never skip rollback or replace a missing snapshot with the current renderer.
 
 ## Phase 10 verification record
 

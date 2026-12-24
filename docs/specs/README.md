@@ -12,7 +12,7 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 
 | Track | Done | In progress | Next up |
 | --- | --- | --- | --- |
-| Studio integration | [Phases 8–11A](Studio-integration.md#phase-11a-acceptance-fixes) verified locally on `codex/studio-integration` | — | Independent acceptance retest of both P1 fixes. Classic remains the default. |
+| Studio integration | [Phases 8–11B](Studio-integration.md#phase-11b) verified locally on `codex/studio-integration`. One Studio for Microsoft Azure Solution Engineers in vendor presales. [Classic recovery](Studio-integration.md#recovering-classic) | — | Review the isolated build before any production decision. |
 | Visual editing | [AW-39 through AW-45](../ROADMAP.md#visual-editing-milestones) in both file formats | — | Live rehearsal and [manual accessibility checks](../STUDIO_UI.md#verification). |
 | Native diagram formats | [AW-38](AW-38-native-diagrams.md) AzWeave defaults and dual-format flowchart and sequence editing | — | Rehearse both formats before release. |
 | Blank architecture | [AW-37](AW-37-blank-architecture.md) blank default, visual first steps and native architecture examples | — | Rehearse the first edit. |

@@ -1,7 +1,7 @@
 import {setupDelivery} from './preview-delivery.js'
 import {setupReviewPreview} from './preview-review.js'
 import {isolateHistory} from '@codemirror/commands'
-import {isAzWeave,stem} from '../core/formats.mjs'
+import {stem} from '../core/formats.mjs'
 import {fieldsFor,since} from '../core/azweave.mjs'
 import {reviewJourneys} from './studio-journeys.js'
 import {reviewObjectives} from './studio-objectives.js'
@@ -15,11 +15,9 @@ import platformSpec from '../../examples/Orders platform.spec.json'
 
 const labels={review:'Findings',questions:'Questions',decisions:'Decisions',journeys:'Journeys',objectives:'Objectives',changes:'Changes',
   intent:'Intent',suggest:'Suggestions',requirements:'Requirements',baseline:'Handoff',model:'Model',catalog:'Add a service',guidance:'Guidance'}
-const reviewTabs=['questions','review','decisions','journeys','objectives','intent','suggest','changes']
 const editableViews={journeys:{version:'0.4',kind:'journey',render:reviewJourneys},
   intent:{version:'0.7',render:reviewIntent},
   objectives:{version:'0.5',kind:'objective',render:reviewObjectives}}
-const semantic=new Set(['questions','decisions','model','requirements','baseline'])
 const quantity=(n,label)=>`${n} ${label}${n===1?'':'s'}`
 
 // The existing review controller owns all analysis, evidence, comparison and
@@ -30,7 +28,6 @@ export function setupReview(app){
   const heading=add(ideas.querySelector('.panelHead'),'div','stretch')
   heading.append($('#ideasTitle'))
   const description=add(heading,'p')
-  const askButton=button(heading.parentElement,'Add question',()=>ask(),'Plus','primary')
   const close=ideas.querySelector('[data-close]')
   close.title='Back to Design';close.setAttribute('aria-label',close.title)
   heading.parentElement.append(close)
@@ -44,7 +41,7 @@ export function setupReview(app){
   $('#ideaBody').before(tools)
   const delivery=setupDelivery({...app,tools,description,ideas,top,list,status,close})
   let selectedId,activeView
-  const preview=setupReviewPreview({...app,ideas,list,index,top,targets,tools,description,close,askButton,labels,save,summary,targetName,
+  const preview=setupReviewPreview({...app,ideas,list,index,top,targets,tools,description,close,save,summary,targetName,
     remember:id=>selectedId=id})
   function targetName(on){
     if(!on||!graph())return targetLabel(on)
@@ -53,7 +50,7 @@ export function setupReview(app){
     return [`${name(on.src)} → ${name(on.dst)}`,on.operation].filter(Boolean).join(' · ')
   }
   function trace(row,{target,status,edge:edgeId},text,open){
-    if(preview.handles('requirements')&&(target.node||edgeId))open=()=>preview.inspect({node:target.node,edge:edgeId})
+    if(target.node||edgeId)open=()=>preview.inspect({node:target.node,edge:edgeId})
     const {node,edge,question,decision}=target,model=graph()?.model
     const record=question?model?.questions?.find(q=>q.id===question):model?.decisions?.find(d=>d.id===decision)
     const label=record?.text||record?.title||(node||edge?targetName(edge||{node}):text)
@@ -63,24 +60,13 @@ export function setupReview(app){
   function showView(view){
     if(view!==activeView)ideas.scrollTop=0
     activeView=view
-    const review=reviewTabs.includes(view),az=isAzWeave(current())
-    const destination=preview.handles(view)?'review':review?'review':view==='baseline'?'handoff':view==='requirements'?'requirements':'design'
-    page(destination)
+    const review=preview.handles(view)
+    page(review?'review':view==='baseline'?'handoff':'design')
     ideas.dataset.view=view
     $('#ideasTitle').textContent=review?'Review':labels[view]
     description.textContent=stem(current())
-    askButton.hidden=!review||!az||!!editableViews[view]
     tools.hidden=!review
-    const refocus=tools.contains(document.activeElement)
-    tools.replaceChildren()
-    if(review)for(const id of reviewTabs){
-      if(!az&&semantic.has(id))continue
-      if(editableViews[id]&&view!==id&&!since(graph()?.model?.version,editableViews[id].version))continue
-      const tab=button(tools,labels[id],()=>{selectedId=null;intelligence.show(id)})
-      tab.dataset.reviewTab=id
-      tab.setAttribute('aria-pressed',String(view===id))
-    }
-    if(refocus)tools.querySelector('[aria-pressed=true]')?.focus()
+    if(!review)tools.replaceChildren()
     top.replaceChildren()
     targets.replaceChildren()
     index.replaceChildren()
@@ -185,31 +171,6 @@ export function setupReview(app){
       },'Download','primary')
     }catch(error){text.textContent=error.message}
   }
-  function handoff(model,{candidate,exportButton}){
-    description.textContent+=` · Prepare a delivery review`
-    const ready=add(top,'div','surface'),files=add(top,'div','surface')
-    const heading=add(ready,'h3','','Readiness')
-    add(heading,'span','stateLabel',candidate.state)
-    const coverage=candidate.coverage
-    if(coverage?.eligible){
-      const bar=add(ready,'progress')
-      bar.max=coverage.eligible;bar.value=coverage.traced
-      bar.setAttribute('aria-label','Mandatory requirements traced')
-      add(ready,'p','',`${coverage.traced} of ${coverage.eligible} agreed mandatory requirements traced. Verification is separate.`)
-    }
-    add(ready,'p','',status.textContent)
-    link(ready,'Requirements & evidence',intelligence.companion()?'Review linked services and targets':'Select a requirements companion',()=>openView('requirements'),'ListChecks')
-    link(ready,'Workshop questions',`${(model.questions||[]).filter(q=>q.status==='open').length} open`,()=>openView('questions'),'CircleHelp')
-    link(ready,'Decision log',`${(model.decisions||[]).filter(q=>q.status==='agreed').length} agreed`,()=>openView('decisions'),'ClipboardCheck')
-    link(ready,'Baseline','Review blockers, evidence and approval',()=>list.querySelector('[data-baseline]')?.scrollIntoView({block:'start'}),'PackageCheck')
-    ready.append(exportButton)
-    add(files,'h3','','Delivery files')
-    add(files,'p','','Preview the customer summary or take a copy of the design.')
-    link(files,'Design summary','Preview and download Markdown',summary,'FileText')
-    link(files,'Architecture source','AzWeave · .azweave',()=>exportDiagram('azweave'),'FileCode')
-    link(files,'Diagram','Vector image · .svg',()=>exportDiagram('svg'),'Network')
-    add(files,'p','','Baseline details and implementation handoff tools are below.')
-  }
   function requirements(model,result){
     const box=add(top,'div','surface')
     add(box,'h3','','Workload targets')
@@ -226,7 +187,7 @@ export function setupReview(app){
         model.connections.some(c=>c.src==='platform.api'&&c.dst==='platform.db')){
       button(companion,'Use Orders example',()=>intelligence.selectCompanion('Orders platform.spec.json',JSON.stringify(platformSpec)),'ListChecks')
     }
-    if(!result||result.spec?.diagnostics.length||(!preview.handles('requirements')&&result.diagnostics.length))return
+    if(!result||result.spec?.diagnostics.length)return
     const rows=[...list.querySelectorAll('[data-requirement]')]
     if(!rows.length)return
     description.textContent+=` · ${quantity(rows.length,'requirement')} · Review readiness: ${result.readiness.status}`
@@ -251,65 +212,18 @@ export function setupReview(app){
       row.classList.add('surface')
       detail.append(row)
     }
-    if(preview.handles('requirements'))select(rows.find(row=>row.dataset.requirement===selectedId)||rows[0],!!selectedId)
-  }
-  function detail(view,model){
-    const cards=[...list.children].filter(el=>el.tagName==='DIV')
-    if(!cards.length)return
-    $('#ideaBody').classList.add('masterDetail')
-    for(const h of list.querySelectorAll(':scope > h3'))h.hidden=true
-    // Tracking a finding refreshes Review. Keep the same operation selected
-    // even when several calls on the same route triggered this rule.
-    const key=({dataset:d})=>d.question||d.decision||(d.operation&&d.finding+'@'+d.operation)
-    function select(card,scroll=false){
-      for(const [i,el] of cards.entries()){
-        el.hidden=el!==card
-        index.children[i].setAttribute('aria-pressed',String(el===card))
-      }
-      selectedId=key(card)
-      if(scroll&&matchMedia('(max-width:959px)').matches)card.scrollIntoView({block:'nearest'})
-    }
-    for(const card of cards){
-      const q=model?.questions?.find(q=>q.id===card.dataset.question)
-      const r=q||model?.decisions?.find(r=>r.id===card.dataset.decision)
-      const title=card.querySelector('b')?.textContent||labels[view]
-      const sub=r?[targetName(r.on),r.owner,r.status].filter(Boolean).join(' · '):card.querySelector('p')?.textContent
-      link(index,title,sub,()=>select(card,true),q?.status==='open'?'CircleHelp':r?'CheckCircle2':'ClipboardCheck')
-      if(!r)continue
-      const badge=add(card,'span','stateLabel',q?.status==='open'?'Open question':r.status||'Recorded')
-      card.prepend(badge)
-      const target=card.querySelector('button')
-      if(r.on&&target){
-        const locate=link(card,targetName(r.on),'Inspect on canvas',target.onclick,'LocateFixed')
-        locate.classList.add('locateTarget')
-        locate.title=targetLabel(r.on)
-        target.replaceWith(locate)
-      }
-      if(q?.decision)link(card,'Linked decision',q.decision,()=>openView('decisions',q.decision),'ClipboardCheck')
-    }
-    const selected=selectedId&&cards.find(c=>key(c)===selectedId)
-    select(selected||cards[0])
-    if(selected&&view==='decisions')index.querySelector('[aria-pressed=true]')?.focus()
+    select(rows.find(row=>row.dataset.requirement===selectedId)||rows[0],!!selectedId)
   }
   function viewReady(view,data,result){
-    const {model,findings}=data
+    const {model}=data
     if(view!==activeView)return
-    if(view==='baseline')return document.body.classList.contains('v2')?delivery.show(data,result):handoff(model,result)
+    if(view==='baseline')return delivery.show(data,result)
     if(preview.handles(view)){
       if(view==='requirements')requirements(model,result)
       if(preview.ready(view,data,result,selectedId))return
     }
-    if(view==='requirements')return requirements(model,result)
     if(editableViews[view])return editableViews[view].render({model,list,top,dialog,openView,locate,selectedId,companion:result,
       controls:editableViews[view].kind&&editControls(view),save,source,current,conflicted,graph})
-    if(!reviewTabs.includes(view))return
-    const questions=(model?.questions||[]).filter(q=>q.status==='open'),decisions=model?.decisions||[]
-    if(model)description.textContent=`${stem(current())} · ${quantity(questions.length,'open question')} · ${quantity(decisions.filter(r=>r.status==='agreed').length,'agreed decision')}`
-    for(const [id,n] of Object.entries({questions:questions.length,decisions:decisions.length,review:findings.length})){
-      const tab=tools.querySelector(`[data-review-tab="${id}"]`)
-      if(n&&tab)add(tab,'b','counter',n)
-    }
-    detail(view,model)
   }
   return {ask,showView,viewReady,summary,trace,snapshot:()=>({view:activeView,id:selectedId}),context:preview.context,open(view,id){
     selectedId=preview.enter(view,id)

@@ -2,11 +2,10 @@ import {add,button,input,tool} from './studio-controls.js'
 import {upsertRecord} from '../core/azweave-records.mjs'
 import {stem} from '../core/formats.mjs'
 
-export const previewSession=()=>document.body.classList.contains('v2')
 export function sessionTools({current,dialog,top,stage,side,view,panel,next,nav,go,commit,active,get,route}){
-  const name=add(top,'strong','previewOnly sessionName')
+  const name=add(top,'strong','studioControl sessionName')
   top.firstChild.after(name)
-  const dock=add(stage,'div','previewOnly sessionZoom')
+  const dock=add(stage,'div','studioControl sessionZoom')
   const note=add(dock,'span','','Select a component to inspect it')
   let zoom=1,step=0,origin,values=new Map()
   function scale(n){
@@ -19,7 +18,7 @@ export function sessionTools({current,dialog,top,stage,side,view,panel,next,nav,
   tool(dock,'Zoom out',()=>scale(zoom-.25),'Minus')
   const reset=button(dock,'Fit',()=>scale(1))
   tool(dock,'Zoom in',()=>scale(zoom+.25),'Plus')
-  const actions=add(top,'div','previewOnly sessionLinks')
+  const actions=add(top,'div','studioControl sessionLinks')
   const jump=(label,dest,icon)=>button(actions,label,()=>{
     if(!active()||!canLeave())return
     origin=current()
@@ -33,7 +32,7 @@ export function sessionTools({current,dialog,top,stage,side,view,panel,next,nav,
   const nextLabels=['Explore design','Discuss questions','View recap']
   const canLeave=()=>!active()||!panel.querySelector('[data-dirty]')||confirm('Discard unapplied changes in this step?')
   panel.addEventListener('input',e=>{
-    if(previewSession()&&e.target.matches('input,textarea')&&!e.target.closest('.discussionReply'))e.target.dataset.dirty='true'
+    if(e.target.matches('input,textarea')&&!e.target.closest('.discussionReply'))e.target.dataset.dirty='true'
   })
   function render(i,heading){
     step=i

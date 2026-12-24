@@ -32,7 +32,6 @@ export function previewProposal(api,base,create){
     save.disabled=true
   }
   file.value=notes.value=''
-  const preview=document.body.classList.contains('v2')
   get('.clarificationChoices')?.remove()
   const choices=add(dialog,'fieldset','clarificationChoices')
   notes.after(choices)
@@ -42,7 +41,7 @@ export function previewProposal(api,base,create){
     const all=lines()
     for(const line of retained)if(!all.includes(line))retained.delete(line)
     choices.replaceChildren()
-    choices.hidden=!preview||!all.length
+    choices.hidden=!all.length
     if(choices.hidden)return
     const legend=add(choices,'legend')
     function tally(){legend.textContent='Save as open questions · '+retained.size+' of '+all.length}
@@ -59,7 +58,7 @@ export function previewProposal(api,base,create){
       }
     }
   }
-  notes.placeholder=preview?'One clarification per line. Choose below which ones to save.':'Unresolved notes, one per line (optional)'
+  notes.placeholder='One clarification per line. Choose below which ones to save.'
   notes.oninput=()=>{reset();selectLines()}
   dialog.onclose=reset
   selectLines()
@@ -98,7 +97,7 @@ export function previewProposal(api,base,create){
       if(retained.size!==p.retained?.length&&retained.size)throw Error('Restart Studio to save selected questions.')
       status.textContent=p.canCreate?'Checked draft · '+base+'.azweave':p.errors.join('\n')
       get('[data-report]').textContent=[
-        ...p.shapeIds,...p.edgeIds,...p.assumptions,...p.clarifications.map(c=>!preview?'Clarify · '+c:(p.retained?.some(q=>q.text===c)?'Open question · ':'Preview only · ')+c),
+        ...p.shapeIds,...p.edgeIds,...p.assumptions,...p.clarifications.map(c=>(p.retained?.some(q=>q.text===c)?'Open question · ':'Preview only · ')+c),
         ...p.requirements.map(r=>(r.traced?'Traced':'Open')+' · '+r.id+' · '+r.statement+'\n'+r.targets.join(', ')+' · '+r.rationale),
         ...(p.checks?.results||[]).map(c=>c.id+' · '+c.outcome),
         ...p.warnings.map(w=>w.message),...p.issues.map(i=>i.message),...p.findings.map(f=>f.question)

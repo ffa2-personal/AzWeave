@@ -111,7 +111,7 @@ export async function walk({origin,dir,page,$,click,call,ready}){
     let {revision}=await call('create_diagram',{name,text:(format==='azweave'?'# azweave: 0.7\n':'')+'# @layout elk\ncustomer: Shopper\n'})
     const edit={kind:'content',action:{op:'create',id:'brief',format:'markdown',content:'## Draft'}}
     const next=await call('apply_visual_edit',{name,revision,edit})
-    await page.goto(origin+'/#studio');await page.reload();await wait()
+    await page.goto(origin);await page.reload();await wait()
     await click('.previewBrand')
     await role('#gallery','Open '+name)
     await get('brief').waitFor();await wait()
@@ -131,18 +131,17 @@ export async function walk({origin,dir,page,$,click,call,ready}){
     await click('#go-design')
     await page.waitForSelector('body[data-mode="split"]',{state:'attached'})
     await click('[data-mode="canvas"]')
-    await role('.previewStatus','Return to Classic Studio')
-    assert.ok(await $('#rail').isVisible())
-    await click('.returnPreview')
+    await page.reload()
+    await get('brief').waitFor();await wait()
     assert.equal(readFileSync(join(dir,name),'utf8'),seen)
-    console.log('PASS bidirectional edits, stale revision, split and shell switch',format)
+    console.log('PASS bidirectional edits, stale revision, split and reopen',format)
   }
   const sales='Fabric sales intelligence.azweave'
   const saved=readFileSync(join(dir,sales),'utf8')
   await click('.previewBrand');await role('#gallery','Open '+sales)
   await get('metrics').waitFor();await wait()
 
-  await page.goto(origin+'/#studio');await page.reload();await get('query').waitFor();await wait()
+  await page.goto(origin);await page.reload();await get('query').waitFor();await wait()
   assert.equal(readFileSync(join(dir,sales),'utf8'),saved)
   const fabric=await inspect(sales)
   assert.equal(fabric.blocks.length,3);assert.equal(fabric.edges.length,6)

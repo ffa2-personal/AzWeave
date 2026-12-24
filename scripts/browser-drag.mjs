@@ -1,3 +1,4 @@
+import {navigateStudio,expandEvidence} from './browser-navigation.mjs'
 // Real pointer regression tests. Uses an installed Chrome/Edge or AZWEAVE_BROWSER.
 // Starts a separate server and temporary library; never edits the user's files.
 import {checkDocumentation} from './browser-documentation.mjs'
@@ -38,7 +39,7 @@ import {checkViews} from './browser-views.mjs'
 import {checkVisualMcp} from './browser-mcp-visual.mjs'
 import {checkVisualA11y} from './browser-visual-a11y.mjs'
 import {checkStudio} from './browser-studio.mjs'
-import {checkStudioSwitch} from './browser-studio-switch.mjs'
+import {checkStudioContinuity} from './browser-continuity.mjs'
 import {checkConflict} from './browser-conflict.mjs'
 
 const root=new URL('../',import.meta.url)
@@ -54,8 +55,7 @@ const listener=net.createServer().listen(0,'127.0.0.1')
 await once(listener,'listening')
 const port=listener.address().port
 await new Promise(resolve=>listener.close(resolve))
-const newStudio=process.argv.includes('--new-studio')
-const base=`http://127.0.0.1:${port}`+(newStudio?'/#studio':'')
+const base=`http://127.0.0.1:${port}`
 const file=join(dir,'Icons.mmd')
 fs.copyFileSync(new URL('../examples/Fabric and Foundry.mmd',import.meta.url),file)
 const server=spawn(process.execPath,['server.mjs'],{
@@ -70,7 +70,7 @@ try{
     once(server,'exit').then(([code])=>{throw Error(`Test server exited: ${code}`)})
   ])
   browser=await chromium.launch({executablePath,headless:true})
-  if(!newStudio)await checkStudioSwitch(browser,base,dir)
+  await checkStudioContinuity(browser,base,dir)
   await checkOperations(browser,base,dir)
   await checkLabels(browser,base,dir)
   await checkFlowchart(browser,base,dir)
@@ -78,21 +78,21 @@ try{
     await checkSwimlanes(browser,base,dir,format)
     await checkSequence(browser,base,dir,format)
   }
-  if(!newStudio)await checkAccessibility(browser,base,dir)
+  await checkAccessibility(browser,base,dir)
   await checkBlank(browser,base,dir)
   await checkDesigners(browser,base,dir)
   await checkCanvasTools(browser,base,dir)
   await checkViews(browser,base,dir)
   await checkVisualMcp(browser,base,dir)
   await checkVisualA11y(browser,base,dir)
-  if(!newStudio)await checkStudio(browser,base,dir)
+  await checkStudio(browser,base,dir)
   await checkConflict(browser,base,dir)
   await checkJourneys(browser,base,dir)
   await checkDocumentation(browser,base,dir)
   await checkObjectives(browser,base,dir)
   await checkInteractions(browser,base,dir)
   await checkIntent(browser,base,dir)
-  if(!newStudio)await checkClassicWorkspace()
+  await checkWorkspace()
 }finally{
   await browser?.close()
   await disposeD2()
@@ -104,8 +104,7 @@ try{
   fs.rmSync(dir,{recursive:true,force:true})
 }
 
-// These scenarios exercise the Classic navigation rail and its export actions.
-async function checkClassicWorkspace(){
+async function checkWorkspace(){
   const page=await browser.newPage({viewport:{width:1440,height:1000},deviceScaleFactor:1.25})
   page.on('pageerror',e=>errors.push(e.message))
   page.on('requestfailed',r=>{
@@ -114,9 +113,9 @@ async function checkClassicWorkspace(){
   })
   await page.goto(base)
   page.setDefaultTimeout(8000)
-  const go=name=>page.locator(`#workspaces [data-page="${name}"]`).click()
+  const go=name=>navigateStudio(page,name)
   const settings=async()=>{
-    await page.locator('#workspaces [data-action=settings]').click()
+    await go('settings')
     await page.locator('#studioDialog .studioLink').filter({hasText:'Connect assistant'}).click()
   }
   const newDiagram=async()=>{await go('home');await page.locator('#createDiagram').click()}
@@ -125,31 +124,32 @@ async function checkClassicWorkspace(){
   }
   async function view(name){
     if(await page.locator('#ideas:modal').count())await page.locator('#ideas [data-close]').click()
-    if(name==='requirements'||name==='baseline')return go(name==='baseline'?'handoff':name)
-    if(['model','guidance','catalog'].includes(name)){
-      await go('design')
-      await tools()
-      return page.locator(`[data-view-link="${name}"]`).click()
-    }
-    if(!await page.locator(`[data-review-tab="${name}"]`).isVisible())await go('review')
-    await page.locator(`[data-review-tab="${name}"]`).click()
+    if(name==='baseline')return go('handoff')
+    if(name==='catalog')return go('catalog')
+    if(!await page.locator('#ideas[open][data-reviewing=true]').count())await go('review')
+    const tab=page.locator('[data-review-tab="'+name+'"]')
+    await tab.waitFor({state:'attached'})
+    if(!await tab.isVisible())await page.click('.reviewExtra summary')
+    await tab.click()
+    if(name==='requirements')await expandEvidence(page)
   }
   async function showCard(selector){
     const card=page.locator('#ideaList '+selector)
     await card.waitFor({state:'attached'})
     if(!await card.isVisible()){
       const i=await card.evaluate(el=>[...el.parentElement.children].filter(e=>e.tagName==='DIV').indexOf(el))
-      await page.locator('#ideaBody > .reviewIndex .studioLink').nth(i).click()
+      await page.locator('.reviewRow').nth(i).click()
     }
     await card.waitFor()
   }
   async function editing(){
     await tools()
+    if(await page.locator('#inspector').isHidden())await page.click('#modebar [data-action=inspector]')
     if(!await page.locator('#preview.editing').count())await page.locator('button[data-tool=select]').click()
   }
   async function present(){
     await go('present')
-    await page.getByRole('button',{name:'Edit story',exact:true}).click()
+    if(await page.locator('#sceneEditor').isHidden())await page.locator('#storyTop [aria-label="Edit story"]').click()
   }
   async function split(){
     await page.locator('button[data-mode=split]').click()
@@ -222,7 +222,7 @@ async function checkClassicWorkspace(){
   assert.equal(await page.locator('#drawing .node image').count(),6)
   assert.equal(await page.locator('#starter option[value="mermaid"]').count(),0)
   await view('review')
-  await page.locator('.reviewIndex button').filter({hasText:'Reliability'}).first().click()
+  await page.locator('.reviewRow').filter({hasText:'Reliability'}).first().click()
   assert.equal(await page.locator('[data-review-tab=questions]').count(),0)
 
   await page.locator('#ideaList div:visible > details summary').first().click()
@@ -579,6 +579,7 @@ async function checkClassicWorkspace(){
     await page.locator('#sceneClear').click()
     await page.locator('#sceneNodes input').nth(1).check()
     await page.locator('#sceneFlow').check()
+    await page.locator('#sceneList').selectOption('0')
     await page.locator('#storyPlay').click()
     assert.equal(await page.locator('#sceneHeading').textContent(),'Source <systems>')
     assert.ok(await page.locator('#scenePrompt').isHidden())
@@ -636,7 +637,7 @@ async function checkClassicWorkspace(){
   assert.equal(await rationale.evaluate(el=>el.open),false)
   await rationale.locator('summary').click()
   assert.match(await rationale.locator('p').textContent(),/^Removes stored database passwords\./)
-  await page.locator('#ideaList [data-decision=sql-auth] button').click()
+  await page.locator('#ideaList [data-decision=sql-auth] .locateTarget').click()
   assert.equal(await page.locator('#ideas').evaluate(el=>el.open),false)
   assert.equal(await page.locator('#drawing .located').evaluate(el=>el===document.querySelector('#drawing svg').d2.edges[0].group),true)
 
@@ -654,7 +655,7 @@ async function checkClassicWorkspace(){
     card.querySelector('.fine')?.textContent,card.querySelector('.locateTarget').title,card.querySelectorAll('.overdue').length])),[
     ['private-access','Customer network team · Guidance: private-dns','api → db',0],
     ['sql-grants','Decision: sql-auth','db',0]])
-  await page.locator('#ideaList [data-question=private-access] button').first().click()
+  await page.locator('#ideaList [data-question=private-access] .locateTarget').click()
   assert.equal(await page.locator('#drawing .located').evaluate(el=>el===document.querySelector('#drawing svg').d2.edges[0].group),true)
   // Question → decision: each action is one undo step in Code and is saved by the normal flow.
   const questionsView=async()=>{
@@ -668,11 +669,12 @@ async function checkClassicWorkspace(){
   const access=page.locator('#ideaList [data-question=private-access]')
   assert.equal(await access.locator('.locateTarget').getAttribute('title'),'api → db')
   assert.equal(await page.locator('#ideaList [data-question=sql-grants] .locateTarget').getAttribute('title'),'db')
-  await access.getByRole('button',{name:'Record decision'}).click()
-  await page.locator('#ideaStatus.error').filter({hasText:'Enter an answer'}).waitFor()
+  assert.ok(await access.getByRole('button',{name:'Record decision'}).isDisabled())
   await access.locator('textarea').fill('Reach SQL over a private endpoint')
   await access.getByRole('button',{name:'Record decision'}).click()
-  await access.locator('.fine').filter({hasText:'Decision: private-access'}).waitFor()
+  await page.click('#studioDialog input[type=checkbox]')
+  await page.click('#studioDialog button:has-text("Confirm decision")')
+  await page.locator('[data-decision=private-access]').waitFor()
   page.off('request',countReviews)
   assert.equal(reviewCalls.length,3,'the changed decision must invalidate the report')
   assert.match(reviewCalls[2],/Reach SQL over a private endpoint/)
@@ -705,7 +707,8 @@ async function checkClassicWorkspace(){
   await view('requirements')
   await page.locator('#specFile').setInputFiles({name:'Records.spec.json',mimeType:'application/json',
     buffer:fs.readFileSync(new URL('../examples/ci/Orders API decisions.spec.json',import.meta.url))})
-  const readiness=page.locator('#ideaList [data-readiness]')
+  const readiness=page.locator('.reviewCoverage [data-readiness]')
+  await page.locator('.reviewCoverage > summary').click()
   await page.locator('[data-readiness=ready]').waitFor()
   assert.match(await readiness.textContent(),/Default: 0 · Strict: 0/)
   await readiness.locator('summary').click()
@@ -734,7 +737,10 @@ async function checkClassicWorkspace(){
     {id:'one-region',statement:'Host in one region.',kind:'constraint',priority:'optional',status:'retired'})
   // The example links sql-private to the connection. A proposed decision and a question are context only.
   spec.links.push({requirement:'audit-owner',target:{decision:'sql-network'}},{requirement:'order-loss',target:{question:'private-access'}})
-  const selectSpec=value=>page.locator('#specFile').setInputFiles({name:'Dated.spec.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))})
+  const selectSpec=async value=>{
+    if(!await page.locator('#ideas[open][data-view=requirements]').count())await view('requirements')
+    await page.locator('#specFile').setInputFiles({name:'Dated.spec.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))})
+  }
 
   await view('requirements')
   await page.locator('#ideaBody button:text-is("Select companion file")').waitFor()
@@ -793,7 +799,7 @@ async function checkClassicWorkspace(){
       for(const id of ['changes','questions','changes'])document.querySelector(`[data-review-tab=${id}]`).click()
     })
 
-    await page.locator('#ideaStatus:text-matches("rchitecture changes since")').waitFor()
+    await page.locator('#ideaStatus:text-matches("rchitecture changes since")').waitFor({state:'attached'})
     return page.locator('#ideaList [data-impact]').evaluateAll(cards=>cards.map(card=>[card.dataset.impact,card.querySelector('b').textContent,...Array.from(card.querySelectorAll('p'),p=>p.textContent)]))
   }
   const retype=async next=>{
@@ -826,6 +832,7 @@ async function checkClassicWorkspace(){
   await selectSpec('{')
   await page.locator('#ideaList [data-diagnostic]').waitFor()
   await view('changes')
+  await showCard('[data-impact=unread]')
   await page.locator('#ideaList [data-impact=unread] b:text-is("Dated.spec.json was not read")').waitFor()
   page.off('request',countComparisons)
   assert.equal(comparisons,2,'share pending comparisons but refresh when the companion changes')
@@ -901,11 +908,12 @@ async function checkClassicWorkspace(){
   }
   const evaluatedAt='2026-12-18T09:30:00Z',approvedAt='2026-12-18T10:00:00Z'
   await baselineView('draft')
-  assert.equal(await page.locator('#ideaStatus').textContent(),'Draft · 3 blockers')
+  assert.equal(await page.locator('.deliveryState').textContent(),'Draft')
+  assert.equal((await blockers()).length,3)
   // The clock is never read: the evaluation time is typed and set.
   await page.getByLabel('Evaluated at (UTC)').fill(evaluatedAt)
   await page.locator('#ideaList button:text-is("Set time")').click()
-  await page.locator('#ideaStatus:text-is("Draft · 2 blockers")').waitFor({state:'attached'})
+  await page.waitForFunction(()=>document.querySelectorAll('#ideaList [data-blocker]').length===2)
   assert.deepEqual(await blockers(),[['invalid-companion','/requirements/0/priority'],['invalid-companion','/requirements/2/goalRef']])
   assert.equal(await page.locator('#ideaList button:text-is("Submit for review"),#ideaList [data-review]').count(),0)
   // An agreed mandatory requirement without coverage blocks approval and is named.
@@ -915,9 +923,9 @@ async function checkClassicWorkspace(){
   await selectSpec(spec)
   await page.locator('#ideaList [data-coverage="1/2"]').waitFor()
   await baselineView('draft')
-  assert.deepEqual([await blockers(),await page.locator('#ideaStatus').textContent()],[[['uncovered','audit-owner']],'Draft · 1 blocker'])
+  assert.deepEqual([await blockers(),await page.locator('.deliveryState').textContent()],[[['uncovered','audit-owner']],'Draft'])
   assert.match(await page.locator('#ideaList [data-blocker=uncovered] p').first().textContent(),/^Requirement audit-owner is agreed and mandatory, but no node, connection or agreed decision is linked to it\./)
-  assert.match(await page.locator('#ideaList [data-baseline] p').first().textContent(),/^Scope: traceability only\. A baseline covers the declared design, not what is deployed\.$/)
+  assert.match(await page.locator('#ideaList [data-baseline] p').filter({hasText:/^Scope:/}).textContent(),/^Scope: traceability only\. A baseline covers the declared design, not what is deployed\.$/)
   const blocked=await candidateFields()
   assert.deepEqual([blocked.Traced,blocked['Mandatory requirements'],blocked['Open questions']],['1/2 (50%)','2','capacity, private-access'])
   assert.equal(await page.locator('#ideaList button:text-is("Submit for review"),#ideaList [data-review]').count(),0)
@@ -926,7 +934,7 @@ async function checkClassicWorkspace(){
   await selectSpec(spec)
   await page.locator('#ideaList [data-coverage="2/2"]').waitFor()
   await baselineView('draft')
-  assert.deepEqual([await blockers(),await page.locator('#ideaStatus').textContent()],[[],'Draft · no blockers. Submit it for review.'])
+  assert.deepEqual([await blockers(),await page.locator('.deliveryState').textContent()],[[],'Draft'])
   assert.notEqual((await candidateFields())['Design digest'],blocked['Design digest'])
   assert.equal(await page.locator('#ideaList [data-review]').count(),0)
   await page.locator('#ideaList button:text-is("Submit for review")').click()
@@ -936,7 +944,7 @@ async function checkClassicWorkspace(){
   await approveBaseline()
   await page.locator('#ideaList [data-blocker]').first().waitFor()
   assert.deepEqual(await blockers(),[['reviewer-required','reviewer'],['approval-time-required','approvedAt'],['acceptance-required','audit-owner'],['acceptance-required','sql-private']])
-  assert.deepEqual(await page.locator('#ideaList [data-review] label').allTextContents(),[' audit-owner: Record an agreed decision naming the responsible team.',' sql-private: The API to SQL connection declares private-endpoint.'])
+  assert.deepEqual(await page.locator('#ideaList [data-review] label:has([data-accept])').allTextContents(),[' audit-owner: Record an agreed decision naming the responsible team.',' sql-private: The API to SQL connection declares private-endpoint.'])
   for(const id of ['audit-owner','sql-private'])await page.locator(`#ideaList [data-accept=${id}]`).check()
   await page.getByLabel('Reviewer name').fill('A. Reviewer')
   await approveBaseline()
@@ -945,7 +953,8 @@ async function checkClassicWorkspace(){
   await page.getByLabel('Approved at (UTC)').fill(approvedAt)
   await approveBaseline()
   await page.locator('#ideaList [data-baseline=approved]').waitFor()
-  assert.equal(await page.locator('#ideaStatus').textContent(),'Approved by A. Reviewer · 2026-12-18T10:00:00.000Z. Export the record to keep it.')
+  assert.equal(await page.locator('.deliveryState').textContent(),'Approved')
+  assert.match(await page.locator('.deliveryPage:visible').innerText(),/Approved by A. Reviewer · 2026-12-18T10:00:00.000Z/)
   const exportBaseline=async()=>{
     const done=page.waitForEvent('download')
     await page.locator('#ideaBody button:text-is("Export approved baseline")').click()
@@ -970,6 +979,7 @@ async function checkClassicWorkspace(){
   const contractTime=page.getByLabel('Export as of (UTC)')
   const contractDownload=page.locator('#ideaList button:text-is("Download contract")')
   async function previewContract(state,time){
+    await page.click('[data-deliver=contract]')
     await contractTime.fill(time)
     assert.equal(await contractDownload.count(),0)
     await page.locator(`#ideaList button:text-is("Preview ${state} contract")`).click()
@@ -995,10 +1005,13 @@ async function checkClassicWorkspace(){
   await contractTime.fill(evaluatedAt)
   assert.equal(await contractDownload.count(),0)
   await page.locator('#ideaList button:text-is("Preview approved contract")').click()
-  await page.locator('#ideaStatus:text-matches("at or after approval")').waitFor()
+  await page.locator('#ideaStatus:text-matches("at or after approval")').waitFor({state:"attached"})
   assert.equal(await contractDownload.count(),0)
   // A previous baseline is compared with the current design; a record edited after approval is refused.
-  const selectBaseline=text=>page.locator('#baselineFile').setInputFiles({name:'Dated.baseline.json',mimeType:'application/json',buffer:Buffer.from(text)})
+  const selectBaseline=async text=>{
+    await page.click('[data-deliver=compare]')
+    await page.locator('#baselineFile').setInputFiles({name:'Dated.baseline.json',mimeType:'application/json',buffer:Buffer.from(text)})
+  }
   await selectBaseline(signed({...reviewed,model:{...reviewed.model,catalog:'00000000'}}))
   const catalogNotice=page.locator('#ideaList [data-previous=approved] [data-catalog-change]')
   await catalogNotice.waitFor()
@@ -1017,8 +1030,9 @@ async function checkClassicWorkspace(){
   assert.deepEqual(await page.locator('#ideaList [data-previous] [data-change]').allTextContents(),since.diff.summary)
   assert.deepEqual(await blockers(),[])
   // Approving the successor names the baseline it supersedes. The earlier file is only read.
+  await page.click('[data-deliver=approval]')
   await approveBaseline()
-  await page.locator('#ideaList [data-previous=superseded]').waitFor()
+  await page.locator('#ideaList [data-previous=superseded]').waitFor({state:'attached'})
   const [,secondText]=await exportBaseline(),second=JSON.parse(secondText)
   assert.deepEqual([second.supersedes,second.predecessor.baselineDigest,second.diff.summary],[JSON.parse(earlier).baselineDigest,JSON.parse(earlier).baselineDigest,since.diff.summary])
   assert.equal(secondText,signed(reviewed,earlier))
@@ -1030,8 +1044,8 @@ async function checkClassicWorkspace(){
   await selectSpec(spec)
   await page.locator('#ideaList [data-checks="2"]').waitFor()
   await baselineView('draft')
-  assert.deepEqual([await blockers(),await page.locator('#ideaStatus').textContent(),(await candidateFields()).Checks],[[['check-unknown','sql-path']],'Draft · 1 blocker','1 satisfied · 0 violated · 1 unknown'])
-  assert.match(await page.locator('#ideaList [data-baseline] p').first().textContent(),/^Scope: traceability and checks\. /)
+  assert.deepEqual([await blockers(),await page.locator('.deliveryState').textContent(),(await candidateFields()).Checks],[[['check-unknown','sql-path']],'Draft','1 satisfied · 0 violated · 1 unknown'])
+  assert.match(await page.locator('#ideaList [data-baseline] p').filter({hasText:/^Scope:/}).textContent(),/^Scope: traceability and checks\. /)
   assert.equal(await page.locator('#ideaList button:text-is("Submit for review"),#ideaList [data-review]').count(),0)
   // Without the check that cannot be answered, the candidate is the one MCP prepares from the same inputs.
   spec.checks.pop()
@@ -1149,12 +1163,16 @@ async function checkClassicWorkspace(){
   await view('review')
   const finding=page.locator('#ideaList [data-finding=managed-sql]')
   await showCard('[data-finding=managed-sql]')
-  assert.deepEqual(await finding.locator('button').allTextContents(),['Track question','Record decision'])
+  const form=page.locator('#studioDialog .reviewForm')
+  assert.deepEqual(await finding.locator('.reviewAction').allTextContents(),['Track question','Record decision'])
   await finding.getByRole('button',{name:'Track question'}).click()
-  await page.locator('#ideaList [data-finding=managed-sql].tracked').waitFor()
-  assert.equal(await finding.locator('.fine').last().textContent(),'Tracked by question managed-sql · open')
-  assert.equal(await finding.locator('button').count(),0)
-  assert.equal(await page.locator('#ideaList [data-finding]:not(.tracked) button:text-is("Track question")').count(),await page.locator('#ideaList [data-finding]').count()-1)
+  await form.getByRole('button',{name:'Add question'}).click()
+  await page.locator('[data-question=managed-sql]').waitFor()
+  await view('review')
+  await showCard('[data-finding=managed-sql]')
+  await finding.getByText('Tracked question · open').waitFor()
+  assert.equal(await finding.locator('.reviewAction').count(),0)
+  assert.equal(await page.locator('#ideaList [data-finding] .reviewAction:has-text("Track question")').count(),await page.locator('#ideaList [data-finding]').count()-1)
   assert.equal(await page.locator('#ideas').evaluate(el=>el.open),true)
   const question='questions: {\n  managed-sql: "Which database permissions does the managed identity need, and how will you verify them?" {\n    status: open\n    on: "api -> db"\n    rule: managed-sql\n  }\n}\n'
   assert.ok((await page.locator('#editor .cm-content').evaluate(el=>[...el.querySelectorAll('.cm-line')].map(line=>line.textContent).join('\n'))).includes(question))
@@ -1170,14 +1188,17 @@ async function checkClassicWorkspace(){
   assert.equal(fs.readFileSync(join(dir,'Workshop.azweave'),'utf8'),workshop)
   // Record decision opens a form prefilled from the finding; Cancel leaves Code alone.
   await view('review')
+  await showCard('[data-finding=managed-sql]')
   await finding.getByRole('button',{name:'Record decision'}).click()
-  assert.equal(await finding.getByLabel('Decision title').inputValue(),'Review App Service authentication to SQL')
-  await finding.getByRole('button',{name:'Cancel'}).click()
+  assert.equal(await form.getByLabel('Decision title').inputValue(),'Review App Service authentication to SQL')
+  await form.getByRole('button',{name:'Cancel'}).click()
   await finding.getByRole('button',{name:'Record decision'}).click()
-  await finding.getByLabel('Decision title').fill('Use managed identity from the API to SQL')
-  await finding.getByRole('button',{name:'Save decision'}).click()
-  await page.locator('#ideaList [data-finding=managed-sql].tracked').waitFor()
-  assert.equal(await finding.locator('.fine').last().textContent(),'Tracked by decision managed-sql · proposed')
+  await form.getByLabel('Decision title').fill('Use managed identity from the API to SQL')
+  await form.getByRole('button',{name:'Save decision'}).click()
+  await page.locator('[data-decision=managed-sql]').waitFor()
+  await view('review')
+  await showCard('[data-finding=managed-sql]')
+  await finding.getByText('Tracked decision · proposed').waitFor()
   await page.keyboard.press('Escape')
   await waitForReady()
   assert.ok(fs.readFileSync(join(dir,'Workshop.azweave'),'utf8').includes('decisions: {\n  managed-sql: "Use managed identity from the API to SQL" {\n    status: proposed\n    on: "api -> db"\n    rule: managed-sql\n  }\n}\n'))
@@ -1212,6 +1233,7 @@ async function checkClassicWorkspace(){
     const baseline=JSON.parse(signed(inputs))
     const contract=await buildContract({...inputs,baseline},{state:'approved',asOf:approvedAt})
     await baselineView('draft')
+    await page.click('[data-deliver=implementation]')
     const choose=(label,text)=>page.getByLabel(label).setInputFiles({name:'local.json',mimeType:'application/json',buffer:Buffer.from(text)})
     const compare=()=>page.getByRole('button',{name:'Compare implementation',exact:true}).click()
     await choose('Approved contract JSON',JSON.stringify(contract))
@@ -1248,6 +1270,7 @@ async function checkClassicWorkspace(){
   // Import an unrelated local contract without a companion. File contents
   // stay in the browser and every download is exactly the previewed text.
   await baselineView('draft')
+  await page.click('[data-deliver=kit]')
   const kit=page.locator('#ideaList b:text-is("GitHub Spec Kit")').locator('..')
   const pickKit=(label,value)=>kit.getByLabel(label).setInputFiles({name:'input.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))})
   const importKit=value=>pickKit('Implementation contract JSON',value)
@@ -1298,7 +1321,7 @@ async function checkClassicWorkspace(){
   const changeLines=async()=>{
 
     await view('changes')
-    await page.locator('#ideaStatus:text-matches("rchitecture changes since")').waitFor()
+    await page.locator('#ideaStatus:text-matches("rchitecture changes since")').waitFor({state:'attached'})
     const shown=[await page.locator('#ideaStatus').textContent(),...await page.locator('#ideaList [data-change] b').allTextContents()]
     await page.keyboard.press('Escape')
     return shown
@@ -1609,7 +1632,11 @@ zone: {
     for(const id of ['capacity','sensitive-public']){
       await showCard('[data-finding="'+id+'"]')
       await rule(id).getByRole('button',{name:'Track question'}).click()
-      await page.locator(`#ideaList [data-finding="${id}"].tracked`).waitFor({state:'attached'})
+      await form.getByRole('button',{name:'Add question'}).click()
+      await page.locator('[data-question="'+id+'"]').waitFor()
+      await view('review')
+      await showCard('[data-finding="'+id+'"]')
+      await rule(id).getByText('Tracked question · open').waitFor()
     }
     await view('questions')
     for(const [id,target] of [['capacity','zone.api'],['sensitive-public','zone.api → zone.db']]){
@@ -1900,7 +1927,7 @@ west: { apps: Apps { c } }`
   const storyNodes=await page.locator('#sceneNodes input').evaluateAll(els=>els.map(el=>el.value))
   for(let i=0;i<36;i++)assert.ok(storyNodes.includes(id(i)),`Story lost ${id(i)}`)
   assertBoxes(await shapeBoxes('#drawing'),fullShapes)
-  await page.locator('#storyClose').click()
+  await go('design')
   await untouched(...denseState)
   await go('explore')
   await settled()
@@ -2344,7 +2371,8 @@ west: { apps: Apps { c } }`
     await waitForReady()
     assert.equal(fs.readFileSync(join(dir,id+'.azweave'),'utf8'),text)
     assert.ok(await page.locator('#drawing g.node[data-id]').count()>=text.match(/^\s*service: /gm).length,id)
-    assert.match(await page.locator('#questionCount').textContent(),/^\d+$/)
+    const count=compileAzWeave(text).model.questions?.filter(q=>q.status==='open').length||0
+    assert.equal(await page.locator('#questionCount').textContent(),String(count||''))
   }
   // A starter never replaces a file that already has the chosen name.
   const [existing,existingText]=starters[0]

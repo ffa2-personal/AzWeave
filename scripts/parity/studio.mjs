@@ -9,7 +9,7 @@ import {walk} from './design.mjs'
 
 // A multiset, since "Close", "Cancel" and fit buttons repeat. The parent
 // container prevents a different dialog or a hidden copy in Insert qualifying.
-async function inventory(page,modern){
+async function inventory(page){
   const actual=await page.locator('button,select').evaluateAll(nodes=>nodes.map(el=>[
     el.parentElement.closest('[id]')?.id,el.id,
     el.title||el.getAttribute('aria-label')||el.innerText.trim(),
@@ -25,9 +25,9 @@ async function inventory(page,modern){
       if(i<0)failures.push({destination,control})
       else remaining.splice(i,1)
     }
-    if(modern&&!await page.locator(entry).first().isVisible())failures.push({destination,entry})
+    if(!await page.locator(entry).first().isVisible())failures.push({destination,entry})
   }
-  assert.equal(groups.flatMap(group=>group.controls).length,194)
+  assert.equal(groups.flatMap(group=>group.controls).length,179)
   assert.deepEqual(failures,[])
 }
 
@@ -53,15 +53,25 @@ export default async function studio({dir,origin,browser,env}){
   const $=s=>page.locator(s).first(),click=s=>$(s).click()
   const ready=()=>$('#presentNow:enabled').waitFor({state:'attached'})
   await page.goto(origin)
+  await $('#drawing [data-id="platform.api"]').click()
   await $('#inspectorBody [data-field=owner]').waitFor()
-  await inventory(page,false)
-  await click('.returnPreview')
-  await inventory(page,true)
+  await inventory(page)
+  await click('#go-review')
+  await click('[data-review-tab=questions]')
+  await page.locator('#ideas').getByRole('button',{name:'Add question',exact:true}).waitFor()
+  await click('.reviewBack')
   await click('#previewMenu')
-  for(const text of ['Settings','Shortcuts','Requirements','Find a tool','Return to Classic Studio'])
+  for(const text of ['Settings','Shortcuts','Requirements','Find a tool','Home','Switch diagram','Edit story'])
     await $('#studioDialog').getByRole('button',{name:new RegExp('^'+text)}).waitFor()
+  await page.locator('#studioDialog button').filter({hasText:'Settings'}).click()
+  await page.locator('#studioDialog button').filter({hasText:'Open local folder'}).waitFor()
   await page.keyboard.press('Escape')
-  console.log('PASS 194 captured controls and mapped destinations in both interfaces')
+  await click('#fileSwitch')
+  for(const title of ['Orders platform','Fabric sales intelligence'])
+    await $('#studioDialog').getByRole('button',{name:new RegExp(title)}).first().waitFor()
+  await page.keyboard.press('Escape')
+  await click('#modebar [data-action=inspector]')
+  console.log('PASS Studio command inventory, menu, settings and file picker')
   for(const readOnly of [true,false]){
     const client=new Client({name:'studio-parity',version:'1'})
     try{

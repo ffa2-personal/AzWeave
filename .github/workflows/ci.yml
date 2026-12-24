@@ -35,10 +35,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Classic
+          - name: Studio
             command: npm run test:browser
-          - name: New Studio
-            command: npm run test:browser -- --new-studio
           - name: Workflows and rollback
             command: npm run test:parity
     steps:

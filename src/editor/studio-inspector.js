@@ -309,7 +309,7 @@ export function setupInspector({source,api,current,editor,visual,openView,ask,di
       for(const r of decisions)link(work,r.title,`${r.status||'Recorded'} decision`,()=>openView('decisions',r.id),'CheckCircle2')
       button(work,'Add question',()=>ask(n),'Plus','textButton')
     }else link(work,'Review findings','Check this diagram',()=>openView('review'),'ClipboardCheck')
-    if(document.body.classList.contains('v2'))reviewContext(work,n)
+    reviewContext(work,n)
     if(profile){
       const guidance=section(body,'Service guidance')
       add(guidance,'p','',profile.description)
@@ -353,8 +353,7 @@ export function setupInspector({source,api,current,editor,visual,openView,ask,di
       name=nodeNames(nodes)
       declared=new Map([...(model?.services||[]),...(model?.boundaries||[])].map(s=>[s.id,s]))
       const keep=selected?.src?edges.find(e=>selected.operation?e.operation===selected.operation:e.id===selected.id):nodes.get(selected?.id)
-      const initial=nodes.get(visual.selected)||keep||(document.body.classList.contains('v2')?null:
-        nodes.get(model?.services.find(s=>s.owner&&s.identity&&s.sku)?.id)||nodes.get(model?.services[0]?.id)||[...nodes.values()].find(s=>!s.group))
+      const initial=nodes.get(visual.selected)||keep
       if(initial&&!initial.group&&!initial.src&&visual.active&&!visual.selected)visual.select(initial.id)
       else select(initial)
       if(pendingFocus&&pendingFocus.id===selected?.id&&document.activeElement===document.body)

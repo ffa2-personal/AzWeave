@@ -287,7 +287,7 @@ function fit(){
   // Lane frames extend to the edges of the SVG. Reserve space on both
   // sides of the centre line so the floating controls never cover headers.
   const clearance=drawing.querySelector('[data-lane]')?136:80
-  scale=Math.max(.01,Math.min(1.35,(canvas.clientWidth-(document.body.classList.contains('v2')&&canvas.clientWidth>660?134:10))/w,(canvas.clientHeight-clearance)/h))||1
+  scale=Math.max(.01,Math.min(1.35,(canvas.clientWidth-(canvas.clientWidth>660?134:10))/w,(canvas.clientHeight-clearance)/h))||1
   transform()
 }
 let focused=null,outlined=[]
@@ -438,7 +438,6 @@ function schedule(reset=false){
     $('#codeTab').click()
     $('#groups').hidden=true
     showLayoutInfo(null)
-    intelligence.questions()
     drawing.replaceChildren()
     $('#syntaxError').hidden=true
     auto=true
@@ -446,7 +445,7 @@ function schedule(reset=false){
   renderTimer=setTimeout(async()=>{
     const code=source()
     try{
-      if(!code.trim()) {visual.exit();focused=null;intelligence.questions();drawing.replaceChildren();$('#treeTab').hidden=$('#groups').hidden=true;$('#syntaxError').hidden=true;showLayoutInfo(null);studio.invalid();return}
+      if(!code.trim()) {visual.exit();focused=null;drawing.replaceChildren();$('#treeTab').hidden=$('#groups').hidden=true;$('#syntaxError').hidden=true;showLayoutInfo(null);studio.invalid();return}
       if(!drawing.firstElementChild)showLayoutInfo(null,null,[`Rendering ${layoutOf(code).toUpperCase()} preview…`])
       const show=async result=>{
         while(id===sequence&&visual.busy)await new Promise(requestAnimationFrame)
@@ -456,7 +455,6 @@ function schedule(reset=false){
         drawing.replaceChildren(result.element)
         const svg=drawing.firstElementChild
         svg.ports=readPorts(code)
-        intelligence.questions(svg.d2?.model)
         const box=svg.viewBox.baseVal
         w=box.width||svg.width.baseVal.value
         h=box.height||svg.height.baseVal.value
@@ -544,7 +542,6 @@ $('#split').onpointerdown=e=>{
 $('#copy').onclick=async()=>{await navigator.clipboard.writeText(source());notify('Code copied')}
 $('#undo').onclick=()=>undo(editor)
 $('#redo').onclick=()=>redo(editor)
-$('#folder').onclick=()=>api('folder')
 let target
 function list(){
   studio.list(names,name)

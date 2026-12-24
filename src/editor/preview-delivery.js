@@ -9,11 +9,11 @@ export function setupDelivery(app){
   const {current,source,description,ideas,top,list,tools,status,close,openView,intelligence}=app
   let active='ready',file,choices={},prior
   const head=ideas.querySelector('.panelHead')
-  const state=add(head,'span','deliveryState previewOnly')
+  const state=add(head,'span','deliveryState studioControl')
   state.hidden=true
   ideas.addEventListener('close',()=>{if(!ideas.open)active='ready'})
   function begin(view){
-    const on=view==='baseline'&&document.body.classList.contains('v2')
+    const on=view==='baseline'
     state.hidden=true
     if(!on||file!==current()||!ideas.open)active='ready'
     if(file!==current()){choices={};file=current()}
@@ -47,7 +47,7 @@ export function setupDelivery(app){
       b.dataset.deliver=id
       buttons[id]=b
     }
-    add(tools,'p','deliveryFoot','Local preview · Files download to your device.')
+    add(tools,'p','deliveryFoot','Files download to your device.')
     const content=add(top,'section','deliveryMain')
     const pages={}
     const make=id=>pages[id]=add(content,'div','deliveryPage')

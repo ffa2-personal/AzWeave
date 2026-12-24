@@ -102,7 +102,7 @@ export default async function run({browser,dir,env,origin,base},only=false){
     assert.equal(visual.explanations[0].broken,false)
     assert.deepEqual(ids(visual),ids(graph))
     log('assistant preview and revision-checked explanatory link')
-    const open=async shell=>{
+    const open=async()=>{
       page=await browser.newPage({viewport:{width:1440,height:900}})
       page.setDefaultTimeout(20000)
       page.on('pageerror',e=>errors.push(e.message))
@@ -111,37 +111,27 @@ export default async function run({browser,dir,env,origin,base},only=false){
         if(url.protocol.startsWith('http')&&url.origin!==origin){requests.push(url.hostname);return r.abort()}
         return r.continue()
       })
-      await page.goto(origin+'/#'+shell)
+      await page.goto(origin)
       await $('#drawing [data-id]').waitFor()
       await saved()
     }
     if(only){
-      for(const shell of ['classic','studio']){
-        await open(shell)
-        if(shell==='classic'){
-          await click('[data-action=tools]');await click('#startWorkshop')
-          await page.locator('#workshop button').filter({hasText:'Summary'}).first().click()
-        }else{await click('.meet');await meet('Recap')}
-        await $('#workshop pre,#workshop .sessionNotice:text-matches("Unable|error","i")').waitFor()
-        if(await $('#workshop pre').isVisible()){
-          log(shell+' initial recap')
-          if(shell==='studio'){
-            await click('#workshop .sessionCounts button:first-child')
-            await $('#ideas[open][data-view=questions]').waitFor()
-            assert.equal(await page.locator('.reviewRow').count(),0)
-            log('recap links to empty Review with no answers')
-          }
-        }
-        else fail(shell+' initial recap',await $('#workshop .sessionNotice').innerText())
-        await page.close()
-      }
+      await open()
+      await click('.meet');await meet('Recap')
+      await $('#workshop pre,#workshop .sessionNotice:text-matches("Unable|error","i")').waitFor()
+      if(!await $('#workshop pre').isVisible())fail('initial recap',await $('#workshop .sessionNotice').innerText())
+      await click('#workshop .sessionCounts button:first-child')
+      await $('#ideas[open][data-view=questions]').waitFor()
+      assert.equal(await page.locator('.reviewRow').count(),0)
+      log('recap links to empty Review with no answers')
+      await page.close()
       const orderFile='Order intent.azweave',orderText=readFileSync(join('examples',orderFile),'utf8')
       const order=await call('compile_azweave',{text:orderText})
       const v=await call('inspect_visual',{text:orderText,format:'azweave'})
       assert.deepEqual(ids(order),ids(v))
       assert.ok(!order.model.questions?.length&&order.model.decisions.length===1)
       await write('create_diagram',{name:orderFile,text:orderText})
-      await open('studio')
+      await open()
       await click('#fileSwitch')
       await click('#studioDialog .results button:has-text("Order intent")')
       await $('#fileSwitch[data-filename="Order intent.azweave"]').waitFor({state:'attached'})
@@ -151,7 +141,7 @@ export default async function run({browser,dir,env,origin,base},only=false){
       await meet('Back to Design')
       assert.equal(readFileSync(join(dir,orderFile),'utf8'),orderText)
     }else{
-      await open('studio')
+      await open()
       stage='design'
       const node=id=>$('#drawing g.node[data-id="'+id+'"]')
       await $('#drawing .explanatory').waitFor({state:'attached'})

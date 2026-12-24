@@ -41,7 +41,7 @@ export default async function run({browser,dir,env,origin}){
       assert.equal(await $('.meet').getAttribute('aria-label'),'Enable Workshop')
       await click('.meet')
     }
-    await page.goto(origin+'/#studio')
+    await page.goto(origin)
     await focus(taken)
     const incompatible='questions: {legacy: Child}\n'
     await importD2('Reserved.d2',incompatible)

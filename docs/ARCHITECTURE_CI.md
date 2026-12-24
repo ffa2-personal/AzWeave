@@ -62,7 +62,7 @@ Readiness concerns the declared design and any supplied evidence. A reviewer sti
 
 Completed evaluations include separate `counts` for each basis, `designDigest`, `policyDigests` and the number of `excludedBoards`. An early error can leave `results` empty. The CLI emits a reduced summary: source text, target names, expected and observed values, measurement details, reviewer names, file paths and exception messages are omitted. Use non-sensitive requirement, check and blocking question IDs. CI systems may log the command line separately. Keep private paths out of workflow commands.
 
-With `--baseline`, `impact.requirements` lists affected requirement IDs and `impact.reasons` gives reasons by ID, such as `target-changed`, `target-removed` or `requirement-or-goal-edited`. Layout-only changes give empty lists. A changed design prompts review without changing the exit code by itself. An invalid or unapproved baseline exits 2. Use **Handoff → Baseline** or [`verify_baseline`](MCP.md#review-and-baseline-a-revision) for the full diff.
+With `--baseline`, `impact.requirements` lists affected requirement IDs and `impact.reasons` gives reasons by ID, such as `target-changed`, `target-removed` or `requirement-or-goal-edited`. Layout-only changes give empty lists. A changed design prompts review without changing the exit code by itself. An invalid or unapproved baseline exits 2. Use **Deliver → Baseline & approval** or [`verify_baseline`](MCP.md#review-and-baseline-a-revision) for the full diff.
 
 ## GitHub Actions example
 

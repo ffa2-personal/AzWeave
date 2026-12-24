@@ -2,7 +2,7 @@
 
 Use AzWeave as a local language reference, compiler and diagram library for semantic `.azweave` and standard `.d2` files. No model training, web retrieval or cloud service is required by the server. The client must connect to it and make tool calls. If your client has no MCP support, attach [AZWEAVE.md](AZWEAVE.md), [D2.md](D2.md) and [AGENT_GUIDE.md](AGENT_GUIDE.md) to the conversation instead.
 
-Both Studio interfaces share one connection and file store. In the new Studio open **Studio menu → Settings → Connect assistant**. Switching interfaces keeps the same path and access mode. The interface preference, undo history and unsubmitted forms stay local to the browser. Wait for **Saved locally** before inspecting edits, and refresh the revision before a write.
+In AzWeave Studio open **Studio menu → Settings → Connect assistant**. Studio and MCP share the same file store. Undo history and unsubmitted forms stay local to the browser. Wait for **Saved locally** before inspecting edits, and refresh the revision before a write.
 
 ## Connect
 
@@ -538,7 +538,7 @@ With `evidence` and `asOf`, or when a requirement is verified by observation, th
 
 ## Review and baseline a revision
 
-A [baseline](AZWEAVE.md#baselines) is the record of a design that a named reviewer approved. Three tools prepare, approve and verify one. They give the same records as **Handoff → Baseline** from the same inputs, run offline and never read the clock.
+A [baseline](AZWEAVE.md#baselines) is the record of a design that a named reviewer approved. Three tools prepare, approve and verify one. They give the same records as **Deliver → Baseline & approval** from the same inputs, run offline and never read the clock.
 
 | Tool | Session | Purpose |
 | --- | --- | --- |
@@ -640,7 +640,7 @@ Supply the expected environment and baseline digest independently. The tool chec
 - `unknown`: missing declarations or fields, unsupported values, unresolved expressions, unknown resource types, absent or ambiguous mappings in either direction, a stale snapshot or an absent resource in a partial inventory.
 - `missing`: an unambiguous expected resource is absent from a fresh inventory explicitly marked complete for this scope. Unmapped inventory entries appear separately in `extras` without a verdict.
 
-**Try it locally.** Review [orders.azweave](../examples/drift/orders.azweave) with [orders.spec.json](../examples/drift/orders.spec.json) and export an approved contract after explicit approval. In **Handoff → Compare implementation**, select that contract and the [IaC snapshot](../examples/drift/orders.iac.json), then repeat with the [observation](../examples/drift/orders.observed.json). Use the example settings above with an export at or before `asOf`. The template matches; the observation reports `westeurope` → `eastus` and `system-assigned` → `none`. Select a linked ID to read its contract record. The open diagram and companion are independent of this comparison. Changing an input clears the displayed report.
+**Try it locally.** Review [orders.azweave](../examples/drift/orders.azweave) with [orders.spec.json](../examples/drift/orders.spec.json) and export an approved contract after explicit approval. In **Deliver → Verify implementation**, select that contract and the [IaC snapshot](../examples/drift/orders.iac.json), then repeat with the [observation](../examples/drift/orders.observed.json). Use the example settings above with an export at or before `asOf`. The template matches; the observation reports `westeurope` → `eastus` and `system-assigned` → `none`. Select a linked ID to read its contract record. The open diagram and companion are independent of this comparison. Changing an input clears the displayed report.
 
 ## Prepare GitHub Spec Kit context
 

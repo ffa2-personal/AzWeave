@@ -1,5 +1,4 @@
 import {setupStage} from './preview-stage.js'
-import {previewSession} from './preview-session.js'
 import {readStory,writeStory,sceneIds} from '../core/story-source.mjs'
 import {isolateHistory} from '@codemirror/commands'
 import {readViews,namedDrawing} from '../core/named-views.mjs'
@@ -117,7 +116,7 @@ export function setupStory(editor,{source,rendered,notify,project}){
     $('#sceneHeading').textContent=s?.title||'Untitled scene'
     $('#sceneDetail').textContent=sceneCaption(s,model)
     $('#scenePrompt').textContent=s?.notes||''
-    if(previewSession()&&playing())$('#sceneShowNotes').hidden=!s?.notes
+    if(playing())$('#sceneShowNotes').hidden=!s?.notes
     $('#sceneProgress').textContent=scenes.length?`${index+1} / ${scenes.length}`:'No scenes'
     $('#sceneImage').hidden=!s
     $('#sceneEditor').querySelectorAll('input,textarea,select,button:not(#sceneAdd)').forEach(el=>el.disabled=!s)
@@ -155,12 +154,10 @@ export function setupStory(editor,{source,rendered,notify,project}){
   }
   function show(i){
     index=Math.max(0,Math.min(i,scenes.length-1))
-    if(previewSession()){
-      lastIndex=index
-      if(playing()){
-        $('#scenePrompt').hidden=true
-        $('#sceneShowNotes').setAttribute('aria-expanded','false')
-      }
+    lastIndex=index
+    if(playing()){
+      $('#scenePrompt').hidden=true
+      $('#sceneShowNotes').setAttribute('aria-expanded','false')
     }
     const s=scenes[index]
     picker.replaceChildren(...scenes.map((item,j)=>new Option(`${j+1}. ${item.title||'Untitled'}`,j)))
@@ -182,10 +179,6 @@ export function setupStory(editor,{source,rendered,notify,project}){
   }
   function open(){
     if(!rendered())return notify('Wait for a valid preview.')
-    if(!previewSession()){
-      $('#storyPlay span').textContent='Start presentation'
-      $('#storyPlay').setAttribute('aria-label','Start presentation')
-    }
     original=source()
     try{scenes=readStory(original)}catch{return notify('Check the @story comment in Code.')}
     const svg=$('#drawing svg')
@@ -214,7 +207,7 @@ export function setupStory(editor,{source,rendered,notify,project}){
       row.append(box,label===id?id:`${label} · ${id}`)
       list.append(row)
     }
-    const resume=previewSession()&&lastFile===hooks?.current()?lastIndex:0
+    const resume=lastFile===hooks?.current()?lastIndex:0
     lastFile=hooks?.current()
     if(scenes.length)show(resume)
     else{
@@ -224,10 +217,8 @@ export function setupStory(editor,{source,rendered,notify,project}){
     }
     openedScenes=JSON.stringify(scenes)
     dialog.show()
-    if(previewSession()){
-      stage.update()
-      if(!readStory(original).length&&!dialog.classList.contains('editingStory'))hooks.editStory.click()
-    }
+    stage.update()
+    if(!readStory(original).length&&!dialog.classList.contains('editingStory'))hooks.editStory.click()
     $('#storyPlay').focus({preventScroll:true})
   }
   $('#sceneEditor').oninput=e=>{
@@ -275,7 +266,7 @@ export function setupStory(editor,{source,rendered,notify,project}){
   $('#sceneDown').onclick=()=>move(1)
   $('#scenePrev').onclick=()=>show(index-1)
   $('#sceneNext').onclick=()=>show(index===scenes.length-1?0:index+1)
-  function play(on,at=previewSession()?index:0){
+  function play(on,at=index){
     // Only the full-screen player owns keyboard focus. The docked editor
     // stays non-modal so the workspace navigation remains available.
     if(on===playing())return
@@ -284,7 +275,7 @@ export function setupStory(editor,{source,rendered,notify,project}){
     $('#scenePrompt').hidden=true
     $('#sceneShowNotes').setAttribute('aria-expanded','false')
     $('#sceneShowNotes').hidden=$('#storyStop').hidden=!on
-    if(previewSession())stage.update()
+    stage.update()
     if(on){
       dialog.showModal()
       show(at)
@@ -302,7 +293,7 @@ export function setupStory(editor,{source,rendered,notify,project}){
   $('#storyStop').onclick=()=>play(false)
   $('#sceneShowNotes').onclick=()=>{
     const prompt=$('#scenePrompt')
-    if(previewSession()&&prompt.hidden&&prompt.textContent&&!confirm('Show speaker notes on this screen? Anyone watching can read them.'))return
+    if(prompt.hidden&&prompt.textContent&&!confirm('Show speaker notes on this screen? Anyone watching can read them.'))return
     prompt.hidden=!prompt.hidden
     $('#sceneShowNotes').setAttribute('aria-expanded',String(!prompt.hidden))
   }
@@ -334,8 +325,8 @@ export function setupStory(editor,{source,rendered,notify,project}){
   const discard=()=>JSON.stringify(scenes)===openedScenes||confirm('Discard unsaved story changes?')
   $('#storyClose').onclick=()=>{if(discard())dialog.close()}
   $('#storySave').onclick=()=>{
-    if(previewSession()&&scenes.some(s=>s.ids.some(id=>!model.nodes.has(id))||s.board&&!model.boards.has(s.board)||s.view&&!saved.views.some(v=>v.id===s.view)))return notify('Fix missing components or views before saving the story.')
-    if(previewSession()&&hooks.conflicted())return notify('Resolve the save conflict before editing.')
+    if(scenes.some(s=>s.ids.some(id=>!model.nodes.has(id))||s.board&&!model.boards.has(s.board)||s.view&&!saved.views.some(v=>v.id===s.view)))return notify('Fix missing components or views before saving the story.')
+    if(hooks.conflicted())return notify('Resolve the save conflict before editing.')
     if(original!==source())return notify('The diagram changed. Reopen Story.')
     const next=writeStory(original,true,scenes)
     dialog.close()

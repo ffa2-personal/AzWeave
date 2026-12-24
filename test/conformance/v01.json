@@ -1,0 +1,58 @@
+{
+  "source": "# azweave: 0.1\r\n# @layout elk\r\nrequirements: {recovery-time: 15m; latency: 200ms}\r\nshop: {\r\n  boundary: subscription\r\n  api: Orders {service: azure.app-service; environment: prod}\r\n  api -> _.db: Query {authentication: managed-identity}\r\n}\r\ndb: {service: azure.sql-database}\r\n(shop.api -> db)[0].style.stroke: blue\r\n",
+  "compiledD2": "# azweave: 0.1\r\n# @layout elk\r\n\r\nshop: {\r\n  \r\n  api: Orders {icon: \"azure:app-services\"; environment: prod}\r\n  api -> _.db: Query {}\r\n}\r\ndb: {icon: \"azure:sql-database\"}\r\n(shop.api -> db)[0].style.stroke: blue\r\n",
+  "model": {
+    "version": "0.1",
+    "catalog": "63fcc01c",
+    "services": [
+      {
+        "id": "shop.api",
+        "service": "azure.app-service",
+        "icon": "azure:app-services",
+        "catalogId": "azure.app-service",
+        "resourceType": "Microsoft.Web/sites"
+      },
+      {
+        "id": "db",
+        "service": "azure.sql-database",
+        "icon": "azure:sql-database",
+        "catalogId": "azure.sql-database",
+        "resourceType": "Microsoft.Sql/servers/databases"
+      }
+    ],
+    "connections": [
+      {
+        "src": "shop.api",
+        "dst": "db",
+        "arrow": "->",
+        "authentication": "managed-identity"
+      }
+    ],
+    "boundaries": [
+      {
+        "id": "shop",
+        "boundary": "subscription"
+      }
+    ],
+    "requirements": {
+      "recovery-time": "15m"
+    }
+  },
+  "shapes": [
+    "shop",
+    "shop.api",
+    "shop.api.environment",
+    "db"
+  ],
+  "edges": [
+    "(shop.api -> db)[0]"
+  ],
+  "boards": [],
+  "warnings": [
+    {
+      "code": "unknown-requirement",
+      "id": "requirements",
+      "message": "Line 3: Unknown requirement \"latency\". Use availability, recovery-time, recovery-point, data-residency."
+    }
+  ]
+}

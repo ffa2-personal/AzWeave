@@ -20,7 +20,7 @@ function download(name,text){
 // file and the companion and evidence selected under Requirements, compare it
 // with a previous baseline file, record an approval and download the record.
 // All of it is kept in memory for the open diagram. Nothing is saved or stored.
-export function setupBaseline({picker,api,add,card,action,message,refresh,requirements,isOpen,isCurrent}){
+export function setupBaseline({picker,api,add,card,action,message,refresh,requirements:openRequirements,isOpen,isCurrent}){
   const list=document.querySelector('#ideaList')
   let session
   function table(box,rows){
@@ -138,7 +138,7 @@ export function setupBaseline({picker,api,add,card,action,message,refresh,requir
       found.length?`Draft · ${found.length} ${found.length>1?'blockers':'blocker'}`:'Draft · no blockers. Submit it for review.')
     if(!companion){
       const box=card('No companion selected','A baseline is reviewed against the requirements companion. Select the file under Requirements, then return here.')
-      action(box,'Open Requirements',requirements)
+      action(box,'Open Requirements',openRequirements)
     }
     const observing=candidate.scope.includes('observations'),results=basis=>candidate.report.results.filter(result=>result.basis===basis)
     const box=card(approval?'Approved baseline':`Candidate · ${state}`,`Scope: ${candidate.scope}. A baseline covers the declared design, not what is deployed.${observing?' Observations are measurements someone supplied: AzWeave did not take, fetch or verify them.':''}`)
@@ -164,11 +164,15 @@ export function setupBaseline({picker,api,add,card,action,message,refresh,requir
     if(!approval)review(candidate,inputs)
     // A time that could not be read is already a blocker of the candidate.
     previous({...inputs,evaluatedAt:candidate.evaluatedAt})
+    list.lastElementChild.dataset.delivery='compare'
     if(companion)contractControls({api,add,card,action,field,download,isCurrent,file,
       snapshot:{source,companion:inputs.companion,policies,evidence:inputs.evidence,baseline:session.approved??session.previous?.text}})
+    if(companion)list.lastElementChild.dataset.delivery='contract'
     specKitControls({add,card,action,field,download,isCurrent})
+    list.lastElementChild.dataset.delivery='kit'
     implementationDiffControls({add,card,action,field,isCurrent})
-    return {candidate,exportButton}
+    list.lastElementChild.dataset.delivery='implementation'
+    return {candidate,exportButton,inputs,previous:session.previous?.text,companionName:companion?.name}
   }
   picker.onchange=async()=>{
     const [chosen]=picker.files

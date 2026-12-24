@@ -3,7 +3,7 @@
 Give the delivery team three files to review before planning. AzWeave prepares them locally, without installing Spec Kit, invoking an agent or changing the project.
 
 1. Obtain the complete [implementation contract](AZWEAVE.md#implementation-contract) JSON and the expected SHA-256 digests from the reviewer through a trusted channel. The contract digest covers the exact `manifest.json` entry. The baseline digest identifies the approved record.
-2. With an `.azweave` file open, go to **Handoff → GitHub Spec Kit**. Select the contract and optionally a previous `mapping.json` (up to 8 MB per file). The diagram and its requirements companion are independent of these inputs. Enter the trusted digests if available.
+2. With an `.azweave` file open, go to **Deliver → Spec Kit**. Select the contract and optionally a previous `mapping.json` (up to 8 MB per file). The diagram and its requirements companion are independent of these inputs. Enter the trusted digests if available.
 3. Select **Preview Spec Kit context**. Compare the full digests. Inspect owners, rationale, questions and task references before sharing. Expand each filename and download the files you want. Changing an input clears the preview. Keep previous versions separately.
 
 The adapter checks the package and supplied digests before producing output. Hashes alone cannot authenticate a publisher. Verification reflects the contract's export time; ask for a fresh approved export if evidence may have expired or a newer baseline exists. A **draft** is for exploration only. It carries a warning in both Markdown files and has no approved baseline.

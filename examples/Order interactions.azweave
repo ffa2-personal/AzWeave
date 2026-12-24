@@ -1,0 +1,23 @@
+# azweave: 0.6
+# @layout elk
+direction: right
+
+orders: "Order service"
+stock: "Inventory service"
+
+orders -> stock: "Check available stock" {
+  operation: check-stock
+  protocol: HTTPS
+  interaction: request
+}
+orders -> stock: "Order confirmed" {
+  operation: order-confirmed
+  protocol: HTTPS
+  interaction: event
+  delivery: at-least-once
+}
+stock -> orders: "Nightly inventory" {
+  operation: inventory-snapshot
+  protocol: HTTPS
+  interaction: batch
+}

@@ -1,4 +1,4 @@
-import {compileAzWeave,fieldsFor,parseAzWeave,recordMaps,readScalar,readBlock,targetService,since,validateField} from './azweave.mjs'
+import {compileAzWeave,journeyIssue,operationId,fieldsFor,parseAzWeave,recordMaps,readScalar,readBlock,targetService,since,validateField} from './azweave.mjs'
 import {splice,setInMap,removeEntry,preamble,valueEdit} from './azweave-edit.mjs'
 
 // Source-preserving edits to the top-level decisions and questions maps of
@@ -69,12 +69,19 @@ function setValue(text,entry,value,end=entry.end){
 // The compiler resolves `on` after it has seen all shape IDs. Only rewrite
 // those value spans; record IDs, titles, answers and comments are independent.
 export function mapTarget(on,to){
+  if(on.service!==undefined)return {service:to(on.service)}
+  if(on.operation)return {...on,src:to(on.src),dst:to(on.dst)}
   return on.node!==undefined?{node:to(on.node)}:{src:to(on.src),dst:to(on.dst)}
 }
 export function targetEdits(text,targets,to){
   const changes=[]
   for(const {entry,on} of targets){
+    if(on.operation)continue // The declaration moves, its stable reference stays literal.
     const mapped=mapTarget(on,to)
+    if(mapped.service!==undefined){
+      if(mapped.service!==on.service)changes.push(valueEdit(text,entry,'service:'+mapped.service,value=>JSON.stringify(value)))
+      continue
+    }
     if(mapped.node===on.node&&mapped.src===on.src&&mapped.dst===on.dst)continue
     changes.push(valueEdit(text,entry,mapped.node??`${mapped.src} -> ${mapped.dst}`))
   }
@@ -82,7 +89,7 @@ export function targetEdits(text,targets,to){
 }
 
 // Append one record to its map, on its own lines unless the map is written on one line.
-function append(text,map,head,fields,eol){
+export function append(text,map,head,fields,eol){
   const close=map.end-1,lineStart=text.lastIndexOf('\n',close-1)+1
   if(!text.slice(map.open+1,close).includes('\n')||text.slice(lineStart,close).trim()){
     let at=close
@@ -103,7 +110,7 @@ function block(head,fields,indent,unit,eol){
 
 // Add a new map after decisions (for questions) or requirements, otherwise
 // after the header and leading comments.
-function addMap(text,name,head,fields,eol){
+export function addMap(text,name,head,fields,eol){
   const {root}=parseAzWeave(text)
   const map=`${name}: {${eol}${block(head,fields,'  ','  ',eol)}}${eol}`
   const anchor=(name==='questions'&&mapsOf(root,'decisions').at(-1))||mapsOf(root,'requirements').at(-1)
@@ -131,10 +138,12 @@ export function upsertRecord(text,{kind,id,base,label,fields={}}){
   for(const field of table.fields){
     let value=fields[field]
     if(value===undefined)continue
-    if(field==='on'&&value&&typeof value==='object')value=value.node??`${value.src} -> ${value.dst}`
+    if(field==='on'&&value&&typeof value==='object')value=value.operation?`operation:${value.operation}`:value.node??`${value.src} -> ${value.dst}`
     values[field]=value===null?null:plain(field,value,multiline.includes(field))
   }
   const before=compileAzWeave(text),eol=lineEnd(text)
+  if(values.on?.startsWith('operation:')&&!since(before.model.version,'0.3'))
+    throw Error('An operation target requires # azweave: 0.3. Review the header in Code first.')
   const upgraded=!since(before.model.version,'0.2')
   let next=upgraded?upgrade(text,eol,before.declarations):text
   id??=nextRecordId(next,kind,base??label)
@@ -188,4 +197,77 @@ export function removeRecord(text,{kind,id}){
   const next=entries.reduceRight(removeEntry,text)
   if(entries.length)compileAzWeave(next)
   return {text:next,removed:entries.length>0}
+}
+
+// A journey edit never upgrades the header or synthesizes calls. Use the
+// source offsets in reverse order to preserve comments and line endings.
+export function editJourney(text,{id,title,steps,remove=false}){
+  const {model,declarations}=compileAzWeave(text)
+  if(!since(model.version,'0.4'))throw Error('Journeys require # azweave: 0.4. Preview the upgrade first.')
+  if(typeof id!=='string'||!operationId.test(id)||id==='null')throw Error('Use a journey ID like checkout.')
+  const maps=declarations.journeys
+  const entry=maps.flatMap(map=>map.children).find(e=>e.key===id)
+  const current=model.journeys?.find(j=>j.id===id)
+  const eol=lineEnd(text)
+  if(remove===true){
+    if(!current||!entry)throw Error('Unknown journey: '+id)
+    if(title!==undefined||steps!==undefined)throw Error('Remove a journey with its ID only.')
+    const next=removeEntry(text,entry)
+    if(compileAzWeave(next).model.journeys?.some(j=>j.id===id))throw Error('Could not remove the journey.')
+    return {text:next,id}
+  }
+  if(remove!==false)throw Error('Use a boolean for remove.')
+  title=plain('title',title)
+  if(title.length>500)throw Error('Use at most 500 characters for the journey title.')
+  if(!Array.isArray(steps)||steps.some(step=>typeof step!=='string'))throw Error('Provide an ordered list of operation IDs.')
+  const issue=journeyIssue({id,title,steps},new Map(model.connections.map(c=>[c.operation,c])))
+  if(issue)throw Error(issue)
+  const list=steps.join(', ')
+  let next=text
+  if(entry){
+    if(current.steps.join(', ')!==list)next=setValue(next,entry.children.find(e=>e.key==='steps'),list)
+    if(current.title!==title)next=setValue(next,entry,title,entry.open)
+  }else{
+    const head=id+': '+JSON.stringify(title),fields=['steps: '+JSON.stringify(list)]
+    next=maps.length?append(text,maps.at(-1),head,fields,eol):addMap(text,'journeys',head,fields,eol)
+  }
+  const saved=compileAzWeave(next).model.journeys?.find(j=>j.id===id)
+  if(saved?.title!==title||saved.steps.join(', ')!==list)throw Error('Could not preserve the journey. Edit it in Code.')
+  return {text:next,id}
+}
+
+// All objective edits use the compiler's scope, unit and conflict checks.
+// Quote new values so that even invalid input cannot create D2 declarations.
+export function editObjective(text,{id,on,latency,percentile,window,remove=false}){
+  const {model,declarations}=compileAzWeave(text)
+  if(!since(model.version,'0.5'))throw Error('Scoped objectives require # azweave: 0.5. Preview the upgrade first.')
+  if(typeof id!=='string'||!operationId.test(id)||id==='null')throw Error('Use an objective ID like checkout-speed.')
+  const maps=declarations.objectives
+  const entry=maps.flatMap(map=>map.children).find(e=>e.key===id)
+  const values={on,latency,percentile,window}
+  if(remove===true){
+    if(!entry)throw Error('Unknown objective: '+id)
+    if(Object.values(values).some(v=>v!==undefined))throw Error('Remove an objective with its ID only.')
+    const next=removeEntry(text,entry)
+    if(compileAzWeave(next).model.objectives?.some(o=>o.id===id))throw Error('Could not remove objective.')
+    return {text:next,id}
+  }
+  if(remove!==false)throw Error('Use a boolean for remove.')
+  for(const key of Object.keys(values))values[key]=plain(key,values[key])
+  const quote=(value,previous)=>previous?.startsWith('"')||!/^[a-z0-9.]+$/.test(value)?JSON.stringify(value):value
+  let next=text
+  if(!entry){
+    const eol=lineEnd(text),head=id+':',lines=Object.entries(values).map(([key,value])=>key+': '+quote(value))
+    next=maps.length?append(text,maps.at(-1),head,lines,eol):addMap(text,'objectives',head,lines,eol)
+  }else{
+    for(const child of [...entry.children].reverse()){
+      if(readScalar(child.value)!==values[child.key]){
+        const edit=valueEdit(next,child,values[child.key],quote)
+        next=splice(next,edit.from,edit.to,edit.value)
+      }
+    }
+  }
+  const saved=compileAzWeave(next).model.objectives?.find(o=>o.id===id)
+  if(!saved)throw Error('Could not save objective. Edit it in Code.')
+  return {text:next,id}
 }

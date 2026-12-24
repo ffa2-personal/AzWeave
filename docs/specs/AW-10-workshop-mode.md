@@ -1,6 +1,6 @@
 # AW-10 Workshop mode
 
-**Priority** P2 · **Size** L · **Depends on** AW-04, AW-05, [AW-17](AW-17-targeted-edits.md)
+**Priority** P0 · **Size** L · **Depends on** AW-04, AW-05, [AW-17](AW-17-targeted-edits.md)
 
 Split into two PRs: **10a** steps 1–2, **10b** steps 3–4.
 
@@ -10,23 +10,25 @@ An SE screen-sharing with a customer needs a guided flow, not a code editor. Wor
 
 ## Scope
 
-A full-screen guided panel for `.azweave` files with four steps. Every step edits the source through shared modules. The Code view stays the source of truth.
+A full-screen guided panel for v0.2 `.azweave` files with four steps. The first three steps edit the source through shared modules. Summary is read-only. The Code view stays the source of truth.
 
 ## Design
 
-Entry: a **Workshop** button in the Preview toolbar, enabled only for `.azweave` files. Esc or **Exit** returns to the editor. The layout is the diagram on the left (read-only Preview, with highlighting) and the step panel on the right.
+Studio already edits goals, node and connection fields, tracks findings and previews summaries. Reuse those controls and the current document session. The remaining work is a guided sequence, audience-safe presentation, keyboard navigation and round-trip tests.
+
+Entry through **Start workshop** in Studio Design for v0.2 files. Explain the required version for older files and leave their header unchanged. Esc or **Exit** returns to the editor. The layout is the diagram on the left (read-only Preview, with highlighting) and the step panel on the right.
 
 | Step | Panel | Writes |
 | --- | --- | --- |
-| 1. Outcome | An outcome text area (stored as leading `#` comment lines after the header) and fields for each requirement key, with hints from the AZWEAVE.md meanings | Outcome comments; `setField(text, {field, value})` for `requirements` |
-| 2. Services | The existing icon palette and Services search. Selecting a node shows service, identity, region, SKU and redundancy fields. Selecting an edge shows authentication, protocol and connectivity | AW-17 `setField` with the selected `node` or `edge` |
+| 1. Outcome | An outcome text area and fields for each requirement key, with hints from the AZWEAVE.md meanings | Store each public outcome line as a `# Workshop outcome: ` comment after the header. Leave other comments private and untouched. Use `setField(text, {field, value})` for `requirements`. |
+| 2. Services | Studio’s inspector, icon palette and Services search. Selecting a node shows service, identity, region, SKU and redundancy fields. Selecting an edge shows authentication, protocol and connectivity | AW-17 `setField` with the selected `node` or `edge` |
 | 3. Questions | Untracked Review findings and open questions as cards. Card actions are Answer, Decide, Track and Skip, using AW-04. The card's target is highlighted in the diagram | Reuse the Review and Questions actions backed by `upsertRecord` |
-| 4. Summary | A rendered AW-05 Markdown preview with **Export .md** and **Copy** using the editor's existing `summary` request | Nothing |
+| 4. Summary | An audience-safe preview of the AW-05 summary with **Export .md** and **Copy** using the editor's existing `summary` request | Nothing |
 
 Rules:
 
 - Presentation-safe: no file paths, internal warnings or presenter notes in the panel. Show compiler warnings only as a small "n source warnings" link that exits to Code.
-- All edits go through the same undo stack as Code. Saving follows the normal save button. Show an unsaved marker in the workshop header.
+- All edits go through the same undo stack as Code. Keep Studio autosave and its conflict handling. Show saving, saved or conflict state in the workshop header. A conflict pauses edits and offers a return to Design for resolution.
 - Keyboard: Ctrl+Enter submits the current card. Alt+←/→ moves between steps.
 - Field controls must round-trip. Editing a value in the panel, then in Code, then reopening the panel shows the Code value.
 
@@ -41,7 +43,7 @@ Use `setField(text, {node, edge, field, value}, inventory)` from `src/core/azwea
 
 ## Files
 
-- New `src/editor/workshop.js` (wired from `src/editor/app.js`), `public/index.html`, `public/style.css`.
+- Compose `src/editor/studio-inspector.js`, `src/editor/studio-review.js` and `src/editor/studio.js` through a new `src/editor/workshop.js` (wired from `src/editor/app.js`), `public/index.html`, `public/style.css`.
 - Reuse the existing field, record and summary helpers. Share controls and actions with `src/editor/intelligence.js` where needed.
 - `scripts/browser-drag.mjs` (browser scenario: open the Orders API example, enter Workshop, change RPO, track a question, export the summary).
 - `README.md` (Workshop section), `docs/WORKSHOP.md`.
@@ -52,8 +54,9 @@ Use `setField(text, {node, edge, field, value}, inventory)` from `src/core/azwea
 2. Assign a service to a braceless node. Its label survives, the model shows the new service and Undo restores the original source.
 3. Browser: Workshop → Outcome → set RPO to `5m`. Code shows `recovery-point: "5m"`, and one Undo restores `15m`.
 4. Browser: in the Questions step, Track a finding. The card moves to "Tracked" and the Questions badge increments.
-5. The Summary step's Markdown equals `designSummary()` for the same buffer.
-6. The Workshop button is disabled for `.d2` files.
+5. For the public Orders fixture the exported Markdown matches `designSummary()` for the same buffer. Exclude private comments, paths and presenter notes from the shared screen and workshop export. Preview the exact outgoing text before copying.
+6. D2 and v0.1 remain unchanged when workshop mode is unavailable.
+7. Use the keyboard to complete the flow. Reopen after an edit in Code and verify the updated value. A concurrent save stops edits without displaying paths or losing the buffer.
 
 ## Out of scope
 

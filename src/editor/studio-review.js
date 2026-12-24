@@ -1,6 +1,11 @@
+import {setupDelivery} from './preview-delivery.js'
+import {setupReviewPreview} from './preview-review.js'
 import {isolateHistory} from '@codemirror/commands'
-import {isAzWeave,stem} from '../core/formats.mjs'
-import {fieldsFor} from '../core/azweave.mjs'
+import {stem} from '../core/formats.mjs'
+import {fieldsFor,since} from '../core/azweave.mjs'
+import {reviewJourneys} from './studio-journeys.js'
+import {reviewObjectives} from './studio-objectives.js'
+import {reviewIntent} from './studio-intent.js'
 import {setField} from '../core/azweave-edit.mjs'
 import {upsertRecord} from '../core/azweave-records.mjs'
 import {endpoints} from '../core/traceability.mjs'
@@ -8,20 +13,21 @@ import {targetLabel} from '../core/records.mjs'
 import {$,add,link,button,input} from './studio-controls.js'
 import platformSpec from '../../examples/Orders platform.spec.json'
 
-const labels={review:'Findings',questions:'Questions',decisions:'Decisions',changes:'Changes',
-  suggest:'Suggestions',requirements:'Requirements',baseline:'Handoff',model:'Model',catalog:'Add a service',guidance:'Guidance'}
-const reviewTabs=['questions','review','decisions','suggest','changes']
-const semantic=new Set(['questions','decisions','model','requirements','baseline'])
+const labels={review:'Findings',questions:'Questions',decisions:'Decisions',journeys:'Journeys',objectives:'Objectives',changes:'Changes',
+  intent:'Intent',suggest:'Suggestions',requirements:'Requirements',baseline:'Handoff',model:'Model',catalog:'Add a service',guidance:'Guidance'}
+const editableViews={journeys:{version:'0.4',kind:'journey',render:reviewJourneys},
+  intent:{version:'0.7',render:reviewIntent},
+  objectives:{version:'0.5',kind:'objective',render:reviewObjectives}}
 const quantity=(n,label)=>`${n} ${label}${n===1?'':'s'}`
 
 // The existing review controller owns all analysis, evidence, comparison and
 // baseline state. Organize its live controls without copying form state.
-export function setupReview({current,editor,source,intelligence,dialog,notify,openView,page,graph,api}){
-  const ideas=$('#ideas'),list=$('#ideaList'),tabs=$('#ideaTabs'),status=$('#ideaStatus')
+export function setupReview(app){
+  const {exportDiagram,current,editor,source,intelligence,dialog,notify,openView,page,graph,api,locate,conflicted}=app
+  const ideas=$('#ideas'),list=$('#ideaList'),status=$('#ideaStatus')
   const heading=add(ideas.querySelector('.panelHead'),'div','stretch')
   heading.append($('#ideasTitle'))
   const description=add(heading,'p')
-  const askButton=button(heading.parentElement,'Add question',()=>ask(),'Plus','primary')
   const close=ideas.querySelector('[data-close]')
   close.title='Back to Design';close.setAttribute('aria-label',close.title)
   heading.parentElement.append(close)
@@ -32,14 +38,19 @@ export function setupReview({current,editor,source,intelligence,dialog,notify,op
   const index=add($('#ideaBody'),'div','reviewIndex')
   list.before(index)
   const tools=add(ideas,'div','reviewTools')
-  tabs.before(tools)
+  $('#ideaBody').before(tools)
+  const delivery=setupDelivery({...app,tools,description,ideas,top,list,status,close})
   let selectedId,activeView
+  const preview=setupReviewPreview({...app,ideas,list,index,top,targets,tools,description,close,save,summary,targetName,
+    remember:id=>selectedId=id})
   function targetName(on){
     if(!on||!graph())return targetLabel(on)
     const name=id=>graph().nodes.get(id)?.label||id
-    return on.node?name(on.node):`${name(on.src)} → ${name(on.dst)}`
+    if(on.node)return name(on.node)
+    return [`${name(on.src)} → ${name(on.dst)}`,on.operation].filter(Boolean).join(' · ')
   }
-  function trace(row,{target,status},text,open){
+  function trace(row,{target,status,edge:edgeId},text,open){
+    if(target.node||edgeId)open=()=>preview.inspect({node:target.node,edge:edgeId})
     const {node,edge,question,decision}=target,model=graph()?.model
     const record=question?model?.questions?.find(q=>q.id===question):model?.decisions?.find(d=>d.id===decision)
     const label=record?.text||record?.title||(node||edge?targetName(edge||{node}):text)
@@ -49,31 +60,53 @@ export function setupReview({current,editor,source,intelligence,dialog,notify,op
   function showView(view){
     if(view!==activeView)ideas.scrollTop=0
     activeView=view
-    const review=reviewTabs.includes(view),az=isAzWeave(current())
-    const destination=review?'review':view==='baseline'?'handoff':view==='requirements'?'requirements':'design'
-    page(destination)
+    const review=preview.handles(view)
+    page(review?'review':view==='baseline'?'handoff':'design')
     ideas.dataset.view=view
     $('#ideasTitle').textContent=review?'Review':labels[view]
     description.textContent=stem(current())
-    askButton.hidden=!review||!az
-    tabs.hidden=true
     tools.hidden=!review
-    tools.replaceChildren()
-    if(review)for(const id of reviewTabs){
-      if(!az&&semantic.has(id))continue
-      const tab=button(tools,labels[id],()=>{selectedId=null;intelligence.show(id)})
-      tab.dataset.reviewTab=id
-      tab.setAttribute('aria-pressed',String(view===id))
-    }
+    if(!review)tools.replaceChildren()
     top.replaceChildren()
     targets.replaceChildren()
     index.replaceChildren()
     $('#ideaBody').classList.remove('masterDetail')
+    preview.begin(view)
+    delivery.begin(view)
     if(view==='catalog'||view==='guidance')queueMicrotask(()=>$(view==='catalog'?'#findService':'#findGuidance').focus())
   }
   function save(before,next){
+    if(conflicted())throw Error('Resolve the save conflict before editing Review.')
     if(before!==source())throw Error('The design changed. Reopen this view to edit it.')
     if(next!==before)editor.dispatch({changes:{from:0,to:before.length,insert:next},annotations:isolateHistory.of('full')})
+  }
+  // A dialog edits the exact model that produced its choices. A canceled
+  // dialog or a late response must never replace a newer editor buffer.
+  function editControls(view){
+    const before=source(),file=current(),{kind}=editableViews[view]
+    const fresh=()=>file===current()&&source()===before&&!conflicted()
+    return (panel,remove,read)=>{
+      const popup=$('#studioDialog')
+      const error=add(panel,'div','error')
+      const submit=button(panel,remove?'Confirm removal':'Save '+kind,async()=>{
+        const fields=[...panel.querySelectorAll('input,select,button')].filter(el=>el!==cancel&&!el.disabled)
+        try{
+          if(!fresh())throw Error('Resolve any save conflict and reopen '+labels[view]+' before editing.')
+          const request=read()
+          for(const field of fields)field.disabled=true
+          const {text}=await api(kind,{text:before,...request})
+          if(!popup.open||!submit.isConnected)return
+          if(!fresh()||typeof text!=='string')throw Error('The design changed. Reopen '+labels[view]+' before editing.')
+          save(before,text)
+          popup.close()
+          await openView(view,remove?null:request.id)
+          if(remove)$('#ideaBody .workSummary button')?.focus()
+        }catch(e){error.textContent=e.message}
+        finally{for(const field of fields)field.disabled=false}
+      },null,'primary')
+      const cancel=button(panel,'Cancel',()=>popup.close(),null,'outline')
+      if(remove)cancel.focus()
+    }
   }
   function ask(n){
     const before=source(),{nodes,edges,model}=graph()||{}
@@ -85,7 +118,9 @@ export function setupReview({current,editor,source,intelligence,dialog,notify,op
     const connection=e=>endpoints(e).join(' -> ')
     const names=new Set(edges.map(connection))
     for(const id of names)target.add(new Option(id,id))
-    if(n)target.value=n.src?connection(n):n.id
+    for(const e of edges)if(e.operation)
+      target.add(new Option(`${e.operation} · ${connection(e)}`,`operation:${e.operation}`))
+    if(n)target.value=n.operation?`operation:${n.operation}`:n.src?connection(n):n.id
     if(model.version==='0.1')add(panel,'p','','Adding a question upgrades this file to AzWeave 0.2.')
     const error=add(panel,'p','error')
     button(panel,'Add question',()=>{
@@ -101,6 +136,7 @@ export function setupReview({current,editor,source,intelligence,dialog,notify,op
   }
   function editGoals(model){
     const before=source(),panel=dialog('Workload requirements')
+    add(panel,'p','','Enter values only, such as 3s for latency. Record scope and test conditions in a proposed decision or question so they travel with the design.')
     const edits=fieldsFor(model.version).goals.map(field=>[field,input(panel,field,model.requirements[field])])
     const error=add(panel,'p','error')
     button(panel,'Save requirements',()=>{
@@ -136,31 +172,6 @@ export function setupReview({current,editor,source,intelligence,dialog,notify,op
       },'Download','primary')
     }catch(error){text.textContent=error.message}
   }
-  function handoff(model,{candidate,exportButton}){
-    description.textContent+=` · Prepare a delivery review`
-    const ready=add(top,'div','surface'),files=add(top,'div','surface')
-    const heading=add(ready,'h3','','Readiness')
-    add(heading,'span','stateLabel',candidate.state)
-    const coverage=candidate.coverage
-    if(coverage?.eligible){
-      const bar=add(ready,'progress')
-      bar.max=coverage.eligible;bar.value=coverage.traced
-      bar.setAttribute('aria-label','Mandatory requirements traced')
-      add(ready,'p','',`${coverage.traced} of ${coverage.eligible} agreed mandatory requirements traced. Verification is separate.`)
-    }
-    add(ready,'p','',status.textContent)
-    link(ready,'Requirements & evidence',intelligence.companion()?'Review linked services and targets':'Select a requirements companion',()=>openView('requirements'),'ListChecks')
-    link(ready,'Workshop questions',`${(model.questions||[]).filter(q=>q.status==='open').length} open`,()=>openView('questions'),'CircleHelp')
-    link(ready,'Decision log',`${(model.decisions||[]).filter(q=>q.status==='agreed').length} agreed`,()=>openView('decisions'),'ClipboardCheck')
-    link(ready,'Baseline','Review blockers, evidence and approval',()=>list.querySelector('[data-baseline]')?.scrollIntoView({block:'start'}),'PackageCheck')
-    ready.append(exportButton)
-    add(files,'h3','','Delivery files')
-    add(files,'p','','Preview the customer summary or take a copy of the design.')
-    link(files,'Design summary','Preview and download Markdown',summary,'FileText')
-    link(files,'Architecture source','AzWeave · .azweave',()=>$('[data-format=azweave]').click(),'FileCode')
-    link(files,'Diagram','Vector image · .svg',()=>$('[data-format=svg]').click(),'Network')
-    add(files,'p','','Baseline details and implementation handoff tools are below.')
-  }
   function requirements(model,result){
     const box=add(top,'div','surface')
     add(box,'h3','','Workload targets')
@@ -168,6 +179,7 @@ export function setupReview({current,editor,source,intelligence,dialog,notify,op
     for(const [field,value] of fields)add(box,'p','',`${field}: ${value}`)
     if(!fields.length)add(box,'p','','No targets declared in the source.')
     button(box,'Edit targets',()=>editGoals(model),'Pencil','textButton')
+    if(since(model.version,'0.5'))link(box,'Latency objectives',quantity(model.objectives?.length||0,'scoped target'),()=>openView('objectives'),'ListChecks')
     const companion=list.firstElementChild
     if(!companion)return
     companion.classList.add('surface')
@@ -176,76 +188,46 @@ export function setupReview({current,editor,source,intelligence,dialog,notify,op
         model.connections.some(c=>c.src==='platform.api'&&c.dst==='platform.db')){
       button(companion,'Use Orders example',()=>intelligence.selectCompanion('Orders platform.spec.json',JSON.stringify(platformSpec)),'ListChecks')
     }
-    if(!result||result.diagnostics.length)return
+    if(!result||result.spec?.diagnostics.length)return
     const rows=[...list.querySelectorAll('[data-requirement]')]
     if(!rows.length)return
     description.textContent+=` · ${quantity(rows.length,'requirement')} · Review readiness: ${result.readiness.status}`
     for(const h of list.querySelectorAll(':scope > h3'))h.remove()
     const menu=add(targets,'div','reviewIndex'),detail=add(targets,'div','requirementDetail')
-    const select=card=>{
+    const select=(card,scroll=true)=>{
       for(const [i,row] of rows.entries()){
         row.hidden=row!==card
         menu.children[i].setAttribute('aria-pressed',String(row===card))
       }
-      if(matchMedia('(max-width:959px)').matches)card.scrollIntoView({block:'nearest'})
+      if(scroll&&matchMedia('(max-width:959px)').matches)card.scrollIntoView({block:'nearest'})
     }
     for(const row of rows){
       const {status,verification}=row.dataset
       const state=verification==='not-checked'?'Review needed':verification.replaceAll('-',' ')
-      const item=link(menu,row.querySelector('b').textContent,`${status} · ${state}`,()=>select(row),verification==='satisfied'?'CheckCircle2':'CircleHelp')
+      const item=link(menu,row.querySelector('h3').textContent,`${status} · ${state}`,()=>select(row),verification==='satisfied'?'CheckCircle2':'CircleHelp')
       item.setAttribute('aria-pressed',String(row===rows[0]))
+      item.dataset.requirementId=row.dataset.requirement
       const badge=add(row,'span','stateLabel',state)
       row.prepend(badge)
       row.hidden=row!==rows[0]
       row.classList.add('surface')
       detail.append(row)
     }
+    select(rows.find(row=>row.dataset.requirement===selectedId)||rows[0],!!selectedId)
   }
-  function detail(view,model){
-    const cards=[...list.children].filter(el=>el.tagName==='DIV')
-    if(!cards.length)return
-    $('#ideaBody').classList.add('masterDetail')
-    for(const h of list.querySelectorAll(':scope > h3'))h.hidden=true
-    function select(card,scroll=false){
-      for(const [i,el] of cards.entries()){
-        el.hidden=el!==card
-        index.children[i].setAttribute('aria-pressed',String(el===card))
-      }
-      selectedId=card.dataset.question||card.dataset.decision
-      if(scroll&&matchMedia('(max-width:959px)').matches)card.scrollIntoView({block:'nearest'})
-    }
-    for(const card of cards){
-      const q=model?.questions?.find(q=>q.id===card.dataset.question)
-      const r=q||model?.decisions?.find(r=>r.id===card.dataset.decision)
-      const title=card.querySelector('b')?.textContent||labels[view]
-      const sub=r?[targetName(r.on),r.owner,r.status].filter(Boolean).join(' · '):card.querySelector('p')?.textContent
-      link(index,title,sub,()=>select(card,true),q?.status==='open'?'CircleHelp':r?'CheckCircle2':'ClipboardCheck')
-      if(!r)continue
-      const badge=add(card,'span','stateLabel',q?.status==='open'?'Open question':r.status||'Recorded')
-      card.prepend(badge)
-      const target=card.querySelector('button')
-      if(r.on&&target){
-        const locate=link(card,targetName(r.on),'Inspect on canvas',target.onclick,'LocateFixed')
-        locate.classList.add('locateTarget')
-        locate.title=targetLabel(r.on)
-        target.replaceWith(locate)
-      }
-      if(q?.decision)link(card,'Linked decision',q.decision,()=>openView('decisions',q.decision),'ClipboardCheck')
-    }
-    select((selectedId&&cards.find(c=>c.dataset.question===selectedId||c.dataset.decision===selectedId))||cards[0])
-  }
-  function viewReady(view,{model,findings},result){
+  function viewReady(view,data,result){
+    const {model}=data
     if(view!==activeView)return
-    if(view==='baseline')return handoff(model,result)
-    if(view==='requirements')return requirements(model,result)
-    if(!reviewTabs.includes(view))return
-    const questions=(model?.questions||[]).filter(q=>q.status==='open'),decisions=model?.decisions||[]
-    if(model)description.textContent=`${stem(current())} · ${quantity(questions.length,'open question')} · ${quantity(decisions.filter(r=>r.status==='agreed').length,'agreed decision')}`
-    for(const [id,n] of Object.entries({questions:questions.length,decisions:decisions.length,review:findings.length})){
-      const tab=tools.querySelector(`[data-review-tab="${id}"]`)
-      if(n&&tab)add(tab,'b','counter',n)
+    if(view==='baseline')return delivery.show(data,result)
+    if(preview.handles(view)){
+      if(view==='requirements')requirements(model,result)
+      if(preview.ready(view,data,result,selectedId))return
     }
-    detail(view,model)
+    if(editableViews[view])return editableViews[view].render({model,list,top,dialog,openView,locate,selectedId,companion:result,
+      controls:editableViews[view].kind&&editControls(view),save,source,current,conflicted,graph})
   }
-  return {ask,showView,viewReady,summary,trace,open(view,id){selectedId=id;return intelligence.open(view)}}
+  return {ask,showView,viewReady,summary,trace,snapshot:()=>({view:activeView,id:selectedId}),context:preview.context,open(view,id){
+    selectedId=preview.enter(view,id)
+    return intelligence.open(view)
+  }}
 }

@@ -54,6 +54,23 @@ function unexpected(field,value){
     field==='region'?'Use the programmatic name of an Azure region, e.g. westeurope.':`Use one of ${known.join(', ')}.`)]
 }
 
+// A workload value alone establishes neither customer agreement nor measured performance.
+export function targetNotice(approved){
+  return approved?'Baseline design targets. Verify actual performance and compliance separately.':
+    'Provisional design targets. Confirm scope, load and test conditions with the customer unless already covered by an approved baseline.'
+}
+
+// Read all target values from the current model. A scoped latency target
+// is a separate reference, never a replacement for workload-wide latency.
+export function declaredGoals(model){
+  const result=isMap(model?.requirements)?{...model.requirements}:{}
+  for(const {id,on,latency,percentile,window} of model?.objectives??[]){
+    const scope=on.journey?'journey:'+on.journey:'service:'+on.service
+    result['objective:'+id]=scope+' / '+percentile+' latency <= '+latency+' over '+window+' (target only)'
+  }
+  return result
+}
+
 // `json` is the companion as text or as a parsed value. `model` is the compiled
 // model of the paired source, or nothing while requirements precede the design.
 // Returns the records, links, checks and blocking question IDs that passed
@@ -65,7 +82,7 @@ function unexpected(field,value){
 // by observation must reference a recovery-time goal; evidence.mjs compares the
 // supplied measurements with it.
 export function parseSpec(json,model){
-  const diagnostics=[],requirements=[],links=[],checks=[],blockingQuestions=[],policyBindings=[],exclusions=[],declared=isMap(model?.requirements)?model.requirements:{}
+  const diagnostics=[],requirements=[],links=[],checks=[],blockingQuestions=[],policyBindings=[],exclusions=[],declared=declaredGoals(model)
   const report=(code,path,message)=>{diagnostics.push({code,pointer:pointerOf(path),message})}
   function result(){
     const linked=new Map(Object.keys(declared).map(key=>[key,[]]))
@@ -137,7 +154,7 @@ export function parseSpec(json,model){
     requirements.push(record)
     // Read the goal from the model each time; the companion never holds its value.
     if(Object.hasOwn(record,'goalRef')&&!Object.hasOwn(declared,record.goalRef))
-      bad('goalRef',`no "${record.goalRef}" goal in the architecture source. Declare it under requirements there, or remove goalRef.`,'broken-goal-ref')
+      bad('goalRef',record.goalRef.startsWith('objective:')?'unresolved '+record.goalRef+'. Check the objective ID in the 0.5 architecture source.':`no "${record.goalRef}" goal in the architecture source. Declare it under requirements there, or remove goalRef.`,'broken-goal-ref')
   })
   const entries=Object.hasOwn(spec,'links')?spec.links:[]
   if(!Array.isArray(entries)||entries.length>maxRecords){

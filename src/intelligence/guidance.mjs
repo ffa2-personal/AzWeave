@@ -1,4 +1,5 @@
 import {sources} from './guidance-sources.mjs'
+import {dependencyRules} from './dependency-rules.mjs'
 import {services} from './services.mjs'
 
 // AzWeave editorial interpretations, not Microsoft policy. Match exact catalog
@@ -136,14 +137,17 @@ export const modelChecks=[
     'A recovery target needs an owner for backups and restores. Many data services include built-in backups, so a vault is not always required. Test restores against the target.'),
   check(undefined,'Security','Is public network access acceptable for {data} data between {src} and {dst}?',
     'sensitive-public','Review public access for sensitive data','networkSecurity','A connection declares confidential or restricted data and public connectivity.',
-    'Public endpoints can expose a service to unexpected callers. Check whether the flow can stay private and which controls restrict access if it must be public.')
+    'Public endpoints can expose a service to unexpected callers. Check whether the flow can stay private and which controls restrict access if it must be public.'),
+  check(undefined,'Reliability','How does {dst} handle duplicate deliveries from {src} without repeating side effects?',
+    'repeat-delivery','Handle repeated deliveries','consumers retry','An event or batch explicitly declares at-least-once delivery.',
+    'A receiver may see the same item more than once. Identify the key used to recognize a repeat and decide how to handle partial processing.')
 ]
 const normalize=text=>text.toLowerCase().replace(/[-_:./]+/g,' ')
 // A lookup has no finding to fill the braces from, so it reads generically.
 const generic={id:'this service',region:'its region',residency:'declared',availability:'declared availability',rpo:'declared',
   identity:'declared',src:'the caller',dst:'the target',data:'sensitive'}
 const general=modelChecks.map(item=>({...item,question:item.question.replace(/\{(\w+)\}/g,(_,key)=>generic[key])}))
-const entries=[...checks,...general,...patterns].map(item=>{
+const entries=[...checks,...general,...patterns,...dependencyRules].map(item=>{
   const keys=[item.from,item.to,...[item.match].flatMap(m=>m?.src?[m.src,m.dst]:m)].flat().filter(Boolean)
   const names=services.filter(s=>keys.includes(s.icon)||keys.includes(s.role)).map(s=>s.title+' '+s.icon)
   const refs=item.sources.map(s=>s.collection+' '+s.title)

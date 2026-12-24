@@ -1,0 +1,79 @@
+{
+  "source": "# azweave: 0.3\n# @layout elk\ndecisions: {audit: \"Audit writes\" {status: agreed; on: \"operation:write-order\"}}\napi: {service: azure.app-service; owner: Team}\ndb: {service: azure.sql-database}\napi -> db: Read {operation: read-order; data: internal}\ndb <- api: Write {operation: write-order; encryption: TLS}\nquestions: {proof: \"Who verifies?\" {on: \"operation:read-order\"}}\n",
+  "compiledD2": "# azweave: 0.3\n# @layout elk\n\napi: {icon: \"azure:app-services\"; }\ndb: {icon: \"azure:sql-database\"}\napi -> db: Read { }\ndb <- api: Write { }\n\n",
+  "model": {
+    "version": "0.3",
+    "catalog": "63fcc01c",
+    "services": [
+      {
+        "id": "api",
+        "service": "azure.app-service",
+        "owner": "Team",
+        "icon": "azure:app-services",
+        "catalogId": "azure.app-service",
+        "resourceType": "Microsoft.Web/sites"
+      },
+      {
+        "id": "db",
+        "service": "azure.sql-database",
+        "icon": "azure:sql-database",
+        "catalogId": "azure.sql-database",
+        "resourceType": "Microsoft.Sql/servers/databases"
+      }
+    ],
+    "connections": [
+      {
+        "src": "api",
+        "dst": "db",
+        "arrow": "->",
+        "operation": "read-order",
+        "data": "internal"
+      },
+      {
+        "src": "api",
+        "dst": "db",
+        "arrow": "<-",
+        "operation": "write-order",
+        "encryption": "TLS"
+      }
+    ],
+    "boundaries": [],
+    "requirements": {},
+    "decisions": [
+      {
+        "id": "audit",
+        "title": "Audit writes",
+        "status": "agreed",
+        "on": {
+          "operation": "write-order",
+          "src": "api",
+          "dst": "db"
+        },
+        "line": 3
+      }
+    ],
+    "questions": [
+      {
+        "id": "proof",
+        "text": "Who verifies?",
+        "status": "open",
+        "on": {
+          "operation": "read-order",
+          "src": "api",
+          "dst": "db"
+        },
+        "line": 8
+      }
+    ]
+  },
+  "shapes": [
+    "api",
+    "db"
+  ],
+  "edges": [
+    "(api -> db)[0]",
+    "(db <- api)[1]"
+  ],
+  "boards": [],
+  "warnings": []
+}

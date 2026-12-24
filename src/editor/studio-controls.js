@@ -8,9 +8,12 @@ export const $=s=>document.querySelector(s)
 // scoped ID with those labels wherever a connection names its endpoints.
 export function nodeNames(nodes){
   const counts=new Map()
-  for(const {label} of nodes.values())counts.set(label,(counts.get(label)||0)+1)
+  for(const {label,viewTitle} of nodes.values()){
+    const name=viewTitle||label
+    counts.set(name,(counts.get(name)||0)+1)
+  }
   return id=>{
-    const label=nodes.get(id)?.label
+    const label=nodes.get(id)?.viewTitle||nodes.get(id)?.label
     return label&&counts.get(label)>1&&label!==id?`${label} (${id})`:label||id
   }
 }
@@ -27,6 +30,7 @@ const icons={ArrowUpRight,ChevronRight,CircleHelp,CheckCircle2,ArrowLeft,ArrowRi
 export function add(parent,tag,cls='',text){
   const el=document.createElement(tag)
   if(cls)el.className=cls
+  if(cls==='error')el.setAttribute('role','alert')
   if(text!=null)el.textContent=text
   parent.append(el)
   return el

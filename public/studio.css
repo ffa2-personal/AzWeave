@@ -1,61 +1,82 @@
-/* The classic editor shares the same controls. Studio adds a rail and docks
-   the existing views alongside the current document. */
 body.studio{
-  --ink:#182436;--muted:#627189;--line:#e2e7ef;--accent:#205edc;--selected:#e8f0ff;--soft:#f6f8fc;
+  --ink:#182436;--muted:#51627a;--line:#dce4ef;--accent:#1755c5;--selected:#e8f0ff;--soft:#f6f8fc;
+  --control-border:#75859c;--focus:#124ec1;--hover:#eef3fb;--danger:#ab2438;
+  --control-radius:7px;--control-height:36px;--panel-radius:12px;--panel-padding:18px;
   --rail:205px;--panel:304px;--bar:62px;--subbar:53px;--shadow:0 2px 5px #16295408,0 4px 16px #1d35600b;
   color:var(--ink);font:13px/1.5 Inter,system-ui,sans-serif;letter-spacing:-.012em;
 }
-.studio :is(aside,main>header,#preview>.bar,#empty,#exploreBtn),.studio:not(.moreTools) #visualBar{display:none!important}
+.studio:not(.moreTools) #visualBar{display:none!important}
 .studio .primary{background:var(--accent);border-color:#1b56cc;color:white;box-shadow:0 1px 2px #123d9a20}
 .studio .primary:hover{background:#154fc7}
 .studio .outline{border-color:#d9e0ea;box-shadow:0 1px 2px #10244c08}
-.studio :is(button,input,select,textarea){letter-spacing:inherit}
-.studio button:not(:disabled):not(.primary):hover{background-color:#eef2f8;color:#102344}
-.studio :is(input,textarea,button,select,a):focus-visible{outline:3px solid #548dff;outline-offset:1px}
+.studio :is(button,input,select,textarea){letter-spacing:inherit;accent-color:var(--accent)}
+.studio :is(button,a,summary,input,select,textarea,[tabindex]){scroll-margin:6px}
+.studio :is(button,summary){min-height:26px}
+.studio button{min-width:26px}
+.studio :is(select,input,textarea)::placeholder{color:var(--muted);opacity:1}
+.studio :is(input,select,textarea):disabled{cursor:not-allowed}
+.studio :is(.outline,.primary){border-radius:var(--control-radius)}
+.studio :is(.outline,.primary):not(:disabled):active{box-shadow:inset 0 2px 3px #091e4226}
+.studio button:not(:disabled):not(.primary):hover{background-color:var(--hover);color:#102344}
+.studio :is(input,textarea,button,select,a,summary,[tabindex]):focus-visible{
+  outline:3px solid var(--focus);outline-offset:1px;box-shadow:0 0 0 2px white
+}
+.studio :is(#canvas,#editor .cm-focused,#exploreCanvas):focus-visible,
+.studio #editor:focus-within{outline:3px solid var(--focus);outline-offset:-3px}
+.studio :is(#designTools,#visualBar,.inspectorTabs,.reviewTools,#source .bar) button:focus-visible{outline-offset:-3px}
+.studio #editor .cm-content:focus-visible{outline:none;box-shadow:none}
+.studio :is(#editor .cm-gutters,.counter){color:var(--muted)}
+.studio #editor .arrow{color:#115da4}
+.studio #editor .comment{color:#136c53}
+.studio :is(.piece,.flowPanel,dialog,.bar,#visualBar,#designTools) :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]),select,textarea),
+.studio :is(#librarySearch input,#findComponent,#perspective,#nodeLabel){
+  border:1px solid var(--control-border);border-radius:var(--control-radius);
+  color:var(--ink);background-color:white;min-height:32px;max-width:100%;font-family:Inter,system-ui,sans-serif
+}
+.studio :is(.piece,.flowPanel,dialog) :is(input,select,textarea):enabled:hover{border-color:var(--accent)}
+.studio :is(.piece,.flowPanel,dialog) :is(input,select,textarea):focus-visible{border-color:var(--focus)}
+.studio dialog:modal:not(.playing,#workshop){border-radius:var(--panel-radius);box-shadow:0 18px 60px #13274638}
+.studio dialog:modal::backdrop{background:#0d224850}
+.studio dialog form :is(input,select){width:100%;padding:8px 10px;font:inherit;min-height:var(--control-height)}
+.studio dialog form div{flex-wrap:wrap}
+#diagramDialog{width:min(420px,94vw)}
+#diagramDialog label{display:grid;height:auto;padding:0;border:0;margin:0 0 14px;box-shadow:none;gap:5px;font-size:13px;color:var(--muted)}
+#diagramDialog label:has(>[hidden]){display:none}
+#diagramDialog :is(select,input){margin:0;color:var(--ink);font-size:14px;padding-inline:10px}
+#diagramDialog h2{font-size:20px;letter-spacing:-.025em}
+#diagramDialog p:empty{display:none}
+#diagramDialog form>div{margin-top:22px}
+#source{container-type:inline-size}
+.studio #d2Tools select{min-height:32px;border-color:var(--control-border);color:var(--ink)}
+@container (max-width:525px){
+  .studio #d2Tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:6px;gap:4px;flex:none}
+  .studio #d2Tools :is(select,button){min-width:0;font-size:12px;width:100%;padding:4px}
+}
+@media(max-width:760px) and (max-height:560px){
+  .studio[data-mode=split] #d2Tools{display:flex;flex:none}
+  .studio[data-mode=split] #d2Tools select{width:115px;flex:none}
+}
+.studio dialog form p{overflow-wrap:anywhere}
+.studio dialog .dialogActions button{height:auto;min-height:var(--control-height);white-space:normal}
 .studio small{color:var(--muted);font-size:12px;font-weight:440;display:block;line-height:1.6}
 .studio .stretch{flex:1;min-width:0}
 .studio .separator{height:20px;width:1px;background:var(--line);margin-inline:4px}
-.studio kbd{border-radius:4px;border:1px solid #dbe2ed;background:white;color:#68788d;font:500 10.5px/1.6 Inter,sans-serif;padding:0 5px;margin-left:12px}
-.studio .eyebrow{font-size:10.5px;color:#6c7b91;font-weight:650;text-transform:uppercase;letter-spacing:.085em}
-#rail{background:#f7f9fc;display:flex;flex-direction:column;border-right:1px solid var(--line);flex:none;width:var(--rail);min-height:0}
-#rail .brand{height:var(--bar);flex:none;letter-spacing:-.047em;font-size:19px;color:var(--ink);font-weight:690;padding:0 13px 0 19px}
-#rail .brand img{width:30px;height:30px}
-#rail .brand button{margin-left:auto;color:#738097}
-#workspaces{padding:13px 12px 12px;display:flex;flex:1;flex-direction:column;min-height:0;overflow:auto;scrollbar-width:thin}
-#workspaces button{flex:none;justify-content:flex-start;width:100%;gap:12px;padding:8px 12px;color:#43516a;font-weight:500;min-height:39px;font-size:13.5px;margin-bottom:3px}
-#workspaces .lucide{width:18px;height:18px}
-#workspaces [aria-current=page]{background:#e4edff;color:#1556ce;font-weight:620}
-#workspaces .eyebrow{padding:23px 12px 10px;font-size:10px;color:#77869e;letter-spacing:.12em}
+.studio kbd{border-radius:4px;border:1px solid #dbe2ed;background:white;color:var(--muted);font:500 10.5px/1.6 Inter,sans-serif;padding:0 5px;margin-left:12px}
+.studio .eyebrow{font-size:10.5px;color:var(--muted);font-weight:650;text-transform:uppercase;letter-spacing:.085em}
 .studio .counter,.studio #questionCount{background:#e9edf5;font-size:11px;line-height:19px;padding:0 6px;min-width:19px;border-radius:6px;font-weight:610;text-align:center;font-variant-numeric:tabular-nums}
 .studio #questionCount{background:#fff3d9;color:#985704}
-#recent button{font-size:12.5px;min-height:32px;gap:9px;padding-block:5px}
-#recent button span,#fileSwitch span,.caption b{min-width:0;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#recent .lucide{width:15px;height:15px;color:#74859e}
-#recent .current{font-weight:600;color:var(--ink)}
-#recent .current .lucide{color:var(--accent)}
-#workspaces .utilities{margin-top:auto;padding-top:24px}
-#workspaces .utilities button{font-size:13px;min-height:34px}
-#workspaces button.storage{border-top:1px solid var(--line);border-radius:0;margin:12px 0 0;padding:16px 6px 3px;gap:10px;text-align:left;font-weight:600;font-size:12px;color:var(--ink)}
-#workspaces .storage small{font-size:11px}
-#workspaces .storage .lucide{border-radius:9px;color:#4268b3;background:#e5ecf9;width:32px;height:32px;padding:7px}
-.studio.folded{--rail:0px}
-.studio.folded #rail,.studio:not(.folded) #openRail{display:none}
+#fileSwitch span,.caption b{min-width:0;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #studioTop,#modebar,.inspectorTop,#floatBar,.tools,#designTools,.inspectorTabs,.pageHead,.shortcut,.reviewTools,.entity{display:flex;align-items:center;gap:9px}
 #studioTop{height:var(--bar);flex:none;padding:0 20px;white-space:nowrap;background:white;border-bottom:1px solid var(--line)}
 #studioTop button:not(.menu button),#floatBar button,#modebar button,.studio .iconButton{min-height:33px;font-weight:510;gap:8px}
 #studioTop :is(.primary,.outline){height:34px;padding:5px 12px}
 #studioTop .lucide{width:16px;height:16px}
 #studioTop>.lucide{color:#9ba8b9;width:13px}
-#studioTop .breadcrumb{color:var(--muted);font-weight:480;padding-inline:4px}
 #studioTop #fileSwitch{font-size:14px;font-weight:630;min-width:0;max-width:280px;padding:4px;letter-spacing:-.021em}
 #studioTop #status{font-size:11.5px;padding-left:5px}
-#studioTop #quick{color:#687891;font-size:12px;background:#f6f8fb;border:1px solid #e7ebf3;padding:5px 8px;gap:7px}
+#studioTop #quick{color:var(--muted);font-size:12px;background:#f6f8fb;border:1px solid #e7ebf3;padding:5px 8px;gap:7px}
 #studioTop :is(#export,#createDiagram){font-size:13px}
-#studioTop #formats{right:124px;top:calc(var(--bar) - 6px)}
 .studio:not([data-page=home]) :is(#homePage,#createDiagram),.studio[data-page=home] #studioTop :is(#status,#fileSwitch,#presentNow,#export,.separator,svg.lucide-chevron-right){display:none}
-.studio[data-page=home] #studioTop .breadcrumb{font-size:17px;font-weight:640;color:var(--ink)}
-.studio[data-page=home] #studioTop .breadcrumb .lucide{display:none}
-.studio[data-page=home] #studioTop .breadcrumb span{display:block}
 #designArea,#work{display:flex;flex:1;min-width:0;min-height:0}
 #work{flex-direction:column}
 .studio:not([data-page=design]) #designArea,.studio:has(#ideas[open]:not(:modal)) #designArea{visibility:hidden;pointer-events:none}
@@ -64,11 +85,13 @@ body.studio{
 #modebar .tools{gap:4px;color:#52627a}
 #modebar button[aria-pressed=true]{background:var(--selected);color:var(--accent)}
 #modebar .segments{display:flex;gap:2px;background:#eff2f7;border-radius:8px;padding:3px;position:absolute;left:50%;transform:translateX(-50%)}
-#modebar .segments button{min-height:26px;font-size:12px;color:#63718a;padding:3px 10px;gap:6px;border-radius:6px}
+#modebar .segments button{min-height:26px;font-size:12px;color:var(--muted);padding:3px 10px;gap:6px;border-radius:6px}
 #modebar .segments .lucide{width:15px;height:15px}
 #modebar .segments [aria-pressed=true]{background:white;color:var(--ink);font-weight:580;box-shadow:0 1px 4px #132e5724}
 #designTools{padding:6px 12px;gap:4px;overflow:auto;flex:none;border-bottom:1px solid var(--line)}
 #designTools button{font-size:12px}
+/* Keep each hit area as wide as its label. Long toolbars scroll as a unit. */
+.studio :is(#designTools,#visualBar,#selectionTools,#storyTop,.sceneRow)>button{flex-shrink:0}
 .studio[data-mode=canvas] :is(#source,#split),.studio[data-mode=code] #split{display:none}
 .studio[data-mode=code] #source{width:100%!important;height:100%}
 .studio[data-mode=code] #preview{position:absolute;visibility:hidden;inset:calc(var(--bar) + var(--subbar)) var(--panel) 0 var(--rail);pointer-events:none}
@@ -89,22 +112,28 @@ body.studio{
 .studio #drawing .serviceCard.selected rect{stroke:#2d70ef!important;stroke-width:2!important}
 .studio #drawing .serviceCard.selected text:first-of-type{fill:#1553ca!important}
 .studio #drawing .inspected{filter:drop-shadow(0 0 3px #2d70ef88)}
+.studio #canvas[data-tool=select] #drawing .edgeCaption{pointer-events:all;cursor:text}
 .studio #drawing .inspected .connection{stroke:#205edc!important}
 .studio #canvas[data-tool=pan] #drawing *{pointer-events:none!important}
 .studio #canvas[data-tool=connect] #drawing g.node *{cursor:crosshair}
 #floatBar,.studio #zoom{position:absolute;display:flex;gap:3px;align-items:center;box-shadow:var(--shadow);border:1px solid #dde4ef;background:white;border-radius:11px;padding:5px;cursor:auto}
-#floatBar{left:50%;top:17px;transform:translateX(-50%);color:#52627a}
+#floatBar{left:50%;top:17px;transform:translateX(-50%);color:var(--muted);max-width:calc(100% - 12px);overflow-x:auto;scrollbar-width:thin}
+#floatBar button{flex:none}
+#floatBar button[aria-pressed=true]:not(:disabled):hover{color:white;background:#12459e}
 .connectionHint{position:absolute;top:68px;left:50%;translate:-50%;font-size:12px;font-weight:530;background:var(--selected);color:var(--accent);padding:5px 10px;border-radius:7px;white-space:nowrap;pointer-events:none}
 #floatBar button,.studio #zoom button{font-size:12px;min-height:31px;padding:6px 7px}
 #floatBar [data-view-link]{color:var(--ink)}
-#floatBar button[aria-pressed=true]{background:#2266e5;color:white}
+#floatBar button[aria-pressed=true]{background:var(--accent);color:white}
 .studio #zoom{bottom:19px;left:19px;padding:3px;transform:none;border-radius:9px}
 .studio #zoom .lucide{width:16px}
 .studio #fit{border-left:1px solid var(--line);border-radius:0}
-.studio .legend{position:absolute;right:20px;bottom:25px;color:#62748c;font-size:11.5px;background:#fafbfddd;padding:3px 6px;border-radius:4px;pointer-events:none;white-space:pre}
+.studio .legend{position:absolute;right:20px;bottom:25px;color:var(--muted);font-size:11.5px;background:#fafbfddd;padding:3px 6px;border-radius:4px;pointer-events:none;white-space:pre}
 .studio #canvas:has(#minimap:not([hidden])) .legend{display:none}
 #inspector{width:var(--panel);flex:none;border-left:1px solid var(--line);background:white;overflow:auto;scrollbar-width:thin}
-.inspectorTop{padding:0 18px}
+.inspectorTop{padding:0 var(--panel-padding);position:sticky;top:0;z-index:2}
+#inspector{scroll-padding-top:var(--subbar);container-type:inline-size}
+#inspector .piece summary{line-height:26px}
+.piece .eyebrow{font-size:11px;letter-spacing:.065em}
 .inspectorTop button{margin-right:-5px;color:#52627a}
 .entity{padding:20px 19px 14px;gap:12px}
 .entity img{width:34px;height:34px}
@@ -122,6 +151,9 @@ body.studio{
 .studio label.studioField,.studio div.studioField{display:grid;grid-template-columns:33% minmax(0,1fr);align-items:center;gap:7px;color:#5e6e83;font-size:12px;font-weight:460;border:none;margin:0;padding:0;box-shadow:none;height:auto}
 .studio .studioField+.studioField,.studio .piece summary+.studioField{margin-top:10px}
 .studio .studioField :is(select,input,textarea,code),#librarySearch input,#studioDialog input[type=search]{font:510 12px/1.5 Inter,system-ui,sans-serif;color:var(--ink);padding:7px 9px;min-height:33px;min-width:0;width:100%;background:white;border:1px solid #dae1ec;border-radius:7px;overflow:hidden;text-overflow:ellipsis}
+.studio #inspector .studioField :is(input,select){min-height:var(--control-height);border-radius:var(--control-radius)}
+.studio #inspector [data-field=operation]{font-family:Mono,monospace}
+.studio #inspector .piece p.error{color:var(--danger)}
 .studio .studioField code{font:11.5px Mono,monospace;border-color:transparent;white-space:nowrap}
 .studio .studioField :is(input,select):hover{border-color:#a7b8d0}
 .studio .studioField textarea{resize:vertical;min-height:85px;overflow:auto}
@@ -139,7 +171,7 @@ body.studio{
 .studio #story.playing{position:fixed;inset:0;z-index:10}
 .studio #storyTop,.studio #sceneEditor,.studio #explorer .panelHead,.studio #exploreSide{background:white}
 .studio #explorer .panelHead,.studio #storyTop{height:var(--subbar);flex:none;padding:0 16px;gap:8px;overflow:auto}
-.studio #storyTop b,.studio #exploreTitle,#modebar>b{color:var(--ink);font-size:14.5px;font-weight:620}
+.studio #storyTop b,.studio #exploreTitle,#modebar>h1{margin-block:0;color:var(--ink);font-size:14.5px;font-weight:620}
 .studio #explorer .panelHead .iconButton:first-of-type{margin-left:auto}
 .studio #explorer .panelHead .iconButton[aria-pressed=true]{color:var(--accent);background:var(--selected)}
 .studio #closeExplore{display:none}
@@ -178,6 +210,8 @@ body.studio{
 .studio #exploreCanvas .serviceCard.outlineSelected text:first-of-type{fill:var(--accent)!important}
 .studio #exploreCanvas .located{filter:drop-shadow(0 0 3px #2d70ef55)}
 .studio #story:not(.playing) #sceneEditor{order:2;border-right:none;border-left:1px solid var(--line)}
+.studio #sceneEditor label{color:var(--ink)}
+.studio #sceneList{flex:1}
 .studio #story:not(.editingStory) :is(#sceneEditor,#storySave){display:none}
 .studio #storyTop button{height:33px;font-size:12.5px}
 .studio #storyTop{position:relative}
@@ -230,7 +264,7 @@ body.studio{
 .studio #ideas[data-view=baseline] .surface button:not(.studioLink){width:100%;height:35px;background:white;border:1px solid #d9e0ea;color:var(--ink);margin:14px 0 0}
 .studio .surface h3 .stateLabel{margin:0}
 .studio .requirementDetail{min-width:0}
-.studio .requirementDetail .surface>b{display:block;font-size:19px;line-height:1.4;margin-bottom:12px}
+.studio .requirementDetail .surface>h3{display:block;font-size:19px;line-height:1.4;margin-bottom:12px}
 .studio .requirementDetail .surface p{white-space:pre-wrap}
 .studio .requirementDetail h4{font-size:13px;margin-bottom:9px}
 .studio .requirementDetail [data-link]{border-top:1px solid var(--line);margin:0;padding:4px 0}
@@ -246,6 +280,9 @@ body.studio{
 .studio .masterDetail #ideaList .recordForm{margin-top:16px;border-top:1px solid var(--line);padding-top:18px}
 .studio .masterDetail #ideaList .recordForm b{font-size:12.5px}
 .studio .masterDetail #ideaList textarea{min-height:96px}
+.studio #ideaList .tracked{opacity:1}
+.studio #ideaList button.inspectOperation{max-width:100%;min-height:var(--control-height);white-space:normal;text-align:left;overflow-wrap:anywhere}
+.studio #ideaList .inspectOperation span{min-width:0}
 .studio #ideaList button.saveAnswer{background:var(--accent);color:white;padding-inline:12px}
 .studio #ideaList button.locateTarget{display:flex;background:transparent;border-top:1px solid var(--line);border-radius:0;padding-top:15px;margin:16px 0 8px;color:var(--ink)}
 .studio .stateLabel{display:inline-block;border-radius:6px;padding:3px 8px;background:#fff3d9;color:#985704;font-size:11.5px;font-weight:550;margin-bottom:16px}
@@ -261,8 +298,11 @@ body.studio{
 .fileCard:hover{border-color:#88aeef;box-shadow:var(--shadow)}
 .fileCard img,.fileCard>button:first-child>svg{height:200px;width:100%;object-fit:contain;padding:10px}
 .fileCard>button:first-child>svg{padding:75px;color:#7896ca}
-.fileCard .caption{background:white;padding:15px 45px 15px 18px;border-top:1px solid var(--line);font-size:14px;white-space:normal}
-.fileCard small{font-size:11.5px}
+.fileCard .caption{background:white;padding:15px 45px 0 18px;border-top:1px solid var(--line);font-size:14px;white-space:normal}
+.fileCard small{padding:0 45px 15px 18px;font-size:11.5px}
+.fileCard>button:first-child::after{content:"";position:absolute;inset:0}
+.fileCard:has(>button:first-child:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.studio .fileCard>button:first-child:focus-visible{outline:none}
 .fileCard .iconButton{position:absolute;right:10px;bottom:18px}
 #librarySearch{position:relative;max-width:370px}
 #librarySearch input{padding:9px 10px 9px 34px;font-weight:440;font-size:13px}
@@ -276,35 +316,42 @@ body.studio{
 #studioDialog .checkRow{border:none;padding:0;box-shadow:none;color:var(--ink);cursor:pointer}
 #studioDialog .checkRow input{width:16px;height:16px;accent-color:var(--accent)}
 #studioDialog .error{color:#b42323}
+.studio .intentReview{padding:var(--panel-padding);border-radius:var(--panel-radius);margin:0 0 14px}
+.studio .intentRows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px}
+.studio .intentRows article{min-width:0;border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.studio :is(.intentReview,.intentForm) code{display:block;font:12px/1.6 Mono,monospace;color:var(--ink)}
+.studio :is(.intentReview,.intentForm) :is(button,input:not([type=checkbox]),select,.checkRow){min-height:var(--control-height)}
+.studio .intentReview .studioField{max-width:500px;margin-top:12px}
+#studioDialog .intentForm{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;overflow-wrap:anywhere}
+#studioDialog .intentForm :is(fieldset,.studioField){min-width:0;margin:0}
+#studioDialog .intentForm fieldset{border:1px solid var(--control-border);border-radius:var(--control-radius)}
+#studioDialog .intentForm .checkRow{display:flex;align-items:center;gap:8px;white-space:normal}
+#studioDialog .intentForm .checkRow input{flex:none}
+#studioDialog .intentForm .error:empty{display:none}
+@media(max-width:640px){
+  .studio :is(.intentReview,.intentForm) label.studioField{grid-template-columns:minmax(0,1fr);gap:3px}
+}
 #studioDialog pre{font:12px/1.65 Mono,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .shortcut{justify-content:space-between}
 @media(min-width:1550px){body.studio{--panel:325px;--rail:218px}}
 @media(max-width:1260px){
   body.studio{--rail:185px;--panel:280px}
-  #workspaces{padding-inline:8px}
   .piece,.entity{padding-inline:15px}
-  #rail .brand{padding-inline:13px 6px}
   #quick kbd{display:none}
 }
 @media(max-width:1120px){
   body.studio{--rail:177px;--panel:267px}
-  #rail .brand{font-size:17px;gap:6px}
-  #quick span,.breadcrumb span{display:none}
+  #quick span{display:none}
   #modebar .segments{position:static;transform:none}
   #modebar .segments button{font-size:11.5px;padding:3px 8px}
   .inspectorTabs{gap:12px;padding-inline:14px}
   .studio label.studioField{grid-template-columns:35% minmax(0,1fr)}
   .studio .studioField :is(select,input){font-size:11.5px;padding-left:6px}
-  #workspaces button{font-size:13px;gap:10px;padding-inline:9px}
-  #recent button{font-size:11.5px}
 }
 @media(max-width:959px){
   body.studio{--rail:92px;--bar:54px;--panel:261px}
   .studio .storyBadge{display:none}
-  #rail .brand{font-size:0;padding:0;justify-content:center;gap:0}
-  #rail .brand button,#recent,#rail .eyebrow,#workspaces button.storage,.segments .lucide,.legend{display:none}
-  #workspaces{padding:8px 5px}
-  #workspaces button,#workspaces .utilities button{position:relative;flex-direction:column;justify-content:center;gap:4px;min-height:52px;padding:6px 0;font-size:10.5px}
+  .segments .lucide,.legend{display:none}
   .studio #questionCount{position:absolute;top:1px;right:10px;font-size:9px;padding:0 3px;line-height:15px;min-width:15px}
   #modebar [data-command=fit]{display:none}
   #floatBar{top:12px}
@@ -316,7 +363,6 @@ body.studio{
   #inspector{position:absolute;top:var(--bar);bottom:0;right:0;z-index:2;box-shadow:-8px 0 30px #12326214;width:min(310px,88vw)}
   .studio #ideas[open],#homePage{padding:18px 12px}
   .studio[data-mode=canvas] #preview{height:100%}
-  #studioTop #formats{right:10px;top:var(--bar)}
   .studio #exploreSide{width:100%;height:34%;border:0;border-top:1px solid var(--line)}
   .studio #explorer .panelHead .iconButton:first-of-type{display:none}
   .studio #explorer .panelHead [aria-pressed]{margin-left:auto}
@@ -328,11 +374,9 @@ body.studio{
 }
 @media(max-width:640px){
   body.studio{--rail:49px;--bar:50px;--subbar:46px}
-  #rail .brand img{width:25px}
-  #workspaces button,#workspaces .utilities button{min-height:39px}
   .studio #questionCount{right:0}
   .studio #createDiagram span{display:none}
-  #workspaces button span,.studio:not([data-page=home]) #studioTop .breadcrumb,#studioTop :is(.separator,#export span,#presentNow span,.lucide-chevron-right),#floatBar span{display:none}
+  #studioTop :is(.separator,#export span,#presentNow span,.lucide-chevron-right),#floatBar span{display:none}
   #studioTop{padding:0 9px;gap:3px}
   #studioTop :is(.primary,.outline){gap:0;padding:5px 7px}
   #modebar{padding:0 6px;font-size:12px;gap:2px}
@@ -352,18 +396,133 @@ body.studio{
   .studio #ideas .panelHead,.pageHead{flex-wrap:wrap}
   .pageHead .stretch{flex-basis:100%}
   .studio #ideasTitle,.pageHead h1{font-size:21px}
-  .reviewTools{gap:14px}
+  .reviewTools{gap:0 14px;flex-wrap:wrap;overflow:visible}
+  .reviewTools button{font-size:12px;padding-block:7px}
+  .studio .pageHead{gap:8px}
+  .studio #homePage .pageHead{margin-bottom:14px}
+  .studio #homePage .pageHead h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .studio #homePage .pageHead p{margin:0}
+  .studio #homePage #legacy{white-space:normal;padding-inline:4px}
+  .studio .sceneCaption{flex:1;min-width:100%;order:-1}
+  .studio #sceneControls{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:10px 12px}
+  .studio #sceneControls #sceneDetail{overflow-wrap:anywhere}
+  .studio dialog:modal:not(#story,#workshop){padding:16px}
+  .studio .panelHead h2{overflow-wrap:anywhere}
+  .studio .shortcut{gap:2px}
+  .studio .shortcut kbd{white-space:nowrap;margin-left:4px}
 }
 @media(max-width:365px){
-  #modebar>b{display:none}
+  #modebar>h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   #studioTop #fileSwitch{font-size:12px}
-  .studio #storyTop>b{display:none}
+  .studio #storyTop>b,.studio #story.editingStory #storyPlay span{display:none}
+  .studio #storyTop{justify-content:space-between}
 }
 @media(max-height:780px){
-  #workspaces{padding-block:7px}
-  #workspaces .eyebrow{padding-block:14px 6px}
-  #workspaces .utilities{padding-top:12px}
   .piece{padding-block:14px}
   .studio .piece .studioField+.studioField{margin-top:7px}
   .entity{padding-block:14px 10px}
+}
+
+/* Flowchart editing uses the same inspector width and focus treatment as Design. */
+.studio .flowInline{position:fixed;z-index:5;transform:translate(-50%,-50%);width:190px;text-align:center;padding:8px;background:white;color:var(--ink);border:1px solid var(--accent);border-radius:6px}
+.flowPanel,.flowForm{display:grid;gap:12px}
+.flowPanel{grid-template-columns:minmax(0,1fr);padding:16px;color:var(--ink);overflow-wrap:anywhere}
+.flowPanel label{display:grid;gap:4px;color:var(--muted);font-size:12px;min-width:0;height:auto;margin:0;padding:0;border:0;box-shadow:none}
+.flowPanel :is(input,select){width:100%;min-width:0;background:white;color:var(--ink);border:1px solid #ccd6e4;border-radius:7px;padding:8px;font:13px system-ui}
+.flowActions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.flowActions button{padding:6px 8px;font-size:12px}
+.flowGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.flowGrid button{background:var(--soft);justify-content:flex-start;padding:8px;gap:7px;font-size:12px;min-height:38px}
+.flowGrid kbd{margin-left:auto}
+.flowGrid kbd::after{content:attr(data-key)}
+@container (max-width:285px){
+  .flowPanel{padding:12px}
+  .flowGrid button{padding:6px 4px;gap:4px}
+  .flowActions button{padding-inline:5px}
+  .flowGrid kbd{padding-inline:3px}
+}
+.flowGrid [data-kind]::before{content:'';width:16px;height:11px;border:1.6px solid #2869bc;border-radius:2px;background:#e2efff}
+.flowGrid :is([data-kind=Start],[data-kind=End])::before{border-radius:12px;border-color:#14775d;background:#dcf6ed}
+.flowGrid [data-kind=Decision]::before{width:11px;height:11px;margin-inline:2px;transform:rotate(45deg);background:#fff1cf;border-color:#aa6206}
+.flowGrid [data-kind=Document]::before{border-radius:2px 2px 9px 2px}
+.flowPanel .flowIssue{text-align:left;justify-content:flex-start;white-space:normal;color:#874706;background:#fff7e8}
+.flowError{color:#962d1d;background:#fff1ec;border-radius:7px;padding:10px;display:grid;gap:8px}
+.flowStatus{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+#studioDialog:has(.labelEditor){width:min(620px,94vw)}
+.labelEditor{display:grid;gap:12px;min-width:0}
+.labelOptions,.labelActions,.labelToolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.labelOptions .studioField{flex:1;min-width:150px}
+.labelEditor .studioField{display:grid;gap:5px;margin:0}
+.studio .labelEditor textarea{min-height:132px;max-height:35vh;resize:vertical;font:13px/1.5 monospace;white-space:pre;overflow:auto}
+.labelEditor small{color:var(--muted)}
+.labelToolbar button{font-size:12px;padding:4px 9px}
+.labelPreview{overflow:auto;max-height:24vh;border:1px solid var(--line);border-radius:8px;background:white;text-align:center;color:var(--muted);padding:8px}
+.labelPreview svg{max-width:none;vertical-align:middle}
+.labelActions button:first-child{margin-right:auto}
+.labelEditor .error:empty{display:none}
+.studio #studioDialog:has(.labelEditor.connectionEditor){width:min(490px,94vw)}
+.studio #studioDialog .labelEditor.connectionEditor textarea{min-height:68px;font:inherit;white-space:pre-wrap}
+
+/* Shared controls keep authored SVG content and exported diagrams untouched. */
+.studio #split{width:8px;flex:none;touch-action:none;background:var(--soft);border-inline:1px solid var(--line)}
+.studio #split::before{inset:0 -6px}
+.studio #split::after{content:"";position:absolute;top:calc(50% - 20px);left:1px;width:4px;height:40px;border-radius:4px;background:var(--control-border)}
+.studio #split:is(:hover,:focus-visible)::after{background:var(--accent)}
+.studio #split:focus-visible{outline-offset:-2px}
+.studio #exploreCanvas [tabindex]:focus-visible,.studio #drawing [tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:4px}
+.studio #inspector :is(select,input,textarea),.studio dialog :is(select,input,textarea){font-size:13px}
+.studio #inspector textarea,.studio dialog textarea{line-height:1.5}
+.studio :is(.dialogActions,.panelHead,.flowActions) button{overflow-wrap:anywhere}
+.studio #visualBar,.studio #designTools,.studio .bar,.studio #storyTop,.studio #explorer .panelHead{scroll-padding-inline:5px;scrollbar-width:thin}
+.studio #source .bar{overflow-x:auto;flex-shrink:0}
+.studio #source .bar>button{flex:none}
+.studio #librarySearch input{padding-left:36px}
+.studio :is(#floatBar,#zoom,.outlineZoom,.segments) button:focus-visible{outline-offset:0}
+.studio #inspector .entity .iconButton,.studio .iconButton{min-width:30px;min-height:30px}
+.studio #inspector .inspectorTop button{min-width:32px}
+.studio #inspector .flowGrid button{min-width:0}
+@media(max-width:1120px){
+  .studio #floatBar [data-view-link] span{display:none}
+  .studio #inspector .studioField{grid-template-columns:minmax(0,1fr);gap:3px}
+}
+@media(max-width:800px){
+  .studio #inspector{width:min(310px,calc(100vw - var(--rail)))}
+  .studio #inspector .inspectorTop{padding-inline:14px}
+  .studio #explorer .panelHead{padding-inline:10px}
+  .studio #studioTop #fileSwitch{flex-shrink:1}
+  .studio #designTools button{min-height:34px}
+}
+@media(max-width:640px){
+  .studio :is(#floatBar button,#modebar button,#studioTop button,.iconButton,#zoom button,.outlineZoom button){min-width:32px;min-height:32px}
+  .studio #modebar .segments button{padding-inline:5px}
+  .studio .pageHead{justify-content:flex-start}
+  .studio .inspectorTabs{flex-wrap:wrap;gap:0 12px}
+  .studio .workSummary:not(:empty){gap:12px}
+  .studio :is(.surface,.masterDetail #ideaList>div){padding:14px}
+  .studio #legend,.studio .connectionHint{max-width:94%;white-space:normal}
+  .studio #storyTop{gap:4px}
+  .studio #visualBar #groupBtn{font-size:0;gap:0}
+  .studio #zoom{max-width:calc(100% - 12px);left:6px;overflow-x:auto;scrollbar-width:thin}
+  .studio #zoom button{flex-shrink:0}
+  .studio #zoom button:focus-visible{outline-offset:-3px}
+  .studio #workshop .sessionCanvas{padding:6px}
+}
+@media(min-width:600px) and (max-height:520px){
+  .studio #workshop .sessionStage{grid-template-columns:minmax(0,1fr) minmax(340px,52%);grid-template-rows:minmax(0,1fr)}
+  .studio #workshop .sessionCanvas{padding:10px}
+  .studio #story.editingStory:not(.playing) #storyBody{flex-direction:row}
+  .studio #story.editingStory #sceneEditor{width:48%;height:auto;padding:10px}
+  .studio #story.editingStory:not(.playing) #sceneControls{padding:6px;gap:6px}
+}
+@media(prefers-reduced-motion:reduce){
+  .studio *,.studio *::before,.studio *::after{transition-duration:0s!important;animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}
+}
+@media(forced-colors:active){
+  .studio :is(button,select,textarea,input,.fileCard,.surface,.piece,.outlineZoom,#floatBar,#zoom){border:1px solid ButtonText}
+  .studio :is([aria-pressed=true],[aria-selected=true],[aria-current=page]){outline:2px solid Highlight;outline-offset:-3px}
+  .studio :is(button,input,a,summary,select,textarea,[tabindex]):focus-visible{outline:3px dashed Highlight}
+  .studio :disabled{color:GrayText;opacity:1}
+  .studio #split::after{background:ButtonText}
+  .studio :is(#drawing,#exploreCanvas,#sceneImage){forced-color-adjust:none;background:white}
 }

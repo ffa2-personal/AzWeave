@@ -1,3 +1,4 @@
+import {loginSequence} from '../src/core/sequence.mjs'
 import {describe,it} from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -7,7 +8,7 @@ import {tmpdir,availableParallelism} from 'node:os'
 import {Client} from '@modelcontextprotocol/sdk/client/index.js'
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js'
 import {ResourceListChangedNotificationSchema,ResourceUpdatedNotificationSchema} from '@modelcontextprotocol/sdk/types.js'
-import {compileAzWeave} from '../src/core/azweave.mjs'
+import {compileAzWeave,latestAzWeaveVersion} from '../src/core/azweave.mjs'
 import {verifyContract} from '../src/core/contract-verification.mjs'
 import {prepareSpecKitContext} from '../src/core/spec-kit-context.mjs'
 import {preview} from '../src/server/preview.mjs'
@@ -39,6 +40,542 @@ function library(t){
   }
   return {dir,connect}
 }
+
+test('MCP offers native drawing starters alongside the original D2 templates',async t=>{
+  const {connect}=library(t),client=await connect('--read-only')
+  for(const template of ['simple','customerWorkshop','blankFlow','mortgageFlow','blankSequence','loginSuccess','loginSequence','d2','workshop']){
+    const {structuredContent:{text}}=await client.callTool({name:'get_template',arguments:{template}})
+    const native=!['d2','workshop'].includes(template)
+    assert.equal(text.startsWith('# azweave: '+latestAzWeaveVersion+'\n'),native)
+    if(native)assert.equal(compileAzWeave(text).model.version,latestAzWeaveVersion)
+  }
+})
+
+test('read-only clients can start a blank architecture without creating a file',async t=>{
+  const {connect,dir}=library(t),client=await connect('--read-only')
+  const result=await client.callTool({name:'get_template',arguments:{template:'blankAzWeave'}})
+  const {text}=result.structuredContent
+  assert.equal(text,'# azweave: '+latestAzWeaveVersion+'\n')
+  const {model}=compileAzWeave(text)
+  assert.deepEqual([model.services,model.connections,model.boundaries,model.requirements],[[],[],[],{}])
+  assert.deepEqual(fs.readdirSync(dir).filter(name=>name.endsWith('.azweave')),[])
+})
+
+for(const format of ['azweave','d2'])test('visual MCP previews and revisioned edits in '+format,async t=>{
+  const {dir,connect}=library(t),reader=await connect('--read-only'),writer=await connect()
+  const tools=(await reader.listTools()).tools
+  for(const id of ['inspect_visual','preview_visual_edit'])assert.ok(tools.find(x=>x.name===id)?.annotations.readOnlyHint)
+  assert.ok(!tools.some(x=>x.name==='apply_visual_edit'))
+  const call=async(client,name,args,error=false)=>{
+    const result=await client.callTool({name,arguments:args})
+    assert.equal(!!result.isError,error,result.content[0]?.text?.slice(0,400))
+    return result.structuredContent
+  }
+  const name='Model.'+format,path=join(dir,name)
+  const seed=text=>fs.writeFileSync(path,(format==='azweave'?'# azweave: '+latestAzWeaveVersion+'\n':'')+text)
+  const inspect=()=>call(reader,'inspect_visual',{name})
+  const source=()=>fs.readFileSync(path,'utf8')
+  const apply=async(edit,invalid=false)=>{
+    const original=source(),{revision}=await inspect()
+    const preview=await call(reader,'preview_visual_edit',{name,edit},invalid)
+    assert.equal(source(),original)
+    const saved=await call(writer,'apply_visual_edit',{name,edit,revision},invalid)
+    if(invalid)return assert.equal(source(),original)
+    assert.equal(preview.revision,revision)
+    assert.equal(source(),preview.text)
+    assert.notEqual(saved.revision,revision)
+    assert.deepEqual(saved.shapeIds,preview.shapeIds)
+    assert.deepEqual(saved.edgeIds,preview.edgeIds)
+    return saved
+  }
+  seed('team: {\n  a: Orders\n  b: Confidential\n}\nteam.a -> team.b: Save\nteam.a.style.stroke: "#124578"\n')
+  const first=await inspect()
+  const rename={kind:'connectionLabel',id:first.edges[0].id,label:'Write order'}
+  await apply(rename)
+  assert.equal((await inspect()).edges[0].label,rename.label)
+  await call(writer,'apply_visual_edit',{name,edit:rename,revision:first.revision},true)
+  await apply({...rename,id:'unknown'},true)
+  await apply({...rename,label:'Save'})
+  const style={kind:'style',name:'accent',properties:{fill:'#eeeeee','font-color':'#ffffff'},targets:['team.a']}
+  assert.ok((await apply(style)).warnings.some(w=>w.code==='low-contrast'))
+  await call(writer,'apply_visual_edit',{name,edit:style,revision:first.revision},true)
+  assert.equal((await inspect()).localOverrides[0].properties.stroke,'#124578')
+  const reused=await apply({...style,properties:{},targets:['team.b']})
+  assert.deepEqual(reused.affected.sort(),['team.a','team.b'])
+  const grid={kind:'grid',group:'team',action:{op:'set',axis:'grid-columns',count:2,gap:24,order:['team.b','team.a']}}
+  await apply(grid)
+  assert.deepEqual((await inspect()).groups[0].order,grid.action.order)
+  await apply({...grid,action:{...grid.action,order:['team.b']}},true)
+  await apply({kind:'grid',group:'team',action:{op:'remove'}})
+  const {view}=await apply({kind:'view',action:{op:'create',preset:'selection',include:['team.a'],name:'Public'}})
+  await apply({kind:'view',action:{op:'edit',id:view,name:'Orders'}})
+  const rendered=await reader.callTool({name:'render_diagram',arguments:{name,view}})
+  assert.ok(rendered.structuredContent.visible.includes('team.a'))
+  assert.doesNotMatch(rendered.content.find(c=>c.type==='resource').resource.text,/Confidential/)
+  await call(reader,'render_diagram',{name,view:'view-99'},true)
+  const step=(name,from)=>({kind:'board',action:{op:'create',type:'steps',name,label:name,from}})
+  const one=await apply(step('Prepare','team.a'))
+  const two=await apply(step('Publish',one.component))
+  const frame=await call(reader,'render_diagram',{name,board:two.board})
+  for(const id of [one.component,two.component])assert.ok(frame.shapes.some(n=>n.id===id))
+  await call(reader,'render_diagram',{name,board:two.board,view},true)
+  await call(reader,'render_diagram',{name,board:'missing'},true)
+  await apply({kind:'board',action:{op:'remove',type:'steps',name:'Prepare'}},true)
+  await apply({kind:'board',action:{op:'remove',type:'steps',name:'Publish'}})
+  await call(writer,'set_story',{name,revision:(await inspect()).revision,scenes:[{title:'View',view},{title:'Step',board:one.board}]})
+  await apply({kind:'view',action:{op:'remove',id:view}},true)
+  const remove={op:'remove',type:'steps',name:'Prepare'}
+  await apply({kind:'board',action:remove},true)
+  assert.deepEqual((await apply({kind:'board',action:{...remove,detach:true}})).affected,['Step'])
+  assert.ok(!(await call(reader,'inspect_diagram',{name})).scenes[1].board)
+  seed('app: Client\nstore: Data\napp -> store: Read\n')
+  const original=await inspect()
+  const block={kind:'content',action:{op:'create',id:'brief',format:'markdown',content:'## Objective\n\n| Goal | Target |\n| --- | --- |\n| Time | Hourly |'}}
+  await apply(block)
+  await apply(block,true)
+  assert.equal((await inspect()).blocks[0].content,block.action.content)
+  assert.ok(source().includes('||md'))
+  const explain={kind:'explanation',action:{op:'add',from:'brief',to:'app'}}
+  await call(writer,'apply_visual_edit',{name,edit:explain,revision:original.revision},true)
+  await apply(explain)
+  await apply(explain,true)
+  const updated=await inspect()
+  assert.deepEqual(updated.explanations,[{from:'brief',to:'app',broken:false}])
+  assert.deepEqual(updated.edges,original.edges)
+  const publicView=await apply({kind:'view',action:{op:'create',preset:'selection',include:['brief','app'],name:'Notes'}})
+  const linked=await reader.callTool({name:'render_diagram',arguments:{name,view:publicView.view}})
+  assert.match(linked.content.find(c=>c.type==='resource').resource.text,/class="explanatory"/)
+  assert.deepEqual(linked.structuredContent.edges,[])
+  await apply({kind:'view',action:{op:'remove',id:publicView.view}})
+  const removeBlock={kind:'content',action:{op:'remove',id:'brief'}}
+  await apply(removeBlock,true)
+  await apply({kind:'content',action:{op:'resize',id:'brief',width:440}})
+  assert.equal((await inspect()).blocks[0].width,440)
+  await apply({kind:'explanation',action:{...explain.action,op:'remove'}})
+  assert.deepEqual((await inspect()).explanations,[])
+  await apply(removeBlock)
+  assert.deepEqual((await inspect()).blocks,[])
+  assert.deepEqual((await inspect()).edges,original.edges)
+  seed('start\n')
+  const create=(kind,id,member)=>apply({kind,id,action:{op:'create',members:[member]}})
+  await create('table','users',{name:'id',type:'int',constraint:'primary-key'})
+  await create('table','orders',{name:'customer',type:'int'})
+  await apply({kind:'relationship',action:{op:'add',src:'orders.customer',dst:'users.id',relation:'References'}})
+  await apply({kind:'table',id:'users',action:{op:'edit',original:'id',member:{name:'userId'}}})
+  const sql=await inspect()
+  assert.equal(sql.tables[0].members[0].constraint,'primary-key')
+  assert.equal(sql.relationships[0].dst,'users.userId')
+  for(const id of ['Animal','Cat'])await create('class',id,{name:'run()',type:'void',visibility:'+'})
+  await apply({kind:'relationship',action:{op:'add',src:'Cat',dst:'Animal',relation:'Inheritance'}})
+  const {index,src,dst}=(await inspect()).relationships.find(l=>l.src==='Cat')
+  await apply({kind:'relationship',action:{op:'remove',index:0,src,dst}},true)
+  await apply({kind:'relationship',action:{op:'remove',index,src,dst}})
+  assert.equal((await inspect()).relationships.length,1)
+  seed(loginSequence)
+  const sequence=(action,invalid)=>apply({kind:'sequence',action},invalid)
+  await sequence({op:'annotation',index:0,actor:'App',kind:'note',value:'Login'})
+  await sequence({op:'span',index:0,end:1,actor:'App'})
+  await sequence({op:'wrap',index:5,end:5,name:'Retry',guard:'again'})
+  const model=(await inspect()).sequence
+  assert.equal(model.messages[0].annotations[0].text,'Login')
+  assert.equal(model.groups.length,3)
+  await sequence({op:'removeSpan',key:model.spans[0].key})
+  await sequence({op:'delete',index:90},true)
+})
+
+test('saved views are inspectable and story links require an existing view',async t=>{
+  const {connect,dir}=library(t),client=await connect(),reader=await connect('--read-only')
+  for(const name of ['Team.d2','Team.azweave']){
+    const file=join(dir,name)
+    const view={id:'view-1',name:'Public',preset:'selection',include:['api'],exclude:[],collapsed:[]}
+    const text=(name.endsWith('.d2')?'':'# azweave: 0.7\n')+'api -> db\n# @views '+JSON.stringify([view])+'\n'
+    fs.writeFileSync(file,text)
+    const inspect=async()=> (await reader.callTool({name:'inspect_diagram',arguments:{name}})).structuredContent
+    const {revision,views}=await inspect()
+    assert.deepEqual(views,[view])
+    const set=view=>client.callTool({name:'set_story',arguments:{name,revision,scenes:[{title:'Demo',view}]}})
+    assert.equal((await set('view-2')).isError,true)
+    assert.equal(fs.readFileSync(file,'utf8'),text)
+    assert.ok(!(await set('view-1')).isError)
+    assert.equal((await inspect()).scenes[0].view,'view-1')
+  }
+})
+
+test('private documentation in MCP is revision-checked, follows renames and stays out of exports',async t=>{
+  const {connect,dir}=library(t),client=await connect(),reader=await connect('--read-only')
+  const listed=(await reader.listTools()).tools.map(t=>t.name)
+  assert.ok(!listed.includes('set_documentation')&&!listed.includes('remove_documentation'))
+  for(const ext of ['d2','azweave']){
+    const name='Docs.'+ext,az=ext==='azweave'
+    const text=(az?'# azweave: 0.4\n':'')+'# @layout elk\ncloud: {db: Orders}\napi -> cloud.db: Read\n'+
+      (az?'api -> cloud.db: Write {operation: write-order}\n':'')
+    const path=join(dir,name)
+    fs.writeFileSync(path,text)
+    async function call(tool,args={},session=reader){
+      const result=await session.callTool({name:tool,arguments:{name,...args}})
+      assert.ok(!result.isError,result.content[0].text)
+      return result.structuredContent
+    }
+    const list=()=>call('list_documentation')
+    const versions=({revision,documentationRevision})=>({revision,documentationRevision})
+    const initial=versions(await list())
+    assert.equal(initial.documentationRevision,'none')
+    const set=(state,item)=>call('set_documentation',{...versions(state),item},client)
+    const target=az?{operation:'write-order'}:{src:'api',dst:'cloud.db'}
+    const note={id:'plan',title:'Design',target:{node:'cloud.db'},kind:'markdown',content:'**PRIVATE_PLAN**'}
+    const query={kind:'code',id:'query',title:'Query',target,language:'sql',content:'SELECT PRIVATE_QUERY'}
+    let state=await set(initial,note)
+    state=await set(state,query)
+    state=await set(state,{...query,id:'other',content:'SELECT PRIVATE_OTHER'})
+    assert.equal(state.revision,initial.revision)
+    assert.equal(state.items.length,3)
+    assert.ok(state.items.every(i=>i.resolved&&!Object.hasOwn(i,'content')))
+    const stale=await client.callTool({name:'set_documentation',arguments:{name,...initial,item:note}})
+    assert.ok(stale.isError)
+    assert.match(stale.content[0].text,/list_documentation/)
+    state=await set(state,{...query,content:'SELECT PRIVATE_CHANGED'})
+    assert.equal((await call('get_documentation',{id:'other'})).items[0].content,'SELECT PRIVATE_OTHER')
+    const selection=await call('export_documentation',{...versions(state),ids:['query']})
+    assert.equal(selection.items.length,1)
+    assert.equal(selection.items[0].content,'SELECT PRIVATE_CHANGED')
+    assert.equal(fs.readFileSync(path,'utf8'),text)
+    for(const tool of ['read_diagram','inspect_diagram','render_diagram','export_offline_viewer']){
+      const r=await reader.callTool({name:tool,arguments:{name}})
+      assert.ok(!r.isError,r.content[0].text)
+      assert.doesNotMatch(JSON.stringify(r),/PRIVATE_|\.docs\.json/)
+    }
+    await call('rename_node',{revision:initial.revision,id:'cloud',to:'store'},client)
+    state=await list()
+    assert.ok(state.items.every(i=>i.resolved))
+    assert.equal(state.items[0].target.node,'store.db')
+    assert.deepEqual(state.items[1].target,az?target:{src:'api',dst:'store.db'})
+    const removed=await call('remove_documentation',{...versions(state),id:'query'},client)
+    assert.deepEqual(removed.items.map(i=>i.id),['plan','other'])
+  }
+})
+
+test('LANG-05 through LANG-08 use one revision-checked intent model across analysis, edits and renames',async t=>{
+  const {dir,connect}=library(t),writer=await connect(),reader=await connect('--read-only')
+  const name='Order intent.azweave',path=join(dir,name)
+  fs.copyFileSync(join(examples,name),path)
+  const disk=()=>fs.readFileSync(path,'utf8')
+  const tools=(await reader.listTools()).tools.map(t=>t.name)
+  assert.ok(tools.includes('analyze_intent'))
+  for(const tool of ['set_intent','remove_intent'])assert.ok(!tools.includes(tool))
+  async function call(tool,args={},session=writer){
+    const r=await session.callTool({name:tool,arguments:{name,...args}})
+    assert.ok(!r.isError,r.content[0].text)
+    return r.structuredContent
+  }
+  const analyze=args=>call('analyze_intent',args,reader)
+  const base=await analyze()
+  assert.equal(base.assumptions[0].overdue,undefined)
+  assert.deepEqual(base.assets[0].reads,['read-order'])
+  assert.deepEqual(base.permissions.map(p=>p.action),['select','insert'])
+  const result=await analyze({asOf:'2027-01-16',failedOperation:'write-order'})
+  assert.equal(result.assumptions[0].overdue,true)
+  assert.equal(result.assumptions[0].affectedDecisions[0].status,'proposed')
+  assert.equal(result.journeys[0].activeFallback,'queued-checkout')
+  assert.equal(result.revision,base.revision)
+  let revision=base.revision
+  const set=async item=>{revision=(await call('set_intent',{item,revision})).revision}
+  const remove=async(kind,id)=>{revision=(await call('remove_intent',{kind,id,revision})).revision}
+  const asset={kind:'asset',id:'receipt',title:'Receipt number',classification:'confidential'}
+  await set(asset)
+  const op={kind:'operation',id:'read-order',reads:'receipt',principal:'api',scope:'db',action:'fetch'}
+  await set(op)
+  const before=disk()
+  for(const [tool,args] of [
+    ['set_intent',{revision:base.revision,item:asset}],
+    ['set_intent',{item:{...op,scope:'missing'}}],
+    ['set_intent',{item:{...op,reads:'missing'}}],
+    ['set_intent',{item:{...op,principal:undefined}}],
+    ['set_intent',{item:{...asset,classification:'public'}}],
+    ['remove_intent',{kind:'asset',id:'receipt'}],
+    ['analyze_intent',{asOf:'2026-02-29'}],
+    ['set_intent',{item:{...asset,extra:true}}]
+  ]){
+    const r=await writer.callTool({name:tool,arguments:{name,revision,...args}})
+    assert.ok(r.isError,tool+' must reject '+JSON.stringify(args))
+    assert.equal(disk(),before)
+  }
+  await set({kind:'failure',id:'checkout','failure-point':'write-order','on-failure':'stop'})
+  assert.equal((await analyze({failedOperation:'write-order'})).journeys[0].outcome,'stop')
+  await set({kind:'assumption',id:'peak',title:'Updated demand',status:'confirmed',decisions:['buffering']})
+  const confirmed=await analyze({asOf:'2027-01-16'})
+  assert.equal(confirmed.assumptions[0].status,'confirmed')
+  assert.equal(confirmed.assumptions[0].affectedDecisions[0].status,'proposed')
+  revision=(await call('rename_node',{id:'db',to:'store',revision})).revision
+  assert.deepEqual((await analyze()).permissions.map(p=>p.scope),['store','store'])
+  await remove('operation','read-order')
+  await remove('asset','receipt')
+  await remove('failure','checkout')
+  await remove('assumption','peak')
+  const cleared=await analyze({failedOperation:'write-order'})
+  assert.equal(cleared.journeys[0].outcome,'unspecified')
+  assert.equal(cleared.assumptions.length,0)
+  assert.equal(cleared.assets.length,1)
+  assert.equal(cleared.operations.length,4)
+  assert.deepEqual(cleared.permissions.map(p=>p.action),['insert'])
+})
+
+test('LANG-04 edits a single operation atomically, preserves protocol, tracks a repeat and rejects incompatible writes',async t=>{
+  const {dir,connect}=library(t),client=await connect(),reader=await connect('--read-only')
+  const name='Order interactions.azweave',path=join(dir,name)
+  const original=fs.readFileSync(join(examples,name),'utf8').replace(/\r?\n/g,'\r\n').replace('interaction: request','interaction: request # keep')
+  fs.writeFileSync(path,original)
+  const tools=(await reader.listTools()).tools.map(t=>t.name)
+  for(const id of ['set_interaction','set_field'])assert.ok(!tools.includes(id))
+  const call=async(tool,args={},session=client)=>{
+    const result=await session.callTool({name:tool,arguments:{name,...args}})
+    assert.ok(!result.isError,result.content[0].text)
+    return result.structuredContent
+  }
+  const inspect=()=>call('inspect_diagram',{},reader)
+  const {revision}=await inspect()
+  const edge={operation:'check-stock'},pair={src:'orders',dst:'stock'}
+  const target={interaction:'event',delivery:'at-least-once'}
+  const plain=await client.callTool({name:'set_interaction',arguments:{name:'Plain.d2',edge,revision,...target}})
+  assert.ok(plain.isError)
+  assert.match(plain.content[0].text,/require an \.azweave file/)
+  const event=await call('set_interaction',{edge,revision,...target})
+  const disk=()=>fs.readFileSync(path,'utf8')
+  const expected=disk()
+  assert.match(expected,/interaction: event # keep/)
+  assert.doesNotMatch(expected,/(?<!\r)\n/)
+  assert.deepEqual((await inspect()).model.connections.map(c=>[c.operation,c.protocol,c.delivery]),[
+    ['check-stock','HTTPS','at-least-once'],['order-confirmed','HTTPS','at-least-once'],['inventory-snapshot','HTTPS',undefined]])
+  for(const change of [{revision,delivery:null},{interaction:'request'},{interaction:null},{delivery:'unknown'},{edge:pair}]){
+    const r=await client.callTool({name:'set_interaction',arguments:{name,edge,revision:event.revision,...target,...change}})
+    assert.ok(r.isError)
+    assert.equal(disk(),expected)
+  }
+  const findings=async()=>(await call('review_design',{},reader)).findings.filter(f=>f.id==='repeat-delivery')
+  const first=(await findings()).find(f=>f.operation==='check-stock')
+  const q=await call('record_question',{rule:first.id,on:'operation:'+first.operation,text:first.question,revision:event.revision})
+  assert.deepEqual((await findings()).filter(f=>f.tracked).map(f=>f.operation),['check-stock'])
+  const request=await call('set_interaction',{revision:q.revision,edge,interaction:'request',delivery:null})
+  assert.deepEqual((await findings()).map(f=>f.operation),['order-confirmed'])
+  const corrected=await call('set_field',{revision:request.revision,edge:{...pair,index:1},field:'delivery',value:'at-most-once'})
+  assert.deepEqual(await findings(),[])
+  const batch=await call('set_field',{revision:corrected.revision,edge,field:'interaction',value:'batch'})
+  await call('set_interaction',{revision:batch.revision,edge,interaction:null,delivery:null})
+  const {model}=await inspect()
+  assert.equal(model.connections[0].interaction,undefined)
+  assert.equal(model.connections[0].protocol,'HTTPS')
+  assert.equal(model.connections[1].delivery,'at-most-once')
+  assert.match(disk(),/# keep/)
+})
+
+test('scoped latency targets round-trip through MCP and link to the intended requirement only',async t=>{
+  const {dir,connect}=library(t),reader=await connect('--read-only'),client=await connect()
+  const name='Checkout objectives.azweave',path=join(dir,name)
+  const original=fs.readFileSync(join(examples,name),'utf8')
+  const spec=JSON.parse(fs.readFileSync(join(examples,'Checkout objectives.spec.json'),'utf8'))
+  const listSource=original.slice(0,original.indexOf('# These limits'))
+  fs.writeFileSync(path,listSource)
+  const tools=(await reader.listTools()).tools.map(tool=>tool.name)
+  assert.ok(tools.includes('list_objectives')&&!tools.includes('set_objective')&&!tools.includes('remove_objective'))
+  async function call(tool,args={},session=reader){
+    const r=await session.callTool({name:tool,arguments:{name,...args}})
+    assert.ok(!r.isError,r.content[0].text)
+    return r.structuredContent
+  }
+  const {revision,objectives}=await call('list_objectives')
+  assert.deepEqual(objectives,[])
+  const params={id:'checkout-speed',on:'journey:checkout',latency:'250ms',percentile:'p95',window:'30d'}
+  const first=await call('set_objective',{...params,revision},client)
+  const second=await call('set_objective',{...params,revision:first.revision,id:'status-speed',on:'journey:status',latency:'100ms'},client)
+  const linked=await call('list_objectives',{spec})
+  assert.deepEqual(linked.diagnostics,[])
+  assert.equal(linked.basis,'declared')
+  assert.deepEqual(linked.objectives.map(o=>o.requirements),[['checkout-response'],['status-response']])
+  assert.deepEqual(linked.objectives.map(o=>o.on.journey),['checkout','status'])
+  const evaluation=await call('evaluate_architecture',{spec})
+  assert.match(evaluation.goals.find(g=>g.key==='objective:checkout-speed').value,/journey:checkout.*250ms/)
+  assert.equal(evaluation.goals.find(g=>g.key==='latency').value,'1s')
+  const checked=fs.readFileSync(path,'utf8')
+  for(const overrides of [{revision:first.revision},{id:'clash',latency:'1s',window:'720h'},{latency:'20/s'},{on:'service:db'}]){
+    const r=await client.callTool({name:'set_objective',arguments:{name,...params,revision:second.revision,...overrides}})
+    assert.ok(r.isError)
+    assert.equal(fs.readFileSync(path,'utf8'),checked)
+  }
+  const changed=await call('set_objective',{...params,revision:second.revision,on:'service:api',latency:'110ms'},client)
+  const renamed=await call('rename_node',{id:'api',to:'orders',revision:changed.revision},client)
+  const read=await call('list_objectives')
+  assert.equal(read.objectives[0].on.service,'orders')
+  assert.equal(read.objectives[0].latency,'110ms')
+  const remove={id:params.id,revision:renamed.revision}
+  assert.ok((await client.callTool({name:'remove_objective',arguments:{name,...remove,spec}})).isError)
+  await call('remove_objective',remove,client)
+  const final=await call('list_objectives',{spec})
+  assert.deepEqual(final.objectives.map(o=>o.id),['status-speed'])
+  assert.equal(final.diagnostics[0].code,'broken-goal-ref')
+})
+
+test('journeys use the same operation order in MCP and the Studio editor',async t=>{
+  const {connect,dir}=library(t),viewer=await connect('--read-only'),client=await connect()
+  const name='Checkout.azweave',path=join(dir,name)
+  const original=['# azweave: 0.4','# @layout elk','api: {service: azure.app-service; owner: Apps}',
+    'api -> db: Read {operation: read}','api -> db: Write {operation: write}','cart -> api: Submit {operation: submit}',''].join('\r\n')
+  fs.writeFileSync(path,original)
+  const read=async()=> (await viewer.callTool({name:'list_journeys',arguments:{name}})).structuredContent
+  const tools=(await viewer.listTools()).tools.map(tool=>tool.name)
+  assert.ok(tools.includes('list_journeys')&&!tools.includes('set_journey')&&!tools.includes('remove_journey'))
+  const {revision}=await read(),id='checkout'
+  const args={name,id,revision,title:'Place order',steps:['submit','write']}
+  const set=overrides=>client.callTool({name:'set_journey',arguments:{...args,...overrides}})
+  const saved=await set()
+  assert.ok(!saved.isError,saved.content[0].text)
+  const state=await read()
+  assert.deepEqual(state.journeys,[{id,title:args.title,steps:[{operation:'submit',src:'cart',dst:'api'},
+    {operation:'write',src:'api',dst:'db',owner:'Apps'}]}])
+  const snapshot=fs.readFileSync(path,'utf8')
+  assert.ok(!/(?<!\r)\n/.test(snapshot))
+  for(const change of [{title:'Stale'},{revision:state.revision,steps:['write','submit']},{revision:state.revision,steps:['ghost']}]){
+    assert.ok((await set(change)).isError)
+    assert.equal(fs.readFileSync(path,'utf8'),snapshot)
+  }
+  const changed=await set({revision:state.revision,title:'Check order',steps:['submit','read']})
+  assert.ok(!changed.isError,changed.content[0].text)
+  assert.equal((await read()).journeys[0].steps[1].operation,'read')
+  const removed=await client.callTool({name:'remove_journey',arguments:{name,id,revision:changed.structuredContent.revision}})
+  assert.ok(!removed.isError,removed.content[0].text)
+  assert.deepEqual((await read()).journeys,[])
+  assert.equal(removed.structuredContent.connections,3)
+})
+
+test('Workshop adoption uses a saved D2 revision, an exclusive destination and a checked copy',async t=>{
+  const {dir,connect}=library(t),viewer=await connect('--read-only'),writer=await connect()
+  const name='Imported.d2',to='Imported workshop.azweave'
+  const original='# @layout elk\n# notes\napi -> db: Write\n'
+  fs.writeFileSync(join(dir,name),original)
+  const call=async(client,name,args,error=false)=>{
+    const r=await client.callTool({name,arguments:args})
+    assert.equal(!!r.isError,error,r.content[0].text.slice(0,200))
+    return r.structuredContent
+  }
+  const preview=await call(viewer,'migrate_azweave',{name})
+  assert.deepEqual(preview.blockers,[])
+  assert.equal(fs.existsSync(join(dir,to)),false)
+  const create={name:to,text:preview.text,workshopFrom:{name,revision:preview.revision}}
+  await call(writer,'create_diagram',{...create,text:preview.text+'changed'},true)
+  await call(writer,'create_diagram',{...create,name:'../Wrong.azweave'},true)
+  await call(writer,'create_diagram',{...create,name:'Bad.d2'},true)
+  fs.writeFileSync(join(dir,name),original+'# changed\n')
+  await call(writer,'create_diagram',create,true)
+  assert.equal(fs.existsSync(join(dir,to)),false)
+  const refreshed=await call(viewer,'migrate_azweave',{name})
+  create.workshopFrom.revision=refreshed.revision
+  create.text=refreshed.text
+  const made=await call(writer,'create_diagram',create)
+  await call(writer,'create_diagram',create,true)
+  assert.equal(fs.readFileSync(join(dir,to),'utf8'),refreshed.text)
+  assert.equal(fs.readFileSync(join(dir,name),'utf8'),original+'# changed\n')
+  const saved=await call(writer,'record_question',{name:to,revision:made.revision,text:'Who owns delivery?',on:'api'})
+  assert.ok(saved.revision!==made.revision)
+  const report=await call(viewer,'review_design',{name:to})
+  assert.equal(report.model.questions[0].on.node,'api')
+  const p=await call(viewer,'propose_design',{spec:JSON.parse(fs.readFileSync(join(import.meta.dirname,'../examples/Orders API private.spec.json'))),
+    clarifications:['Who owns recovery?','Skip this'],retainClarifications:['Who owns recovery?']})
+  assert.match(p.text,/Who owns recovery/)
+  assert.doesNotMatch(p.text,/Skip this/)
+  assert.ok(!(await viewer.listTools()).tools.some(t=>t.name==='create_diagram'))
+})
+
+test('0.7 migration preview and named operations use revisions and preserve parallel calls',async t=>{
+  const {connect,dir}=library(t),viewer=await connect('--read-only'),client=await connect()
+  const name='Parallel calls.azweave',path=join(dir,name)
+  const original='# azweave: 0.2\n# @layout elk\napi -> db: Read\napi -> db: Write\n'
+  fs.writeFileSync(path,original)
+  async function call(tool,args={},session=client){
+    const r=await session.callTool({name:tool,arguments:{name,...args}})
+    assert.ok(!r.isError,r.content[0].text)
+    return r.structuredContent
+  }
+  const preview=await call('migrate_azweave',{},viewer)
+  assert.equal(preview.to,'0.7')
+  assert.deepEqual(preview.blockers,[])
+  assert.equal(fs.readFileSync(path,'utf8'),original)
+  const updated=await call('update_diagram',{text:preview.text,revision:preview.revision})
+  const edge={src:'api',dst:'db',index:1}
+  const write=await call('set_field',{revision:updated.revision,field:'operation',value:'write-order',edge})
+  const on='operation:write-order'
+  const q=await call('record_question',{revision:write.revision,text:'Retry writes?',on})
+  const d=await call('record_decision',{revision:q.revision,title:'No retries',status:'proposed',on})
+  const reordered=fs.readFileSync(path,'utf8').replace(/(api -> db: Read)\n(api -> db: Write.*)/,'$2\n$1')
+  assert.ok(reordered.indexOf('db: Write')<reordered.indexOf('db: Read'))
+  const swapped=await call('update_diagram',{text:reordered,revision:d.revision})
+  const edit={field:'protocol',edge:{operation:'write-order'},value:'TDS'}
+  const changed=await call('set_field',{revision:swapped.revision,...edit})
+  const renamed=await call('rename_node',{id:'db',to:'orders',revision:changed.revision})
+  const {model}=await call('inspect_diagram',{},viewer)
+  assert.deepEqual(model.connections.map(c=>c.protocol),['TDS',undefined])
+  for(const row of [...model.decisions,...model.questions])
+    assert.deepEqual(row.on,{operation:'write-order',src:'api',dst:'orders'})
+  const before=fs.readFileSync(path,'utf8')
+  for(const change of [{revision:swapped.revision},{edge:{operation:'ghost'}},{field:'operation',value:null},
+    {edge:{operation:'write-order',src:'api',dst:'orders'}}]){
+    const rejected=await client.callTool({name:'set_field',arguments:{name,revision:renamed.revision,...edit,...change}})
+    assert.equal(rejected.isError,true)
+    assert.equal(fs.readFileSync(path,'utf8'),before)
+  }
+})
+
+test('Studio and MCP node labels round-trip both source formats without changing topology',async t=>{
+  const {dir,connect}=library(t),client=await connect(),viewer=await connect('--read-only')
+  const readable=(await viewer.listTools()).tools.map(t=>t.name)
+  assert.ok(readable.includes('get_node_label'))
+  for(const tool of ['set_node_label','remove_node_label'])assert.ok(!readable.includes(tool))
+  for(const ext of ['d2','azweave']){
+    const name='Labels.'+ext,id='cloud.db',path=join(dir,name)
+    const props=ext==='d2'?'icon: "azure:sql-database"':'service: azure.sql-database; sku: S1'
+    const original=['# @layout elk','cloud: {db: Orders {'+props+'}} # keep','api -> cloud.db: Orders',''].join('\r\n')
+    fs.writeFileSync(path,original)
+    const call=(tool,args={})=>(tool==='get_node_label'?viewer:client).callTool({name:tool,arguments:{name,id,...args}})
+    const get=async()=>{
+      const r=await call('get_node_label')
+      assert.ok(!r.isError,r.content[0].text)
+      return r.structuredContent
+    }
+    const first=await get()
+    assert.equal(first.content,'Orders')
+    let revision=first.revision
+    for(const [format,content,language] of [['markdown','**Orders**\n\n- details','markdown'],['code','Orders | take 10','kql'],['text','',null]]){
+      const args={revision,format,content}
+      if(format==='code')args.language=language
+      const r=content?await call('set_node_label',args):await call('remove_node_label',{revision})
+      assert.ok(!r.isError,r.content[0].text)
+      const read=await get()
+      assert.deepEqual([read.format,read.content,read.language],[format,content,language])
+      assert.equal(read.revision,r.structuredContent.revision)
+      revision=read.revision
+      assert.equal(r.structuredContent.connections,1)
+      const saved=fs.readFileSync(path,'utf8')
+      assert.ok(saved.includes('{'+props+'}} # keep\r\napi -> cloud.db: Orders\r\n'))
+      assert.doesNotMatch(saved,/(?<!\r)\n/)
+    }
+    const saved=fs.readFileSync(path,'utf8')
+    for(const args of [{revision:first.revision},{revision,id:'ghost'},{revision,format:'code'}]){
+      assert.equal((await call('set_node_label',{format:'text',content:'bad',...args})).isError,true)
+      assert.equal(fs.readFileSync(path,'utf8'),saved)
+    }
+  }
+})
+
+test('read-only Orders proposal and review use the same dependency evidence without creating files',async t=>{
+  const {connect,dir}=library(t),client=await connect('--read-only')
+  const spec=fs.readFileSync(join(import.meta.dirname,'../examples/Orders API.spec.json'),'utf8')
+  const before=fs.readdirSync(dir)
+  assert.equal((await client.listTools()).tools.find(tool=>tool.name==='propose_design').annotations.readOnlyHint,true)
+  const p=await client.callTool({name:'propose_design',arguments:{spec,clarifications:['Who owns audit?']}})
+  assert.equal(p.structuredContent?.canCreate,true,p.content[0].text)
+  const {text,dependencies}=p.structuredContent
+  const result=await client.callTool({name:'review_design',arguments:{text,format:'azweave'}})
+  assert.deepEqual(result.structuredContent.dependencies,dependencies)
+  assert.equal(dependencies.results[0].state,'unconfirmed')
+  assert.deepEqual(fs.readdirSync(dir),before)
+})
 
 function checkModel(value,rule=schema){
   const type=value===null?'null':Array.isArray(value)?'array':typeof value
@@ -980,6 +1517,22 @@ test('local assistant can edit a diagram without overwriting concurrent changes'
   assert.equal((await call('validate_d2',{text:'A: {'})).isError,true)
 })
 
+test('read-only Mermaid login conversion preserves both guarded paths without changing the library',async t=>{
+  const {dir,connect}=library(t),client=await connect('--read-only')
+  const name='User login.mmd',source=fs.readFileSync(new URL('../examples/User login.mmd',import.meta.url),'utf8')
+  fs.writeFileSync(join(dir,name),source)
+  const result=await client.callTool({name:'convert_mermaid',arguments:{name}})
+  assert.ok(!result.isError,result.content[0].text)
+  const {text,warnings}=result.structuredContent
+  assert.doesNotMatch(warnings.join(' '),/flattened/)
+  assert.equal(text.match(/shape: edge-group/g)?.length,2)
+  assert.match(text,/Sign in.*Verify credentials.*Valid credentials.*Session created.*Show dashboard.*Invalid credentials.*Access denied.*Try again/s)
+  const validated=await client.callTool({name:'validate_d2',arguments:{text}})
+  assert.ok(!validated.isError,validated.content[0].text)
+  assert.deepEqual(fs.readdirSync(dir),[name])
+  assert.equal(fs.readFileSync(join(dir,name),'utf8'),source)
+})
+
 test('AzWeave drafts and saved files retain semantics across MCP operations',async t=>{
   const {dir,connect}=library(t)
   const viewer=await connect('--read-only')
@@ -1244,8 +1797,8 @@ test('read-only clients get a design summary by name or draft text without write
   assert.match(tool.description,/never a path or URL[\s\S]+not evidence that a requirement is met/)
   const traced=await call({name,spec})
   assert.deepEqual([Object.keys(traced),traced.warnings],[['markdown','warnings'],[]])
-  assert.match(traced.markdown,/\n## Requirements\n\n\| ID \| Requirement \| Status \| Priority \| Acceptance \| Linked to \|\n.+\n\| sql-private \| .+ \| agreed \| mandatory \| .+ \| connection api → db \[0\] \|\n\| audit-owner \| .+ \|  \|\n\nTraced: 1\/2 \(50%\)\. .+ not that the design meets it\.\n\nNot traced: `audit-owner`\n\n### Goals\n\n\| Goal \| Target \| Meaning \|\n/)
-  assert.equal(traced.markdown.replace(/## Requirements\n[\s\S]+?### Goals\n\n\| Goal /,'## Requirements\n\n| Requirement '),saved.markdown)
+  assert.match(traced.markdown,/\n## Requirements\n\n\| ID \| Requirement \| Status \| Priority \| Acceptance \| Linked to \|\n.+\n\| sql-private \| .+ \| agreed \| mandatory \| .+ \| connection api → db \[0\] \|\n\| audit-owner \| .+ \|  \|\n\nTraced: 1\/2 \(50%\)\. .+ not that the design meets it\.\n\nNot traced: `audit-owner`\n\n### Goals\n\nProvisional design targets\..+\n\n\| Goal \| Provisional target \| Meaning \|\n/)
+  assert.equal(traced.markdown.replace(/## Requirements\n[\s\S]+?### Goals\n\n(.+)\n\n\| Goal /,'## Requirements\n\n$1\n\n| Requirement '),saved.markdown)
   assert.deepEqual(await call({name,spec:JSON.parse(spec)}),traced)
   // The companion is never opened by name; one that cannot be read is reported and left out.
   const unread=await call({name,spec:'Orders API.spec.json'})

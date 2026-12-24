@@ -1,0 +1,169 @@
+import {historical,lastClassic} from './rollback.mjs'
+import assert from 'node:assert/strict'
+import {readFileSync,writeFileSync} from 'node:fs'
+import {pathToFileURL} from 'node:url'
+import {join} from 'node:path'
+import {createHash} from 'node:crypto'
+import {comment,openDiagram,privateNote,seed,speakerNote,withMcp} from './documents.mjs'
+
+const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
+function publicContent(text,kind){
+  for(const marker of [privateNote,speakerNote,comment])
+    assert.ok(!text.includes(marker),kind+' disclosed '+marker)
+}
+
+async function capture(page,selector){
+  const [file]=await Promise.all([page.waitForEvent('download'),page.click(selector)])
+  return {file:file.suggestedFilename(),bytes:readFileSync(await file.path())}
+}
+
+async function presentation(page,html,doc){
+  // Inspect the contents of every embedded image, not just the outer HTML.
+  const slides=await page.evaluate(text=>{
+    const deck=new DOMParser().parseFromString(text,'text/html')
+    return [...deck.querySelectorAll('section')].map(section=>{
+      const src=section.querySelector('img').getAttribute('src')
+      const xml=decodeURIComponent(src.slice(src.indexOf(',')+1))
+      const svg=new DOMParser().parseFromString(xml,'image/svg+xml')
+      return {
+        title:section.querySelector('h2').textContent,caption:section.querySelector('p').textContent,
+        labels:[...svg.querySelectorAll('text')].map(el=>el.textContent).join(' '),
+        links:[...svg.querySelectorAll('path.explanatory')].map(p=>p.style.opacity||'1'),
+        flows:svg.querySelectorAll('path.connection').length,xml
+      }
+    })
+  },html)
+  assert.equal(slides.length,doc.scenes.length)
+  for(const [i,slide] of slides.entries()){
+    const scene=doc.scenes[i]
+    assert.equal(slide.title,scene.title)
+    if(!scene.openQuestions)assert.equal(slide.caption,scene.caption)
+    publicContent(slide.xml,slide.title)
+    assert.ok(slide.labels.includes('Orders API'),slide.title)
+    assert.deepEqual(slide.links,scene.mode==='only'?[]:[scene.mode==='focus'?'0.13':'1'],slide.title)
+    if(scene.view||scene.mode==='only')assert.ok(!slide.labels.includes('Orders DB'),slide.title)
+    if(scene.mode==='only')assert.ok(!slide.labels.includes('Public scope'),slide.title)
+    if(scene.view){
+      assert.ok(slide.labels.includes('Public scope')&&!slide.labels.includes('##'),slide.title)
+      assert.ok(slide.xml.includes('md-native'),slide.title)
+    }
+    delete slide.xml // camera bounds can differ between the two workspace layouts
+  }
+  return slides
+}
+
+async function offlineViewer(browser,base,bytes){
+  const path=join(base,'viewer.html')
+  writeFileSync(path,bytes)
+  const page=await browser.newPage({offline:true})
+  try{
+    await page.goto(pathToFileURL(path).href)
+    const links=page.locator('#exploreCanvas path.explanatory')
+    const ready=()=>page.locator('#saveViewSvg:enabled').waitFor()
+    await ready()
+    assert.equal(await links.count(),1)
+    // Logical hides standalone notes until the reader explicitly includes one.
+    await page.selectOption('#perspective','logical')
+    await ready()
+    assert.equal(await links.count(),0)
+    await page.fill('#findComponent','brief')
+    await page.press('#findComponent','Enter')
+    await ready()
+    assert.equal(await links.count(),1)
+    assert.equal(await page.locator('#exploreCanvas .md-native .md-text').first().textContent(),'Public scope')
+    assert.equal(await page.locator('#exploreCanvas .md-native').count(),1)
+  }finally{await page.close()}
+}
+
+async function downloads(browser,origin,doc,studio,base){
+  const page=await openDiagram(browser,origin,doc.name)
+  const results={},errors=[]
+  page.on('pageerror',error=>errors.push(error.message))
+  const formats=['svg','png','story','html','mmd','md','portable','d2']
+  if(doc.format==='azweave')formats.push('azweave','json')
+  try{
+    for(const format of formats){
+      await page.click('#export')
+      if(format==='html')page.once('dialog',d=>d.accept())
+      let selector='#studioDialog [data-format='+format+']'
+      if(format==='md'){
+        await page.click(selector)
+        selector='#studioDialog button.primary:has-text("Download Markdown")'
+      }
+      const {file,bytes}=await capture(page,selector)
+      assert.ok(bytes.length>20,file)
+      assert.ok(!bytes.includes(privateNote),file)
+      const text=bytes.toString()
+      if(format===doc.format)assert.equal(text,doc.text,'Native source must be exact')
+      if(['svg','story','md','html','mmd','json'].includes(format))publicContent(text,file)
+      if(format==='svg'){
+        assert.ok(text.includes('Orders DB')&&text.includes('Public scope')&&text.includes('class="explanatory"'))
+      }
+      if(format==='html'){
+        if(studio)await offlineViewer(browser,base,bytes)
+        const data=await page.evaluate(html=>{
+          const graph=new DOMParser().parseFromString(html,'text/html').querySelector('#viewerGraph')
+          const {shapes,edges,explanations}=JSON.parse(graph.textContent)
+          return {nodes:shapes.map(s=>s.id).sort(),edges:edges.map(e=>[e.id,e.src,e.dst]).sort(),explanations}
+        },text)
+        assert.deepEqual(data,{...doc.topology,explanations:[{from:'brief',to:doc.api}]})
+      }
+      if(format==='png')assert.equal(bytes.toString('ascii',1,4),'PNG')
+      if(format==='json')assert.equal(JSON.parse(text).connections.length,doc.topology.edges.length)
+      // The offline app embeds the stylesheet of its own build. Compare all
+      // public graph data and rendered SVG, excluding the application shell.
+      const content=format==='md'?text:format==='story'?await presentation(page,text,doc):
+        format==='html'?JSON.parse(text.match(/id="viewerGraph">([^<]+)<\/script>/)[1]):digest(bytes)
+      results[format]={file,content}
+    }
+    await page.click(studio?'#modebar .front .outline':'#workspaces [data-page=explore]')
+    await page.selectOption('#perspective','view-1')
+    await page.locator('#saveViewSvg:enabled').waitFor()
+    for(const format of ['Svg','Png']){
+      const {file,bytes}=await capture(page,'#saveView'+format)
+      if(format==='Svg'){
+        const svg=bytes.toString()
+        publicContent(svg,file)
+        assert.ok(svg.includes('Orders API')&&svg.includes('Public scope')&&svg.includes('class="explanatory"'))
+        assert.ok(!svg.includes('Orders DB'))
+        assert.ok(svg.includes('md-native')&&!svg.includes('## Public scope'))
+        assert.equal(await page.locator('#exploreList [data-component="brief"]').innerText(),'Public scope')
+      }else assert.equal(bytes.toString('ascii',1,4),'PNG')
+      results['Briefing '+format]={file,content:digest(bytes)}
+    }
+    assert.deepEqual(errors,[])
+    return results
+  }finally{await page.close()}
+}
+
+export default async function exports({browser,origin,dir,env,base}){
+  await withMcp(env,async call=>{
+    for(const format of ['d2','azweave']){
+      const doc=await seed(call,dir,format)
+      let classic
+      await historical(base,dir,lastClassic,async previous=>{
+        classic=await downloads(browser,previous,doc,false,base)
+      })
+      const modern=await downloads(browser,origin,doc,true,base)
+      // Phase 11C qualifies workload targets. Require that exact wording and
+      // compare every other character of the original summary unchanged.
+      if(format==='azweave'){
+        const header='| Requirement | Target | Meaning |'
+        assert.ok(classic.md.content.includes(header))
+        const expected=classic.md.content.replace(header,
+          'Provisional design targets. Confirm scope, load and test conditions with the customer unless already covered by an approved baseline.\n\n'+
+          '| Requirement | Provisional target | Meaning |')
+        assert.equal(modern.md.content,expected)
+        const summary=await call('design_summary',{name:doc.name,date:expected.match(/^Prepared (\d{4}-\d{2}-\d{2})$/m)?.[1]})
+        assert.equal(summary.markdown,expected)
+        console.log('PASS exact Phase 11C target wording in Studio and MCP, all other summary text unchanged')
+        classic.md.content=expected
+      }
+      assert.deepEqual(modern,classic)
+      assert.equal(readFileSync(join(dir,doc.name),'utf8'),doc.text)
+      const result=await call('render_diagram',{name:doc.name,view:'view-1'})
+      assert.ok(result.visible.includes('brief')&&result.visible.includes(doc.api)&&!result.visible.includes(doc.hidden))
+      console.log('PASS',Object.keys(classic).length,'downloads checked against archived Classic for',doc.name)
+    }
+  })
+}

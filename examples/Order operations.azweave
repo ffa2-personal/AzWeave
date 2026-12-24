@@ -1,0 +1,20 @@
+# azweave: 0.3
+# @layout elk
+direction: right
+
+api: "Orders API"
+db: "Order store"
+api -> db: "Look up order" {operation: read-order}
+api -> db: "Save order" {operation: write-order}
+
+decisions: {
+  acknowledge: "Acknowledge only after commit" {
+    status: agreed
+    on: "operation:write-order"
+  }
+}
+questions: {
+  cache: "How stale can a cached result be?" {
+    on: "operation:read-order"
+  }
+}

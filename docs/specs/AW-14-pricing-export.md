@@ -1,6 +1,6 @@
 # AW-14 Pricing estimate export
 
-**Priority** P3 · **Size** M · **Depends on** AW-08 (`tier`, `environment`)
+**Priority** P2 · **Size** M · **Depends on** AW-08 (`tier`, `environment`)
 
 ## Why
 

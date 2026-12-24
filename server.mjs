@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import {join, extname} from 'node:path'
 import {spawn} from 'node:child_process'
 import {api,dir,fail} from './src/server/store.mjs'
+import {latestAzWeaveVersion} from './src/core/azweave.mjs'
 import {setupInfo,install,testLocal} from './src/server/assistant-setup.mjs'
 
 const root = import.meta.dirname
@@ -20,6 +21,7 @@ const server = http.createServer(async(req,res)=>{
     if(req.headers.host!==host || (req.headers.origin && req.headers.origin!==url)) fail('Forbidden',403)
     res.setHeader('Content-Security-Policy',`default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'`)
     res.setHeader('X-Content-Type-Options','nosniff')
+    res.setHeader('X-AzWeave-Version',latestAzWeaveVersion)
     if(req.method==='POST' && req.url.startsWith('/api/') && req.headers['content-type']==='application/json'){
       let body=''
       req.setEncoding('utf8')
@@ -30,6 +32,19 @@ const server = http.createServer(async(req,res)=>{
       const action=req.url.slice(5)
       let result={}
       if(action==='folder')open(dir)
+      else if(action==='studioPreview'){
+        const {text,format,edit}=JSON.parse(body)
+        const {visualEdit}=await import('./src/server/visual-schema.mjs')
+        const {previewVisual}=await import('./src/core/visual-edits.mjs')
+        if(!['d2','azweave'].includes(format)||typeof text!=='string')fail('Invalid diagram',400)
+        result=await previewVisual({text,format},visualEdit.parse(edit))
+      }
+      else if(action==='proposal')result=await (await import('./src/core/design-proposal.mjs')).designProposal(JSON.parse(body))
+      else if(action==='workshopSummary'){
+        const {text}=JSON.parse(body)
+        const {markdown}=await (await import('./src/core/summary.mjs')).designSummary(text,{format:'azweave',workshop:true})
+        result={markdown}
+      }
       else if(action==='d2')result=await (await import('./src/server/preview.mjs')).preview(JSON.parse(body),tala)
       // A slow optional comparison must not occupy the editor's compiler queue.
       else if(action==='compareLayout')result=await (await import('./src/core/d2-engine.mjs?comparison')).runD2(JSON.parse(body))
@@ -41,6 +56,14 @@ const server = http.createServer(async(req,res)=>{
         result=action==='review'?await (await import('./src/intelligence/intelligence.mjs')).review(text,{format}):
           await (await import('./src/core/inspect.mjs')).inspect(text,{format})
       }
+      else if(action==='documentation')result=await (await import('./src/server/documentation.mjs')).documentation(JSON.parse(body))
+      else if(action==='journey'||action==='objective'){
+        const {text,...change}=JSON.parse(body)
+        const {editJourney,editObjective}=await import('./src/core/azweave-records.mjs')
+        result=action==='journey'?editJourney(text,change):editObjective(text,change)
+      }
+      else if(action==='workshopCopy')result=await (await import('./src/server/workshop-copy.mjs')).workshopCopy(JSON.parse(body))
+      else if(action==='migration')result=await (await import('./src/core/migration.mjs')).previewMigration(JSON.parse(body))
       else if(action==='compare'){
         const {before,after}=JSON.parse(body)
         result=await (await import('./src/core/semantic-diff.mjs')).compareDesigns(before,after)
@@ -58,7 +81,12 @@ const server = http.createServer(async(req,res)=>{
         const options=JSON.parse(body)
         result=action==='installAssistant'?await install(dir,options):await testLocal(dir,options.write)
       }
-      else result=api(action,JSON.parse(body))
+      else if(['list','legacy','read','save','create','rename','delete'].includes(action)){
+        const data=JSON.parse(body)
+        if(action==='create'&&data.workshopFrom)fail('Use the Workshop copy preview to create this design.')
+        if(action==='save'&&data.nodeMoves!==undefined)data.documentationRevision=await (await import('./src/server/documentation-moves.mjs')).verifyMoves(data)
+        result=api(action,data)
+      }else fail('Unknown action.')
       res.setHeader('Content-Type','application/json')
       return res.end(JSON.stringify(result))
     }

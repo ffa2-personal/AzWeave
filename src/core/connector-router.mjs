@@ -312,7 +312,10 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,inh
     halo(b,1)
     grown(b,o.clear,at=>hRate[at]=o.near,at=>vRate[at]=o.near)
   }
-  for(const w of walls)grown(w,5,at=>hBlock[at]=1,at=>vBlock[at]=1)
+  // Group titles can render a few units wider than D2 measured. Allow
+  // for that overhang while keeping the five-unit gap between an external
+  // label and its shape available for an explicit connector port.
+  for(const w of walls)grown(w,byId.get(w.id)?.group?8:5,at=>hBlock[at]=1,at=>vBlock[at]=1)
   groups.forEach((b,index)=>{
     grown(b,0,at=>hGroup[at]=index,at=>vGroup[at]=index)
     // Running beside a border costs, and on it costs more; crossing it at a

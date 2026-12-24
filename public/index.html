@@ -5,151 +5,212 @@
 <title>AzWeave · Architecture studio</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="architecture.css">
+<link rel="stylesheet" href="designers.css">
+<link rel="stylesheet" href="canvas-tools.css">
+<link rel="stylesheet" href="views.css">
+<link rel="stylesheet" href="sequence.css">
+<link rel="stylesheet" href="lanes.css">
+<link rel="stylesheet" href="preview.css">
+<link rel="stylesheet" href="review-preview.css">
+<link rel="stylesheet" href="sessions.css">
+<link rel="stylesheet" href="delivery.css">
 <link rel="icon" href="logo.svg">
-<body>
-<aside>
-  <div class="brand" title="Architecture as code. Woven together."><img src="logo.svg" width="38" alt="">AzWeave</div>
-  <button id="new" class="primary"><i data-lucide="plus"></i>New diagram</button>
-  <label><i data-lucide="search"></i><input id="search" type="search" placeholder="Search diagrams" aria-label="Search diagrams"></label>
-  <h3>My diagrams <span id="count"></span></h3>
-  <nav></nav>
-  <button id="legacy" hidden>Convert Mermaid files</button>
-  <button id="intelligence"><i data-lucide="sparkles"></i>Intelligence<b id="questionCount" hidden></b></button>
-  <button id="connect"><i data-lucide="plug"></i>Connect assistant</button>
-  <button id="folder"><i data-lucide="folder-open"></i>Open local folder<i data-lucide="arrow-up-right"></i></button>
-  <button id="useStudio" disabled><i data-lucide="panel-left"></i>Switch to Studio</button>
-</aside>
+<body class="studio">
 <main>
-  <header>
-    <button id="sidebar" title="Toggle library"><i data-lucide="panel-left"></i></button>
-    <button id="rename" title="Rename diagram"><strong></strong><i data-lucide="pencil"></i></button>
-    <span id="status"><i data-lucide="circle-check"></i><span>Saved locally</span></span>
-    <button id="refs" class="outline" aria-label="References" title="References"><i data-lucide="link"></i><span>References</span><b>0</b></button>
-    <button id="azure" class="outline" title="Microsoft icons"><i data-lucide="blocks"></i>Microsoft icons</button>
-    <button id="import" title="Import AzWeave or D2, or convert Mermaid" class="outline"><i data-lucide="upload"></i>Import</button>
-    <input hidden type="file" id="file" accept=".azweave,.d2,.mmd,.mermaid,.txt">
-    <button id="export" class="primary"><i data-lucide="download"></i>Export<i data-lucide="chevron-down"></i></button>
-    <div class="menu" id="formats" hidden>
-      <button data-format="html">Offline viewer (.html)</button>
-      <button data-format="story" hidden>Presentation (.html)</button>
-      <button data-format="png">PNG image</button><button data-format="svg">SVG image</button><button data-format="mmd">Mermaid (.mmd)</button>
-      <button data-format="azweave" hidden>AzWeave source (.azweave)</button>
-      <button data-format="json" hidden>Architecture model (.json)</button>
-      <button data-format="md">Design summary (.md)</button>
-      <button data-format="d2">D2 source (.d2)</button>
-      <button data-format="portable">D2 with embedded icons</button>
+  <div id="studioTop">
+    <button id="fileSwitch" data-action="switch" title="Switch diagram"><span></span><i data-lucide="chevron-down"></i></button>
+    <span id="status" role="status" aria-atomic="true"><i data-lucide="circle-check"></i><span>Saved locally</span></span>
+    <div class="stretch"></div>
+    <button id="quick" aria-keyshortcuts="Control+k Meta+k" data-action="find" title="Quick find · Ctrl K"><i data-lucide="search"></i><span>Quick find</span><kbd>Ctrl K</kbd></button>
+    <div class="separator"></div>
+    <button id="export" class="outline" aria-label="Export"><i data-lucide="download"></i><span>Export</span></button>
+    <button class="primary" id="presentNow" data-action="play" title="Present"><i data-lucide="play"></i><span>Present</span></button>
+    <button class="primary" id="createDiagram" aria-label="New diagram" title="New diagram"><i data-lucide="plus"></i><span>New diagram</span></button>
+  </div>
+  <div id="homePage">
+    <div class="pageHead">
+      <div class="stretch"><h1>My diagrams</h1><p>Diagrams saved in your local workspace.</p></div>
+      <button id="import" class="outline"><i data-lucide="upload"></i>Import</button>
+      <button id="legacy" hidden>Convert Mermaid files</button>
     </div>
-  </header>
-  <article>
-    <section id="palette" hidden>
-      <div class="bar">Microsoft icons<button id="hidePalette" title="Close palette"><i data-lucide="x"></i></button></div>
-      <input type="search" id="paletteSearch" placeholder="Search services" aria-label="Search palette">
-      <select id="paletteFamily" aria-label="Palette collection"></select>
-      <small id="paletteCount"></small>
-      <div id="paletteItems"></div>
-    </section>
-    <section id="source">
-      <div class="bar"><button id="codeTab">Code</button>
-        <button id="treeTab" hidden>Outline</button>
-        <button id="undo" title="Undo"><i data-lucide="undo-2"></i></button>
-        <button id="redo" title="Redo"><i data-lucide="redo-2"></i></button>
-        <button id="copy" title="Copy code"><i data-lucide="copy"></i></button>
+    <div id="librarySearch"><i data-lucide="search"></i><input id="search" type="search" placeholder="Search diagrams" aria-label="Search diagrams"></div>
+    <div id="gallery"></div>
+  </div>
+  <div id="designArea">
+    <div id="work">
+      <div id="modebar">
+        <h1>Design</h1>
+        <div class="segments" aria-label="Design mode" role="group">
+          <button data-mode="canvas"><i data-lucide="layout-grid"></i>Canvas</button>
+          <button data-mode="code"><i data-lucide="code-xml"></i>Code</button>
+          <button data-mode="split"><i data-lucide="columns-2"></i>Split</button>
+        </div>
+        <div class="tools">
+          <button data-action="tools" aria-controls="designTools" title="More design tools" aria-label="More design tools" aria-expanded="false"><i data-lucide="ellipsis"></i></button>
+          <button data-action="fit" title="Fit to view" aria-label="Fit to view"><i data-lucide="maximize"></i></button>
+          <button data-action="inspector" aria-controls="inspector" title="Toggle inspector" aria-label="Toggle inspector"><i data-lucide="panel-right"></i></button>
+        </div>
       </div>
-      <div id="d2Tools">
-        <select id="d2Layout" aria-label="D2 layout"><option value="tala">TALA</option><option value="elk">ELK</option><option value="dagre">Dagre</option><option value="compare">Compare layouts…</option></select>
-        <select id="d2Routing" aria-label="Connector routing" title="Clear lines keep every connector and caption off boxes, titles and other captions. Boxes stay where they are."><option value="engine">Engine lines</option><option value="clear">Clear lines</option></select>
-        <select id="d2Insert" aria-label="Insert D2 snippet"><option value="">+ Insert snippet</option></select>
-        <button id="d2Format" title="Format D2 source">Format</button>
-      </div>
-      <div id="tree" hidden></div>
-      <div id="editor"></div>
-      <footer><span id="language">D2</span><span id="position"></span></footer>
-    </section>
-    <div id="split"></div>
-    <section id="preview">
-      <div class="bar"><i data-lucide="eye"></i>Preview
+      <div id="designTools" hidden>
+        <button id="upgradeLanguage" hidden>Preview language upgrade</button>
+        <button id="startWorkshop" disabled title="Workshop requires an AzWeave v0.2 diagram">Start workshop</button>
+        <button id="refs">References <b>0</b></button><button id="azure">Microsoft icons</button>
+        <button data-view-link="model">Model</button><button data-view-link="guidance">Guidance</button>
+        <button id="rename">Rename diagram</button>
+        <button data-action="outline">Outline</button>
         <span id="layoutBadge" hidden></span>
         <select hidden id="groups" aria-label="Focus on subgraph"></select>
-        <button id="storyBtn" title="Build and present a story" aria-label="Story" disabled><i data-lucide="presentation"></i>Story</button>
-        <button id="editMode" hidden title="Visual editing" aria-pressed="false"><i data-lucide="pencil"></i><span>Edit</span></button>
-        <button id="expand" title="Toggle full preview"><i data-lucide="maximize"></i></button>
       </div>
-      <div id="notice" hidden></div>
-      <div id="visualBar" hidden>
-        <button id="paletteBtn" aria-pressed="false" aria-label="Icon palette" title="Drag Microsoft icons onto the canvas"><i data-lucide="blocks"></i>Palette</button>
-        <button id="addNodeBtn" aria-label="Add node" title="Add a node at the center of the view"><i data-lucide="plus"></i>Add node</button>
-        <button id="groupBtn" aria-label="Edit groups" title="Edit groups or move selected nodes"><i data-lucide="layout-template"></i>Groups</button>
-        <button id="portsBtn" title="Adjust connection points" aria-label="Connection points"><i data-lucide="link"></i></button>
-        <select id="snapMode" aria-label="Snapping" title="Snap while dragging · Hold Alt to bypass">
-          <option value="off">Snap: Off</option>
-          <option value="guides">Snap: Guides</option>
-          <option value="grid">Snap: Grid (16)</option>
-        </select>
-        <select id="arrange" hidden aria-label="Arrange selection">
-          <option value="" disabled selected>Arrange</option>
-          <optgroup label="Align horizontally">
-            <option value="x0">Left</option><option value="x1">Center</option><option value="x2">Right</option>
-          </optgroup>
-          <optgroup label="Align vertically">
-            <option value="y0">Top</option><option value="y1">Middle</option><option value="y2">Bottom</option>
-          </optgroup>
-          <optgroup label="Equal gaps · 3+ nodes">
-            <option value="x3">Space horizontally</option><option value="y3">Space vertically</option>
-          </optgroup>
-        </select>
-        <span id="selectionCount" hidden></span>
-        <select id="nodeActions" hidden aria-label="Selection actions">
-          <option value="" disabled selected>Actions</option>
-          <option value="copy">Copy · Ctrl+C</option>
-          <option value="paste">Paste · Ctrl+V</option>
-          <option value="duplicate">Duplicate · Ctrl+D</option>
-          <option value="lock">Lock position</option>
-        </select>
-        <span id="editHint">Drag a node to move it. Select a node to edit, connect or delete it.</span>
-        <div id="selectionTools" hidden>
-          <span id="nodeIdLabel" title="Node ID"></span>
-          <input id="nodeLabel" maxlength="160" aria-label="Node label" title="Edit label, then press Enter" placeholder="Node label">
-          <button id="nodeIconBtn" aria-label="Icon" title="Choose a Microsoft icon for this node"><i data-lucide="blocks"></i>Icon</button>
-        </div>
-        <button id="resetLayoutBtn" aria-label="Auto layout" hidden title="Return to automatic layout"><i data-lucide="layout-template"></i>Auto layout</button>
+      <article>
+        <section id="palette" hidden>
+          <div class="bar">Microsoft icons<button id="hidePalette" title="Close palette"><i data-lucide="x"></i></button></div>
+          <input type="search" id="paletteSearch" placeholder="Search services" aria-label="Search palette">
+          <select id="paletteFamily" aria-label="Palette collection"></select>
+          <small id="paletteCount" role="status"></small>
+          <div id="paletteItems"></div>
+        </section>
+        <section id="source">
+          <div class="bar"><button id="codeTab">Code</button>
+            <button id="treeTab" hidden>Outline</button>
+            <button id="undo" title="Undo"><i data-lucide="undo-2"></i></button>
+            <button id="redo" title="Redo"><i data-lucide="redo-2"></i></button>
+            <button id="copy" title="Copy code"><i data-lucide="copy"></i></button>
+          </div>
+          <div id="d2Tools">
+            <select id="d2Layout" aria-label="D2 layout"><option value="tala">TALA</option><option value="elk">ELK</option><option value="dagre">Dagre</option><option value="compare">Compare layouts…</option></select>
+            <select id="d2Routing" aria-label="Connector routing" title="Clear lines keep every connector and caption off boxes, titles and other captions. Boxes stay where they are."><option value="engine">Engine lines</option><option value="clear">Clear lines</option></select>
+            <select id="d2Insert" aria-label="Insert D2 snippet"><option value="">+ Insert snippet</option></select>
+            <button id="d2Format" title="Format D2 source">Format</button>
+          </div>
+          <div id="tree" hidden></div>
+          <div id="editor"></div>
+          <footer><span id="language">D2</span><span id="position"></span></footer>
+        </section>
+        <div id="split" role="separator" tabindex="0" aria-label="Source pane width" aria-controls="source" aria-orientation="vertical" aria-valuemin="20" aria-valuemax="80" aria-valuenow="42"></div>
+        <section id="preview">
+          <div id="notice" hidden></div>
+          <div id="visualBar" hidden>
+            <button id="paletteBtn" aria-pressed="false" aria-label="Icon palette" title="Drag Microsoft icons onto the canvas"><i data-lucide="blocks"></i>Palette</button>
+            <button id="addNodeBtn" aria-label="Add node" title="Add a node at the center of the view"><i data-lucide="plus"></i>Add node</button>
+            <button id="groupBtn" aria-label="Edit groups" title="Edit groups or move selected nodes"><i data-lucide="layout-template"></i>Groups</button>
+            <button id="portsBtn" title="Adjust connection points" aria-label="Connection points"><i data-lucide="link"></i></button>
+            <select id="snapMode" aria-label="Snapping" title="Snap while dragging · Hold Alt to bypass">
+              <option value="off">Snap: Off</option>
+              <option value="guides">Snap: Guides</option>
+              <option value="grid">Snap: Grid (16)</option>
+            </select>
+            <select id="arrange" hidden aria-label="Arrange selection">
+              <option value="" disabled selected>Arrange</option>
+              <optgroup label="Align horizontally">
+                <option value="x0">Left</option><option value="x1">Center</option><option value="x2">Right</option>
+              </optgroup>
+              <optgroup label="Align vertically">
+                <option value="y0">Top</option><option value="y1">Middle</option><option value="y2">Bottom</option>
+              </optgroup>
+              <optgroup label="Equal gaps · 3+ nodes">
+                <option value="x3">Space horizontally</option><option value="y3">Space vertically</option>
+              </optgroup>
+            </select>
+            <span id="selectionCount" hidden></span>
+            <select id="nodeActions" hidden aria-label="Selection actions">
+              <option value="" disabled selected>Actions</option>
+              <option value="copy">Copy · Ctrl+C</option>
+              <option value="paste">Paste · Ctrl+V</option>
+              <option value="duplicate">Duplicate · Ctrl+D</option>
+              <option value="lock">Lock position</option>
+            </select>
+            <span id="editHint">Drag a node to move it. Select a node to edit, connect or delete it.</span>
+            <div id="selectionTools" hidden>
+              <span id="nodeIdLabel" title="Node ID"></span>
+              <input id="nodeLabel" maxlength="160" aria-label="Node label" title="Edit label, then press Enter" placeholder="Node label">
+              <button id="nodeIconBtn" aria-label="Icon" title="Choose a Microsoft icon for this node"><i data-lucide="blocks"></i>Icon</button>
+            </div>
+            <button id="resetLayoutBtn" aria-label="Auto layout" hidden title="Return to automatic layout"><i data-lucide="layout-template"></i>Auto layout</button>
+          </div>
+          <div id="canvas" tabindex="-1" role="region" aria-label="Diagram canvas">
+            <div id="drawing"></div>
+            <div id="guides"></div>
+            <div id="minimap" hidden tabindex="0" role="group" aria-label="Diagram overview" title="Click or drag to navigate · Arrow keys to pan">
+              <img alt="" draggable="false"><div></div>
+            </div>
+            <pre id="syntaxError" role="alert" hidden></pre>
+      <div id="floatBar" role="group" aria-label="Canvas tools">
+        <button data-tool="select" title="Select and move · V" aria-label="Select and move"><i data-lucide="mouse-pointer-2"></i></button>
+        <button data-tool="pan" title="Pan · H" aria-label="Pan"><i data-lucide="hand"></i></button>
+        <div class="separator"></div>
+        <button data-view-link="catalog" title="Add service"><i data-lucide="plus"></i><span>Service</span></button>
+        <button data-tool="connect" title="Connect services · C" aria-label="Connect services"><i data-lucide="waypoints"></i></button>
+        <div class="separator"></div>
       </div>
-      <div id="canvas" tabindex="-1">
-        <div id="drawing"></div>
-        <div id="guides"></div>
-        <div id="minimap" hidden tabindex="0" role="group" aria-label="Diagram overview" title="Click or drag to navigate · Arrow keys to pan">
-          <img alt="" draggable="false"><div></div>
-        </div>
-        <pre id="syntaxError" hidden></pre>
-        <div id="zoom">
-          <button id="exploreBtn" hidden title="Explore groups, views and connections"><i data-lucide="blocks"></i>Explore</button>
-          <button id="minus" title="Zoom out"><i data-lucide="minus"></i></button>
-          <button id="percent" title="Actual size">100%</button>
-          <button id="plus" title="Zoom in"><i data-lucide="plus"></i></button>
-          <button id="fit" title="Fit to view"><i data-lucide="scan"></i></button>
-          <button id="mapBtn" aria-pressed="false" title="Toggle minimap"><i data-lucide="map"></i></button>
-        </div>
-      </div>
-    </section>
-  </article>
-  <div id="empty" hidden>Create or import a diagram to get started.<button class="primary">New diagram</button></div>
+            <div id="zoom">
+              <button id="minus" title="Zoom out"><i data-lucide="minus"></i></button>
+              <button id="percent" title="Actual size">100%</button>
+              <button id="plus" title="Zoom in"><i data-lucide="plus"></i></button>
+              <button id="fit" title="Fit to view"><i data-lucide="scan"></i></button>
+              <button id="mapBtn" aria-pressed="false" title="Toggle minimap"><i data-lucide="map"></i></button>
+            </div>
+          </div>
+        </section>
+      </article>
+    </div>
+    <div id="inspector" role="region" aria-label="Inspector">
+      <div class="inspectorTop">Inspector<button data-action="inspector" title="Hide inspector" aria-label="Hide inspector"><i data-lucide="panel-right"></i></button></div>
+      <div id="inspectorBody"></div>
+    </div>
+  </div>
 </main>
-<div class="menu" hidden id="actions"><button id="edit">Rename</button><button id="duplicate">Duplicate</button><button id="delete">Delete</button></div>
-<dialog><form><h2></h2><select id="starter" aria-label="Diagram template" hidden>
-  <option value="d2" selected>D2 · Simple diagram (default)</option>
+<input hidden type="file" id="file" accept=".azweave,.d2,.mmd,.mermaid,.txt">
+<div class="menu" hidden id="actions" role="group" aria-label="Diagram options"><button id="edit">Rename</button><button id="duplicate">Duplicate</button><button id="delete">Delete</button></div>
+<dialog aria-labelledby="diagramTitle" id="diagramDialog"><form>
+<h2 id="diagramTitle"></h2>
+<label>Diagram template<select id="starter" aria-label="Diagram template" hidden>
+  <option value="blankAzWeave" selected>AzWeave · Blank architecture (default)</option>
+  <option value="azure">AzWeave · Azure application</option>
+  <option value="fabric">AzWeave · Fabric analytics</option>
+  <option value="sales">AzWeave · Fabric sales intelligence</option>
+  <option value="commerce">AzWeave · Commerce landing zone</option>
   <option value="azweave">AzWeave · API + SQL (.azweave preview)</option>
   <option value="platform">AzWeave · Orders platform (.azweave)</option>
-  <option value="commerce">D2 · Commerce landing zone</option>
-  <option value="fabric">D2 · Fabric analytics</option>
-  <option value="azure">D2 · Azure application</option>
-  <option value="workshop">D2 · Customer workshop</option>
-</select><input required maxlength="140" aria-label="Diagram name"><p></p>
+  <option value="proposal">AzWeave · From requirements (Orders pilot)</option>
+  <option value="blankSequence">Sequence · Blank</option>
+  <option value="loginSuccess">Sequence · User login (success only)</option>
+  <option value="loginSequence">Sequence · User login (both outcomes)</option>
+  <option value="blankFlow">Flowchart · Blank</option>
+  <option value="mortgageFlow">Flowchart · Mortgage intake</option>
+  <option value="simple">Simple diagram</option>
+  <option value="workshop">Customer workshop</option>
+</select></label>
+<label>File format<select id="diagramFormat" hidden>
+  <option value="azweave">AzWeave (.azweave)</option>
+  <option value="d2">D2 (.d2)</option>
+</select></label>
+<label>Diagram name<input required maxlength="140" aria-label="Diagram name"></label>
+<label>First participant<input id="firstActor" placeholder="First participant" aria-label="First participant" required hidden disabled></label>
+<p role="alert"></p>
   <div><button type="button" class="outline">Cancel</button><button class="primary">Create</button></div>
 </form></dialog>
+<dialog id="proposal" class="panel" aria-labelledby="proposalTitle">
+  <div class="panelHead"><h2 id="proposalTitle">Design from requirements</h2><button class="outline" data-cancel>Cancel</button></div>
+  <p>Orders pilot · App Service → Azure SQL to insert an order. Confirm the hosting choice, identity, grants and network path. <a href="https://learn.microsoft.com/en-us/azure/app-service/tutorial-connect-msi-azure-database" target="_blank" rel="noopener noreferrer">Microsoft guidance</a></p>
+  <p>Choose a local v1 requirements companion. Only explicit equality checks set fields. Unlinked requirements become open questions.</p>
+  <input type="file" accept=".json" aria-label="Requirements companion for proposal">
+  <textarea aria-label="Clarifications" placeholder="Unresolved notes, one per line (optional)"></textarea>
+  <div data-goals></div>
+  <div class="dialogActions"><button class="outline" data-preview-proposal>Preview draft</button></div>
+  <div role="status"></div>
+  <section hidden>
+    <div data-report></div>
+    <details><summary>Architecture source</summary><pre></pre></details>
+    <details><summary>Requirements companion</summary><pre></pre></details>
+    <div class="dialogActions"><button class="outline" data-companion>Download companion</button><button class="primary" data-create>Create new design</button></div>
+  </section>
+</dialog>
 <dialog id="conflictDialog" class="panel" aria-labelledby="conflictHeading">
   <div class="panelHead"><h2 id="conflictHeading">Changed on disk</h2><button title="Decide later" aria-label="Decide later" data-close><i data-lucide="x"></i></button></div>
   <p>Another editor or a connected assistant saved <b id="conflictName"></b> while you were editing. Your latest edits are not saved.</p>
   <p class="fine">Loading the version on disk keeps your edits in undo history. Keeping your version replaces the changes on disk.</p>
-  <div class="dialogActions"><button type="button" class="outline" data-close>Decide later</button><button type="button" class="outline" id="conflictLoad">Load version on disk</button><button type="button" class="primary" id="conflictKeep">Keep my version</button></div>
+  <div class="dialogActions"><button type="button" class="outline" data-close>Decide later</button><button type="button" class="outline" id="conflictLoad">Load version on disk</button><button type="button" class="outline" id="conflictCopy">Save a copy</button><button type="button" class="primary" id="conflictKeep">Keep my version</button></div>
 </dialog>
 <dialog id="explorer" aria-labelledby="exploreTitle">
   <div class="panelHead">
@@ -186,8 +247,8 @@
   <div id="layoutCards"></div>
   <p class="fine">Ranked by scale at fit on a 16:9 screen. Applying updates the layout, wraps long captions, and resets manual positions. Undo restores the previous source.</p>
 </dialog>
-<dialog id="legacyDialog" class="panel">
-  <div class="panelHead"><h2>Convert Mermaid to D2</h2><button title="Close" data-close><i data-lucide="x"></i></button></div>
+<dialog id="legacyDialog" class="panel" aria-labelledby="legacyTitle">
+  <div class="panelHead"><h2 id="legacyTitle">Convert Mermaid to D2</h2><button title="Close" data-close><i data-lucide="x"></i></button></div>
   <p>Choose a local file to import as a new D2 diagram. Your original stays on disk.</p>
   <div id="legacyFiles"></div>
   <p id="legacyError" role="alert"></p>
@@ -237,7 +298,7 @@
         <button id="scenePrev" class="outline">← Back</button>
         <span id="sceneProgress"></span>
         <button id="sceneNext" class="primary">Next →</button>
-        <button id="sceneShowNotes" hidden>Notes</button>
+        <button id="sceneShowNotes" hidden aria-controls="scenePrompt" aria-expanded="false">Notes</button>
         <button id="storyStop" hidden>Exit</button>
       </div>
     </div>
@@ -270,8 +331,8 @@
   <p id="groupError" role="alert"></p>
   <button class="primary" id="applyGroup">Apply</button>
 </dialog>
-<dialog id="portsDialog" class="panel">
-  <div class="panelHead"><h2>Connection points</h2><button title="Close" data-close><i data-lucide="x"></i></button></div>
+<dialog id="portsDialog" class="panel" aria-labelledby="portsTitle">
+  <div class="panelHead"><h2 id="portsTitle">Connection points</h2><button title="Close" data-close><i data-lucide="x"></i></button></div>
   <select id="portEdge" aria-label="Connection"></select>
   <div class="ends">
     <div>Leave from<select id="portFrom" aria-label="Source side"></select></div>
@@ -288,7 +349,7 @@
   </div>
   <div class="azTarget">Add to <select id="azTarget" aria-label="Add to"></select></div>
   <div id="azGrid"></div>
-  <div class="azFoot"><span id="azCount"></span><span>Microsoft architecture icons · Available offline</span></div>
+  <div class="azFoot"><span id="azCount" role="status"></span><span>Microsoft architecture icons · Available offline</span></div>
 </dialog>
 <dialog id="refDialog" class="panel" aria-labelledby="refHeading">
   <div class="panelHead"><h2 id="refHeading">References</h2><button title="Close" data-close><i data-lucide="x"></i></button></div>
@@ -350,15 +411,6 @@
 </dialog>
 <dialog id="ideas" class="panel" aria-labelledby="ideasTitle">
   <div class="panelHead"><h2 id="ideasTitle">Architecture intelligence</h2><button title="Close" data-close><i data-lucide="x"></i></button></div>
-  <div id="ideaTabs">
-    <button data-view="review">Review</button><button data-view="suggest">Suggestions</button>
-    <button data-view="model" hidden>Model</button><button data-view="questions" hidden>Questions</button>
-    <button data-view="requirements" hidden>Requirements</button>
-    <button data-view="baseline" hidden>Baseline</button>
-    <button data-view="catalog">Services</button>
-    <button data-view="guidance">Guidance</button>
-    <button data-view="changes">Changes</button>
-  </div>
   <div id="ideaBody">
     <div id="ideaContext"></div>
     <input type="search" id="findService" aria-label="Search service profiles" placeholder="Search services, roles or capabilities" hidden>
@@ -372,81 +424,6 @@
   </div>
 </dialog>
 <output hidden></output>
-<template id="studioShell">
-  <div id="rail">
-    <div class="brand"><img src="logo.svg" alt="">AzWeave<button data-action="rail" title="Collapse sidebar" aria-label="Collapse sidebar"><i data-lucide="panel-left-close"></i></button></div>
-    <div id="workspaces" role="navigation" aria-label="Workspaces">
-      <button data-page="home" title="Home"><i data-lucide="house"></i><span>Home</span></button>
-      <div class="eyebrow">Workspace</div>
-      <button data-page="design" title="Design"><i data-lucide="pen-tool"></i><span>Design</span></button>
-      <button data-page="explore" title="Explore"><i data-lucide="compass"></i><span>Explore</span></button>
-      <button data-page="review" title="Review"><i data-lucide="clipboard-check"></i><span>Review</span></button>
-      <button data-page="requirements" title="Requirements"><i data-lucide="list-checks"></i><span>Requirements</span></button>
-      <button data-page="handoff" title="Handoff"><i data-lucide="package-check"></i><span>Handoff</span></button>
-      <button data-page="present" title="Present"><i data-lucide="presentation"></i><span>Present</span></button>
-      <div id="recent"><div class="eyebrow">Diagrams</div><div></div></div>
-      <div class="utilities">
-        <button data-action="shortcuts" title="Shortcuts"><i data-lucide="keyboard"></i><span>Shortcuts</span></button>
-        <button data-action="settings" title="Settings"><i data-lucide="settings"></i><span>Settings</span></button>
-        <button class="storage" data-command="folder" title="Open local folder"><i data-lucide="hard-drive"></i><span>Local workspace<small>Open local folder</small></span></button>
-      </div>
-    </div>
-  </div>
-  <div id="studioTop">
-    <button id="openRail" data-action="rail" title="Expand sidebar" aria-label="Expand sidebar"><i data-lucide="panel-left"></i></button>
-    <button data-page="home" class="breadcrumb" title="My diagrams"><i data-lucide="folder-closed"></i><span>My diagrams</span></button>
-    <i data-lucide="chevron-right"></i>
-    <button id="fileSwitch" data-action="switch" title="Switch diagram"><span></span><i data-lucide="chevron-down"></i></button>
-    <div class="stretch"></div>
-    <button id="quick" data-action="find" title="Quick find · Ctrl K"><i data-lucide="search"></i><span>Quick find</span><kbd>Ctrl K</kbd></button>
-    <div class="separator"></div>
-    <button class="primary" id="presentNow" data-action="play" title="Present"><i data-lucide="play"></i><span>Present</span></button>
-    <button class="primary" id="createDiagram" data-command="new" aria-label="New diagram" title="New diagram"><i data-lucide="plus"></i><span>New diagram</span></button>
-  </div>
-  <div id="designArea">
-    <div id="work">
-      <div id="modebar">
-        <b>Design</b>
-        <div class="segments" aria-label="Design mode" role="group">
-          <button data-mode="canvas"><i data-lucide="layout-grid"></i>Canvas</button>
-          <button data-mode="code"><i data-lucide="code-xml"></i>Code</button>
-          <button data-mode="split"><i data-lucide="columns-2"></i>Split</button>
-        </div>
-        <div class="tools">
-          <button data-action="tools" title="More design tools" aria-label="More design tools" aria-expanded="false"><i data-lucide="ellipsis"></i></button>
-          <button data-command="fit" title="Fit to view" aria-label="Fit to view"><i data-lucide="maximize"></i></button>
-          <button data-action="inspector" title="Toggle inspector" aria-label="Toggle inspector"><i data-lucide="panel-right"></i></button>
-        </div>
-      </div>
-      <div id="designTools" hidden>
-        <button data-command="refs">References</button><button data-command="azure">Microsoft icons</button>
-        <button data-view-link="model">Model</button><button data-view-link="guidance">Guidance</button>
-        <button data-command="rename">Rename diagram</button>
-        <button data-action="outline">Outline</button>
-      </div>
-    </div>
-    <div id="inspector" role="region" aria-label="Inspector">
-      <div class="inspectorTop">Inspector<button data-action="inspector" title="Hide inspector" aria-label="Hide inspector"><i data-lucide="panel-right"></i></button></div>
-      <div id="inspectorBody"></div>
-    </div>
-  </div>
-  <div id="floatBar">
-    <button data-tool="select" title="Select and move · V" aria-label="Select and move"><i data-lucide="mouse-pointer-2"></i></button>
-    <button data-tool="pan" title="Pan · H" aria-label="Pan"><i data-lucide="hand"></i></button>
-    <div class="separator"></div>
-    <button data-view-link="catalog" title="Add service"><i data-lucide="plus"></i><span>Service</span></button>
-    <button data-tool="connect" title="Connect services · C" aria-label="Connect services"><i data-lucide="waypoints"></i></button>
-    <div class="separator"></div>
-  </div>
-  <div id="homePage">
-    <div class="pageHead">
-      <div class="stretch"><h1>My diagrams</h1><p>Diagrams saved in your local workspace.</p></div>
-      <button data-command="import" class="outline"><i data-lucide="upload"></i>Import</button>
-    </div>
-    <div id="librarySearch"><i data-lucide="search"></i></div>
-    <div id="gallery"></div>
-  </div>
-  <dialog id="studioDialog"><div class="panelHead"><h2></h2><button title="Close" aria-label="Close"><i data-lucide="x"></i></button></div><div class="dialogContents"></div></dialog>
-</template>
+  <dialog id="studioDialog" aria-labelledby="studioDialogTitle"><div class="panelHead"><h2 id="studioDialogTitle"></h2><button title="Close" aria-label="Close"><i data-lucide="x"></i></button></div><div class="dialogContents"></div></dialog>
 <script src="app.js"></script>
 </body></html>

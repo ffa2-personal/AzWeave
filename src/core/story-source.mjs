@@ -4,9 +4,21 @@ export function readStory(code){
   if(!match)return []
   const scenes=JSON.parse(match[1])
   if(!Array.isArray(scenes)||scenes.some(s=>!s||!['all','only','focus','reveal'].includes(s.mode)||
+    (s.view!==undefined&&(typeof s.view!=='string'||!/^view-\d+$/.test(s.view)||s.board||s.mode!=='all'))||
     !Array.isArray(s.ids)||!s.ids.every(id=>typeof id==='string')||
     ![s.title,s.caption,s.notes].every(v=>typeof v==='string')))throw Error('Invalid story metadata.')
   return scenes
+}
+// A Deliver copy retains editable scenes and all other source. Process every
+// story line, including duplicates, without normalizing unrelated whitespace.
+export function withoutPresenterNotes(code){
+  return code.replace(/^([ \t]*(?:#|%%)[ \t]+@story[ \t]+)([^\r\n]*)/gm,(line,prefix,raw)=>{
+    let scenes
+    try{scenes=readStory('# @story '+raw)}
+    catch{throw Error('Cannot remove presenter notes. Check the @story metadata before packaging editable source.')}
+    if(!scenes.some(scene=>scene.notes))return line
+    return prefix+JSON.stringify(scenes.map(scene=>({...scene,notes:''})))
+  })
 }
 export function writeStory(code,d2,scenes){
   const line=scenes.length?(d2?'#':'%%')+' @story '+JSON.stringify(scenes):''

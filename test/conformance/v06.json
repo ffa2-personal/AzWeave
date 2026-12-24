@@ -1,0 +1,72 @@
+{
+  "source": "# azweave: 0.6\n# @layout elk\nclient -> api: Order {operation: submit; protocol: HTTPS; interaction: request}\nqueue <- api: Publish {operation: publish; interaction: event; delivery: at-least-once; protocol: HTTPS}\nqueue -> worker: Process {interaction: batch}\njourneys: {checkout: \"Place order\" {steps: \"submit, publish\"}}\nobjectives: {checkout-speed: {on: \"journey:checkout\"; latency: 250ms; percentile: p95; window: 30d}}\n",
+  "compiledD2": "# azweave: 0.6\n# @layout elk\nclient -> api: Order {  }\nqueue <- api: Publish {   }\nqueue -> worker: Process {}\n\n\n",
+  "model": {
+    "version": "0.6",
+    "catalog": "63fcc01c",
+    "services": [],
+    "connections": [
+      {
+        "src": "client",
+        "dst": "api",
+        "arrow": "->",
+        "operation": "submit",
+        "protocol": "HTTPS",
+        "interaction": "request"
+      },
+      {
+        "src": "api",
+        "dst": "queue",
+        "arrow": "<-",
+        "operation": "publish",
+        "interaction": "event",
+        "delivery": "at-least-once",
+        "protocol": "HTTPS"
+      },
+      {
+        "src": "queue",
+        "dst": "worker",
+        "arrow": "->",
+        "interaction": "batch"
+      }
+    ],
+    "boundaries": [],
+    "requirements": {},
+    "journeys": [
+      {
+        "id": "checkout",
+        "title": "Place order",
+        "steps": [
+          "submit",
+          "publish"
+        ],
+        "line": 6
+      }
+    ],
+    "objectives": [
+      {
+        "id": "checkout-speed",
+        "on": {
+          "journey": "checkout"
+        },
+        "latency": "250ms",
+        "percentile": "p95",
+        "window": "30d",
+        "line": 7
+      }
+    ]
+  },
+  "shapes": [
+    "client",
+    "api",
+    "queue",
+    "worker"
+  ],
+  "edges": [
+    "(client -> api)[0]",
+    "(queue <- api)[0]",
+    "(queue -> worker)[0]"
+  ],
+  "boards": [],
+  "warnings": []
+}

@@ -1,10 +1,12 @@
-# AzWeave language preview v0.1 and v0.2
+# AzWeave language previews v0.1 through v0.7
+
+**New diagram** defaults to `.azweave` for every template. For a simple drawing, workshop, flowchart or sequence, choose **File format** to start in D2 instead. Both formats use the same visual editors. Keep the `# @flowchart` comment for roles and lane ownership. Sequence participants and messages follow source order.
 
 Use `.azweave` to keep architecture decisions and requirements beside the diagram they describe. Start with [D2 keys, labels, maps and arrows](D2.md#basics--keys-labels-maps-and-comments). Add fields to the object or connection they describe. The compiler derives service icons and renders the diagram through D2. Keep the `.azweave` source for editing; a picture alone cannot preserve the decisions.
 
 ## First compile
 
-In Studio, choose **Home → New diagram → AzWeave · API + SQL**. The file extension selects the compiler. Use **Design → Service** to browse catalog IDs and add services. Open **Design → … → Model** to check the declarations and **Review → Findings** for questions about those decisions. Change the values in Code and reopen Review to refresh the report. To keep a question, choose **Track question** on a finding; see [From Review to a decision](#from-review-to-a-decision). Classic keeps these views under **Intelligence**.
+In Studio, **Home → New diagram** starts with just the latest AzWeave header. Add a service, add a boundary or define requirements. For the example below, choose **AzWeave · API + SQL**. The file extension selects the compiler. Use **Design → Service** to browse catalog IDs and add services. Open **Design → … → Model** to check the declarations and **Review → Findings** for questions about those decisions. Change the values in Code and reopen Review to refresh the report. To keep a question, choose **Track question** on a finding; see [From Review to a decision](#from-review-to-a-decision).
 
 To start from a Microsoft baseline instead, choose one of the [reference architectures](../knowledge/README.md#reference-architecture-starters) in the same list. Each is a 0.2 file with open questions and commented requirement placeholders.
 
@@ -21,6 +23,8 @@ Call `azweave_reference` or read `azweave://docs/azweave` for the language refer
 Expect one shape, `api`, with an App Service icon and no edges. If you see `api.service` as a child, check that you used the AzWeave compiler. Plain D2 can interpret an unfamiliar property as another shape.
 
 ## Version header
+
+Use `# azweave: 0.7` for [design intent](#design-intent). It includes 0.6 [interaction and delivery](#interaction-and-delivery), 0.5 [scoped latency objectives](#scoped-latency-objectives), 0.4 [journeys](#named-journeys), 0.3 [named operations](#named-operations) and all 0.2 fields. Open an older diagram in **Design → … → Preview language upgrade** or call [`migrate_azweave`](MCP.md#language-upgrades). Compare the header, model, graph IDs, diagnostics and any selected requirements companion. Resolve blockers in Code first. Applying a compatible header edit changes the revision and can invalidate baselines. Opening a file never upgrades it.
 
 Use the `.azweave` extension. Start the file with `# azweave: 0.2` to opt into version 0.2. The header `# azweave: 0.1` and files without a header select version 0.1. The compiler reports the selected version in `model.version` and rejects malformed headers and unsupported versions. The `# @azweave` editor position metadata is separate.
 
@@ -76,13 +80,115 @@ The model records each segment of a chain separately. `arrow` keeps the source o
 | --- | --- |
 | `authentication` | How does the caller authenticate to this destination? |
 | `connectivity` | Which network access path is intended? |
+| `operation` **0.3** | Stable ID of one directed call. See [named operations](#named-operations). |
 | `protocol` | Which protocol carries the operation, such as `TDS` for SQL? |
+| `reads`, `writes` **0.7** | Which declared asset does a named operation read or write? |
+| `principal`, `action`, `scope` **0.7** | Which service requests which action on which service? |
+| `interaction` **0.6** | Is this a `request`, `event` or `batch` transfer? |
+| `delivery` **0.6** | What delivery behavior is intended for an event or batch? |
 | `data` **0.2** | Which classification applies: `public`, `internal`, `confidential` or `restricted`? |
 | `encryption` **0.2** | Which protection is intended, for example `"TLS 1.2"`? |
 
 The edge label describes the operation. For example, `Insert order` explains why the database is needed; `protocol: TDS` describes how the request travels. Keep the authentication method on the connection even when the caller has an `identity`.
 
-For [MCP `set_field`](MCP.md#targeted-edits), count connections from 0 in compiled order for the same `(src, dst)` pair. For parallel connections, include `edge.index` to set or remove a field on just one of them. For example, `{"src":"api","dst":"db","index":1}` selects the second `api -> db` connection, including one written `db <- api`. Chain segments count, but split a chain before editing one segment. Value replacements preserve existing single or double quotes, surrounding spacing, trailing comments and LF or CRLF line endings.
+For [MCP `set_field`](MCP.md#targeted-edits), count connections from 0 in compiled order for the same `(src, dst)` pair. For unnamed parallel connections, include `edge.index` to set or remove a field on just one of them. For example, `{"src":"api","dst":"db","index":1}` selects the second `api -> db` connection, including one written `db <- api`. Chain segments count, but split a chain before editing one segment. Value replacements preserve existing single or double quotes, surrounding spacing, trailing comments and LF or CRLF line endings.
+
+### Design intent
+
+Open [Order intent](../examples/Order%20intent.azweave) in **Review → Intent** or use [MCP](MCP.md#design-intent). All four sections are optional. Use **Preview language upgrade** before editing an older file. In particular, check for existing D2 containers called `assets` and `assumptions`. The semantic maps leave the drawing unchanged when added to a 0.7 diagram.
+
+```d2
+# azweave: 0.7
+assets: {
+  order: "Order reference" {classification: confidential; retention: 30d}
+}
+api: API {service: azure.app-service}
+db: Store {service: azure.sql-database}
+api -> db: Save {
+  operation: write-order
+  writes: order
+  principal: api
+  action: insert
+  scope: db
+}
+api -> queue: Hold {operation: enqueue-order}
+journeys: {
+  checkout: Checkout {
+    steps: write-order
+    failure-point: write-order
+    on-failure: degrade
+    fallback: queued-checkout
+  }
+  queued-checkout: "Queue order" {steps: enqueue-order}
+}
+decisions: {
+  buffering: "Buffer pending orders" {status: proposed}
+}
+assumptions: {
+  peak: "Peak stays below 500 orders per second" {
+    owner: Orders
+    due: 2027-01-15
+    status: pending
+    decisions: buffering
+  }
+}
+```
+
+**Data assets.** Give each asset a stable lowercase ID and title. Use `public`, `internal`, `confidential` or `restricted` for classification. Optional retention is a target from `1d` to `36500d`. Keep examples synthetic and omit payloads. Each named operation may specify one asset for `reads` and one for `writes`. Any declared `data` on that call must agree with each referenced classification. A connection alone establishes no storage, residency or deletion behavior. Clear references before removing an asset.
+
+**Operation access.** In Studio choose a named call and edit its asset references and permission together. A permission needs all three fields. Use declared service IDs for principal and scope, and a lowercase action such as `select` or `insert`. Connection direction and authentication do not imply permission. Omitted access stays unknown. The handoff lists requests without generating roles or checking live access.
+
+**Failure scenarios.** Choose a failed operation to test the declared journeys. Each journey can name one step as its failure point. Choose `stop` or `degrade`. Only degradation can specify a fallback journey. Cycles and fallback chains reusing the failed operation are invalid. An affected journey with no matching declaration is unspecified. Unaffected means the operation is absent from the declared steps. These results provide no recovery evidence.
+
+**Assumptions.** Use a title and optional owner, due date and comma-separated list of existing decision IDs. Status defaults to `pending` and may change to `confirmed` or `rejected`. Enter a review date such as `2027-01-16` to see pending items due before that day. Omit either date to leave timing unknown. Reviewing the assumption leaves dependent decisions unchanged. The scenario and review date filters are local to the report.
+
+### Interaction and delivery
+
+In [Order interactions](../examples/Order%20interactions.azweave), two calls share endpoints and a protocol. Only the second declares that deliveries may repeat.
+
+```d2
+# azweave: 0.6
+orders -> stock: "Check available stock" {
+  operation: check-stock
+  protocol: HTTPS
+  interaction: request
+}
+orders -> stock: "Order confirmed" {
+  operation: order-confirmed
+  protocol: HTTPS
+  interaction: event
+  delivery: at-least-once
+}
+```
+
+Use `request` to ask for work or a response, `event` to announce something that happened, and `batch` for grouped transfers. Declare these fields on a single explicit `->` or `<-` connection. Split chains first. Wildcards, indexed overrides, bidirectional and undirected connections cannot carry them. An operation ID is optional and lets Review track parallel calls independently.
+
+For an event or batch, choose `at-most-once` (a delivery may be missed), `at-least-once` (delivery may repeat) or `exactly-once` (one delivery intended). Omit unknown fields. Neither protocol nor service type supplies a default. A declaration provides no runtime evidence of delivery or processing.
+
+In Studio **Design**, select a connection and choose **Interaction** and **Delivery** in **Properties**. Choose **Unknown** to clear a field. Clear delivery before switching to Request or removing the interaction. [MCP](MCP.md#interaction-and-delivery) can change both fields in one save.
+
+Review asks how to prevent repeated side effects for explicit `at-least-once` delivery. In the example, tracking the question links it to `operation:order-confirmed` independently of the stock check. Summaries and comparisons preserve the declared fields.
+
+### Named operations
+
+[Order operations.azweave](../examples/Order%20operations.azweave) has two calls between the same nodes. Select **Review → Decisions** and follow the commit decision. Swap the two statements in Code and follow it again. Only the write should be highlighted.
+
+```d2
+# azweave: 0.3
+api -> db: "Look up order" {operation: read-order}
+api -> db: "Save order" {operation: write-order}
+decisions: {
+  acknowledge: "Acknowledge only after commit" {
+    status: agreed
+    on: "operation:write-order"
+  }
+}
+```
+
+- Select a connection in Studio and set **Operation ID** in Properties. To link a question, choose **Add question** on that connection. Quick Find also accepts operation IDs.
+- Use a unique ID within the file, 1–64 lowercase ASCII letters, digits or hyphens starting with a letter. `null` is reserved. Use one explicit `->` or `<-` statement. Split chains first. Wildcards, indexed overrides, undirected and bidirectional edges cannot declare a named call.
+- An operation reference resolves to `{operation,src,dst}` in the model. The caption, D2 edge index and written direction can change independently. Missing or duplicate operations stop compilation. Remove or retarget references before deleting a name.
+- Pair references such as `on: "api -> db"` still cover the pair. Companion v1 edge links still use endpoints and an optional index. Recheck those links after reordering. A link to an agreed decision can follow its operation.
 
 ### Requirements
 
@@ -119,9 +225,63 @@ Compilation does not deploy resources, verify permissions or prove that a design
 
 For `.azweave` sources, Review also compares requirements with declared fields and asks about the gaps. It asks about a `region` outside the `data-residency` geography, or a data store with no `region`. It asks about compute or storage without `redundancy` when `availability` is 99.9% or higher, and about a data store without `redundancy` when `recovery-point` is one hour or less. It asks which service protects each data store when `recovery-time` or `recovery-point` is declared and no Recovery Services vault or Backup vault is shown. It asks which calls use a declared `identity` when no outgoing connection declares `authentication`, and which identity a `managed-identity` connection uses when its source service declares none. Residency checks recognize the codes `EU`, `UK`, `US`, `CA`, `BR`, `CH`, `NO`, `AU`, `JP`, `KR`, `APAC` and `IN` and common Azure region names; any other value produces no question. Each question cites Microsoft guidance and is a prompt for discussion, not a verdict. Plain `.d2` files produce none of them.
 
+### Named journeys
+
+In 0.4 and later, a top-level `journeys` map describes ordered paths through existing calls. In earlier versions that map still draws a D2 container.
+
+```d2
+# azweave: 0.4
+cart -> api: Submit {operation: submit-order}
+api -> db: Save {operation: write-order}
+journeys: {
+  checkout: "Place order" {steps: "submit-order, write-order"}
+}
+```
+
+Use a unique journey ID following the operation ID rules, a title and 1–128 comma-separated operation IDs. Each step must start where the previous one ended. Repeated calls are allowed when the path connects. A missing or disconnected call reports the journey and step number. The order of connection declarations is immaterial. Journeys add no nodes or connections.
+
+Open [Checkout journeys](../examples/Checkout%20journeys.azweave) in **Review → Journeys**. Choose a numbered step to locate that exact call. Add, edit or remove paths in Review. MCP offers [the same operations](MCP.md#journeys). The model stores ordered IDs in `journeys[].steps`. Design summaries include declared caller owners. A journey describes design intent and supplies no execution evidence.
+
+### Scoped latency objectives
+
+Use a 0.5 `objectives` map when a workload goal is too broad. In [Checkout objectives](../examples/Checkout%20objectives.azweave), the overall latency goal is 1s. Checkout targets 250ms and order status targets 100ms at p95 over 30 days. The API has its own service target.
+
+```d2
+# azweave: 0.5
+requirements: {latency: 1s}
+api: Orders {service: azure.app-service}
+cart -> api: Place {operation: submit}
+cart -> api: Check {operation: lookup}
+journeys: {
+  checkout: "Place order" {steps: submit}
+  status: "Check order status" {steps: lookup}
+}
+objectives: {
+  checkout-speed: {on: "journey:checkout"; latency: 250ms; percentile: p95; window: 30d}
+  status-speed: {on: "journey:status"; latency: 100ms; percentile: p95; window: 30d}
+  api-speed: {on: "service:api"; latency: 80ms; percentile: p99; window: 24h}
+}
+```
+
+The checkout target calls for 95th-percentile latency of at most 250 milliseconds over 30 days. The diagram records intent. It contains no measurements.
+
+| Field | Rules |
+| --- | --- |
+| Objective ID | Unique within the file's objectives. Use the [operation ID](#named-operations) format. |
+| `on` | `journey:<id>` or `service:<id>` with the exact journey or full declared service ID. A drawing label or an implicit endpoint cannot serve as a scope. |
+| `latency` | Positive value in `ms` or `s`. A decimal such as `0.25s` is valid. |
+| `percentile` | `p1` through `p100`, including fractional percentiles such as `p99.9`. |
+| `window` | Positive whole minutes, hours or days, such as `15m`, `24h` or `30d`. |
+
+All four fields are required. A second limit for the same scope, percentile and window must agree with the first. For example, `24h` and `1d` are equivalent, as are `0.25s` and `250ms`. Objective edits leave `requirements.latency` unchanged. In earlier versions, a top-level `objectives` map keeps its D2 meaning.
+
+In **Review → Objectives**, select **New objective** or edit an existing target. Follow its scope to the service or journey. Attach the [example companion](../examples/Checkout%20objectives.spec.json) in **Requirements** to see linked requirements. The companion uses `"goalRef": "objective:checkout-speed"`. Use `verification: review` for a human review. The existing observation workflow only accepts recovery time. Changing a target or its journey's step list flags linked requirements for review.
+
+Structured service moves and renames update scoped IDs. When deleting a target, check external companions for references. Studio warns about active links in the selected companion. See [MCP objective tools](MCP.md#scoped-latency-objectives) for revision-checked edits.
+
 ### Decisions
 
-Version 0.2 only. Record why the design looks the way it does in top-level `decisions: { ... }` maps. Each child is one decision: its key is a stable ID of lowercase letters, digits and hyphens, and its label is the required title. Decisions are removed from the compiled D2 and never render as shapes. See [Orders API decisions.azweave](../examples/Orders%20API%20decisions.azweave), which also records open questions.
+Version 0.2 or later. Record why the design looks the way it does in top-level `decisions: { ... }` maps. Each child is one decision: its key is a stable ID of lowercase letters, digits and hyphens, and its label is the required title. Decisions are removed from the compiled D2 and never render as shapes. See [Orders API decisions.azweave](../examples/Orders%20API%20decisions.azweave), which also records open questions.
 
 ```d2
 # azweave: 0.2
@@ -145,7 +305,7 @@ api -> db
 | Field | Rule |
 | --- | --- |
 | `status` | Required. `proposed`, `agreed`, `rejected` or `superseded`. |
-| `on` | One node ID (`db`, `cloud.api`) or one quoted connection `"src -> dst"`, using full dotted paths from the root. Omit it for a decision about the whole diagram. |
+| `on` | In 0.3 and later, a named call such as `"operation:write-order"`. In 0.2 and later, one node ID (`db`, `cloud.api`) or one quoted connection `"src -> dst"`, using full dotted paths from the root. Omit it for a decision about the whole diagram. |
 | `owner` | Who made or must confirm the decision. |
 | `date` | `YYYY-MM-DD`. |
 | `rationale` | Why. The only field that also accepts a block string (`\|md ... \|`); the model stores its text without the fence or indentation. |
@@ -158,7 +318,7 @@ Write `on` in the `->` direction. It matches the rendered connection, including 
 
 ### Questions
 
-Version 0.2 only. Keep what is still undecided in top-level `questions: { ... }` maps, so the list survives between workshops. Each child is one question: its key is a stable ID and its label is the required question text. Questions use the same syntax as decisions and are also removed from the compiled D2.
+Version 0.2 or later. Keep what is still undecided in top-level `questions: { ... }` maps, so the list survives between workshops. Each child is one question: its key is a stable ID and its label is the required question text. Questions use the same syntax as decisions and are also removed from the compiled D2.
 
 ```d2
 # azweave: 0.2
@@ -207,13 +367,29 @@ You can write both maps in Code or use **Review** in an `.azweave` file:
 
 Each action edits Code as one step. **Undo** reverts it, and the file is saved the usual way. Only the lines of the record change: comments, field order and indentation stay as you wrote them. New IDs come from the guidance ID or the question, such as `managed-sql`, then `managed-sql-2`.
 
-The first record in a file without a `# azweave: 0.2` header changes the header to 0.2, or adds one. This is the only edit outside the two maps. A new map is placed after `requirements` (a `questions` map after `decisions` when there is one), otherwise after the header and leading comments. The action stops if the upgrade would reinterpret a `decisions` or `questions` shape, a child such as `api.owner`, a connection field or a previously ignored performance goal. Review those declarations in Code first.
+The first record in a 0.1 or headerless file changes the header to 0.2, or adds one. This is the only edit outside the two maps. A new map is placed after `requirements` (a `questions` map after `decisions` when there is one), otherwise after the header and leading comments. The action stops if the upgrade would reinterpret a `decisions` or `questions` shape, a child such as `api.owner`, a connection field or a previously ignored performance goal. Review those declarations in Code first.
 
 When you track a new Review question, the editor and MCP copy the targeted service's `owner`, or the caller's `owner` for a connection, unless you supply one. Confirm the assignment with the team. Changing the service later leaves existing questions alone.
 
 Review marks a finding as tracked when a decision or question has the finding's guidance ID in `rule` and its `on` names one of the finding's nodes, names its connection in the same direction, or is absent. Tracked findings stay in the list, dimmed, with the record that covers them. Assistants get the same edits through `record_question` and `record_decision`, and the same mark as `tracked` in `review_design`.
 
 In **Present → Edit story**, **Include open questions in caption** adds the current open questions to that scene. Check the preview before sharing: the exported HTML presentation includes those questions as of export time.
+
+## Standalone content
+
+Standalone [Markdown and code blocks](D2.md#rich--markdown-tables-code-blocks-kql-and-sql) are part of the visible design. The optional `# @explain` metadata associates a block with a shape independently of directed connections. It adds no semantic dependency and requires no language upgrade.
+
+## Attached documentation
+
+Select a node or directed connection in **Design → Properties → Documentation**. Choose **Add note** for Markdown or **Add snippet** for code. Give each item a unique ID, title and body. A snippet also needs a language such as `sql`. A single target can have several entries. The preview renders headings, bullets, bold and inline code. It displays HTML, links, images and snippets as inert text.
+
+- Use a node's exact ID, a named operation, or a unique directed pair. Parallel calls need distinct operation IDs in AzWeave 0.3 or later. A plain D2 parallel pair cannot be targeted individually.
+- Studio group moves, Undo and MCP `rename_node` carry node and pair links. Reordering operations preserves their names. After manual source edits, check for unresolved links. To repair a link, select the destination, open the entry under **Documentation**, choose **Edit**, then **Move to** and save.
+- **Export → Documentation (.json)** lets you select items, preview the exact file and download it separately. Unresolved items need repair before export. Diagram source, drawings, summaries and offline viewers omit these attachments. Visible labels and ordinary reference links remain part of the diagram.
+
+The v1 companion lives next to its diagram, for example `Orders.d2.docs.json` or `Orders.azweave.docs.json`. Both formats work without a language upgrade. The file contains plain JSON, with a 2 MiB limit. Anyone with library access, including a read-only MCP client, can read it. Keep secrets out of it. Back up the companion with its diagram. Library renames and deletions include the companion. Duplicating a diagram copies only its source. If moving files externally, keep their names aligned.
+
+Documentation saves immediately with its own revision. Diagram Undo does not revert a note edit or deletion. See [MCP documentation tools](MCP.md#attached-documentation) for item fields and revision checks.
 
 ## Requirements companion
 
@@ -246,7 +422,7 @@ The goals above stay in the source. Customer requirements that need an identity,
 | `status` | Required: `proposed`, `agreed` or `retired`. |
 | `acceptance` | What a reviewer would accept. Required once a mandatory requirement is agreed. |
 | `owner`, `source` | Optional text. A cited source is kept as text and never fetched. |
-| `goalRef` | Optional key of a goal in the source's `requirements` map. The value is read from the source each time, so the companion never holds a copy. |
+| `goalRef` | Optional key of a goal in the source's `requirements` map or `objective:<id>` for a [0.5 scoped target](#scoped-latency-objectives). The value is read from the source each time, so the companion never holds a copy. |
 | `verification` | Optional: `review`, the default, `model` or `observation`. A `model` requirement needs at least one [check](#checks). An `observation` requirement needs `"goalRef": "recovery-time"` and is verified by [evidence](#evidence) that you supply. |
 
 In **Requirements**, choose **Select companion file**. AzWeave reads the file once, lists the requirements by status with each resolved goal, and lists goals that no requirement references. It never changes or stores the file; after editing it, select it again. The selection lasts while the diagram stays open. Requirements can come first: an empty `.azweave` file still lists them.
@@ -353,7 +529,7 @@ A check reads only what the `.azweave` source declares on the base diagram: the 
 
 **Requirements** shows a **Checks** line such as `1 satisfied · 0 violated · 0 unknown` with the requirements that are not verified, and lists each check under its requirement with its outcome, the expected and observed values and the reason. Assistants read the same results from [`evaluate_architecture`](MCP.md#evaluate-checks).
 
-**Review readiness** shows the blockers and the default and strict exit codes of the [local CI command](ARCHITECTURE_CI.md). Expand **CI results in report order** to compare IDs and outcomes. A default exit of 0 can still leave review incomplete. Approval is a separate step in **Handoff → Baseline**.
+**Review readiness** shows the blockers and the default and strict exit codes of the [local CI command](ARCHITECTURE_CI.md). Expand **CI results in report order** to compare IDs and outcomes. A default exit of 0 can still leave review incomplete. Approval is a separate step in **Deliver → Baseline & approval**.
 
 | Diagnostic | Action |
 | --- | --- |
@@ -482,7 +658,7 @@ A baseline is a record of the design a named reviewer approved: the compiled des
 | `approved` | A reviewer approved that exact candidate. The record carries the `approval` and a `baselineDigest`. |
 | `superseded` | A later approved record names this one in `supersedes`. The state is read from the chain and is never written into the earlier record. |
 
-In **Handoff → Baseline**, with the companion, any [policy packs](#policy-packs) and any [evidence](#evidence) file selected under Requirements:
+In **Deliver → Baseline & approval**, with the companion, any [policy packs](#policy-packs) and any [evidence](#evidence) file selected under Requirements:
 
 1. Resolve each item under **Blockers**. Every blocker names the requirement, link, question or input it is about.
 2. Enter the evaluation time in UTC, such as `2026-12-18T09:30:00Z`, and choose **Set time**. **Use current time** fills it from the device clock; nothing else reads the clock. Evidence is read as of this time, whatever time was entered under Requirements.
@@ -542,19 +718,19 @@ Assistants use the MCP tools [`prepare_baseline`, `verify_baseline` and `approve
 ### Implementation contract
 
 1. Open an `.azweave` design. In **Requirements**, select its companion and any evidence bundle.
-2. In **Handoff → Baseline**, approve a reviewed candidate or select an existing approved record as the previous baseline. Skip this step for a draft.
-3. Under **Implementation contract**, enter the UTC export time or choose **Use current export time**. Select **Preview draft contract** for exploration or **Preview approved contract** for handoff. An approved preview requires the reviewed inputs and current mandatory evidence at export. Changing the export time clears the preview.
+2. In **Deliver → Baseline & approval**, approve a reviewed candidate or use **Compare baseline** to select a previous approval. Skip this step for a draft.
+3. Under **Deliver → Contract**, enter the UTC export time or choose **Use current export time**. Select **Preview draft contract** for exploration or **Preview approved contract** for handoff. An approved preview requires the reviewed inputs and current mandatory evidence at export. Changing the export time clears the preview.
 4. Check owner names, decision rationale, unresolved items and the contents of each file. Select **Download contract** to keep the [complete JSON package](MCP.md#export-an-implementation-contract). Share the full **Contract SHA-256** from the preview over a trusted channel so recipients can verify the package. AzWeave keeps no copy.
 
 The brief covers the base diagram. The package excludes raw source, comments, story notes, reference metadata and raw evidence. Text containing recognizable local paths or links is withheld; remove such paths from identifiers before export. Review free text for sensitive information. Hashes detect changes but cannot verify who approved a design or whether it was deployed.
 
 ### GitHub Spec Kit
 
-Under **Handoff → GitHub Spec Kit**, select a contract and optionally a previous `mapping.json`. Preview the architecture context, acceptance checklist and proposed mapping before downloading them. A changed or removed requirement keeps its task and test references for review. Drafts are for exploration only. See the [planning prompt and worked Orders example](SPEC_KIT.md).
+Under **Deliver → Spec Kit**, select a contract and optionally a previous `mapping.json`. Preview the architecture context, acceptance checklist and proposed mapping before downloading them. A changed or removed requirement keeps its task and test references for review. Drafts are for exploration only. See the [planning prompt and worked Orders example](SPEC_KIT.md).
 
 ### Compare implementation
 
-In **Handoff → Compare implementation**, select an approved contract and one [normalized snapshot](MCP.md#compare-implementation). Supply the baseline digest from the independent approval record, the expected environment, a UTC comparison time and a maximum snapshot age in milliseconds. Use the contract digest from the reviewer to pin the exact export. The open diagram and its companion are independent of this report.
+In **Deliver → Verify implementation**, select an approved contract and one [normalized snapshot](MCP.md#compare-implementation). Supply the baseline digest from the independent approval record, the expected environment, a UTC comparison time and a maximum snapshot age in milliseconds. Use the contract digest from the reviewer to pin the exact export. The open diagram and its companion are independent of this report.
 
 Run separate comparisons for declared infrastructure (`iac`) and user-supplied observations (`observed`). The report compares region and system-assigned identity for explicitly mapped services. Follow a linked requirement or decision to inspect the approved intent. Stale or ambiguous data yields `unknown`. Only a complete inventory can establish that a mapped resource is missing. See the [synthetic example](../examples/drift/).
 
@@ -587,7 +763,7 @@ In a decision or question, `invalid-field` also covers a missing or unknown deci
 
 ### Connector routing
 
-An `.azweave` drawing uses Clear lines. Once the shapes are in place, AzWeave looks for right-angle paths around shapes, container titles and captions. Shapes stay put, `# @ports` sides are kept, and layers, scenarios and steps share the same routing limit. Straight lines may cross; `check_layout` counts those crossings separately from conflicts. A connection with no clear path, no free attachment point or no remaining search budget keeps its original route. **Explore → Check layout** lists these connections. The MCP tools `render_diagram` and `check_layout` cover the base drawing only.
+An `.azweave` drawing uses Clear lines. Once the shapes are in place, AzWeave looks for right-angle paths around shapes, container titles and captions. Shapes stay put, `# @ports` sides are kept, and layers, scenarios and steps share the same routing limit. Straight lines may cross; `check_layout` counts those crossings separately from conflicts. A connection with no clear path, no free attachment point or no remaining search budget keeps its original route. **Views → Check layout** lists these connections. The MCP tools `render_diagram` and `check_layout` cover the base drawing only.
 
 To keep the layout engine's own lines, add this comment on its own line, or choose **Engine lines** beside the layout menu:
 
@@ -599,7 +775,7 @@ The router changes the drawing only. The model, IDs and compiled D2 are the same
 
 ## Compatibility and scope
 
-Versions 0.1 and 0.2 describe explicit base-view maps. Wildcards, indexed overrides and D2 boards can affect the rendered diagram without generating corresponding model records. Use the compiled shape and edge inventory for rendered topology. For future breaking changes, use a new header version and migrate an explicit copy; unknown versions are rejected.
+Versions 0.1 through 0.7 describe explicit base-view maps. Wildcards, indexed overrides and D2 boards can affect the rendered diagram without generating corresponding model records. Use the compiled shape and edge inventory for rendered topology. For future breaking changes, use a new header version and migrate an explicit copy; unknown versions are rejected.
 
 ## Workshop: Orders API
 

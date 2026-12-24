@@ -66,7 +66,9 @@ export function d2Fragments(text,ast,shapes){
     }
   }
   walk(ast,[])
-  return {declarations:Object.fromEntries(declarations),links}
+  // Only root statements can be edited without resolving a new scope.
+  const statements=(ast.nodes||[]).flatMap(({map_key:k})=>k?[range(k)]:[])
+  return {declarations:Object.fromEntries(declarations),links,statements}
 }
 
 export function pasteNodes(code,positions,clip,offset){

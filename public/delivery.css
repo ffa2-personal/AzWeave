@@ -1,0 +1,75 @@
+.studio #ideas[data-view=baseline][open]{display:grid;grid-template-columns:228px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);padding:0;overflow:hidden;background:#f6f9fd;--space:clamp(18px,3vw,54px)}
+.studio #ideas[data-view=baseline] [hidden]{display:none!important}
+.studio #ideas[data-view=baseline]>.panelHead{grid-area:1/2;margin:0;padding:28px var(--space) 22px}
+.studio #ideas[data-view=baseline] [data-close]{display:none}
+.studio #ideas[data-view=baseline] #ideaBody{grid-area:2/2;min-width:0;overflow:auto;padding:0 var(--space) 36px;scrollbar-width:thin}
+.studio #ideas[data-view=baseline] .workSummary:not(:empty){display:block;margin-bottom:16px}
+.studio #ideas[data-view=baseline] .reviewTools{grid-area:1/1/3/2;flex-direction:column;align-items:stretch;background:white;border-right:1px solid var(--line);gap:5px;overflow:auto;margin:0;padding:22px 14px}
+.studio #ideas[data-view=baseline] .reviewTools button{flex:none;justify-content:start;border:1px solid transparent;border-radius:8px;font-size:13px;gap:10px;padding:11px;color:#415979}
+.studio #ideas[data-view=baseline] .reviewTools .deliverBack{justify-content:center;border-color:#d4e0f0;color:var(--accent)}
+.studio #ideas[data-view=baseline] .reviewTools .lucide{width:17px;height:17px}
+.studio #ideas[data-view=baseline] .reviewTools button[aria-pressed=true],.studio #ideas .deliveryAudience [aria-pressed=true]{background:#eaf2ff;color:var(--accent);font-weight:620}
+.deliveryName{font-size:20px;letter-spacing:-.6px;padding:20px 12px 9px}
+.deliveryGroup{color:var(--muted);font-size:12px;font-weight:600;margin-top:12px;border-top:1px solid var(--line);padding:18px 12px 5px}
+.deliveryFoot{font:12px/1.6 Inter,sans-serif;color:var(--muted);margin:auto 0 0;padding:18px 10px 0}
+.deliveryState{color:#855612;background:#fff0cc;font-size:12px;font-weight:600;padding:6px 11px;border-radius:8px}
+.deliveryState[data-approved=true]{color:#096748;background:#dcf5ed}
+.deliveryGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+.deliverIntro,.deliveryCard,.deliveryAudience{background:white;border:1px solid var(--line);border-radius:13px;padding:22px;min-width:0;overflow-wrap:anywhere}
+.deliverIntro{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px;background:#edf4ff;border-color:#d2e2fa}
+.deliverIntro button{flex:none}
+.studio #ideas .deliveryPage h3{font-size:18px;letter-spacing:-.45px;font-weight:630;text-transform:none;color:var(--ink);margin:0 0 8px}
+.studio #ideas .deliveryPage p{color:var(--muted);line-height:1.6;font-size:13px;margin:0 0 12px}
+.studio #ideas .deliverIntro p{margin:0}
+.studio #ideas .deliveryCard .studioLink{width:100%;display:flex;white-space:normal;gap:12px;text-align:left;padding:16px 0;border-radius:0;border-top:1px solid #e6ecf4;font-size:13.5px;height:auto}
+.studio #ideas .deliveryCard .studioLink small,.fileOption small{white-space:normal;color:var(--muted);display:block;font-size:12px;line-height:1.55;margin-top:4px;font-weight:400}
+.studio #ideas .deliveryCard .attention>.lucide:first-child{color:#be7208}
+.studio #ideas .deliveryCard .studioLink:hover{background:#f8faff}
+.deliveryAudience{display:flex;gap:4px;padding:5px;margin:14px 0 18px}
+.studio #ideas .deliveryAudience button{flex:1;justify-content:center;padding:12px 5px;color:#415979;font-size:13px}
+.studio #ideas label.fileOption{display:flex;gap:12px;padding:12px 0;margin:0;align-items:start;white-space:normal;line-height:1.5;height:auto;cursor:pointer;color:var(--ink);font-size:13px;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none}
+.studio #ideas label.fileOption input{flex:none;width:16px;height:16px;margin:2px 0 0;accent-color:var(--accent)}
+.studio #ideas .deliveryCard button:not(.studioLink){font-size:13px;white-space:normal;margin:4px 0 12px;height:auto}
+.studio #ideas .packagePreview p.error{color:#ac2838}
+.studio #ideas .packagePreview p.fine{font-size:12px}
+.packageFile,.baselineMeta{padding:12px 0;border-top:1px solid var(--line);font-size:13px}
+.packageFile summary,.baselineMeta summary{color:var(--accent);cursor:pointer;font-weight:560}
+.packageFile :is(img,iframe){width:100%;height:295px;object-fit:contain;border:0}
+.packageFile pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:310px;overflow:auto;background:#f5f8fd;padding:12px;font:12px/1.6 monospace}
+.studio #ideas[data-view=baseline] #ideaList>div{margin-bottom:12px}
+.studio #ideas[data-view=baseline] #ideaList button{white-space:normal;height:auto}
+.studio #ideas[data-view=baseline] #ideaList :is(input,select,textarea,pre){max-width:100%;min-width:0}
+.studio #ideas[data-view=baseline] #ideaList pre{overflow:auto;white-space:pre-wrap;max-height:50vh}
+@media(max-width:990px){
+ .studio #ideas[data-view=baseline][open]{display:flex;flex-direction:column;align-items:stretch}
+ .studio #ideas[data-view=baseline] .reviewTools{order:-1;flex-direction:row;flex-wrap:wrap;padding:8px 12px;flex:none;gap:4px;max-height:30vh}
+ .studio #ideas[data-view=baseline] .reviewTools button{padding:7px;font-size:12px;gap:5px}
+ .deliveryName,.deliveryGroup,.deliveryFoot{display:none}
+ .studio #ideas[data-view=baseline]>.panelHead{padding:14px var(--space)}
+ .studio #ideas[data-view=baseline] #ideaBody{flex:1}
+}
+@media(max-width:730px){
+ .deliveryGrid{grid-template-columns:minmax(0,1fr);gap:12px}
+ .studio #ideas[data-view=baseline][open]{--space:12px}
+ .deliveryAudience{display:grid;grid-template-columns:1fr 1fr}
+ .deliverIntro,.deliveryCard{padding:16px}
+ .deliverIntro{flex-direction:column;align-items:start}
+ .studio #ideas[data-view=baseline] .reviewTools .deliveryTab .lucide{display:none}
+ .studio #ideas[data-view=baseline] .reviewTools button{font-size:11.5px;padding:5px}
+ .studio #ideas[data-view=baseline] #ideasTitle{font-size:21px}
+ .studio #ideas[data-view=baseline] #ideaList>div{padding:14px}
+}
+.studio #ideas[data-view=baseline] #ideaList .recordForm>label,.studio #ideas[data-view=baseline] #ideaList [data-review]>label{height:auto;display:block;white-space:normal;line-height:1.55;border:0;padding:0;margin:14px 0 10px;font-size:13px;font-weight:560;background:none;box-shadow:none;overflow-wrap:anywhere}
+.studio #ideas[data-view=baseline] #ideaList .recordForm input{font-size:13px;font-weight:400;height:auto;margin-top:5px}
+.studio #ideas[data-view=baseline] #ideaList .recordForm input[type=file]{padding:10px;background:#f6f9fd}
+.studio #ideas[data-view=baseline] #ideaList .recordForm input::file-selector-button{padding:7px 10px;border:1px solid #c9daef;border-radius:6px;background:white;color:var(--accent);margin-right:12px;cursor:pointer}
+.studio #ideas[data-view=baseline] #ideaList button.deliverPrimary{color:white;background:var(--accent);padding:10px 14px}
+.studio #ideas[data-view=baseline] #ideaList [data-review]>label input{accent-color:var(--accent);width:16px;height:16px;vertical-align:middle}
+.studio #ideas[data-view=baseline] #ideaList [data-comparison]{padding:12px 0;border-top:1px solid var(--line)}
+.studio #ideas[data-view=baseline] #ideaList [data-comparison=different] p{color:#a14a0a;font-weight:600}
+.studio #ideas[data-view=baseline] #ideaList [data-comparison] a{display:block;margin-top:6px}
+@media(max-width:990px){
+ .studio #ideas[data-view=baseline] .reviewTools :is(.deliveryName,.deliveryGroup,.deliveryFoot){display:none}
+ .studio #ideas[data-view=baseline]>.panelHead .stretch{min-width:0;flex:1}
+ .studio #ideas[data-view=baseline]>.panelHead .stretch p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}

@@ -1,0 +1,25 @@
+# azweave: 0.5
+# @layout elk
+direction: right
+
+requirements: {latency: 1s}
+
+cart: Cart
+api: "Orders API" {service: azure.app-service; owner: Orders}
+db: "Order store"
+api -> db: "Find order" {operation: read-order}
+api -> db: "Save order" {operation: write-order}
+cart -> api: "Submit" {operation: submit-order}
+cart -> api: "Check" {operation: check-order}
+
+journeys: {
+  checkout: "Place order" {steps: "submit-order, write-order"}
+  status: "Check order status" {steps: "check-order, read-order"}
+}
+
+# These limits are proposed design targets.
+objectives: {
+  checkout-speed: {on: "journey:checkout"; latency: 250ms; percentile: p95; window: 30d}
+  status-speed: {on: "journey:status"; latency: 100ms; percentile: p95; window: 30d}
+  api-speed: {on: "service:api"; latency: 80ms; percentile: p99; window: 24h}
+}

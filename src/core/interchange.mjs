@@ -1,6 +1,8 @@
 import flowchart from '@mermaid-js/diagram-flowchart'
+import {blockInventory} from './content-blocks.mjs'
 import {runD2} from './d2-engine.mjs'
 import {references,refLine,reference} from './references.mjs'
+import {parseSequence,timeline,verifySequence} from './sequence.mjs'
 import {pin} from './d2-source.mjs'
 import {readStory,writeStory} from './story-source.mjs'
 
@@ -74,18 +76,44 @@ function flow(text,warnings){
 
 function sequence(text,warnings){
   const ids=new Map(),key=identifiers(),messages=[],labels=new Map()
+  // Preserve single-level guarded paths as distinct edge groups. Unsupported
+  // blocks retain their original markers as comments with a visible warning.
+  const lines=text.split('\n').slice(1)
+  let family=0,branch=0,nested=false,empty=false,count=0
+  for(const raw of lines){
+    const line=raw.trim()
+    if(/^(?:loop|opt|par|and|critical|break|rect)\b/i.test(line))nested=true
+    if(/^alt\b/i.test(line)){if(branch)nested=true;branch=1;count=0}
+    else if(/^(?:else|end)\b/i.test(line)){
+      if(!branch||!count)empty=true
+      if(/^end\b/i.test(line))branch=0
+      count=0
+    }else if(/^([\w-]+?)\s*--?[>x)]/.test(line))count++
+    if(/^(?:alt|else)(?:$|.* · )/i.test(line))nested=true
+  }
+  const flatten=nested||empty||!!branch
+  branch=0
   function actor(id){
     if(!ids.has(id))ids.set(id,key(id))
     return ids.get(id)
   }
-  for(const raw of text.split('\n').slice(1)){
+  for(const raw of lines){
     const line=raw.trim()
     if(!line||line.startsWith('%%'))continue
     const person=/^(?:actor|participant)\s+([\w-]+)(?:\s+as\s+(.+))?$/i.exec(line)
-    if(person){actor(person[1]);labels.set(person[1],person[2]||person[1]);continue}
+    if(person){actor(person[1]);labels.set(person[1],decode(person[2]||person[1]));continue}
+    const guard=/^(alt|else)\s+(.+)$/i.exec(line)
+    if(guard&&!flatten){
+      if(branch)messages.push('}')
+      else family++
+      const name='az_alt_'+family+'_'+(++branch)
+      messages.push(name+': '+quote('Alternative · '+decode(guard[2]))+' {','  shape: edge-group')
+      continue
+    }
+    if(/^end$/i.test(line)&&branch&&!flatten){messages.push('}');branch=0;continue}
     const msg=/^([\w-]+?)\s*(--?>>?|--?[x)])[-+]?\s*([\w-]+)\s*:\s*(.*)$/.exec(line)
     if(msg){
-      messages.push(`${actor(msg[1])} -> ${actor(msg[3])}: ${quote(decode(msg[4]))}${msg[2].startsWith('--')?' {style.stroke-dash: 4}':''}`)
+      messages.push((branch?'  ':'')+`${actor(msg[1])} -> ${actor(msg[3])}: ${quote(decode(msg[4]))}${msg[2].startsWith('--')?' {style.stroke-dash: 4}':''}`)
       continue
     }
     if(/^(?:alt|else|loop|opt|par|and|end|activate|deactivate|autonumber|note|title|critical|break|rect)\b/i.test(line)){
@@ -163,6 +191,9 @@ const escape=s=>s.replace(/\s+/g,' ').replace(/["<>|#;&`]/g,c=>`#${c.charCodeAt(
 export async function exportMermaid(text){
   const {shapes:nodes,edges,direction,sequence,boards}=await runD2({text,check:true})
   const key=identifiers(),ids=new Map(nodes.map(n=>[n.id,key(n.id)])),warnings=new Set()
+  if(text.includes('# @explain ')&&blockInventory(text,nodes).explanations.length)
+    warnings.add('Mermaid omits explanatory links. Keep the original source to preserve them.')
+  if(/^# @flowchart /m.test(text))warnings.add('Mermaid omits explicit Start and End roles and swimlane ownership. Keep the D2 file to preserve them.')
   const lines=[sequence?'sequenceDiagram':`flowchart ${{right:'LR',left:'RL',up:'BT',down:'TD'}[direction]||'TD'}`]
   const parent=n=>n.id.includes('.')?n.id.slice(0,n.id.lastIndexOf('.')):''
   const emit=(group='',indent='  ')=>{
@@ -184,8 +215,39 @@ export async function exportMermaid(text){
       if(n.language||n.type==='sql_table')warnings.add('Rich text, tables and code become plain labels.')
     }
   }
-  emit()
-  for(const e of edges){
+  let ordered
+  if(sequence){
+    try{
+      ordered=parseSequence(text)
+      verifySequence(ordered,{shapes:nodes,edges,sequence})
+    }catch{
+      ordered=null
+      warnings.add('Unsupported sequence groups and styles are flattened. Keep the original D2 for editing.')
+    }
+  }
+  if(ordered){
+    for(const a of ordered.actors)lines.push('  participant '+ids.get(a.id)+' as '+escape(a.name))
+    // Defer the closing marker until the next event identifies a sibling or an exit.
+    let closed
+    const finish=()=>{
+      if(closed)lines.push('  end')
+      closed=null
+    }
+    timeline(ordered,g=>{
+      const sibling=closed?.family===g.family
+      if(!sibling)finish()
+      closed=null
+      lines.push((sibling?'  else ':'  alt ')+escape(g.guard))
+    },m=>{
+      finish()
+      for(const note of m.annotations)lines.push('  Note over '+ids.get(note.actor)+': '+escape(note.text))
+      lines.push((m.group?'    ':'  ')+ids.get(m.src)+(m.reply?'-->>':'->>')+ids.get(m.dst)+': '+escape(m.label))
+    },g=>{finish();closed=g})
+    finish()
+    if(ordered.spans.length)warnings.add('Activation spans are omitted. Keep the source diagram for these details.')
+    if(ordered.groups.length)warnings.add('Mermaid preserves branch guards and chronology but omits the alternative title.')
+  }else emit()
+  for(const e of ordered?[]:edges){
     let a=ids.get(e.src),b=ids.get(e.dst)
     if(!a||!b){if(!sequence)warnings.add('Some generated connectors were omitted.');continue}
     const from=e.srcArrow!=='none',to=e.dstArrow!=='none'

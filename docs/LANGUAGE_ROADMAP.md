@@ -1,6 +1,20 @@
 # AzWeave language roadmap
 
-How the `.azweave` language should evolve from the [v0.1 preview](AZWEAVE.md) to a stable 1.0. Feature work for the editor and MCP is in [specs/](specs/README.md). This document covers only the language: syntax, meaning, compatibility and how changes are made.
+**LANG-01 through LANG-09 are implemented locally.** The numbered backlog is complete at preview scope. Next, try an unfamiliar design with a workshop team before expanding the syntax. Track missing cases such as multiple asset references on one call, multiple simultaneous failures and measured objectives separately.
+
+The [0.7 preview](AZWEAVE.md#design-intent) delivers LANG-05 through LANG-08. Open [Order intent](../examples/Order%20intent.azweave) in **Review → Intent** or use [MCP](MCP.md#design-intent). Trace an asset to a read and write, compare requested permissions, simulate a failed write and check which decision depends on overdue demand assumptions. These results describe declarations only.
+
+The [0.6 preview](AZWEAVE.md#interaction-and-delivery) adds LANG-04. [Order interactions](../examples/Order%20interactions.azweave) uses HTTPS for a request, an event and a batch transfer. Studio and MCP can change each independently. Review asks about duplicates only for explicit `at-least-once` delivery. An omitted setting stays unknown and `exactly-once` records design intent only.
+
+The [0.5 preview](AZWEAVE.md#scoped-latency-objectives) adds LANG-03. [Checkout objectives](../examples/Checkout%20objectives.azweave) declares a 250ms checkout target, a 100ms order status target and an independent API limit. Both journeys previously shared the same workload goal. The [companion](../examples/Checkout%20objectives.spec.json) now links requirements by objective ID. These are design targets. Measurements, availability objectives and throughput objectives remain open.
+
+The [0.3 language preview](AZWEAVE.md#named-operations) is implemented locally. Name a call once and use that name in decisions, questions and MCP edits. The [Orders example](../examples/Order%20operations.azweave) shows why this matters when two operations share endpoints. Existing files keep their own version.
+
+The [0.4 preview](AZWEAVE.md#named-journeys) adds LANG-02. [Checkout journeys](../examples/Checkout%20journeys.azweave) uses separate read and write paths with parallel calls. Studio and MCP resolve the same steps, even after reordering. Branching remains open.
+
+[LANG-09](AZWEAVE.md#attached-documentation) adds private Markdown notes and named snippets to both file formats. The companion keeps raw content out of diagram source and public exports. No new header or reserved keyword is needed.
+
+[AW-31](specs/AW-31-compatibility.md) now includes a [versioned corpus](../test/conformance/) and an explicit [upgrade preview](MCP.md#language-upgrades). The corpus compares plain D2 output, models, rendered IDs and diagnostics against pinned expectations. Run `node --test test/conformance.test.mjs test/migration.test.mjs` with a disposable library. [Studio integration](specs/Studio-integration.md) supports separate Workshop copies from compatible D2 files through Studio’s API and MCP. A formal grammar and cross-version deprecation rules remain open. Product waves and language versions advance independently.
 
 ## Design principles
 
@@ -37,8 +51,13 @@ type, use the catalog ID to select a specific profile.
 | --- | --- | --- | --- |
 | 0.1 | Describe the design | Shipped (preview) | Services, boundaries, connection properties, four requirements |
 | 0.2 | Record the conversation | Preview | Decisions, questions, shared targets, typo diagnostics, model JSON Schema, ownership, environments, tiers, connection data and encryption, performance targets |
-| 0.3 | Reuse and variants | Planned | Semantic classes, environments, alternatives through D2 boards, versioned catalog IDs |
-| 0.4 | Checkable intent | Exploratory | User-written expectations checked against the model |
+| 0.3 | Stable operation references | Local preview | Named directed connections and operation-specific decisions and questions |
+| 0.4 | Ordered journeys | Local preview | Linear paths through named operations |
+| 0.5 | Scoped service objectives | Local preview | Latency limit, percentile and window for a declared service or journey |
+| 0.6 | Interaction and delivery | Local preview | Request, event or batch on a directed call, with optional delivery intent for events and batches |
+| 0.7 | Design intent | Local preview | Assets and lineage, requested permissions, journey failure behavior and dated assumptions |
+| Future preview | Reuse and variants | Deferred pending reference tests | Semantic classes, environments, D2 boards, versioned catalog IDs |
+| Unassigned | Checkable intent | Exploratory | User-written expectations checked against the model |
 | 1.0 | Stable | Goal | Formal grammar, conformance suite, compatibility promise, deprecation policy, migration tool |
 
 ## 0.1: Describe the design (shipped)
@@ -75,7 +94,7 @@ Defined once and reused by `on:` and any later field that needs a target:
 | --- | --- |
 | `api` | A node, by its full dotted ID |
 | `"api -> db"` | The directed connection from `api` to `db`. If there are several, it refers to all of them |
-| `"api -> db"[1]` | The second `api -> db` connection, using D2's index (reserved for 0.3) |
+| `"operation:write-order"` | One named directed connection (0.3). Positional inline targets are not supported. |
 | *(omitted)* | The whole diagram |
 
 Targets are checked against the rendered D2 topology, not the source text, so they stay correct when IDs are scoped or nested.
@@ -96,26 +115,52 @@ Under this proposal, Review rules and exports would match only recognized values
 
 **Exit criteria for 0.2:** AW-01, AW-02, AW-03 and AW-08 merged; the JSON Schema validates every example; a v0.1 regression suite passes byte for byte.
 
-## 0.3: Reuse and variants
+## Proposed language backlog
+
+**Sequencing decision.** Start with a single base diagram. A file-wide name survives reorder and reversed D2 spelling. A numeric index remains useful for addressing an unnamed edge during editing, but should not become permanent inline syntax. Companion v1 still uses positional edge links. Test their impact separately from decisions that follow names.
+
+| Order | Proposal | Priority | First consumer and question |
+| --- | --- | --- | --- |
+| LANG-01 | Stable connection IDs (implemented in 0.3) | P0 | Decisions and semantic diffs — which operation does this decision cover? |
+| LANG-02 | Named end-to-end journeys (implemented in 0.4) | P0 | Review — which calls make up placing an order, in what order? |
+| LANG-09 | Attached documentation and named code snippets (companion v1) | P0 | Studio and MCP — what details belong to a node or connection without filling the canvas? |
+| LANG-03 | Scoped service objectives (latency implemented in 0.5) | P0 | Summary and requirements trace — does the latency target apply to checkout or reporting? |
+| LANG-04 | Interaction and delivery semantics (implemented in 0.6) | P1 | Review — is this a request, an event or a batch transfer, and can delivery repeat? |
+| LANG-05 | Data assets and lineage (implemented in 0.7) | P1 | Impact analysis — where are customer details read, written and retained? |
+| LANG-06 | Authorization intent (implemented in 0.7) | P1 | Handoff — which principal needs which action on which resource? |
+| LANG-07 | Failure behavior and fallback paths (implemented in 0.7) | P1 | What-if analysis — which journeys stop, degrade or use a declared fallback? |
+| LANG-08 | Assumptions with review dates (implemented in 0.7) | P2 | Workshop summary — which design choices depend on an unconfirmed assumption? |
+
+[AW-36](specs/AW-36-node-labels.md) uses D2 for visible rich labels today. Use LANG-09 for material that stays off the diagram.
+
+### Validation and limits
+
+1. LANG-05 and LANG-06 share named calls. Each call can declare one read, one write and one requested permission. A classification alone does not identify an asset. See [example and edit tests](../test/intent.test.mjs).
+2. LANG-07 evaluates one failed operation at a time. A declared fallback must avoid the failed operation throughout its fallback chain. A workshop still needs recovery evidence.
+3. LANG-08 adds an assumption record because a question with a due date cannot distinguish a rejected premise from an answered question or link multiple dependent decisions. Existing questions keep their original meaning.
+
+See the [proposals](language/proposals.md), [Studio walkthrough](../scripts/browser-intent.mjs) and [MCP integration tests](../test/mcp.test.mjs). Formal compatibility guarantees and the exploratory topics below are outside this preview.
+
+## Future preview — reuse and variants
 
 **Goal:** large designs stay short, and one file can describe environments or alternatives.
 
 | Feature | Detail |
 | --- | --- |
 | Semantic classes | Semantic fields allowed in D2 `classes`, e.g. `classes: {web: {service: azure.app-service; identity: system-assigned}}`. A node with `class: web` inherits them. Fields on the node override the class |
-| Board-aware model | Each D2 layer or scenario produces its own model, so `scenarios: {container-apps: {...}}` describes an alternative. The base model plus a per-board diff is exported. This lets AW-11 work within a single file |
+| Board-aware model | Each D2 layer or scenario produces its own model, so `scenarios: {container-apps: {...}}` describes an alternative. The base model plus a per-board diff is exported. AW-11 initially compares separate files. A future extension could compare boards after target resolution is defined |
 | Environments | A top-level `environments: {dev: {...}; prod: {...}}` that overrides `sku`, `redundancy` and `region` per environment, without duplicating topology. Exports take an environment argument |
 | Versioned catalog IDs | `azure.app-service@2` is allowed when a profile changes meaning. Stable IDs and aliases arrive earlier, through AW-15 |
 | Wildcards | `*.identity: system-assigned` expands into the model like D2 does, or produces a clear `unsupported-scope` diagnostic, never a silent gap |
 
 **Open question:** environments versus boards. Boards are native D2 and render, but they're designed for visual variants. A dedicated `environments` map is clearer for non-visual overrides like SKU. **Recommendation:** use `environments` for non-visual overrides and boards for topology alternatives. Prototype both on the Orders API before committing.
 
-## 0.4: Checkable intent (exploratory)
+## Checkable intent (exploratory)
 
 **Goal:** authors can state expectations that tools check against the model, while still producing questions rather than verdicts.
 
 ```d2
-# azweave: 0.4
+# Hypothetical syntax, no header assigned
 expect: {
   sql-private: "Database is reached privately" {
     on: "* -> db"
@@ -130,9 +175,9 @@ expect: {
 
 - Each expectation selects targets (reference syntax plus `role:` and `service:` selectors) and lists the field values it expects.
 - Unmet expectations appear in Review as findings that link to the expectation.
-- Open: whether expectations belong in the file or in a shared policy file used across designs (customer standards). Cross-file reuse needs a file import story, which D2.js doesn't support in AzWeave today.
+- Open question — would inline selectors simplify a recurring task enough to justify another syntax?
 
-Ship this only if 0.2 and 0.3 usage shows SEs actually write recurring rules by hand.
+Use [companion checks](AZWEAVE.md#checks) and [policy packs](AZWEAVE.md#policy-packs) today. Revisit inline expectations only if pilots demonstrate a recurring need that neither covers. Any proposal must define how selectors reuse the existing evaluator, resolve conflicts with packs and preserve baseline replay.
 
 ## 1.0: Stable
 
@@ -142,7 +187,7 @@ Ship this only if 0.2 and 0.3 usage shows SEs actually write recurring rules by 
 - **Conformance suite.** `test/conformance/` contains source → expected model, compiled D2 and diagnostics fixtures for every version. Other tools can run it.
 - **Compatibility promise.** Within 1.x, no field changes meaning, no valid file becomes invalid, and new fields are optional. Breaking changes require 2.0.
 - **Deprecation policy.** A deprecated field keeps working for at least one minor version and produces a `deprecated-field` warning with its replacement.
-- **Migration tool.** `migrate_azweave` (MCP, read-only preview) and an editor command rewrite a file to the newest version, showing the semantic diff (AW-06) before saving.
+- **Migration tool.** Extend the current header preview to explicit migrations, including a separate adoption path for plain D2.
 - **Editor support.** Completion and hover for fields, recognized values, catalog IDs and reference targets, using the schema.
 - **Required header.** Every 1.0 file starts with `# azweave: 1.0`.
 
@@ -150,7 +195,7 @@ Ship this only if 0.2 and 0.3 usage shows SEs actually write recurring rules by 
 
 1. **Proposal.** Open an issue or a short doc under `docs/language/` that states the problem, an example, which consumer uses the field (principle 3), the compatibility impact and the diagnostics.
 2. **Prototype.** Implement behind the next unreleased header version, with at least one synthetic example and tests.
-3. **Validate.** Use it in a real or realistic workshop. Check that Review or an export uses it.
+3. **Validate.** Use it in a real or realistic workshop. Check that Review or an export uses it. Exercise the same example through Studio and MCP. For Studio changes, follow the [Studio interface guide](STUDIO_UI.md#shared-visual-and-interaction-rules) and test keyboard focus, inline feedback and narrow layouts.
 4. **Release.** Update `docs/AZWEAVE.md`, the JSON Schema, the conformance fixtures, `docs/AGENT_GUIDE.md` and `CHANGELOG.md`.
 
 Things deliberately kept out of the language: deployment detail better expressed in Bicep, cost data, styling, and anything that requires network access to compile.

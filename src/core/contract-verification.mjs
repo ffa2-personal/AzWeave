@@ -1,9 +1,9 @@
 // Browser-safe reader for SDA-09/10. Contract v1 has a closed set of paths.
 // Never extract a file, interpret Markdown, resolve a reference or execute data.
 import {canonicalJson,sha256,utcTime} from './digest.mjs'
-import {fieldsFor,since,validateField} from './azweave.mjs'
+import {fieldsFor,since,validateField,journeyIssue,objectiveValidator,interactionIssue,intentIssue,failureFields} from './azweave.mjs'
 import {parseSpec,validateComparison} from './architecture-spec.mjs'
-import {trace,targetKey} from './traceability.mjs'
+import {trace,targetKey,operationEdges,endpoints,connectionPairs} from './traceability.mjs'
 import {evaluateChecks,outcomeCounts,outcomes} from '../intelligence/fitness.mjs'
 import {evaluateObservations} from '../intelligence/evidence.mjs'
 import {policyCheckId} from '../intelligence/policy-packs.mjs'
@@ -14,7 +14,8 @@ const hash=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value)
 const text=value=>typeof value==='string'&&value.trim().length>0
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
 const same=(a,b)=>canonicalJson(a)===canonicalJson(b)
-const exact=(value,keys)=>object(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key))
+const exact=(value,keys,optional=[])=>object(value)&&keys.every(key=>Object.hasOwn(value,key))&&
+  Object.keys(value).every(key=>keys.includes(key)||optional.includes(key))
 function requireThat(ok,reason){
   if(!ok)throw Error(`Invalid implementation contract: ${reason}.`)
 }
@@ -105,12 +106,42 @@ function verifyModelFields(model){
   function check(items,fields,metadata=[]){
     for(const item of items)requireThat(object(item)&&Object.entries(item).every(([key,value])=>
       metadata.includes(key)||fields.includes(key)&&typeof value==='string'&&
-      (!['data','latency','throughput'].includes(key)||!validateField(key,value))),'invalid model field for language version')
+      (!['data','latency','throughput','operation'].includes(key)||!validateField(key,value))),'invalid model field for language version')
   }
   check(model.services,serviceFields,['id','catalogId','resourceType'])
   check(model.boundaries,boundaryFields,['id'])
   check(model.connections,edgeFields,['src','dst','arrow'])
+  for(const connection of model.connections)requireThat(!interactionIssue(connection),'invalid interaction or delivery')
   check([model.goals],goals)
+}
+
+// An imported decision or question must refer to the same directed call
+// as the model, even when no requirement links to that record.
+function verifyOperations(model,records,edges){
+  if(model.connections.some(c=>c.interaction)){
+    for(const {found,matched} of connectionPairs(edges,model.connections).values())
+      requireThat(matched||!found.some(item=>item.connection.interaction),'unmatched interaction')
+  }
+  const named=model.connections.filter(c=>Object.hasOwn(c,'operation'))
+  const calls=named.length?operationEdges(edges,model.connections):new Map()
+  requireThat(calls.size===named.length&&named.every(c=>c.arrow==='->'||c.arrow==='<-'),
+    'duplicate or unmatched operation')
+  if(model.journeys!==undefined){
+    const ids=new Set(),byOperation=new Map(named.map(c=>[c.operation,c]))
+    const optional=since(model.language,'0.7')?failureFields:[]
+    requireThat(since(model.language,'0.4')&&Array.isArray(model.journeys),'invalid journeys for language version')
+    for(const journey of model.journeys){
+      requireThat(exact(journey,['id','title','steps'],optional)&&!ids.has(journey.id)&&!journeyIssue(journey,byOperation),
+        'invalid or duplicate journey')
+      ids.add(journey.id)
+    }
+  }
+  for(const {on} of [...records.decisions,...records.questions]){
+    if(!object(on)||!Object.hasOwn(on,'operation'))continue
+    const edge=calls.get(on.operation)
+    requireThat(edge&&exact(on,['operation','src','dst'])&&same(endpoints(edge),[on.src,on.dst]),
+      'invalid operation target')
+  }
 }
 
 function verifyContents({manifest,model,records,spec,traceability,report,brief}){
@@ -131,15 +162,36 @@ function verifyContents({manifest,model,records,spec,traceability,report,brief})
   const mapped=mappings(model)
   requireThat(same(mapped.components,traceability.components)&&same(mapped.connections,traceability.connections),'ID mapping mismatch')
   const edges=model.edges.map(edge=>({...edge,srcArrow:edge.direction.includes('<')?'triangle':'none',dstArrow:edge.direction.includes('>')?'triangle':'none'}))
+  verifyOperations(model,records,edges)
+  for(const [key,required,optional] of [
+    ['assets',['id','title','classification'],['retention']],
+    ['assumptions',['id','title','status','decisions'],['owner','due']]
+  ]){
+    if(model[key]!==undefined)requireThat(since(model.language,'0.7')&&Array.isArray(model[key])&&
+      model[key].every(item=>exact(item,required,optional)),`invalid ${key} for language version`)
+  }
+  if(since(model.language,'0.7')){
+    const issue=intentIssue({...model,decisions:records.decisions})
+    requireThat(!issue,'invalid asset, permission, failure or assumption')
+    for(const {principal,scope} of model.connections)
+      if(principal)requireThat(ids.has(principal)&&ids.has(scope),'unmatched permission target')
+  }
+  if(model.objectives!==undefined){
+    requireThat(since(model.language,'0.5')&&Array.isArray(model.objectives),'invalid objectives for language version')
+    const issue=objectiveValidator(model)
+    for(const objective of model.objectives){
+      requireThat(exact(objective,['id','on','latency','percentile','window'])&&!issue(objective)&&
+        (!objective.on.service||ids.has(objective.on.service)),'invalid or duplicate objective')
+    }
+  }
+  const declared={...records,connections:model.connections,services:model.services,requirements:model.goals,objectives:model.objectives}
   const parsed=parseSpec({schemaVersion:1,requirements:spec.requirements,links:traceability.links,blockingQuestions:spec.blockingQuestions,
-    checks:spec.checks.filter(c=>!c.id.includes(':')),policyBindings:spec.policyBindings,exclusions:spec.exclusions},
-    {requirements:model.goals,questions:records.questions})
+    checks:spec.checks.filter(c=>!c.id.includes(':')),policyBindings:spec.policyBindings,exclusions:spec.exclusions},declared)
   // A draft lists broken references apart from the resolved links.
   if(!approved&&traceability.unresolved.length)parsed.diagnostics=parsed.diagnostics.filter(d=>d.code!=='missing-link')
   requireThat(!parsed.diagnostics.length&&same(parsed.requirements,spec.requirements),'invalid requirements')
   verifyPolicies(spec)
   const inventory={shapes:model.nodes,edges}
-  const declared={...records,connections:model.connections,services:model.services,requirements:model.goals}
   const index=trace(parsed,inventory,declared)
   requireThat(!index.diagnostics.length&&same(index.coverage,traceability.coverage),'invalid links or coverage')
   const applicable=verifyResults({...parsed,checks:spec.checks},report,declared,inventory,approved)

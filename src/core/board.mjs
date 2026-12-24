@@ -2,6 +2,16 @@
 import {clearance,routeConnectors,routingInput} from './connector-router.mjs'
 
 export function boardInventory(diagram,groups){
+  if(!groups){
+    groups=new Set()
+    const ids=new Set(diagram.shapes.map(n=>n.id))
+    for(const {id} of diagram.shapes){
+      for(let i=id.lastIndexOf('.');i>0;i=id.lastIndexOf('.',i-1)){
+        const parent=id.slice(0,i)
+        if(ids.has(parent)){groups.add(parent);break}
+      }
+    }
+  }
   const shapes=diagram.shapes.map(({id,pos,width,height,type,label,language,icon})=>({
     id,pos,width,height,type,label,language,group:groups.has(id),
     icon:icon?(icon.Scheme==='data'?'embedded':`${icon.Scheme}:${icon.Opaque}`):undefined

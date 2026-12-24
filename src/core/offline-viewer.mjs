@@ -42,6 +42,9 @@ export function offlineViewer(template,name,result){
   const routing=result.routing&&{unrouted:result.routing.unrouted,reasons:result.routing.reasons}
   const svg=publicDrawing(result.svg,includeIcon)
   const data={name,shapes,edges,icons:[...icons],presets,routing,refs:result.baseRefs,svg}
+  // Only IDs already present in the public graph. Never serialize the block inventory.
+  const links=result.content?.explanations?.filter(({from,to,broken})=>!broken&&graph.nodes.has(from)&&graph.nodes.has(to))
+  if(links?.length)data.explanations=links.map(({from,to})=>({from,to}))
   // Inert JSON in its own script element. A literal '<' would let a label
   // close that element, and a replacement string would interpret '$&', etc.
   const marker='<!--AZWEAVE_GRAPH-->'

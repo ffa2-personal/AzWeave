@@ -78,7 +78,9 @@ test('a v0.2 design becomes one deterministic summary with every section in orde
   assert.ok(markdown.startsWith('# Orders API\n\nSynthetic Orders workshop. Illustrative data only.\n\n## Requirements\n'))
   assert.equal(section(markdown,'Requirements'),`Requirements
 
-| Requirement | Target | Meaning |
+Provisional design targets. Confirm scope, load and test conditions with the customer unless already covered by an approved baseline.
+
+| Requirement | Provisional target | Meaning |
 | --- | --- | --- |
 | availability | 99.9% | Fraction of time the workload should be available |
 | recovery-point | 15m | Maximum tolerable data loss measured in time (RPO) |
@@ -133,7 +135,7 @@ test('a date is printed only when supplied',async()=>{
 
 test('a plain D2 source is summarised from topology alone',async()=>{
   const name='Fabric sales intelligence.d2'
-  const text=readFileSync(new URL('../examples/'+name,import.meta.url),'utf8')
+  const text=readFileSync(new URL('./fixtures/'+name,import.meta.url),'utf8')
   const {markdown}=await designSummary(text,{format:'d2',name})
   assert.deepEqual(headings(markdown),['# Fabric sales intelligence','## Questions to discuss','## Services','## Connections','## References'])
   assert.match(markdown,/^Sample architecture · illustrative data only$/m)
@@ -230,7 +232,9 @@ Broken links:
 
 ### Goals
 
-| Goal | Target | Meaning |
+Provisional design targets. Confirm scope, load and test conditions with the customer unless already covered by an approved baseline.
+
+| Goal | Provisional target | Meaning |
 | --- | --- | --- |
 | availability | 99.9% | Fraction of time the workload should be available |
 | recovery-point | 15m | Maximum tolerable data loss measured in time (RPO) |

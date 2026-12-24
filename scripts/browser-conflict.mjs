@@ -16,8 +16,10 @@ export async function checkConflict(browser,base,dir){
   writeFileSync(file,'a -> b\n')
   writeFileSync(join(dir,'Other.d2'),'x -> y\n')
   try{
-    await page.goto(base+'/#classic')
-    await page.locator('nav .row button').filter({hasText:name}).click()
+    await page.goto(base)
+    await page.locator('.previewBrand').click()
+    await page.getByRole('button',{name:'Open '+name,exact:true}).click()
+    await page.locator('button[data-mode=code]').click()
     await page.locator('.cm-content').filter({hasText:'a -> b'}).waitFor()
     await status('Saved locally')
     // Hold the editor's save until the file has changed underneath it.
@@ -48,9 +50,10 @@ export async function checkConflict(browser,base,dir){
     await page.keyboard.press('Control+s')
     await dialog.waitFor({state:'visible'})
     await dialog.locator('[data-close]').first().click()
-    await page.locator('nav .row button').filter({hasText:'Other.d2'}).click()
+    await page.click('#fileSwitch')
+    await page.locator('#studioDialog .studioLink').filter({hasText:'Other.d2'}).click()
     await dialog.waitFor({state:'visible'})
-    assert.equal(await page.locator('#rename strong').textContent(),name)
+    assert.equal(await page.locator('#fileSwitch').getAttribute('data-filename'),name)
     assert.match(await code(),/a -> b # mine!/)
 
     // Load the disk version; Undo brings the user's edits back and saves them.

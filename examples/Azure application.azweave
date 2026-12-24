@@ -1,0 +1,12 @@
+# azweave: 0.6
+direction: right
+client: Customer
+cloud: Azure {
+  gateway: API Management {service: azure.api-management}
+  app: Functions {service: azure.functions}
+  db: SQL Database {service: azure.sql-database}
+  gateway -> app: HTTPS
+  app -> db: Managed identity
+}
+client -> cloud.gateway: HTTPS
+# @ref {"title":"Azure Functions","url":"https://learn.microsoft.com/en-us/azure/azure-functions/functions-overview","node":"cloud.app"}

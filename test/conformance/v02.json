@@ -1,0 +1,86 @@
+{
+  "source": "# azweave: 0.2\n# @layout elk\nclasses: {primary: {style.fill: blue}}\napi: {service: azure.app-service; owner: Team; class: primary}\ndb: {service: azure.sql-database; operation: historical}\napi -> db: Read {data: internal}\napi -> db: Write {encryption: TLS}\n(api -> db)[1].style.stroke: red\ndecisions: {audit: \"Audit both operations\" {status: agreed; on: \"api -> db\"}}\nquestions: {proof: \"Who verifies?\" {on: db}}\nscenarios: {failover: {db: {region: west}}}\n",
+  "compiledD2": "# azweave: 0.2\n# @layout elk\nclasses: {primary: {style.fill: blue}}\napi: {icon: \"azure:app-services\";  class: primary}\ndb: {icon: \"azure:sql-database\"; operation: historical}\napi -> db: Read {}\napi -> db: Write {}\n(api -> db)[1].style.stroke: red\n\n\nscenarios: {failover: {db: {region: west}}}\n",
+  "model": {
+    "version": "0.2",
+    "catalog": "63fcc01c",
+    "services": [
+      {
+        "id": "api",
+        "service": "azure.app-service",
+        "owner": "Team",
+        "icon": "azure:app-services",
+        "catalogId": "azure.app-service",
+        "resourceType": "Microsoft.Web/sites"
+      },
+      {
+        "id": "db",
+        "service": "azure.sql-database",
+        "icon": "azure:sql-database",
+        "catalogId": "azure.sql-database",
+        "resourceType": "Microsoft.Sql/servers/databases"
+      }
+    ],
+    "connections": [
+      {
+        "src": "api",
+        "dst": "db",
+        "arrow": "->",
+        "data": "internal"
+      },
+      {
+        "src": "api",
+        "dst": "db",
+        "arrow": "->",
+        "encryption": "TLS"
+      }
+    ],
+    "boundaries": [],
+    "requirements": {},
+    "decisions": [
+      {
+        "id": "audit",
+        "title": "Audit both operations",
+        "status": "agreed",
+        "on": {
+          "src": "api",
+          "dst": "db"
+        },
+        "line": 9
+      }
+    ],
+    "questions": [
+      {
+        "id": "proof",
+        "text": "Who verifies?",
+        "status": "open",
+        "on": {
+          "node": "db"
+        },
+        "line": 10
+      }
+    ]
+  },
+  "shapes": [
+    "api",
+    "db",
+    "db.operation"
+  ],
+  "edges": [
+    "(api -> db)[0]",
+    "(api -> db)[1]"
+  ],
+  "boards": [
+    {
+      "kind": "scenarios",
+      "name": "failover"
+    }
+  ],
+  "warnings": [
+    {
+      "code": "unsupported-scope",
+      "id": "region",
+      "message": "Line 11: \"region\" inside \"scenarios\" is outside the base model. Declare it directly in a service or boundary map in the base diagram."
+    }
+  ]
+}

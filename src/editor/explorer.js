@@ -1,3 +1,4 @@
+import {withExplanations} from '../core/explanation-svg.mjs'
 import {visibleGraph,projectionSource,hierarchy} from '../core/visibility.mjs'
 import {checkDrawing,copyGeometry} from './diagram-checks.js'
 import {isConflict} from '../core/collisions.mjs'
@@ -14,7 +15,7 @@ function button(parent,text,onclick){
   el.onclick=onclick
   return el
 }
-const title=node=>node.label?.replace(/\s+/g,' ')||node.id
+const title=node=>node.viewTitle||node.label?.replace(/\s+/g,' ')||node.id
 const accessibleName=node=>title(node)===node.id?node.id:`${title(node)} (${node.id})`
 
 // Only the editor imports these actions. The standalone viewer keeps the
@@ -33,30 +34,45 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
   let graph,original,ancestors,selection,projection,svg,token=0,scale=1,file,clean,fullCamera,selected
   const collapsed=new Set(),extra=new Set(),cache=new Map()
   const nodeElements=new Map(),edgeElements=new Map()
+  let savedViews
+  const selectionFor=(extra=[])=>savedViews?.resolve(graph,view.value,extra)??selectView(graph,view.value,extra)
   function updateOutline(action){
     studioOutline?.({graph,projection,selected,nodeElements,edgeElements,action})
   }
+  // Follow changes in the available drawing area until a person zooms or
+  // locates an item. A return to Full should also respect this choice.
+  let autoFit=true
+  new ResizeObserver(()=>{
+    if(autoFit&&dialog.open&&canvas.clientWidth&&canvas.clientHeight)fit()
+  }).observe(canvas)
   function setScale(value){
     if(!svg)return
     const {width,height}=svg.viewBox.baseVal
     scale=Math.min(6,Math.max(.005,value))
     svg.setAttribute('width',width*scale)
     svg.setAttribute('height',height*scale)
-    if(studioOutline)$('#exploreFit').textContent=Math.round(scale*100)+'%'
+    if(studioOutline){
+      const percentage=Math.round(scale*100)+'%'
+      $('#exploreFit').textContent=percentage
+      $('#exploreFit').setAttribute('aria-label',percentage+' · Fit view')
+    }
   }
   function fit(){
     if(!svg)return
     const {width,height}=svg.viewBox.baseVal
+    autoFit=true
     setScale(Math.min(1.4,(canvas.clientWidth-10)/width,(canvas.clientHeight-10)/height))
   }
   function zoom(factor){
     if(!svg)return
+    autoFit=false
     const x=canvas.scrollLeft+canvas.clientWidth/2,y=canvas.scrollTop+canvas.clientHeight/2
     setScale(scale*factor)
     canvas.scrollTo(x*factor-canvas.clientWidth/2,y*factor-canvas.clientHeight/2)
   }
   function focus(el){
     if(!svg||!el)return
+    autoFit=false
     svg.querySelectorAll('.located').forEach(group=>group.classList.remove('located'))
     el.classList.add('located')
     const r=el.getBoundingClientRect()
@@ -92,7 +108,7 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
     const query=search.value.trim().toLowerCase()
     for(const node of graph.nodes.values()){
       const {id,group}=node
-      if(query?!`${title(node)} ${id} ${node.icon||''}`.toLowerCase().includes(query):!projection.visible.has(id))continue
+      if(query?!`${title(node)} ${id} ${node.label||''} ${node.icon||''}`.toLowerCase().includes(query):!projection.visible.has(id))continue
       const row=add(list,'div','')
       row.style.paddingLeft=(query?0:Math.min(4,ancestors.get(id).length)*10)+'px'
       if(group&&projection.visible.has(id)){
@@ -181,7 +197,7 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
     }
   }
   function rememberCamera(){
-    if(svg&&clean?.original)fullCamera={scale,x:canvas.scrollLeft,y:canvas.scrollTop}
+    if(svg&&clean?.original)fullCamera={autoFit,scale,x:canvas.scrollLeft,y:canvas.scrollTop}
   }
   async function render(target,origin){
     const request=++token
@@ -193,7 +209,7 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
     canvas.replaceChildren()
     checks.replaceChildren()
     $('#saveViewSvg').disabled=$('#saveViewPng').disabled=true
-    selection=selectView(graph,view.value,extra)
+    selection=selectionFor(extra)
     projection=visibleGraph(graph,collapsed,selection.included)
     outline()
     connectionList()
@@ -223,8 +239,10 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
           if(cache.size>=8)cache.delete(cache.keys().next().value)
           cache.set(source.text,result)
         }
+        // Cache layout only. Two views may have identical text but different links.
+        result=withExplanations(result,source.explanations)
       }
-      const drawing=buildD2({...result,warnings:[]})
+      const drawing=buildD2({...result,warnings:[]},originalView?null:byKey)
       if(drawing.d2.nodes.size!==byKey.size||drawing.d2.edges.length!==projection.links.length)
         throw Error('The layout changed the visible graph. Return to Full.')
       const pending=projection.links.slice()
@@ -260,7 +278,10 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
         if(!node)continue
         nodeElements.set(node.id,el)
         el.setAttribute('tabindex',node.group?'0':'-1')
-        el.setAttribute('aria-label',accessibleName(node))
+        // Studio service cards show both the name and a service subtitle.
+        const subtitle=el.matches('.serviceCard')&&el.querySelector(':scope > text + text')
+        if(subtitle)subtitle.before(' ')
+        el.setAttribute('aria-label',subtitle?title(node)+' '+subtitle.textContent+' ('+node.id+')':accessibleName(node))
         if(!node.group&&!studioOutline)continue
         el.setAttribute('tabindex','0')
         el.setAttribute('role','button')
@@ -277,7 +298,8 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
       }
       canvas.append(svg)
       updateOutline('render')
-      if(originalView&&fullCamera){
+      if(originalView&&fullCamera&&!fullCamera.autoFit){
+        autoFit=false
         setScale(fullCamera.scale)
         canvas.scrollTo(fullCamera.x,fullCamera.y)
       }else fit()
@@ -293,7 +315,7 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
     extra.clear()
     collapsed.clear()
     search.value=''
-    for(const id of selectView(graph,view.value).collapsed)collapsed.add(id)
+    for(const id of selectionFor().collapsed)collapsed.add(id)
     render()
   }
   const viewLabel=()=>`AzWeave · ${view.selectedOptions[0].textContent} view`
@@ -364,6 +386,10 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
     token++;rememberCamera();svg=null;canvas.replaceChildren()
   })
   return {
+    configureViews(views){
+      savedViews=views
+      return ()=>({graph,selection,collapsed})
+    },
     update(name,root,xml){
       token++
       cache.clear()
@@ -378,7 +404,6 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
       graph=root?.d2
       original=xml
       applied=null
-      if($('#exploreBtn'))$('#exploreBtn').hidden=!graph?.nodes.size||!!graph.sequence
       if(!graph){
         if(dialog.open)dialog.close()
         nodeElements.clear()
@@ -390,22 +415,25 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
         return
       }
       ancestors=hierarchy(graph.nodes)
+      savedViews?.update()
       fullCamera=null
       if(!graph.nodes.has(selected))selected=null
       for(const id of collapsed)if(!graph.nodes.get(id)?.group)collapsed.delete(id)
       for(const id of extra)if(!graph.nodes.has(id))extra.delete(id)
     },
-    open(group){
+    open(group,restore=false){
       if(!graph||graph.sequence)return notify('Wait for an architecture preview.')
       if(group){
         view.value='full'
+        extra.clear()
         search.value=''
         for(const parent of ancestors.get(group)||[])collapsed.delete(parent)
         collapsed.add(group)
       }
-      if(dialog.dataset.docked)dialog.show()
+      if(actions)dialog.show()
       else dialog.showModal()
-      render(group||selected)
+      if(restore)reset()
+      else render(group||selected)
     }
   }
 }

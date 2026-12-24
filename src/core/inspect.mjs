@@ -1,6 +1,7 @@
 import {inspectD2} from './d2-engine.mjs'
 import {references} from './references.mjs'
 import {readStory} from './story-source.mjs'
+import {readViews} from './named-views.mjs'
 import {pins} from './d2-source.mjs'
 import {readPorts} from './routing.mjs'
 import {canvasState} from './canvas-source.mjs'
@@ -39,7 +40,14 @@ async function inspectSource(text,{expectedNodes=[],expectedEdges=[],format='d2'
   for(const id of new Set([...Object.keys(pins(text)),...locks,...sizes.keys()]))
     if(!ids.has(id))warn('stale_canvas_id',id,'Canvas metadata points to a missing shape.')
   for(const id of readPorts(text).keys())if(!edgeIds.has(id))warn('stale_port',id,'Connection not found.')
+  const views=readViews(text)
+  if(views.length)diagram.views=views
+  for(const view of views){
+    for(const id of new Set([...view.include,...view.exclude,...view.collapsed]))
+      if(!ids.has(id))warn('missing_view_node',id,'Missing component in “'+view.name+'”.')
+  }
   for(const [i,s] of scenes.entries()){
+    if(s.view&&!views.some(v=>v.id===s.view))warn('missing_view',s.view,`Missing saved view in scene ${i+1}.`)
     for(const id of s.ids)if(!ids.has(id))warn('missing_scene_node',id,`Missing node in scene ${i+1}.`)
     if(s.board){
       const [kind,name]=JSON.parse(s.board)
@@ -54,6 +62,6 @@ async function inspectSource(text,{expectedNodes=[],expectedEdges=[],format='d2'
     }
   }
   return {...diagram,warnings,expectationsMet:!warnings.some(w=>w.code.startsWith('missing_expected_')),
-    scenes:scenes.map(({title,mode,ids,board,flow,openQuestions})=>({title,mode,ids,board,flow,...(openQuestions===true?{openQuestions:true}:{})})),
+    scenes:scenes.map(({title,mode,ids,board,view,flow,openQuestions})=>({title,mode,ids,board,flow,...(view?{view}:{}),...(openQuestions===true?{openQuestions:true}:{})})),
     references:refs.map(({title,url,node})=>({title,url,node}))}
 }

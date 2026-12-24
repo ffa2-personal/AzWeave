@@ -1,0 +1,161 @@
+# azweave: 0.6
+# @layout elk
+# @routing clear
+# Fictional commerce platform for exploring a large diagram. Arrows show logical
+# relationships only. Network paths, access, DNS and resiliency need review.
+direction: right
+
+classes: {
+  component: {
+    width: 185
+    height: 92
+    style: {fill: "#FFFFFF"; stroke: "#AFC5DD"; font-color: "#1D3554"; stroke-width: 2; border-radius: 15; font-size: 21; bold: true}
+  }
+  zone: {
+    label.near: top-left
+    style: {font-size: 26; bold: true; border-radius: 18; stroke-width: 2}
+  }
+  subnet: {
+    label.near: top-left
+    style: {fill: "#FFFFFF"; stroke: "#B7C8DB"; font-color: "#506681"; font-size: 19; bold: true; border-radius: 18; stroke-width: 2; stroke-dash: 4}
+  }
+  local: {style: {stroke: "#416689"; stroke-width: 2; font-color: "#425775"; font-size: 16}}
+  network: {style: {stroke: "#508AC3"; stroke-width: 2; font-color: "#425775"; font-size: 16}}
+  common: {style: {stroke: "#9985C3"; stroke-width: 2; font-color: "#425775"; font-size: 16}}
+  cross: {style: {stroke: "#148C89"; stroke-width: 2; font-color: "#425775"; font-size: 16}}
+}
+
+users: Customers {class: component; icon: "azure:users"}
+partners: Partner systems {class: component; icon: "azure:server-farm"; width: 235}
+hub: Hub virtual network {
+  class: zone
+  style: {fill: "#EDF4FF"; stroke: "#86AEE4"; font-color: "#265792"}
+  firewall: Azure Firewall {class: component; service: azure.firewall}
+  gateway: Application Gateway {class: component; service: azure.application-gateway; width: 235}
+  bastion: Bastion {class: component; service: azure.bastion}
+  dns: Private DNS resolver {class: component; icon: "azure:dns-private-resolver"; width: 235}
+}
+shared: Shared services subscription {
+  class: zone
+  style: {fill: "#F3F1FF"; stroke: "#A99BE2"; font-color: "#5C469D"}
+  vault: Key Vault {class: component; service: azure.key-vault}
+  monitor: Azure Monitor {class: component; service: azure.monitor}
+  identity: Microsoft Entra ID {class: component; service: entra.entra-id; width: 235}
+  registry: Container Registry {class: component; service: azure.container-registry; width: 235}
+}
+
+orders: Orders spoke {
+  class: zone
+  style: {fill: "#EBF5FF"; stroke: "#79A9DC"; font-color: "#245B91"}
+  web: Web front end {class: component; icon: "azure:browser"}
+  api: API service {class: component; icon: "azure:code"}
+  worker: Background worker {class: component; icon: "azure:gear"; width: 235}
+  data: Data subnet {
+    class: subnet
+    db: SQL database {class: component; service: azure.sql-database}
+    cache: Redis cache {class: component; icon: "azure:cache-redis"}
+    queue: Service Bus {class: component; service: azure.service-bus}
+  }
+}
+billing: Billing spoke {
+  class: zone
+  style: {fill: "#EBFAF6"; stroke: "#5FBCAA"; font-color: "#166859"}
+  web: Web front end {class: component; icon: "azure:browser"}
+  api: API service {class: component; icon: "azure:code"}
+  worker: Background worker {class: component; icon: "azure:gear"; width: 235}
+  data: Data subnet {
+    class: subnet
+    db: SQL database {class: component; service: azure.sql-database}
+    cache: Redis cache {class: component; icon: "azure:cache-redis"}
+    queue: Service Bus {class: component; service: azure.service-bus}
+  }
+}
+catalog: Catalog spoke {
+  class: zone
+  style: {fill: "#FFF7EA"; stroke: "#D5A564"; font-color: "#995F20"}
+  web: Web front end {class: component; icon: "azure:browser"}
+  api: API service {class: component; icon: "azure:code"}
+  worker: Background worker {class: component; icon: "azure:gear"; width: 235}
+  data: Data subnet {
+    class: subnet
+    db: SQL database {class: component; service: azure.sql-database}
+    cache: Redis cache {class: component; icon: "azure:cache-redis"}
+    queue: Service Bus {class: component; service: azure.service-bus}
+  }
+}
+shipping: Shipping spoke {
+  class: zone
+  style: {fill: "#F7F1FF"; stroke: "#AD93D7"; font-color: "#6D4198"}
+  web: Web front end {class: component; icon: "azure:browser"}
+  api: API service {class: component; icon: "azure:code"}
+  worker: Background worker {class: component; icon: "azure:gear"; width: 235}
+  data: Data subnet {
+    class: subnet
+    db: SQL database {class: component; service: azure.sql-database}
+    cache: Redis cache {class: component; icon: "azure:cache-redis"}
+    queue: Service Bus {class: component; service: azure.service-bus}
+  }
+}
+
+users -> hub.gateway: HTTPS {class: network}
+partners -> hub.firewall: Site-to-site VPN {class: network}
+hub.gateway -> hub.firewall: Inspect {class: local}
+
+hub.firewall -> orders.web: Forward {class: network}
+orders.web -> orders.api: REST {class: local}
+orders.api -> orders.data.db: TDS with managed identity {class: local}
+orders.api -> orders.data.cache: Read through {class: local}
+orders.api -> orders.data.queue: Publish {class: local}
+orders.data.queue -> orders.worker: Consume {class: local}
+orders.worker -> orders.data.db: Write {class: local}
+orders.api -> shared.vault: Secrets {class: common}
+orders.web -> shared.monitor: Telemetry {class: common}
+orders.api -> shared.identity: Token {class: common}
+orders.worker -> shared.registry: Pull image {class: common}
+orders.api -> hub.dns: Resolve {class: network}
+
+hub.firewall -> billing.web: Forward {class: network}
+billing.web -> billing.api: REST {class: local}
+billing.api -> billing.data.db: TDS with managed identity {class: local}
+billing.api -> billing.data.cache: Read through {class: local}
+billing.api -> billing.data.queue: Publish {class: local}
+billing.data.queue -> billing.worker: Consume {class: local}
+billing.worker -> billing.data.db: Write {class: local}
+billing.api -> shared.vault: Secrets {class: common}
+billing.web -> shared.monitor: Telemetry {class: common}
+billing.api -> shared.identity: Token {class: common}
+billing.worker -> shared.registry: Pull image {class: common}
+billing.api -> hub.dns: Resolve {class: network}
+
+hub.firewall -> catalog.web: Forward {class: network}
+catalog.web -> catalog.api: REST {class: local}
+catalog.api -> catalog.data.db: TDS with managed identity {class: local}
+catalog.api -> catalog.data.cache: Read through {class: local}
+catalog.api -> catalog.data.queue: Publish {class: local}
+catalog.data.queue -> catalog.worker: Consume {class: local}
+catalog.worker -> catalog.data.db: Write {class: local}
+catalog.api -> shared.vault: Secrets {class: common}
+catalog.web -> shared.monitor: Telemetry {class: common}
+catalog.api -> shared.identity: Token {class: common}
+catalog.worker -> shared.registry: Pull image {class: common}
+catalog.api -> hub.dns: Resolve {class: network}
+
+hub.firewall -> shipping.web: Forward {class: network}
+shipping.web -> shipping.api: REST {class: local}
+shipping.api -> shipping.data.db: TDS with managed identity {class: local}
+shipping.api -> shipping.data.cache: Read through {class: local}
+shipping.api -> shipping.data.queue: Publish {class: local}
+shipping.data.queue -> shipping.worker: Consume {class: local}
+shipping.worker -> shipping.data.db: Write {class: local}
+shipping.api -> shared.vault: Secrets {class: common}
+shipping.web -> shared.monitor: Telemetry {class: common}
+shipping.api -> shared.identity: Token {class: common}
+shipping.worker -> shared.registry: Pull image {class: common}
+shipping.api -> hub.dns: Resolve {class: network}
+
+orders.api -> billing.api: Charge {class: cross}
+orders.data.queue -> shipping.worker: Order placed {class: cross}
+billing.api -> catalog.api: Price lookup {class: cross}
+shipping.api -> orders.api: Status {class: cross}
+
+# @azweave {"version":1,"positions":{"users":[0,-34],"partners":[0,132],"hub.gateway":[505,-34],"hub.firewall":[1070,-34],"hub.dns":[1670,-34],"hub.bastion":[2290,-34],"shared.monitor":[0,1320],"shared.identity":[750,1320],"shared.vault":[1520,1320],"shared.registry":[2235,1320],"shipping.web":[0,408],"shipping.api":[0,653],"shipping.worker":[0,898],"shipping.data.cache":[340,408],"shipping.data.db":[340,653],"shipping.data.queue":[340,898],"orders.web":[650,408],"orders.api":[650,653],"orders.worker":[650,898],"orders.data.cache":[990,408],"orders.data.db":[990,653],"orders.data.queue":[990,898],"billing.web":[1300,408],"billing.api":[1300,653],"billing.worker":[1300,898],"billing.data.cache":[1640,408],"billing.data.db":[1640,653],"billing.data.queue":[1640,898],"catalog.web":[1950,408],"catalog.api":[1950,653],"catalog.worker":[1950,898],"catalog.data.cache":[2290,408],"catalog.data.db":[2290,653],"catalog.data.queue":[2290,898]}}

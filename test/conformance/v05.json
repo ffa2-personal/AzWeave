@@ -1,0 +1,80 @@
+{
+  "source": "# azweave: 0.5\n# @layout elk\nrequirements: {latency: 1s}\nobjectives: {\n  checkout-speed: {on: \"journey:checkout\"; latency: 250ms; percentile: p95; window: 30d}\n  api-speed: {on: \"service:api\"; latency: 0.1s; percentile: p99.9; window: 1h}\n}\njourneys: {checkout: \"Place order\" {steps: \"submit-order, write-order\"}}\napi: {service: azure.app-service}\ndb <- api: Save {operation: write-order; data: internal}\nclient -> api: Submit {operation: submit-order}\n",
+  "compiledD2": "# azweave: 0.5\n# @layout elk\n\n\n\n\n\n\napi: {icon: \"azure:app-services\"}\ndb <- api: Save { }\nclient -> api: Submit {}\n",
+  "model": {
+    "version": "0.5",
+    "catalog": "63fcc01c",
+    "services": [
+      {
+        "id": "api",
+        "service": "azure.app-service",
+        "icon": "azure:app-services",
+        "catalogId": "azure.app-service",
+        "resourceType": "Microsoft.Web/sites"
+      }
+    ],
+    "connections": [
+      {
+        "src": "api",
+        "dst": "db",
+        "arrow": "<-",
+        "operation": "write-order",
+        "data": "internal"
+      },
+      {
+        "src": "client",
+        "dst": "api",
+        "arrow": "->",
+        "operation": "submit-order"
+      }
+    ],
+    "boundaries": [],
+    "requirements": {
+      "latency": "1s"
+    },
+    "journeys": [
+      {
+        "id": "checkout",
+        "title": "Place order",
+        "steps": [
+          "submit-order",
+          "write-order"
+        ],
+        "line": 8
+      }
+    ],
+    "objectives": [
+      {
+        "id": "checkout-speed",
+        "on": {
+          "journey": "checkout"
+        },
+        "latency": "250ms",
+        "percentile": "p95",
+        "window": "30d",
+        "line": 5
+      },
+      {
+        "id": "api-speed",
+        "on": {
+          "service": "api"
+        },
+        "latency": "0.1s",
+        "percentile": "p99.9",
+        "window": "1h",
+        "line": 6
+      }
+    ]
+  },
+  "shapes": [
+    "api",
+    "db",
+    "client"
+  ],
+  "edges": [
+    "(db <- api)[0]",
+    "(client -> api)[0]"
+  ],
+  "boards": [],
+  "warnings": []
+}

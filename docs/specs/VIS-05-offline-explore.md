@@ -22,11 +22,11 @@ Upgrade **Export → Offline viewer (.html)** for `.d2` and `.azweave` base diag
 
 `scripts/build-viewer.mjs` builds the HTML template from the editor's Explore panel, shared styles, Inter font and `src/editor/offline.js`. A content security policy permits the hashed runtime, embedded worker, WebAssembly, inline styles and data images and fonts. Chromium blocks a blob module worker on a local file origin, so the viewer loads the packaged D2 worker from a data URL. No server, fetch or installation is required after export.
 
-Studio and Classic load the template on demand. MCP reads it from disk. Both paths call `src/core/offline-viewer.mjs` to insert an allowlist of graph fields, the base SVG, used artwork, catalog descriptions, base-board references and preset inclusion reasons as inert JSON. The compiler identifies reference comments in the D2 syntax tree and flags Markdown captions. The viewer derives their text from the sanitized drawing to exclude hidden comments and link destinations. The exporter checks XML-decoded links for embedded credentials before packaging the drawing.
+Studio loads the template on demand. MCP reads it from disk. Both paths call `src/core/offline-viewer.mjs` to insert an allowlist of graph fields, the base SVG, used artwork, catalog descriptions, base-board references and preset inclusion reasons as inert JSON. The compiler identifies reference comments in the D2 syntax tree and flags Markdown captions. The viewer derives their text from the sanitized drawing to exclude hidden comments and link destinations. The exporter checks XML-decoded links for embedded credentials before packaging the drawing.
 
 `src/core/visibility.mjs` resolves search additions and folds. `src/editor/drawing.js` sanitizes the SVG before display. `src/editor/explorer.js` supplies the same controls, connection mapping, diagnostics and downloads in both contexts. The viewer shares Studio's responsive outline and connection inspector in `src/editor/studio-outline.js`; only Studio supplies **Inspect in Design**. `src/editor/viewer.js` still handles presentations and the simple sequence viewer.
 
-`scripts/browser-studio.mjs` exports Orders platform and Commerce landing zone from Studio. `scripts/browser-drag.mjs` exports Classic fixtures, stops the test server and hands off to `scripts/browser-offline.mjs`. `test/mcp.test.mjs` checks resource content and both permission modes.
+`scripts/browser-studio.mjs` exports Orders platform and Commerce landing zone from Studio. `scripts/browser-drag.mjs` exports additional Studio fixtures, stops the test server and hands off to `scripts/browser-offline.mjs`. `test/mcp.test.mjs` checks resource content and both permission modes.
 
 ## Acceptance
 

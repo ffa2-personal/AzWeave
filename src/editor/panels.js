@@ -126,7 +126,7 @@ export function setupPanels(editor,api){
       else change(text.length,text.length,appendRef(text,data,true).slice(text.length))
     }catch(error){$('#refError').textContent=error.message}
   }
-  $('#connect').onclick=async()=>{
+  return async function connectAssistant(){
     const config=await api('setup')
     const client=$('#client'),write=$('#writeAccess')
     const copy=$('#copyConfig'),install=$('#installAssistant'),test=$('#testAssistant'),status=$('#setupResult')

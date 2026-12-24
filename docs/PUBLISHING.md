@@ -4,6 +4,8 @@ AzWeave is distributed through GitHub. `package.json` is private to prevent acci
 
 ## Before tagging
 
+**Required for the next preview.** Rehearse the [guided Orders workshop](WORKSHOP.md#guided-orders-workshop) with a live presenter. Record the build, fixture, elapsed time, completion of each task and any manual link repairs or trips outside Studio. Keep customer material out of the repository. Record automated walkthrough results separately.
+
 1. Review the changes since the last release. Update `CHANGELOG.md`, user guidance, tool contracts and third-party notices. Set the target version in `package.json` and `package-lock.json` with `npm version 1.0.0 --no-git-tag-version` if needed.
 2. Run `git status --short`, `git diff --check` and `git ls-files`. Inspect the contents, not just the filenames. Exclude libraries, exports, generated assets, local MCP settings, tokens and personal paths. Use only synthetic examples in screenshots.
 3. Check icon sources and [terms](../THIRD_PARTY_NOTICES.md). If an archive has changed, review its origin, extracted SVGs, identifiers and terms before updating the hash in `scripts/icons.mjs`. Run `npm run check:guidance` and investigate failures.

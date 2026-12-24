@@ -1,0 +1,15 @@
+# azweave: 0.7
+# @flowchart {"version":1,"roles":{"begin":"Start","finish":"End"}}
+direction: down
+begin: "Start" {shape: oval}
+submit: "Submit"
+complete: "Complete?" {shape: diamond}
+request: "Request documents" {shape: document}
+review: "Review"
+finish: "End" {shape: oval}
+begin -> submit
+submit -> complete
+complete -> review: "Yes"
+complete -> request: "No"
+request -> submit
+review -> finish

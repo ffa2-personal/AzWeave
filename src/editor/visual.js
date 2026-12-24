@@ -1,3 +1,4 @@
+import {nodeMove} from './documentation-moves.js'
 import {d2Connectors,d2Positions} from './d2-view.js'
 import {append,pin,pins,unpin,unique} from '../core/d2-source.mjs'
 import {isolateHistory} from '@codemirror/commands'
@@ -12,7 +13,7 @@ const $=s=>document.querySelector(s)
 const NS='http://www.w3.org/2000/svg'
 const esc=value=>window.CSS?.escape?CSS.escape(value):value.replace(/["\\]/g,'\\$&')
 
-export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,panBy,refit,onSelect,onEdge}){
+export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,panBy,refit,flowConnect,onSelect,onEdge}){
   let editMode=false,selected=null,svg=null,drag=null,link=null,renderedCode=''
   let offset=[0,0],anchor=null
   let selection=new Set()
@@ -20,6 +21,9 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
   const source=()=>editor.state.doc.toString()
   const actions=$('#nodeActions')
   let clipboard=null,pasteCount=0,locks=new Set()
+  const inLanes=()=>!!svg?.querySelector('[data-lane]')
+  const laneNotice='Swimlanes arrange steps automatically. Use Move to lane or remove all lanes to resume manual layout.'
+  const laneTools=[$('#groupBtn'),$('#d2Layout'),$('#d2Routing'),$('#d2Insert'),$('#snapMode')].map(el=>[el,el.title])
   const locked=()=>[...selection].some(id=>locks.has(id))
   const positionsNow=()=>d2Positions(svg)
   function commitPositions(code,positions){
@@ -30,6 +34,7 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     if(!editMode||drag||link||source()!==renderedCode)return
     const code=source(),d2=!!svg.d2,positions=positionsNow()
     if(!selection.size&&action!=='paste')return
+    if(inLanes()&&action==='lock')return notify(laneNotice)
     try{
       if(action==='lock'){
         const state=canvasState(code),unlock=locked()
@@ -57,7 +62,8 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
       const next=pasteNodes(code,positions,clip,offset)
       selection=new Set(next.ids)
       selected=next.ids.at(-1)
-      commitPositions(next.code,positions)
+      if(inLanes())replace(next.code,true)
+      else commitPositions(next.code,positions)
     }catch(e){notify(e.message)}
   }
   actions.onchange=()=>{
@@ -67,8 +73,8 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     nodeAction(action)
   }
   document.addEventListener('keydown',e=>{
-    if(!editMode||drag||link||e.altKey||preview.closest('[inert]')||document.body.dataset.mode==='code'||document.querySelector('dialog[open]')||
-      e.target.closest('input,textarea,select,[contenteditable=true],.cm-editor,#minimap'))return
+    if(e.defaultPrevented||!editMode||drag||link||e.altKey||preview.closest('[inert]')||document.body.dataset.mode==='code'||document.querySelector('dialog[open]')||
+      e.target.closest('input,textarea,select,[contenteditable=true],.cm-editor,#minimap,#palette'))return
     if(e.ctrlKey||e.metaKey){
       const action={c:'copy',v:'paste',d:'duplicate'}[e.key.toLowerCase()]
       if(!action||e.shiftKey||(action==='paste'?!clipboard:!selection.size))return
@@ -77,7 +83,7 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
       return
     }
     const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]
-    if(!dir||!selection.size)return
+    if(!dir||!selection.size||inLanes())return
     e.preventDefault()
     if(locked())return notify('Unlock the selection in Actions to move it.')
     const code=source()
@@ -98,10 +104,10 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     holdViewport()
     replace(pin(source(),positions),true)
   }
-  const replace=(next,reset=false)=>{
+  const replace=(next,reset=false,moves)=>{
     if(next===source())return
-    if(!reset&&svg?.d2)next=pin(next,d2Positions(svg))
-    editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:next},annotations:isolateHistory.of('full')})
+    if(!reset&&svg?.d2&&!inLanes())next=pin(next,d2Positions(svg))
+    editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:next},effects:moves?.length?nodeMove.of(moves):[],annotations:isolateHistory.of('full')})
   }
   const canEdit=()=>{
     return !!svg?.d2&&!svg.d2.sequence&&![...svg.d2.nodes.values()].some(s=>s.type.startsWith('sequence'))
@@ -117,24 +123,25 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
   function updateBar(){
     bar.hidden=!editMode
     preview.classList.toggle('editing',editMode)
-    $('#editMode').setAttribute('aria-pressed',String(editMode))
     tools.hidden=!selected||selection.size>1
     actions.hidden=!selected&&!clipboard
     for(const opt of actions.options)if(opt.value)opt.disabled=opt.value==='paste'?clipboard?.d2!==!!svg?.d2:!selected
     actions.querySelector('[value="lock"]').textContent=locked()?'Unlock position':'Lock position'
     actions.options[0].textContent=locked()?'Locked':'Actions'
-    arranger.disabled=locked()
+    const lanes=inLanes()
+    actions.querySelector('[value="lock"]').disabled=lanes||!selected
+    arranger.disabled=lanes||locked()
     $('#selectionCount').hidden=selection.size<2
     $('#selectionCount').textContent=`${selection.size} selected`
     arranger.hidden=selection.size<2
     for(const option of arranger.querySelectorAll('option[value$="3"]'))option.disabled=selection.size<3
     hint.hidden=!!selected
-    $('#resetLayoutBtn').hidden=!/^# @azweave /m.test(source())
-    hint.textContent='Shift+click or Shift+drag to select. Click an arrow to adjust.'
+    $('#resetLayoutBtn').hidden=lanes||!/^# @azweave /m.test(source())
+    hint.textContent=lanes?laneNotice:'Shift+click or Shift+drag to select. Click an arrow to adjust.'
     if(selected){
       const node=nodeEl(selected)
       labelInput.disabled=$('#nodeIconBtn').disabled=!!svg?.d2&&node?.dataset.editable!=='true'
-      labelInput.value=labelInput.disabled?'Edit in Code':node?.d2Shape.label||''
+      labelInput.value=labelInput.disabled?(node?.d2Shape.language?'Edit in inspector':'Edit in Code'):node?.d2Shape.label||''
       $('#nodeIdLabel').textContent=selected
     }
   }
@@ -236,10 +243,10 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
   const groups=setupGroups({
     api,notify,openIcons,world,source,view:()=>svg,selection:()=>selection,
     positions:()=>d2Positions(svg),
-    commit:(code,id)=>{
+    commit:(code,id,moves)=>{
       selection=new Set(id?[id]:[])
       selected=id||null
-      replace(code,true)
+      replace(code,true,moves)
     }
   })
   const closePalette=setupPalette(getCanvas(),(item,event)=>{
@@ -257,7 +264,7 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     const next=append(code,line)
     selection=new Set([id])
     selected=id
-    replace(pin(next,positions),true)
+    replace(inLanes()?next:pin(next,positions),true)
   })
   function exit(){
     editMode=false
@@ -276,13 +283,19 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
   function beforeRender(code){
     anchor=null
     if(!editMode||!svg?.isConnected)return
-    if(Object.keys(pins(code)).length){
+    if(!inLanes()&&Object.keys(pins(code)).length){
       holdViewport()
       anchor=new DOMPoint(0,0).matrixTransform(svg.d2.world.getScreenCTM())
     }else refit()
   }
   function afterRender(svgEl,code){
     svg=svgEl
+    const lanes=inLanes()
+    for(const [control,title] of laneTools){
+      control.disabled=lanes
+      control.title=lanes?laneNotice:title
+    }
+    if(lanes)$('#d2Routing').value='clear'
     locks=canvasState(code).locks
     for(const id of locks)nodeEl(id)?.classList.add('position-locked')
     renderedCode=code
@@ -293,7 +306,6 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
       anchor=null
     }
     const editable=canEdit(code)
-    $('#editMode').hidden=!editable
     if(!editable){if(editMode)exit();return}
     if(editMode){
       edgeTargets()
@@ -301,18 +313,12 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     }
     updateBar()
   }
-  function toggle(){
-    if(!editMode){
-      if(!svg?.isConnected||!canEdit(source())){
-        notify('Visual editing is available for D2 architecture diagrams.')
-        return
-      }
-      editMode=true
-      edgeTargets()
-      updateBar()
-      return
-    }
-    exit()
+  function enter(){
+    if(editMode)return
+    if(!svg?.isConnected||!canEdit(source()))return notify('Visual editing is available for D2 architecture diagrams.')
+    editMode=true
+    edgeTargets()
+    updateBar()
   }
 
   function startDrag(e,g){
@@ -327,7 +333,7 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
       return
     }
     if(!selection.has(id))select(id)
-    if(locked())return notify('Unlock the selection in Actions to move it.')
+    if(!inLanes()&&locked())return notify('Unlock the selection in Actions to move it.')
     const moving=[...selection].map(key=>{
       const el=nodeEl(key)
       return {el,original:el.getAttribute('transform'),m:transformOf(el)||{e:0,f:0}}
@@ -375,6 +381,11 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
       const moved=down.moved&&!down.cancelled
       cleanup()
       if(!moved)return select(id)
+      if(inLanes()){
+        restore()
+        getCanvas().dispatchEvent(new CustomEvent('move-to-lane',{detail:{id,clientX:ev.clientX,clientY:ev.clientY}}))
+        return
+      }
       try{
         const positions=d2Positions(svg)
         for(const {el} of moving){
@@ -403,10 +414,11 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     g.addEventListener('lostpointercapture',cancel)
   }
 
-  function connect(from,to){
+  function connect(from,to,ordinary=false){
     try{
       if(!editMode||source()!==renderedCode)throw Error('Wait for the preview to finish.')
       if(![from,to].every(k=>/^[\w.-]+$/.test(k)&&nodeEl(k)))throw Error('Connect quoted D2 keys in Code.')
+      if(flowConnect?.(from,to,ordinary))return
       if(svg.d2.edges.some(e=>e.src===from&&e.dst===to))throw Error('These nodes are already connected.')
       replace(append(source(),`${from} -> ${to}`))
       notify(`Connected ${from} → ${to}`)
@@ -497,7 +509,6 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     canvas.addEventListener('pointermove',move)
     canvas.addEventListener('lostpointercapture',done)
   })
-  $('#editMode').onclick=toggle
   $('#addNodeBtn').onclick=()=>{
     const code=source()
     try{
@@ -512,7 +523,8 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
         px+=34;py+=28
       }
       positions[id]=[px,py]
-      const next=pin(append(code,`${id}: New node`),positions)
+      const added=append(code,`${id}: New node`)
+      const next=inLanes()?added:pin(added,positions)
       selected=id
       selection=new Set([id])
       replace(next,true)
@@ -546,6 +558,11 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
       select(null)
     }
   })
-  return {beforeRender,afterRender,exit,canEdit,select,connect,editPorts,insertGroup:groups.insert,get selected(){return selected},
+  return {beforeRender,afterRender,enter,exit,canEdit,select,connect,editPorts,insertGroup:groups.insert,get selected(){return selected},nodeAction,
+    dropPoint(x,y){
+      if(!svg?.isConnected)return
+      const point=toSvg(x,y)
+      return [Math.round(point.x-offset[0]),Math.round(point.y-offset[1])]
+    },
     get active(){return editMode},get busy(){return !!(drag||link)}}
 }

@@ -1,0 +1,112 @@
+.studio #workshop{color:var(--ink);background:white}
+.studio #workshop>.sessionBar{padding:14px 20px;justify-content:start;gap:10px}
+.studio #workshop>.sessionBar>b{font-size:17px;letter-spacing:-.5px}
+.sessionName{font-size:13px;color:var(--muted);max-width:14vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.studio #workshop>.sessionBar>span{font-size:11px;margin-right:auto}
+.studio #workshop .sessionSteps{order:2;width:100%;padding-top:8px;gap:8px}
+.studio #workshop .sessionSteps button{flex:1;justify-content:center;background:#f4f7fb;border:1px solid transparent;color:#536984;font-size:13px}
+.studio #workshop .sessionSteps button:before{content:attr(data-number);background:white;border-radius:50%;padding:4px 7px;font-size:11px}
+.studio #workshop .sessionSteps button[aria-pressed=true]{background:#eaf2ff;color:var(--accent);border-color:#c5dbff}
+.studio #workshop .sessionSteps [aria-pressed=true]:before{background:var(--accent);color:white}
+.sessionLinks{display:flex;gap:6px}
+.studio #workshop .sessionStage{position:relative;grid-template-columns:minmax(0,1fr) clamp(390px,33vw,540px)}
+.studio #workshop .sessionCanvas{overflow:auto;background:radial-gradient(circle,#dce5f0 .8px,transparent 1px) 0 0/18px 18px #f6f9fd;padding:32px 28px 68px}
+.studio #workshop .sessionCanvas svg{display:block;max-width:none;max-height:none;mix-blend-mode:multiply}
+.studio .sessionCanvas [data-id],.studio .sessionCanvas [data-path]{cursor:pointer}
+.studio #workshop .sessionZoom{position:absolute;bottom:18px;left:20px;display:flex;align-items:center;gap:4px;border:1px solid var(--line);background:white;padding:4px 6px;border-radius:10px;box-shadow:0 3px 10px #15284a0b;font-size:12px;color:var(--muted)}
+.sessionZoom>span{padding:0 12px;border-right:1px solid var(--line)}
+.studio #workshop .sessionZoom button{font-size:12px;min-width:32px;padding:6px}
+.studio #workshop h2{font-size:22px;letter-spacing:-.7px;margin-top:26px}
+.studio #workshop .sessionPanel{font-size:13px;scrollbar-width:thin}
+.studio #workshop .sessionPanel .studioField{font-weight:550;text-transform:none}
+.studio #workshop :is(input,select,textarea){color:var(--ink);font-weight:400;line-height:1.45}
+.studio #workshop textarea{resize:vertical}
+.studio #workshop .sessionNotice,.sessionHint,.sessionOwner{color:var(--muted);font-size:12px;line-height:1.5}
+.studio #workshop .sessionPanel h3{font-size:18px;letter-spacing:-.4px;line-height:1.4}
+.sessionAsk,.sessionAgreement{padding:12px;background:#f5f8fd;border-radius:9px}
+.sessionAsk summary,.studio #workshop summary{color:var(--accent);cursor:pointer;font-weight:580}
+.sessionAsk[open] summary{margin-bottom:12px}
+.sessionAgreement{margin-top:14px}
+.sessionAgreement>strong{display:block;margin-bottom:10px}
+.studio #workshop .sessionAgreement label:has([type=checkbox]){display:flex;gap:8px;margin-block:10px;align-items:center;white-space:normal;height:auto}
+.studio #workshop input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent)}
+.agendaSwitch,.sessionCounts{display:flex;gap:5px;background:#f3f6fa;padding:4px;border-radius:9px}
+.studio #workshop :is(.agendaSwitch,.sessionCounts) button{flex:1;justify-content:center;font-size:12px;padding:9px 5px;white-space:normal}
+.studio #workshop .agendaSwitch [aria-pressed=true]{color:var(--accent);background:white;box-shadow:0 1px 4px #14295020}
+.sessionCounts button{flex-direction:column;color:var(--muted)}
+.sessionCounts strong{font-size:22px;color:var(--accent)}
+.sessionPending{padding-bottom:10px;border-bottom:1px solid var(--line)}
+.studio #workshop pre{background:#f6f9fd;border-radius:10px;padding:14px;font:12px/1.6 monospace}
+.studio #story #storyBody{gap:0}
+.studio #story #storyTop{height:auto;min-height:58px;padding:10px 18px;flex-wrap:wrap;overflow:visible}
+.studio #story :is(.storyBadge,#storyClose,#storyTop>b){display:none}
+.storyState{font-size:12px;color:var(--muted);margin-right:auto}
+.studio #story #storyPlay{background:var(--accent);color:white;border:0}
+.studio #story .storyRail{display:flex;flex-direction:column;width:clamp(210px,19vw,310px);background:white;border-right:1px solid var(--line);flex:none;padding:18px 12px;gap:14px;min-height:0}
+.railHeading,.railBottom{display:flex;align-items:center;justify-content:space-between;padding:0 6px}
+.railHeading strong{font-size:17px;letter-spacing:-.5px}
+.railBottom button{width:100%;justify-content:center}
+.storyItems{flex:1;overflow:auto;scrollbar-width:thin;position:relative}
+.studio #story .storyItem{width:100%;align-items:start;text-align:left;white-space:normal;line-height:1.4;gap:12px;justify-content:start;padding:16px 12px;margin:0 0 6px;border:1px solid transparent;border-radius:10px;overflow-wrap:anywhere}
+.storyItem b{font-size:11px;color:#64809e;background:#f2f6fb;padding:4px 6px;border-radius:5px}
+.storyItem strong{font-size:13px;font-weight:580}
+.storyItem small{display:block;color:var(--muted);margin-top:5px;font-size:12px}
+.studio #story .storyItem[aria-pressed=true]{color:var(--accent);background:#edf4ff;border-color:#caddfb}
+.storyItem[aria-pressed=true] b{background:var(--accent);color:white}
+.studio #story #stage{position:relative;min-width:0;flex:1;background-color:#f7faff}
+.studio #story #sceneImage{padding:26px;min-width:0}
+.studio #story #sceneEditor{width:clamp(300px,25vw,415px);padding:18px;flex:none;scrollbar-width:thin}
+.studio #sceneEditor .sceneRow{gap:4px;flex-wrap:wrap}
+.studio #sceneEditor .sceneRow button{padding:6px;font-size:12px}
+.studio #story #sceneControls{padding:18px 24px;gap:12px}
+.studio #story #sceneDetail{max-height:17vh;overflow:auto}
+.studio #story.playing{background:white}
+.studio #story.playing #stage{background:white}
+.studio #story.playing .storyRail,.studio #story:not(.playing) .stageJump{display:none}
+.studio #story .stageJump{order:-1;align-self:flex-start;margin:12px 18px 0;max-width:min(70vw,320px);font:12px Inter,sans-serif;color:var(--muted);padding:8px;border-radius:8px;border:1px solid var(--line);background:white}
+.stageTrack{height:3px;width:100%;background:#e4edfb;flex:none}
+.stageTrack div{background:var(--accent);height:100%}
+.studio #story.playing #scenePrompt{background:#fff4d8;padding:12px 20px;color:#634406}
+@media(max-width:1020px){
+ .studio #story.editingStory .storyRail{display:none}
+ .studio #workshop .sessionZoom>span,.sessionName{display:none}
+ .studio #workshop>.sessionBar{padding:10px;gap:6px}
+}
+@media(max-width:760px){
+ .studio #workshop .sessionStage{grid-template-columns:100%;grid-template-rows:28% 72%}
+ .studio #workshop .sessionCanvas{padding:8px}
+ .studio #workshop .sessionZoom{left:6px;bottom:73%;padding:0}
+ .studio #workshop .sessionZoom button{min-width:24px;padding:3px;height:26px}
+ .studio #workshop>.sessionBar{gap:4px;justify-content:space-between}
+ .studio #workshop>.sessionBar>span{margin:0}
+ .studio #workshop .sessionSteps{gap:3px;flex-wrap:nowrap;padding-top:4px}
+ .studio #workshop .sessionSteps button:before,.studio #workshop .sessionLinks svg{display:none}
+ .studio #workshop .sessionBar button{font-size:11.5px;padding:6px;min-height:30px}
+ .studio #workshop .sessionSide h2{font-size:18px;margin:12px 14px 0}
+ .studio #workshop .sessionPanel{padding:12px 14px}
+ .studio #workshop .sessionLinks{gap:4px;order:1}
+ .studio #story #storyTop{gap:5px;padding:6px 10px;min-height:0}
+ .studio #story #storyTop button{font-size:11px;padding:4px 7px}
+ .studio #story #storyTop .lucide,.studio #story .railBottom{display:none}
+ .studio #story #storyTop button span,.studio #story.editingStory #storyTop #storyPlay span{display:inline}
+ .studio #studioTop .storyChoice.studioControl{display:inline-flex!important;padding:2px;min-width:20px;margin-left:-5px}
+ .studio #studioTop .storyChoice svg.lucide-chevron-right{display:block!important;width:14px}
+ .studio[data-page=home] #studioTop .storyChoice.studioControl{display:none!important}
+ .studio #story #storyTop{justify-content:flex-start}
+ .studio #story #storyTop #storyPlay{max-width:none;width:auto}
+ .studio #story #storyTop button:has(.lucide-pencil) span{display:inline}
+ .studio #story .storyState{font-size:10px}
+ .studio #story .storyRail{width:100%;height:86px;flex-direction:row;padding:6px;gap:5px}
+ .studio #story .railHeading{flex-direction:column;justify-content:center}
+ .studio #story .railHeading strong{font-size:13px}
+ .studio #story .storyItems{display:flex;gap:4px}
+ .studio #story .storyItem{padding:7px;width:160px;flex:none;gap:6px;margin:0}
+ .studio #story .storyItem strong{font-size:11px}
+ .studio #story #sceneEditor{width:100%;height:46%;padding:10px}
+ .studio #story #sceneImage{padding:8px}
+ .studio #story #sceneControls{padding:8px;gap:6px;flex-wrap:wrap}
+ .studio #story #sceneControls button{font-size:12px;padding:7px}
+ .studio #story .sceneCaption{min-width:100%;order:-1}
+ .studio #story #sceneHeading{font-size:15px}
+ .studio #story #sceneDetail{font-size:12px;max-height:10vh}
+}

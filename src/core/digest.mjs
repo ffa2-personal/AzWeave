@@ -163,7 +163,7 @@ function sections(companion){
   return result
 }
 
-const modelSections=['version','catalog','services','connections','boundaries','requirements','decisions','questions']
+const modelSections=['version','catalog','services','connections','boundaries','requirements','decisions','questions','journeys','objectives','assets','assumptions']
 
 // The normalized description of a design that designDigest hashes, built from
 // values the caller has already computed:
@@ -213,7 +213,11 @@ export function designInput({model,inventory,companion,policyDigests=[],catalogR
   return JSON.parse(canonicalJson({
     evaluatorVersion:evaluator,catalogRevision,
     graph:{language:model?.version??null,nodes:sorted(nodes),edges,services:set('services','icon'),boundaries:set('boundaries'),
-      connections:records(model?.connections??[],'model.connections','line')},
+      connections:records(model?.connections??[],'model.connections','line'),
+      ...(model?.journeys!==undefined&&{journeys:set('journeys')}),
+      ...(model?.objectives!==undefined&&{objectives:set('objectives')}),
+      ...(model?.assets!==undefined&&{assets:set('assets')}),
+      ...(model?.assumptions!==undefined&&{assumptions:set('assumptions')})},
     goals:{...model?.requirements},decisions:set('decisions'),questions:set('questions'),
     companion:sections(companion),policyDigests:digests(policyDigests,'policyDigests')
   }))

@@ -1,10 +1,11 @@
 import {inspectArchitecture} from './inspect.mjs'
 import {readStory} from './story-source.mjs'
-import {serviceFields,boundaryFields,edgeFields} from './azweave.mjs'
+import {serviceFields,boundaryFields,fieldsFor,latestAzWeaveVersion} from './azweave.mjs'
 import {targetLabel} from './records.mjs'
 import {catalogEntry} from '../intelligence/services.mjs'
 import {parseSpec} from './architecture-spec.mjs'
-import {trace,impact} from './traceability.mjs'
+import {trace,impact,operationEdges} from './traceability.mjs'
+import {intentChanges} from './intent-impact.mjs'
 import {resolvePolicies,policySections} from '../intelligence/policy-packs.mjs'
 
 // What changed in the architecture between two sources, not in their text.
@@ -14,6 +15,9 @@ import {resolvePolicies,policySections} from '../intelligence/policy-packs.mjs'
 // A side can carry `spec`, the content of its requirements companion; the
 // result then names the requirements to review again (traceability.mjs).
 
+// Compare the union of connection attributes across supported versions.
+// Operation is already the identity used by numbered().
+const edgeFields=fieldsFor(latestAzWeaveVersion).edgeFields.filter(field=>field!=='operation')
 const order=(a,b)=>a<b?-1:a>b?1:0
 // Key order and source line numbers are not architecture.
 const stable=value=>JSON.stringify(value,(key,v)=>key==='line'?undefined:
@@ -21,7 +25,7 @@ const stable=value=>JSON.stringify(value,(key,v)=>key==='line'?undefined:
 const same=(a,b)=>stable(a)===stable(b)
 const symbol={'->':'→','<-':'←','--':'—','<->':'↔'}
 const arrowOf=e=>e.srcArrow==='none'?e.dstArrow==='none'?'--':'->':e.dstArrow==='none'?'<-':'<->'
-const flow=({src,dst,arrow})=>`${src} ${symbol[arrow]??'→'} ${dst}`
+const flow=({src,dst,arrow,operation})=>operation?`${operation} (${src} → ${dst})`:`${src} ${symbol[arrow]??'→'} ${dst}`
 const title=key=>key.charAt(0).toUpperCase()+key.slice(1).replaceAll('-',' ')
 const show=value=>typeof value==='string'?value:value&&typeof value==='object'&&('node' in value||'src' in value)?targetLabel(value):stable(value)
 const quote=value=>typeof value==='string'?JSON.stringify(value):show(value)
@@ -44,10 +48,12 @@ async function design({text,format}={},side){
   catch(e){throw Error(`Could not compile the ${side} design. ${e.message}`)}
 }
 
-// Same endpoints and arrow in source order share a key; index tells them apart.
+// Named calls keep their identity when reordered or written in reverse.
+// Number only the remaining anonymous calls within each pair.
 function numbered(items,arrow){
   const seen=new Map()
   return items.map(item=>{
+    if(item.operation)return {...item,arrow:'->',key:'operation:'+item.operation}
     const pair=`${item.src} ${arrow(item)} ${item.dst}`,index=seen.get(pair)??0
     seen.set(pair,index+1)
     return {...item,arrow:arrow(item),index,key:index?`${pair} #${index+1}`:pair}
@@ -60,8 +66,22 @@ function requirementMap(requirements){
 }
 function normalize({shapes,edges,model={}},rename=id=>id){
   const ids=shapes.map(s=>s.id)
-  const on=target=>target&&Object.fromEntries(Object.entries(target).map(([key,value])=>[key,typeof value==='string'?rename(value):value]))
-  const ends=item=>({...item,src:rename(item.src),dst:rename(item.dst)})
+  const on=target=>target&&Object.fromEntries(Object.entries(target).map(([key,value])=>
+    [key,['node','src','dst','service'].includes(key)&&typeof value==='string'?rename(value):value]))
+  const named=new Map()
+  if(model.connections?.some(c=>c.operation)){
+    const matched=operationEdges(edges,model.connections)
+    for(const connection of model.connections){
+      const edge=matched.get(connection.operation)
+      if(edge)named.set(edge,connection)
+    }
+  }
+  const ends=item=>({...item,src:rename(item.src),dst:rename(item.dst),
+    ...(item.principal&&{principal:rename(item.principal),scope:rename(item.scope)})})
+  const drawn=edges.map(edge=>{
+    const call=named.get(edge)
+    return call?{...ends(call),label:edge.label}:ends(edge)
+  })
   const pick=(item,fields)=>Object.fromEntries([['id',rename(item.id)],...fields.filter(f=>item[f]!=null).map(f=>[f,item[f]])])
   const records=(items=[])=>new Map(items.map(({line,...item})=>[item.id,{...item,...(item.on&&{on:on(item.on)})}]))
   return {
@@ -70,14 +90,19 @@ function normalize({shapes,edges,model={}},rename=id=>id){
       const id=rename(s.id),parent=ids.filter(p=>s.id.startsWith(p+'.')).sort((a,b)=>b.length-a.length)[0]
       return [id,{id,label:s.label,...(s.icon&&{icon:s.icon}),...(parent&&{parent:rename(parent)})}]
     })),
-    edges:new Map(numbered(edges.map(ends),arrowOf).map(({key,src,dst,arrow,index,label})=>[key,{id:key,src,dst,arrow,index,...(label&&{label})}])),
+    edges:new Map(numbered(drawn,arrowOf).map(({key,src,dst,arrow,index,label,operation})=>
+      [key,{id:key,src,dst,arrow,...(operation?{operation}:{index}),...(label&&{label})}])),
     services:new Map((model.services??[]).map(s=>[rename(s.id),{...pick(s,serviceFields),title:catalogEntry(s.catalogId??s.service)?.title}])),
     boundaries:new Map((model.boundaries??[]).map(b=>[rename(b.id),pick(b,boundaryFields)])),
     connections:new Map(numbered((model.connections??[]).map(ends),c=>c.arrow).map(({key,src,dst,arrow,index,...c})=>
-      [key,{id:key,src,dst,arrow,...Object.fromEntries(edgeFields.filter(f=>c[f]!=null).map(f=>[f,c[f]]))}])),
+      [key,{id:key,src,dst,arrow,...(c.operation&&{operation:c.operation}),...Object.fromEntries(edgeFields.filter(f=>c[f]!=null).map(f=>[f,c[f]]))}])),
     requirements:requirementMap(model.requirements),
     decisions:records(model.decisions),
-    questions:records(model.questions)
+    questions:records(model.questions),
+    journeys:records(model.journeys),
+    assets:records(model.assets),
+    assumptions:records(model.assumptions),
+    objectives:records(model.objectives)
   }
 }
 
@@ -130,7 +155,7 @@ export async function compareDesigns(before,after){
     edges:section(a.edges,b.edges,['label']),
     services:section(a.services,b.services,serviceFields),
     boundaries:section(a.boundaries,b.boundaries,boundaryFields),
-    connections:section(a.connections,b.connections,edgeFields)
+    connections:section(a.connections,b.connections,['src','dst',...edgeFields])
   }
   const requirements={added:[],removed:[],changed:[]}
   for(const [key,value] of b.requirements)if(!a.requirements.has(key))requirements.added.push({key,value})
@@ -159,9 +184,34 @@ export async function compareDesigns(before,after){
     return text
   }
   // A drawn `b <- a` runs a → b; the model has already turned it round.
-  const between=({src,dst,arrow},drawn)=>({edge:drawn&&arrow==='<-'?{src:dst,dst:src}:{src,dst}})
+  const between=({src,dst,arrow,operation},drawn)=>({edge:drawn&&arrow==='<-'?{src:dst,dst:src}:{src,dst,...(operation&&{operation})}})
 
   const summary=[]
+  if(a.journeys.size||b.journeys.size){
+    const journeys=changes.journeys=section(a.journeys,b.journeys)
+    for(const j of journeys.added)summary.push(`Added journey ${j.id}: ${quote(j.title)} (${j.steps.join(' → ')})`)
+    for(const {id,field,from,to} of journeys.changed){
+      if(field==='steps')summary.push(`Journey ${id}: steps changed from ${from.join(' → ')} to ${to.join(' → ')}`)
+      else summary.push(line(`Journey ${id}`,field,from,to,quote))
+    }
+    for(const j of journeys.removed)summary.push(`Removed journey ${j.id}`)
+  }
+  for(const [name,word] of [['assets','asset'],['assumptions','assumption']]){
+    if(!a[name].size&&!b[name].size)continue
+    const delta=changes[name]=section(a[name],b[name])
+    for(const item of delta.added)summary.push(`Added ${word} ${item.id}: ${quote(item.title)}`)
+    for(const {id,field,from,to} of delta.changed)summary.push(line(`${title(word)} ${id}`,field,from,to,field==='title'?quote:show))
+    for(const item of delta.removed)summary.push(`Removed ${word} ${item.id}`)
+  }
+  if(a.objectives.size||b.objectives.size){
+    const objectives=changes.objectives=section(a.objectives,b.objectives,['on','latency','percentile','window'])
+    const scope=on=>on.service?'service '+on.service:'journey '+on.journey
+    const report=(id,text)=>summary.push(mark({goal:'objective:'+id},text))
+    for(const o of objectives.added)report(o.id,`Added objective ${o.id}: ${scope(o.on)}, ${o.percentile} latency target ${o.latency} over ${o.window}`)
+    for(const {id,field,from,to} of objectives.changed)
+      report(id,line(`Objective ${id}`,field,from,to,field==='on'?scope:show))
+    for(const o of objectives.removed)report(o.id,`Removed objective ${o.id}`)
+  }
   for(const {key,value} of requirements.added)summary.push(`${title(key)} added: ${show(value)}`)
   for(const {id,from,to} of requirements.changed)summary.push(mark({goal:id},long(from)||long(to)?`${title(id)} changed`:`${title(id)}: ${show(from)} → ${show(to)}`))
   for(const {key,value} of requirements.removed)summary.push(`${title(key)} removed (was ${show(value)})`)
@@ -186,7 +236,13 @@ export async function compareDesigns(before,after){
   for(const q of changes.questions.removed)summary.push(`Removed question ${q.id}`)
 
   // A connection is one line whether or not it carries semantic fields.
-  for(const {id,field,from,to} of changes.connections.changed)summary.push(mark(between(b.connections.get(id)),line(flow(b.connections.get(id)),field,from,to)))
+  for(const {id,field,from,to} of changes.connections.changed){
+    const call=b.connections.get(id)
+    const endpoint=field==='src'?'source':field==='dst'?'destination':null
+    const message=line(flow(call),endpoint??field,from,to)
+    if(endpoint)mark(between(a.connections.get(id)),message)
+    summary.push(mark(between(call),message))
+  }
   const linked=new Set()
   for(const e of changes.edges.added){
     const fields=edgeFields.filter(f=>b.connections.get(e.id)?.[f]!=null).map(f=>`${f}: ${b.connections.get(e.id)[f]}`)
@@ -237,6 +293,7 @@ export async function compareDesigns(before,after){
     if(before.policies?.length||after.policies?.length)throw Error('Supply a requirements companion with the policy packs.')
     return result
   }
+  for(const {target,message} of intentChanges(changes,was.model,now.model))mark(target,message)
   // A companion given for one side is read against both: only the design changed.
   const read=[was,now].map((side,i)=>{
     if(side.format&&side.format!=='azweave')throw Error('A companion is read against an .azweave source. A .d2 diagram has no model to trace requirements against.')

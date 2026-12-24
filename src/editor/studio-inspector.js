@@ -1,7 +1,11 @@
+import {sourceFormat} from '../core/formats.mjs'
+import {editLabel} from './node-label.js'
+import {journeysForOperation} from './studio-journeys.js'
 import {isolateHistory} from '@codemirror/commands'
 import {setField} from '../core/azweave-edit.mjs'
-import {fieldsFor} from '../core/azweave.mjs'
-import {connectionPairs,endpoints,pairKey} from '../core/traceability.mjs'
+import {fieldsFor,interactionValues,deliveryValues,since,intentFields} from '../core/azweave.mjs'
+import {endpoints} from '../core/traceability.mjs'
+import {edgeSelection} from '../core/workshop.mjs'
 import {joins} from '../core/records.mjs'
 import {d2Icon} from '../core/azure.js'
 import {catalogEntry} from '../intelligence/services.mjs'
@@ -9,9 +13,10 @@ import {$,add,icon,button,link,tool,section,input,nodeNames,connectionLabel} fro
 
 const titles={environment:'Environment',region:'Region',identity:'Identity',owner:'Owner',sku:'SKU',tier:'Tier',
   redundancy:'Redundancy',boundary:'Boundary','address-space':'Address space',protocol:'Protocol',connectivity:'Network',
-  authentication:'Auth',data:'Data',encryption:'Encryption',service:'Service',availability:'Availability',
+  authentication:'Auth',data:'Data',encryption:'Encryption',operation:'Operation ID',service:'Service',availability:'Availability',
   'recovery-time':'Recovery time','recovery-point':'Recovery point','data-residency':'Data residency',
-  latency:'Latency',throughput:'Throughput'}
+  latency:'Latency',throughput:'Throughput',interaction:'Interaction',delivery:'Delivery'}
+const closedChoices={interaction:interactionValues,delivery:deliveryValues}
 const choices={
   environment:{prod:'Production',staging:'Staging',test:'Test',dev:'Development'},
   region:{westeurope:'West Europe',northeurope:'North Europe',eastus:'East US',eastus2:'East US 2',centralus:'Central US',uksouth:'UK South',global:'Global'},
@@ -74,32 +79,94 @@ export function styleCards(svg){
   }
 }
 
-export function setupInspector({source,editor,visual,notify,openView,ask,dialog,showPanel,mode}){
+export function setupInspector({source,api,current,editor,visual,openView,ask,dialog,showPanel,mode,locate,documentation,contentTools,reviewContext}){
   const body=$('#inspectorBody')
-  let svg,code,selected,tab='properties',pairs,declared,name
+  let svg,code,selected,pendingFocus,tab='properties',declared,name
   function commit(next){
     if(!svg||source()!==code)throw Error('Wait for the latest preview before editing.')
     if(next===code)return
     editor.dispatch({changes:{from:0,to:code.length,insert:next},annotations:isolateHistory.of('full')})
   }
+  function editConnection(edge=selected){
+    if(!edge?.src||!svg||svg.d2.sequence||!svg.d2.edges.includes(edge))return
+    const file=current(),original=code
+    const popup=$('#studioDialog'),panel=dialog('Edit connection label')
+    const form=add(panel,'div','labelEditor connectionEditor')
+    add(form,'strong','',connectionLabel(edge,name))
+    const label=input(form,'Connection label',edge.label||'','textarea')
+    label.maxLength=32768
+    label.rows=2
+    add(form,'small','','Only the displayed text changes. Protocol, direction and other properties stay the same.')
+    const issue=add(form,'div','error')
+    const actions=add(form,'div','labelActions')
+    const clear=button(actions,'Clear label',()=>{label.value='';label.focus()},'Trash2','textButton')
+    button(actions,'Cancel',()=>popup.close(),null,'outline')
+    const save=button(actions,'Save label',apply,null,'primary')
+    async function apply(){
+      if(save.disabled)return
+      if(label.value===(edge.label||''))return popup.close()
+      save.disabled=label.disabled=clear.disabled=true
+      issue.textContent=''
+      try{
+        const edit={kind:'connectionLabel',id:edge.id,label:label.value}
+        const draft=await api('studioPreview',{text:original,format:sourceFormat(file),edit})
+        if(!form.isConnected||!popup.open)return
+        if(file!==current()||source()!==original||!draft.edgeIds?.includes(edge.id))
+          throw Error('The diagram changed. Select the connection again.')
+        commit(draft.text)
+        popup.close()
+      }catch(error){issue.textContent=error.message}
+      finally{save.disabled=label.disabled=clear.disabled=false}
+    }
+    label.onkeydown=e=>{
+      if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();apply()}
+    }
+    label.focus()
+    label.select()
+  }
   function field(parent,key,data,target){
-    const value=data[key]??'',options=choices[key]
-    const el=input(parent,titles[key],value,options?'select':'input')
+    const value=data[key]??'',options=choices[key],allowed=closedChoices[key]
+    const el=input(parent,titles[key],value,options||allowed?'select':'input')
     el.dataset.field=key
-    if(options){
+    if(allowed){
+      const locked=key==='interaction'&&!!data.delivery
+      for(const id of ['',...allowed]){
+        const label=id?id[0].toUpperCase()+id.slice(1).replaceAll('-',' '):'Unknown'
+        const option=new Option(label,id)
+        option.disabled=locked&&(!id||id==='request')
+        el.add(option)
+      }
+      el.value=value
+      if(key==='delivery'){
+        el.disabled=!['event','batch'].includes(data.interaction)
+        const hint=add(parent,'p','fine',el.disabled?'Choose Event or Batch to set delivery.':
+          data.delivery?'Clear delivery to Unknown before switching to Request or clearing interaction.':
+          'Leave delivery unknown unless the design specifies it.')
+        hint.id='deliveryHint'
+        el.setAttribute('aria-describedby',hint.id)
+        parent.querySelector('[data-field=interaction]')?.setAttribute('aria-describedby',hint.id)
+      }
+    }else if(options){
       el.add(new Option('Not set',''))
       for(const [id,title] of Object.entries(options))el.add(new Option(title,id))
       if(value&&!Object.hasOwn(options,value))el.add(new Option(value,value))
       el.add(new Option('Other…','@custom'))
       el.value=value
     }else{
-      el.placeholder='Not set'
+      el.placeholder=key==='operation'?'e.g. write-order':'Not set'
       el.onkeydown=e=>{
         if(e.key==='Escape')el.value=value
         if(e.key==='Enter'||e.key==='Escape')el.blur()
       }
     }
+    const hint=el.getAttribute('aria-describedby')
+    let errorText
     el.onchange=()=>{
+      if(errorText){
+        errorText.remove()
+        if(hint)el.setAttribute('aria-describedby',hint)
+        else el.removeAttribute('aria-describedby')
+      }
       let next=el.value.trim()
       if(next==='@custom'){
         el.value=value
@@ -107,30 +174,23 @@ export function setupInspector({source,editor,visual,notify,openView,ask,dialog,
         if(!next)return
       }
       try{commit(setField(code,{...target,field:key,value:next||null},svg.d2).text)}
-      catch(error){el.value=value;notify(error.message)}
+      catch(error){
+        el.value=value
+        errorText=add(parent,'p','error',error.message)
+        errorText.id='fieldError-'+key
+        el.parentElement.after(errorText)
+        el.setAttribute('aria-describedby',[hint,errorText.id].filter(Boolean).join(' '))
+      }
     }
   }
-  function choose(entity){
+  function choose(entity,reveal=true){
     if(!entity)return
     if(entity.src||entity.group===true){
       visual.select(null)
       select(entity)
     }else if(visual.active)visual.select(entity.id)
     else select(entity)
-    showPanel(true)
-  }
-  function rename(node){
-    const panel=dialog('Edit label')
-    const label=input(panel,'Display name',node.label)
-    const save=()=>{
-      if(!svg||code!==source()||visual.selected!==node.id)return notify('Select the service again.')
-      $('#nodeLabel').value=label.value
-      $('#nodeLabel').dispatchEvent(new Event('change'))
-      $('#studioDialog').close()
-    }
-    button(panel,'Save',save,null,'primary')
-    label.onkeydown=e=>{if(e.key==='Enter')save()}
-    label.select()
+    if(reveal)showPanel(true)
   }
   function select(entity){
     if(!svg)return
@@ -154,22 +214,29 @@ export function setupInspector({source,editor,visual,notify,openView,ask,dialog,
       if(model)link(piece,'Architecture model','Declared fields',()=>openView('model'),'Box')
       link(piece,'Service catalog','Add a service',()=>openView('catalog'),'Plus')
       link(piece,'References','Manage links',()=>$('#refs').click(),'Link')
+      documentation.indicator(piece)
       return
     }
     const edge=!!n.src,related=edge?endpoints(n).map(id=>nodes.get(id)).filter(Boolean):edges.filter(e=>e.src===n.id||e.dst===n.id)
     const service=declared.get(n.id),profile=catalogEntry(service?.catalogId)
-    const title=edge?n.label||connectionLabel(n,name):name(n.id)
+    const block=contentTools?.block(n.id)
+    const title=block?n.id:edge?n.label||connectionLabel(n,name):name(n.id)
     const entity=add(body,'div','entity')
     const tile=add(entity,'div','tile'),image=n.icon&&d2Icon(n.icon)
     if(image){const img=add(tile,'img');img.alt='';img.src=image.src}
-    else icon(tile,edge?'MoveRight':'Box')
+    else icon(tile,block?'FileText':edge?'MoveRight':'Box')
     const caption=add(entity,'div','stretch')
     add(caption,'h2','',title)
-    add(caption,'small','',edge?'Connection':serviceName(service)||image?.title||(n.group?'Boundary':'Node'))
-    if(!edge&&visual.active&&visual.selected===n.id&&!$('#nodeLabel').disabled)tool(entity,'Edit label',()=>rename(n),'Pencil')
+    add(caption,'small','',block?contentTools.title(block):edge?'Connection':serviceName(service)||image?.title||(n.group?'Boundary':'Node'))
+    if(!edge&&!n.group&&!svg.d2.sequence&&!['sql_table','sql-table','class'].includes(n.type))
+      tool(entity,'Edit label',()=>editLabel(n,{dialog,api,source,current,commit}),'Pencil')
     const tabs=add(body,'div','inspectorTabs')
     for(const [key,label] of [['properties','Properties'],['connections',edge?'Endpoints':'Connections']]){
-      const btn=button(tabs,label,()=>{tab=key;draw()})
+      const btn=button(tabs,label,()=>{
+        tab=key
+        draw()
+        body.querySelector('.inspectorTabs [aria-pressed=true]')?.focus()
+      })
       btn.setAttribute('aria-pressed',String(tab===key))
       if(key==='connections')add(btn,'b','counter',related.length)
     }
@@ -184,19 +251,28 @@ export function setupInspector({source,editor,visual,notify,openView,ask,dialog,
           const [from,to]=endpoints(e)
           const left=e.srcArrow!=='none',right=e.dstArrow!=='none'
           const arrow=left&&right?'ArrowLeftRight':!left&&!right?'Minus':from===n.id?'ArrowRight':'ArrowLeft'
-          link(sectionEl,name(from===n.id?to:from),e.label||e.id,()=>choose(e),arrow)
+          link(sectionEl,name(from===n.id?to:from),[e.label||e.id,e.operation].filter(Boolean).join(' · '),()=>choose(e),arrow)
         }
       }
       return
     }
-    const piece=section(body,edge?'Connection':'Configuration')
-    if(edge){
+    if(edge&&n.operation)journeysForOperation(body,model,n.operation,locate)
+    const piece=section(body,block?'Content':edge?'Connection':'Configuration')
+    documentation.indicator(piece,n)
+    if(block){
+      contentTools.controls(piece,n,block,()=>editLabel(n,{dialog,api,source,current,commit}))
+    }else if(edge){
       add(piece,'p','pathLabel',connectionLabel(n,name))
-      const [src,dst]=endpoints(n),pair=pairs.get(pairKey(src,dst))
-      if(model&&pair?.matched){
-        const index=pair.members.indexOf(n)
-        for(const key of fieldsFor(model.version).edgeFields)
-          field(piece,key,pair.found[index].connection,{edge:{src,dst,index}})
+      if(!svg.d2.sequence)link(piece,'Edit connection label',n.label||'Add a label',()=>editConnection(n),'Pencil')
+      const selected=model&&edgeSelection(svg.d2,n)
+      if(selected){
+        for(const key of fieldsFor(model.version).edgeFields){
+          if(intentFields.includes(key))continue
+          if((key==='operation'||closedChoices[key])&&!['->','<-'].includes(selected.fields.arrow))continue
+          field(piece,key,selected.fields,selected.target)
+        }
+        if(n.operation&&since(model.version,'0.7'))
+          link(piece,'Data and permissions',n.operation,()=>openView('intent',{kind:'operation',id:n.operation}),'ListChecks')
       }else if(model)add(piece,'p','','Edit this connection in Code. Its source declaration is ambiguous.')
       if(visual.active)button(piece,'Connection points',()=>visual.editPorts(n.id),'MoveRight','textButton')
     }else{
@@ -219,15 +295,21 @@ export function setupInspector({source,editor,visual,notify,openView,ask,dialog,
         if(!model)add(piece,'p','','Visual edits are saved as D2. Service properties and review records use the .azweave format.')
       }
     }
+    if(!edge)contentTools?.incoming(piece,n.id,choose)
     const work=section(body,'Related work')
     if(model){
-      const relevant=r=>r.on&&(edge?joins(n,r.on.src,r.on.dst):r.on.node===n.id||related.some(e=>joins(e,r.on.src,r.on.dst)))
+      const relevant=({on})=>{
+        if(!on)return false
+        const matches=e=>on.operation?e.operation===on.operation:joins(e,on.src,on.dst)
+        return edge?matches(n):on.node===n.id||related.some(matches)
+      }
       const questions=(model.questions||[]).filter(relevant),decisions=(model.decisions||[]).filter(relevant)
       add(work.firstChild,'b','counter',questions.length+decisions.length)
       for(const q of questions)link(work,q.text,q.status==='open'?'Open question':q.status,()=>openView('questions',q.id),q.status==='open'?'CircleHelp':'CheckCircle2')
       for(const r of decisions)link(work,r.title,`${r.status||'Recorded'} decision`,()=>openView('decisions',r.id),'CheckCircle2')
       button(work,'Add question',()=>ask(n),'Plus','textButton')
     }else link(work,'Review findings','Check this diagram',()=>openView('review'),'ClipboardCheck')
+    reviewContext(work,n)
     if(profile){
       const guidance=section(body,'Service guidance')
       add(guidance,'p','',profile.description)
@@ -257,6 +339,9 @@ export function setupInspector({source,editor,visual,notify,openView,ask,dialog,
       return true
     },
     reset(clear){
+      // An updated preview replaces the entire inspector, including the focused select.
+      const field=body.querySelector('select[data-field]:focus')
+      pendingFocus=!clear&&field&&{id:selected?.id,key:field.dataset.field}
       svg=null
       if(clear)selected=null
       body.inert=true
@@ -266,16 +351,18 @@ export function setupInspector({source,editor,visual,notify,openView,ask,dialog,
       svg=next;code=text;body.inert=false
       const {model,edges,nodes}=svg.d2
       name=nodeNames(nodes)
-      pairs=connectionPairs(edges,model?.connections||[])
       declared=new Map([...(model?.services||[]),...(model?.boundaries||[])].map(s=>[s.id,s]))
-      const keep=selected?.src?edges.find(e=>e.id===selected.id):nodes.get(selected?.id)
-      const initial=nodes.get(visual.selected)||keep||nodes.get(model?.services.find(s=>s.owner&&s.identity&&s.sku)?.id)||
-        nodes.get(model?.services[0]?.id)||[...nodes.values()].find(s=>!s.group)
+      const keep=selected?.src?edges.find(e=>selected.operation?e.operation===selected.operation:e.id===selected.id):nodes.get(selected?.id)
+      const initial=nodes.get(visual.selected)||keep
       if(initial&&!initial.group&&!initial.src&&visual.active&&!visual.selected)visual.select(initial.id)
       else select(initial)
+      if(pendingFocus&&pendingFocus.id===selected?.id&&document.activeElement===document.body)
+        body.querySelector(`select[data-field="${pendingFocus.key}"]`)?.focus()
+      pendingFocus=null
     },
     node(id){if(svg)select(svg.d2.nodes.get(id))},
-    edge(id){if(svg)choose(svg.d2.edges.find(e=>e.id===id))},
+    editConnection,
+    edge(id,reveal){if(svg)choose(svg.d2.edges.find(e=>e.id===id),reveal)},
     inspect(el){if(svg)choose(el.d2Shape||svg.d2.edges.find(e=>e.group===el))},
     get selected(){return selected}
   }

@@ -6,10 +6,10 @@ AzWeave is distributed through GitHub. `package.json` is private to prevent acci
 
 **Required for the next preview.** Rehearse the [guided Orders workshop](WORKSHOP.md#guided-orders-workshop) with a live presenter. Record the build, fixture, elapsed time, completion of each task and any manual link repairs or trips outside Studio. Keep customer material out of the repository. Record automated walkthrough results separately.
 
-1. Review the changes since the last release. Update `CHANGELOG.md`, user guidance, tool contracts and third-party notices. Set the target version in `package.json` and `package-lock.json` with `npm version 1.0.0 --no-git-tag-version` if needed.
-2. Run `git status --short`, `git diff --check` and `git ls-files`. Inspect the contents, not just the filenames. Exclude libraries, exports, generated assets, local MCP settings, tokens and personal paths. Use only synthetic examples in screenshots.
+1. Review the changes since the last release. Update `CHANGELOG.md`, user guidance, tool contracts and third-party notices. Set the target version in `package.json` and `package-lock.json` with `npm version APPROVED_VERSION --no-git-tag-version` if needed. Replace the placeholder with the approved version.
+2. Run `git status --short`, `git diff --check` and `git ls-files`. Inspect the contents of each file. Exclude libraries, exports, generated assets, local MCP settings, tokens and personal paths. Use only synthetic examples in screenshots.
 3. Check icon sources and [terms](../THIRD_PARTY_NOTICES.md). If an archive has changed, review its origin, extracted SVGs, identifiers and terms before updating the hash in `scripts/icons.mjs`. Run `npm run check:guidance` and investigate failures.
-4. Push the reviewed commit. Confirm the GitHub Actions build passes. Clone into a new temporary directory to verify that no ignored files are required:
+4. Merge the reviewed pull request after all checks pass. Confirm the GitHub Actions run on `main` passes. Clone into a new temporary directory to verify that no ignored files are required:
 
 ```sh
 git clone https://github.com/ffa2-personal/AzWeave.git release-check
@@ -19,18 +19,20 @@ npm ci
 npm run build
 npm test
 npm run test:browser
+npm run test:parity
 ```
 
 Use an isolated library to try [the workshop](WORKSHOP.md), open a presentation offline and verify a read-only MCP session. Confirm the version, commit SHA and release notes.
 
 ## Publish after review
 
-From the verified clean checkout, run the following for the approved version. Replace the version for subsequent releases.
+From the verified clean checkout, confirm `package.json` contains the approved version. Use a POSIX shell or Git Bash and verify the tag does not exist before running the commands.
 
 ```sh
-git tag -a v1.0.0 -m "AzWeave 1.0.0"
-git push origin v1.0.0
-gh release create v1.0.0 --verify-tag --draft --title "AzWeave 1.0.0" --notes-file CHANGELOG.md
+version=$(node -p "require('./package.json').version")
+git tag -a "v$version" -m "AzWeave $version"
+git push origin "v$version"
+gh release create "v$version" --verify-tag --draft --title "AzWeave $version" --notes-file CHANGELOG.md
 ```
 
 Edit the draft to include only the relevant release notes, setup link, supported Node versions, first-build network requirements and known limitations. Use GitHub's source archives. Do not upload the working directory or generated icon catalogs. Review the draft, then publish it in GitHub Releases.

@@ -1,4 +1,16 @@
-# Studio integration · Phases 8–11C
+# Studio integration · Phases 8–13
+
+[Install from main](../INSTALL.md) · [Current Studio guide](../STUDIO_UI.md) · [Classic recovery](#recovering-classic)
+
+## Phase 13
+
+[PR #20](https://github.com/ffa2-personal/AzWeave/pull/20) updated [verification](../../.github/workflows/ci.yml) and synchronized the designer browser test with rendering. PR updates supersede earlier verification runs for the same PR. Pushes to the former integration branch no longer run a duplicate suite. Every push to `main` runs verification independently. The full PR matrix still covers both operating systems, browser interactions, Studio and MCP parity, exports and rollback. CodeQL runs separately.
+
+## Phase 12
+
+[PR #19](https://github.com/ffa2-personal/AzWeave/pull/19) brought the Phase 11C Studio to `main`. Microsoft Azure Solution Engineers can design directly, revise an assistant draft and share a proposal without approving a baseline. Existing D2 and AzWeave files open in place. Save edited requirements companions separately. Classic is available from history for recovery only.
+
+**Reading this record.** The sections below describe earlier builds and their acceptance tests. References to a pending launch, the integration branch, switching interfaces or Classic as the default describe those stages only.
 
 ## Phase 11C
 
@@ -23,7 +35,7 @@ In a replay of the fictional Fabric pilot, the default Customer package and an E
 
 **The primary user is a Microsoft Azure Solution Engineer in vendor presales.** The goal is to shape, explain and share an Azure recommendation that a customer or partner can take forward. Keep manual design and editing an assistant draft equally accessible. A proposal may have open questions. Baseline approval, contracts and implementation verification remain optional.
 
-This change consolidates the integration build on `codex/studio-integration`. Production requires a separate decision. Studio has one navigation system. Old launch fragments and stored interface preferences have no effect. No file conversion, new MCP tool or extra presales workflow is introduced.
+Phase 11B consolidated the integration build on `codex/studio-integration`. Phase 12 promoted it to `main`. Studio has one navigation system. Old launch fragments and stored interface preferences have no effect. No file conversion, new MCP tool or extra presales workflow is introduced.
 
 | Previous access | Current access |
 | --- | --- |
@@ -37,20 +49,18 @@ This change consolidates the integration build on `codex/studio-integration`. Pr
 
 ### Recovering Classic
 
-The final build containing Classic is pinned by the local annotated tag `studio-classic-final-9a4728e` at `9a4728ecbac081a273500e7053984ada56b3ecaa`. The independent full-history file `Classic-Studio.bundle` carries the same tag. Its SHA-256 is `D5747A4D920763128267CF4AC3570A468F988121486FA259124DBC009541B79C`. These checkpoints cover source history. They contain no unsaved session drafts.
+For recovery from a full GitHub clone, use the commit below. Source ZIPs have no Git history. The original maintainer also pinned the final build containing Classic with the local annotated tag `studio-classic-final-9a4728e` at `9a4728ecbac081a273500e7053984ada56b3ecaa`. The independent full-history file `Classic-Studio.bundle` carries the same tag. Its SHA-256 is `D5747A4D920763128267CF4AC3570A468F988121486FA259124DBC009541B79C`. These checkpoints cover source history. They contain no unsaved session drafts.
 
 Save edits and download working companions before leaving Studio. Use a separate directory, port and disposable library for recovery. Leave the current checkout and original designs intact.
 
 ```powershell
-git worktree add --detach ..\azweave-classic studio-classic-final-9a4728e
-# Alternatively, from the backup directory, into a new location
-# git clone --branch studio-classic-final-9a4728e Classic-Studio.bundle ..\azweave-classic
+git worktree add --detach ..\azweave-classic 9a4728ecbac081a273500e7053984ada56b3ecaa
 Set-Location ..\azweave-classic
 $env:AZWEAVE_DIR = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $env:AZWEAVE_DIR
 $env:AZWEAVE_PORT = '43961'
-npm ci
-npm run build
+npm.cmd ci
+npm.cmd run build
 node server.mjs
 ```
 

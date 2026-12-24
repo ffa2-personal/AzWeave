@@ -26,9 +26,10 @@ npm ci
 npm run build
 npm test
 npm run test:browser
-npm run test:browser -- --new-studio
 npm run test:parity
 ```
+
+[GitHub Actions](.github/workflows/ci.yml) runs the build and tests on Linux with Node.js 22 and Windows with Node.js 24. Separate Windows jobs run the full browser suite and parity checks. All pull requests, including documentation updates, get these checks. New commits cancel superseded verification runs on the same PR. Each push to `main` runs independently. External fork contributions require maintainer approval to run workflows. Keep customer files and credentials out of test fixtures.
 
 The [Studio workflow suite](docs/specs/Studio-integration.md#phase-10-functional-parity) builds pinned historical versions for rollback. Use a checkout with full history. To repeat individual journeys, pass their names, for example `npm run test:parity -- studio review session delivery`.
 

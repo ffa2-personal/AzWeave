@@ -12,7 +12,7 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 
 | Track | Done | In progress | Next up |
 | --- | --- | --- | --- |
-| Studio integration | [Phases 8–11B](Studio-integration.md#phase-11b) verified locally on `codex/studio-integration`. One Studio for Microsoft Azure Solution Engineers in vendor presales. [Classic recovery](Studio-integration.md#recovering-classic) | — | Review the isolated build before any production decision. |
+| Studio integration | [Phase 12](Studio-integration.md#phase-12) merged on `main`. One Studio for Microsoft Azure Solution Engineers in vendor presales. [Classic recovery](Studio-integration.md#recovering-classic) | — | Keep [Phase 13 checks](Studio-integration.md#phase-13) green. |
 | Visual editing | [AW-39 through AW-45](../ROADMAP.md#visual-editing-milestones) in both file formats | — | Live rehearsal and [manual accessibility checks](../STUDIO_UI.md#verification). |
 | Native diagram formats | [AW-38](AW-38-native-diagrams.md) AzWeave defaults and dual-format flowchart and sequence editing | — | Rehearse both formats before release. |
 | Blank architecture | [AW-37](AW-37-blank-architecture.md) blank default, visual first steps and native architecture examples | — | Rehearse the first edit. |
@@ -24,7 +24,7 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 | Connector routing | VIS-02: diagnostics, detours on straight spans and caption adjustments. VIS-04: clear connector router, on by default for `.azweave` and opt-in for `.d2` with `# @routing clear`; crossings reported separately from conflicts | — | Decide the `.d2` default after a release of use. Very large or dense boards can exhaust the routing budget; the remaining lines keep the engine route and are listed. Fully curved routes are out of scope |
 | Service catalog | AW-15a, AW-15b, AW-16 waves A, B and C (81 profiles, 55 resource mappings); shared resource types need an explicit catalog ID | — | Gaps: Private DNS zone, Fabric Activator, Site Recovery and managed Prometheus lack distinct icons; catalog titles come from icon files. Unverified `kind` values: `FormRecognizer`, `ContentSafety`, Machine Learning `Default` |
 | [Language](../LANGUAGE_ROADMAP.md) | AW-01, AW-02 decisions, AW-03 questions, AW-04 review loop, AW-08 model fields and performance goals. LANG-01 named operations (0.3), LANG-02 ordered journeys (0.4), [LANG-03 scoped latency objectives](../AZWEAVE.md#scoped-latency-objectives) (0.5) and [LANG-04 interaction and delivery](../AZWEAVE.md#interaction-and-delivery) (0.6). [LANG-05 through LANG-08](../AZWEAVE.md#design-intent) add lineage, permissions, failure scenarios and dated assumptions (0.7) in Studio and MCP. AW-31 includes versioned fixtures and upgrade previews. | — | Validate the 0.7 preview in a workshop. Review external companion links separately after a rename. |
-| Studio | Default editor on main with Design, Explore, Review, Requirements, Handoff and Present. See [unreleased changes](../../CHANGELOG.md#unreleased). | — | [Studio UI checks](../STUDIO_UI.md) and AW-32 visual quality |
+| Studio | Design, Views, Review, Workshop, Present and Deliver on `main`. Requirements are in Review. See [unreleased changes](../../CHANGELOG.md#unreleased). | — | [Studio UI checks](../STUDIO_UI.md) and AW-32 visual quality |
 | Review | AW-07 requirement checks, AW-05 design summary and AW-06 semantic diff | — | AW-11 |
 | MCP and plugin | AW-09 customer meeting prompts, AW-17, AW-18, AW-19 `render_diagram` (SVG) and `check_layout`, AW-20 five reference architecture starters, [AW-21 local plugin and skills](AW-21-plugin-and-skills.md) | — | PNG rendering still needs the editor |
 | Spec-driven Architecture | [SDA-01](SDA-01-requirements.md) companion, [SDA-02](SDA-02-traceability.md) traceability, [SDA-03](SDA-03-baselines.md) baselines, [SDA-04](SDA-04-fitness-functions.md) checks, [SDA-05](SDA-05-evidence.md) recovery-time evidence, [SDA-06](SDA-06-policy-packs.md) policies, [SDA-07](SDA-07-cli-ci.md) CLI, [SDA-08](SDA-08-implementation-contract.md) contracts, [SDA-09](SDA-09-spec-kit.md) Spec Kit and [SDA-10](SDA-10-architecture-drift.md) offline comparison. [Automated handoff tests](../../test/reference-handoff.test.mjs) cover the AW-20 Fabric and Foundry starters. | — | Pilot the handoff with a delivery engineer. ARM import depends on AW-13. Only the base diagram is evaluated. `evaluatorVersion` stays 1 until a release has produced baselines |
@@ -36,7 +36,7 @@ Use the planned work table below for the next waves.
 
 ## Planned work
 
-Follow the [roadmap](../ROADMAP.md) for wave exit tests. The Wave 2A visual editors are available locally through AW-45. Architecture decisions follow in Wave 2B. When starting a spec, add the branch to **In progress** in the status table. On completion move the row to the implemented index and record any remaining limitations above.
+Follow the [roadmap](../ROADMAP.md) for wave exit tests. The Wave 2A visual editors are on `main` through AW-45. Architecture decisions follow in Wave 2B. When starting a spec, add the branch to **In progress** in the status table. On completion move the row to the implemented index and record any remaining limitations above.
 
 | Wave | ID | Spec | Priority | Size | Depends on | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -55,7 +55,7 @@ Follow the [roadmap](../ROADMAP.md) for wave exit tests. The Wave 2A visual edit
 | 4 | [AW-14](AW-14-pricing-export.md) | Pricing worksheet | P2 | M | AW-08 | Prepare a rough estimate with explicit assumptions. |
 | 5 | [AW-33](AW-33-distribution.md) | Installation and upgrades | P2 | M | AW-21 | Verify local setup, upgrades and rollback. |
 
-AW-31 covers versioned conformance fixtures and the Studio and MCP upgrade preview. The integration branch supports separate D2 Workshop copies through Enable Workshop, the shared API and MCP. Grammar and deprecation rules remain open. AW-11 builds on Studio’s existing semantic comparison. AW-28 can use normalized fixtures while AW-13 is in development.
+AW-31 covers versioned conformance fixtures and the Studio and MCP upgrade preview. Studio on `main` supports separate D2 Workshop copies through Enable Workshop, the shared API and MCP. Grammar and deprecation rules remain open. AW-11 builds on Studio’s existing semantic comparison. AW-28 can use normalized fixtures while AW-13 is in development.
 
 ## Implemented feature index
 

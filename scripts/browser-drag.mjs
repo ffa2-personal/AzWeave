@@ -2,6 +2,7 @@
 // Starts a separate server and temporary library; never edits the user's files.
 import {checkDocumentation} from './browser-documentation.mjs'
 import {checkIntent} from './browser-intent.mjs'
+import {checkAlternatives} from './browser-alternatives.mjs'
 import {checkInteractions} from './browser-interactions.mjs'
 import {checkObjectives} from './browser-objectives.mjs'
 import {checkJourneys} from './browser-journeys.mjs'
@@ -79,6 +80,7 @@ try{
   await checkObjectives(browser,base,dir)
   await checkInteractions(browser,base,dir)
   await checkIntent(browser,base,dir)
+  await checkAlternatives(browser,base,dir)
   const page=await browser.newPage({viewport:{width:1440,height:1000},deviceScaleFactor:1.25})
   page.on('pageerror',e=>errors.push(e.message))
   page.on('requestfailed',r=>{

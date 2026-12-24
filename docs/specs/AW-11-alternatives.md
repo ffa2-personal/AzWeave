@@ -2,6 +2,14 @@
 
 **Priority** P0 · **Size** M · **Wave** 2B · **Depends on** AW-06, AW-16 wave A
 
+**Status** Implemented on `feature/aw-11-alternatives`.
+
+- `requirements` also returns `values` for each differing goal and is `null` when either side is `.d2`.
+- Findings match by rule, shapes and operation, and follow renamed shapes. A shared finding carries `inB` when side B words it differently.
+- A companion applies to its own side only. `companions.comparison` compares requirements by ID.
+- Studio puts this in its own **Review → Compare** tab beside **Changes**. The server draws the thumbnails with `portableSvg`, the renderer behind MCP `render_diagram`, because B is not open in the editor.
+- Platform exception: Studio returns drawings with the comparison. MCP clients call `render_diagram` for each side.
+
 ## Why
 
 Customers often ask "App Service or Container Apps?" Showing two designs side by side, with the semantic differences and the review questions that apply to only one of them, makes the trade-off concrete.

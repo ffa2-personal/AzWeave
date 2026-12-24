@@ -35,6 +35,7 @@ Run `npm run build`, `npm test` and `npm run test:browser` with an isolated `AZW
 | [Journeys](../scripts/browser-journeys.mjs) and [documentation](../scripts/browser-documentation.mjs) | Follow ordered steps to their connections, check validation and undo, and verify note previews and selected downloads. |
 | [Objectives](../scripts/browser-objectives.mjs) and [interactions](../scripts/browser-interactions.mjs) | Check scope validation, inline field errors, tabbing from Interaction to Delivery after a preview, and focus on the same operation after tracking a finding. Check a long operation ID at 320px. |
 | [Intent](../scripts/browser-intent.mjs) | Follow an asset to its exact operation. Edit access, simulate a failure and check overdue assumptions on an explicit review date. Verify field errors, keyboard focus, undo and dialog reflow at 320px. |
+| [Alternatives](../scripts/browser-alternatives.mjs) | Compare two files, check that both drawings load, read the warnings before the findings, add a companion to each side and compare with a D2 file. Check reflow at 390px and confirm that no file changes. |
 | [Save conflicts](../scripts/browser-conflict.mjs) and [offline viewer](../scripts/browser-offline.mjs) | Check conflict choices and recovery. Exercise the exported viewer with the editor stopped. |
 | [Studio workspaces](../scripts/browser-studio.mjs) | Check navigation and overflow from 320px through desktop widths. Resize Explore with both automatic fit and manual zoom. |
 

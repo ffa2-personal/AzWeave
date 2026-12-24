@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Compare two designs for the same workload in **Review → Compare** or with the read-only MCP tool `compare_alternatives`. See both drawings, the architecture differences and the review questions that only one design raises. Different targets, requirements or missing companions are flagged first. Two Orders API examples compare App Service with Container Apps.
+
 - New flowcharts, sequences, simple diagrams and workshops default to `.azweave`. Select D2 in **File format** for a portable drawing. Both formats support visual sequence edits and swimlanes.
 
 - AzWeave 0.7 adds [design intent](docs/AZWEAVE.md#design-intent) to Studio and MCP. Trace declared asset use and permissions, test a single journey failure and review assumptions against an explicit date. Handoffs and comparisons include these declarations.

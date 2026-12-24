@@ -17,6 +17,7 @@ import {maxPolicySource} from '../intelligence/policy-packs.mjs'
 import {utcTime} from '../core/digest.mjs'
 import {button} from './studio-controls.js'
 import {setupBaseline} from './baseline.js'
+import {setupAlternatives} from './alternatives.js'
 
 const $=s=>document.querySelector(s)
 function add(parent,tag,text){
@@ -638,6 +639,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
       add(box,'p',`${describe(hit.target)} · ${hit.reason}`).className='fine'
     }
   }
+  const showAlternatives=setupAlternatives({api,list,add,card,action,explain,message})
   async function show(view){
     const token=++version
     workspace.show(view)
@@ -655,6 +657,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
       requirements:'Requirements and their links from a companion JSON file you select, read against this .azweave file. Edit the companion outside AzWeave. Evidence for a requirement verified by observation comes from a second file you select.',
       suggest:'Optional additions based on service icons. Check the proposed data flow before applying.',
       changes:'What changed in the architecture since this file was opened here. Moving shapes and other layout edits are left out.',
+      compare:'Two designs for the same workload, side by side: what differs and which review questions only one of them raises.',
       catalog:'Search services or Bicep resource types, e.g. Microsoft.Web/sites. Versions come from a local snapshot, not your subscription.',
       baseline:'Review this design against its requirements, approve it under a reviewer\'s name and export the record. AzWeave keeps no copy and never changes a baseline file.',
       guidance:'AzWeave design guidance based on Microsoft documentation. Open a source to read the full article online.'})[view]
@@ -666,6 +669,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
       if(view==='requirements'&&!original.trim())return showRequirements()
       if(!original.trim())return message('Open or create a diagram to see reviews and suggestions.')
       if(view==='changes')return await showChanges(token)
+      if(view==='compare')return await showAlternatives({file,source:original,companion:companion?.file===file?companion:null,isCurrent:()=>token===version&&dialog.open})
       message('Checking the diagram locally…')
       // Switching tabs or reopening the dialog can happen before a review
       // finishes. Only the active tab draws the shared result. A failed request

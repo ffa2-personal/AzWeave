@@ -1,6 +1,6 @@
 # AW-46 Hosted Studio without sign-in
 
-**Priority** To be confirmed · **Size** XL, split by phase · **Wave** Hosted edition · **Status** The browser editor for the pilot is built and tested locally. Nothing is deployed.
+**Priority** To be confirmed · **Size** XL, split by phase · **Wave** Hosted edition · **Status** The online pilot runs at a temporary Azure address. `azweave.com` is not connected yet. See [hosting](../HOSTING.md).
 
 [Roadmap](../ROADMAP.md#hosted-edition) · [Delivery status and shared rules](README.md)
 
@@ -32,7 +32,8 @@ The models below are the record. **Agreed** means the product owner accepted it 
 | Add lean [Considerations](#considerations) to Review and MCP | Agreed |
 | Use `https://azweave.com` as the single address. `www` redirects to it | Agreed |
 | Serve the Microsoft icon catalog in the public app, reading the [icon terms](https://learn.microsoft.com/en-us/azure/architecture/icons/#icon-terms) as allowing use in architecture diagrams | Agreed by the product owner on 25 December 2026. This is not legal advice or Microsoft's permission |
-| Deliver release 1 from Azure Static Web Apps | Proposed |
+| Deliver the online pilot from Azure Static Web Apps, Free plan | Agreed |
+| Deliver the rest of release 1 from Azure Static Web Apps | Proposed |
 | Share one validation and interchange engine across hosts | Proposed |
 | Allow one active writer per session | Proposed |
 | Limit the connector to the selected diagram or folder, read-only by default | Proposed |
@@ -138,14 +139,17 @@ The storage-full check ran in Edge and Chrome only, because Firefox gives tests 
 | Reload at 20 Mbps and 40 ms | 0.8 s |
 | Tab memory after the first drawing | About 215 MB |
 
-Times are the median of three runs on one development PC. The complete site is 21 files and 21 MB. At 6.6 MB each, 100 GB covers about 15,000 first visits a month. Confirm the transfer size after deployment, since Azure chooses the compression.
+Times are the median of three runs on one development PC. The complete site is 21 files and 21 MB. At 6.6 MB each, 100 GB covers about 15,000 first visits a month. 
+
+**Deployed check, 25 December 2026.** The editing walkthrough and private marker check passed over HTTPS in Edge 159, Chrome 159 and Firefox 162. Azure sent 6.8 MB on a cold visit in Chrome, and the first drawing was ready in 1.6 s (median of three runs from one PC).
 
 **Known limits**
 
 - TALA does not finish the `Commerce landing zone` example in either edition. Both stop it after three minutes and keep the ELK drawing. The TALA comparison leaves this example out.
 - Firefox reports one refused `eval` in its console when the page loads. Its source is not identified. Editing and drawing work.
 - If the browser blocks storage, Studio keeps diagrams in memory, shows **Not saved · storage blocked** and asks before the page closes. Download anything worth keeping.
-- HTTPS, managed devices and pairing with a local helper remain to be tested. Pairing belongs to phase 5.
+- Updating and rolling back passed on the local test server, not yet on Azure.
+- Managed devices and pairing with a local helper remain to be tested. Pairing belongs to phase 5.
 
 ### Release 2
 

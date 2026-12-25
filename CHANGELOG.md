@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- A web build of Studio runs the whole editor in the browser and saves diagrams there, with no login or server. Build it with `npm run build:web` and test it with `npm run test:hosted`. It is [not deployed yet](docs/specs/AW-46-hosted-studio.md#phase-1-result), and has no assistant connection or local folder.
+- A web build of Studio runs the whole editor in the browser and saves diagrams there, with no login or server. Build it with `npm run build:web` and test it with `npm run test:hosted`. The pilot runs at a temporary address on [Azure Static Web Apps](docs/HOSTING.md). It has no assistant connection or local folder.
 
 - Shapes can be selected and moved in Firefox.
 

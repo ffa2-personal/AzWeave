@@ -82,7 +82,7 @@ Suppose the team runs a recovery drill and the store takes its first order after
 
 **Local Studio** keeps them as files in your library folder. Assistants connected through MCP can work on the same files.
 
-**Studio in the browser** is built but not published yet. It keeps diagrams in that browser only, and sends no diagram content, filenames or notes to a server. Anyone using the same browser profile can open them, and clearing site data removes them, so download a copy of anything you want to keep. It has no assistant connection or local folder.
+**Studio in the browser** is a pilot. It keeps diagrams in that browser only, and sends no diagram content, filenames or notes to a server. Anyone using the same browser profile can open them, and clearing site data removes them, so download a copy of anything you want to keep. It has no assistant connection or local folder.
 
 ## How can a customer or partner use this during development?
 

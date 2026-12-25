@@ -90,9 +90,21 @@ export async function checkAccessibility(browser,base,dir){
     await focus('#azGrid button:last-child')
     assert.equal(await loc('#azGrid button[tabindex="0"]').count(),1)
     await key('Escape')
+    // Counts arrive after the tabs. A slow review must not move keyboard focus
+    // to another tab or close More tools.
+    let release
+    const held=new Promise(resolve=>release=resolve)
+    await page.route('**/api/review',async route=>{await held;await route.continue()})
     await enter('#go-review')
+    await loc('.reviewExtra summary').press('Enter')
+    await loc('[data-review-tab=guidance]').focus()
+    release()
+    await loc('[data-review-tab=review] b').waitFor()
+    await focus('[data-review-tab=guidance]')
+    await page.unroute('**/api/review')
     await enter('[data-review-tab=review]')
     await focus('[data-review-tab=review]')
+    await loc('[data-review-tab=review][aria-current=page]').waitFor()
     await enter('#go-design')
     await enter('#modebar .front .outline')
     await loc('#exploreCanvas g.node').first().waitFor()

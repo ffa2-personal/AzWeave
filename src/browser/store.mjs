@@ -75,8 +75,9 @@ const reason=error=>error?.name==='QuotaExceededError'?'full':
 const notes=record=>record.documentation===undefined?{documentationRevision:'none',items:[]}:
   {documentationRevision:sha256(record.documentation),items:JSON.parse(record.documentation).items}
 
-// `seed` maps names to text for a library that does not exist yet.
-export function openStore({name:database='azweave',seed={}}={}){
+// `seed` maps names to text for a library that does not exist yet. `written`
+// is called after every change to the library.
+export function openStore({name:database='azweave',seed={},written}={}){
   let connection,opened=false,memory=null,problem=null
   async function open(){
     const db=await (connection??=connect(database,seed).catch(e=>{
@@ -178,12 +179,14 @@ export function openStore({name:database='azweave',seed={}}={}){
       return {revision:sha256(record.text),...notes(record)}
     })
     if(action==='create'||action==='save')checkText(data.text)
-    return transaction('readwrite',records=>action==='create'?create(records,data):change(records,action,data))
+    const result=await transaction('readwrite',records=>action==='create'?create(records,data):change(records,action,data))
+    written?.()
+    return result
   }
   // Other tabs close their connection when asked. `waiting` is called if one
-  // does not, for example because the browser has frozen it.
+  // does not, for example because the browser has frozen it. A library that
+  // could not be opened may still be stored, so this never trusts `memory`.
   async function remove(waiting){
-    if(memory)return
     const request=indexedDB.deleteDatabase(database)
     request.onblocked=()=>waiting?.()
     await answer(request)

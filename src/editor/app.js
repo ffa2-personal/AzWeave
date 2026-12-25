@@ -191,7 +191,6 @@ async function flush(){
           moves.splice(0,count)
           revision=r.revision
           saved=text
-          drafts?.persist()
         }).finally(()=>pending=null)
       }
       // Another process holds the library's write lock for a moment.

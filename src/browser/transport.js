@@ -15,7 +15,7 @@ export const words={
   synced:'Loaded changes from another tab. Undo restores the previous version.'
 }
 // A first visit starts with a synthetic example instead of an empty library.
-const store=openStore({seed:{'Orders platform.azweave':orders}})
+const store=openStore({seed:{'Orders platform.azweave':orders},written:()=>drafts.persist()})
 // scripts/build-web.mjs supplies the addresses of the engine worker and the
 // offline viewer.
 const run=createRun({engine:AZWEAVE_ENGINE,store})

@@ -151,6 +151,24 @@ export async function checkStore(browser){
     })
     assert.deepEqual(removal,[1,false])
 
+    // A library that could not be opened is still deleted, or the refusal is
+    // reported. It must not come back once storage opens again.
+    const unopened=await page.evaluate(async()=>{
+      const {openStore}=await import('/store.js')
+      await openStore({name:'hidden'}).api('create',{name:'Private.d2',text:'a'})
+      const {open,deleteDatabase}=IDBFactory.prototype
+      IDBFactory.prototype.open=()=>{throw new DOMException('Failed','UnknownError')}
+      const store=openStore({name:'hidden'})
+      await store.api('list')
+      IDBFactory.prototype.deleteDatabase=()=>{throw new DOMException('Failed','UnknownError')}
+      const refused=await store.remove().then(()=>false,()=>true)
+      IDBFactory.prototype.deleteDatabase=deleteDatabase
+      await store.remove()
+      IDBFactory.prototype.open=open
+      return [store.problem,refused,await openStore({name:'hidden'}).api('list')]
+    })
+    assert.deepEqual(unopened,['unavailable',true,[]])
+
     // Some private or locked-down profiles refuse storage altogether. The
     // library then lasts as long as the page, under the same rules.
     const locked=await browser.newContext()

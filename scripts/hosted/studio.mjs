@@ -256,10 +256,34 @@ export async function checkBlocked(browser){
     assert.equal(await status(),'Not saved · storage blocked')
     assert.match((await download('azweave')).toString(),/# unsaved edit/)
     // Leaving would lose it, so the browser asks first.
-    let asked=false
-    page.once('dialog',dialog=>{asked=dialog.type()==='beforeunload';dialog.accept()})
-    await page.reload()
-    assert.equal(asked,true)
+    const leave=async()=>{
+      let asked=false
+      const answer=dialog=>{asked=dialog.type()==='beforeunload';dialog.accept()}
+      page.once('dialog',answer)
+      await page.reload()
+      page.off('dialog',answer)
+      await file('Orders platform.azweave')
+      await click('#draftNotice .primary')
+      return asked
+    }
+    assert.equal(await leave(),true)
+    // With nothing changed there is nothing to lose.
+    assert.equal(await leave(),false)
+    // A new diagram or a note alone is also worth asking about.
+    await $('#file').setInputFiles({name:'New.d2',mimeType:'text/plain',buffer:Buffer.from('# @layout elk\na -> b\n')})
+    await click('dialog[open] form button.primary:text-is("Import")')
+    await file('New.d2')
+    assert.equal(await leave(),true)
+    await $('#drawing [data-id="platform.db"]').click()
+    await page.getByRole('button',{name:/^Documentation/}).first().click()
+    const panel=$('#studioDialog')
+    await panel.getByRole('button',{name:'Add note'}).click()
+    await panel.getByLabel('Document ID').fill('only-note')
+    await panel.getByLabel('Title').fill('Only note')
+    await panel.getByLabel('Markdown').fill('Kept in memory')
+    await panel.getByRole('button',{name:'Save documentation'}).click()
+    await panel.getByText('Only note').first().waitFor()
+    assert.equal(await leave(),true)
     assert.deepEqual(errors,[])
   }finally{
     await context.close()

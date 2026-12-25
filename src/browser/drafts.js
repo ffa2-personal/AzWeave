@@ -49,7 +49,7 @@ export function createDrafts(store){
         ['Delete all drafts','outline',clear]
       ])
     },
-    // Ask the browser not to evict drafts, once there is an edit worth keeping.
+    // Ask the browser not to evict drafts, once there is a change worth keeping.
     persist(){
       if(asked)return
       asked=true

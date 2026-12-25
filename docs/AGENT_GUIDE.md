@@ -129,7 +129,7 @@ In a write session, use `record_question` and `record_decision` on a saved `.azw
    ```
 
 3. When the user answers, call `record_question` again with the returned `id`, the same `text`, `"status":"answered"` and their words as `answer`.
-4. When the answer settles a design choice, call `record_decision` with `title`, `status`, the same `rule` and `on`, and a `rationale`. Then call `record_question` with `"decision":"<decision id>"` to link the two.
+4. When the answer settles a design choice, call `record_decision` with `title`, `status`, the same `rule` and `on`, and a `rationale`. Summaries can show the title alone, so it must say what was agreed. Studio starts with the question followed by the first line of the answer. Then call `record_question` with `"decision":"<decision id>"` to link the two.
 
 Omit `id` to create a record: the ID is derived from `rule`, otherwise from the text, and is made unique (`managed-sql`, then `managed-sql-2`). Pass an existing `id` to update that record; fields you omit keep their values. The result is the usual write result plus `id` and `upgraded`. `upgraded: true` means the file had no `# azweave: 0.2` header and now has one; tell the user. Check the returned `warnings` for `unknown-rule`, `unknown-decision`, `unknown-supersedes`, `answer-without-status` and missing targets, and correct them with another call. An invalid status, date or target writes nothing. So does a 0.1 file that draws a shape named `decisions` or `questions`: rename that shape first. To remove a field or a whole record, edit the source with `update_diagram`. Both tools refuse `.d2` files, and read-only sessions do not have them: return the proposed records as text instead.
 
@@ -258,6 +258,8 @@ Call `validate_d2` with that object. Inspect `expectationsMet`, `warnings`, `sha
 To rename an arrow, read the exact `edges[].id` from `inspect_visual`. Preview a `connectionLabel` edit with that ID and the new text. Check the displayed label, sibling arrows and protocol before applying the same edit against the inspected revision. On a conflict, inspect and preview again. An empty string clears the displayed label. Use the sequence editor for messages and Code for shared or rich connection labels.
 
 To remove services, preview a `component` edit with exact shape IDs from `inspect_visual`. Tell the user which `removedConnections` go and which views or scenes in `affected` change. If the edit is refused because a question, decision or journey refers to the component, ask what should happen to that record. Never delete or relink it just to make the removal pass.
+
+To remove an arrow and keep both services, preview a `connection` edit with the exact `edges[].id`, including the index. Read `edgeIds` in the result before another edit, because later parallel connections move up one index. The same refusals apply: ask about the linked question, decision or journey first.
 
 For public standalone notes and code, inspect `blocks` and `explanations` in `inspect_visual`. Use the `content` edit to create, resize or remove a block, and `set_node_label` to revise its content. Use the `explanation` edit only for a dotted association. Keep existing arrows and use ordinary connections for runtime behavior. Record private information in attached documentation.
 

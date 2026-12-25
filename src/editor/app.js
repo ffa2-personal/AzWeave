@@ -45,11 +45,18 @@ const icons={Plus,Search,FolderOpen,ArrowUpRight,PanelLeft,Pencil,CircleCheck,Up
 const iconize=()=>createIcons({icons:{...icons,...studioIcons,Blocks,X,Sparkles,Plug,Link,Trash2,LayoutTemplate,Map:MapIcon,Presentation}})
 iconize()
 let toastTimer
-function notify(message){
-  $('output').textContent=message
-  $('output').hidden=false
+function notify(message,action){
+  const toast=$('output')
+  toast.textContent=message
+  toast.hidden=false
+  if(action){
+    const run=document.createElement('button')
+    run.textContent=action.label
+    run.onclick=()=>{toast.hidden=true;action.run()}
+    toast.append(' ',run)
+  }
   clearTimeout(toastTimer)
-  toastTimer=setTimeout(()=>$('output').hidden=true,4500)
+  toastTimer=setTimeout(()=>toast.hidden=true,action?10000:4500)
 }
 let serverVersion
 async function api(action,data={}){
@@ -144,7 +151,7 @@ const explorer=setupExplorer({
 }})
 const iconLibrary=setupAzure(editor,d2.icon,(...args)=>visual.insertGroup(...args))
 const connectAssistant=setupPanels(editor,api)
-const intelligence=setupIntelligence({editor,api,source,current:()=>name,locate,baseline:()=>opened,
+const intelligence=setupIntelligence({editor,api,source,notify,conflicted:()=>!!conflict,cards:()=>studio.cards,current:()=>name,locate,baseline:()=>opened,
   workspace:{
     companionChanged:()=>{if(!$('#status').classList.contains('busy'))status()},
     show:(...args)=>studio.showView(...args),ready:(...args)=>studio.viewReady(...args),
@@ -265,7 +272,7 @@ const minimap=setupMinimap(canvas,drawing,(dx,dy)=>{
 })
 const visual=setupVisual(editor,{
   notify,api,openIcons:id=>iconLibrary.open(id),getCanvas:()=>canvas,
-  flowConnect:(...args)=>studio.flowConnect(...args),onSelect:id=>studio.selectNode(id),onEdge:id=>studio.selectEdge(id),
+  flowConnect:(...args)=>studio.flowConnect(...args),onSelect:id=>studio.selectNode(id),onEdge:id=>studio.selectEdge(id),inspected:()=>studio.inspected,
   flowRemove:ids=>studio.flowRemove(ids),onConnect:(from,to)=>studio.connected(from,to),format:()=>sourceFormat(name),
   holdViewport:()=>{auto=false;focused=null},
   refit:()=>{auto=true;focused=null},

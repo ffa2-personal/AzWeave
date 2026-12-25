@@ -1,3 +1,4 @@
+import {decisionDraft} from '../core/workshop.mjs'
 import {add,button,input,tool} from './studio-controls.js'
 import {upsertRecord} from '../core/azweave-records.mjs'
 import {stem} from '../core/formats.mjs'
@@ -118,7 +119,7 @@ export function sessionTools({current,dialog,top,stage,side,view,panel,next,nav,
       },null,'outline')
       add(confirm,'strong','','Record an agreed decision')
       const title=input(confirm,'Decision title','')
-      const why=input(confirm,'Rationale',q.text,'textarea')
+      const why=input(confirm,'Rationale','','textarea')
       const check=add(confirm,'label')
       const box=add(check,'input');box.type='checkbox'
       add(check,'span','','Participants explicitly agreed.')
@@ -128,7 +129,8 @@ export function sessionTools({current,dialog,top,stage,side,view,panel,next,nav,
       button(confirm,'Cancel',()=>{confirm.hidden=true;box.checked=false;ok.disabled=true;confirm.querySelectorAll('[data-dirty]').forEach(el=>delete el.dataset.dirty);initiate.focus()})
       const update=()=>{
         submit.disabled=initiate.disabled=!field.value.trim()
-        title.value=field.value.trim().split('\n')[0]
+        const draft=decisionDraft(q,field.value)
+        title.value=draft.title;why.value=draft.rationale
         box.checked=false;ok.disabled=true
       }
       update();field.addEventListener('input',update)

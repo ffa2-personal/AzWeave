@@ -33,6 +33,18 @@ Studio stops and names the reason when removal would lose more than the drawing:
 - The item is a group. Remove its contents first.
 - The code uses quoted names or chained connections such as `a -> b -> c`. Edit it in Code.
 
+## Removing a connection
+
+Select an arrow and press **Delete** (or **Backspace**). Both services stay where they are, and one **Undo** restores the arrow with its label and properties. Other arrows between the same two services keep their own style and connection points.
+
+Studio stops and names the reason when a question or decision is linked to the connection and no other arrow joins the same two services in that direction. It does the same when a journey or objective uses its operation, when a scenario or step refers to it, or when it is part of a chain such as `a -> b -> c`. In a flowchart, remove connections in Code.
+
+## Undoing in Review
+
+**Ctrl+Z** and **Ctrl+Shift+Z** (**Cmd** on a Mac) undo and redo edits made since you opened Review. Inside a text field they undo your typing instead. After **Drop**, choose **Undo** in the message to restore the question. Earlier canvas edits are under **Undo** in Design, where you can see what changes.
+
+**Enter** submits a one-line field in the short forms, such as **Add question**. In a longer field, use **Ctrl+Enter**.
+
 ## Editing a connection label
 
 A connection is selected as soon as you draw it, so **F2** names it straight away.
@@ -102,7 +114,7 @@ Run `npm run build`, `npm test` and `npm run test:browser` with an isolated `AZW
 | [Visual accessibility](../scripts/browser-visual-a11y.mjs) | Check keyboard focus, reflow and control bounds at 320 and 1360 pixels. Set `AZWEAVE_AXE` to a trusted local axe.min.js to run the additional automated accessibility scan. |
 | [Alternatives](../scripts/browser-alternatives.mjs) | Compare two files, check that both drawings load, read the warnings before the findings, add a companion to each side and compare with a D2 file. Check reflow at 390px and confirm that no file changes. |
 | [Save conflicts](../scripts/browser-conflict.mjs) and [offline viewer](../scripts/browser-offline.mjs) | Check conflict choices and recovery. Exercise the exported viewer with the editor stopped. |
-| [Keyboard editing](../scripts/browser-editing.mjs) | Delete one or several services and undo once. Check locked, linked and flowchart items, name a new connection, save an answer with Ctrl+Enter and read the question count with invalid code. |
+| [Keyboard editing](../scripts/browser-editing.mjs) | Delete one or several services, or one connection, and undo once. Check locked, linked, grouped and flowchart items, name a new connection, save an answer with Ctrl+Enter, undo it in Review, drop a question and restore it, add a question with Enter and read the question count with invalid code. |
 | [Studio workspaces](../scripts/browser-studio.mjs) | Check navigation and overflow from 320px through desktop widths. Resize Explore with both automatic fit and manual zoom. |
 
 Before release, repeat the editing tasks with a screen reader and keyboard, check the operating system's high contrast and reduced motion settings, and verify zoom and touch on real devices. Record the browser, assistive technology and any blockers. Automated checks alone cannot establish accessibility conformance. The [live presenter rehearsal](ROADMAP.md#wave-1--discovery-and-guided-workshops) remains a separate release requirement.

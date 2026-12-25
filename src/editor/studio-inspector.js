@@ -63,7 +63,7 @@ export function styleCards(svg){
     const image=g.querySelector(':scope > image'),text=g.querySelector(':scope > text')
     if(!rect||!image||!text||text.children.length||!text.matches('.text-bold.fill-N1')||
       rect.style.strokeDasharray||rect.style.strokeWidth!=='1.5'||rect.getAttribute('rx')!=='6'||
-      text.style.fontSize!=='16px'||text.style.textAnchor!=='middle'||n.width<125||n.height<48)continue
+      text.style.fontSize!=='16px'||text.style.textAnchor!=='middle'||n.height<48)continue
     // Explicit label.near and icon.near placements must survive export. Names
     // that a layout engine moved outside the box return to the card.
     const {x,y}=n.pos,mid=x+n.width/2,cy=y+n.height/2

@@ -362,7 +362,7 @@ You can write both maps in Code or use **Review** in an `.azweave` file:
 
 - **Findings → Track question** turns a finding into an open question. Its text is the finding's question, `rule` is the finding's guidance ID and `on` is the node or connection the finding names. A finding about several services gets no `on`, so the question covers the whole diagram.
 - **Findings → Record decision** opens a short form for the title, status and rationale, and records a decision with the same `rule` and `on`.
-- In **Questions**, enter a workshop answer. **Save answer** sets `status: answered`. **Record decision** also creates an agreed decision using the first line of your answer as its title and links the question to it. Use this when the team has agreed. **Drop** sets `status: dropped`.
+- In **Questions**, enter a workshop answer. **Save answer** sets `status: answered`. **Record decision** also creates an agreed decision titled with the question and the first line of your answer, which you can edit, and links the question to it. Use this when the team has agreed. **Drop** sets `status: dropped`.
 - For an answered question without a linked decision, **Promote to decision** lets you choose the title, status and rationale. **Reopen question** returns an answered or dropped question to the open list.
 
 Each action edits Code as one step. **Undo** reverts it, and the file is saved the usual way. Only the lines of the record change: comments, field order and indentation stay as you wrote them. New IDs come from the guidance ID or the question, such as `managed-sql`, then `managed-sql-2`.

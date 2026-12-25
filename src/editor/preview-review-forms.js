@@ -1,7 +1,8 @@
-import {add,button,input,$} from './studio-controls.js'
+import {add,button,input,submitOnEnter,$} from './studio-controls.js'
 import {upsertRecord} from '../core/azweave-records.mjs'
 import {findingTarget} from '../core/records.mjs'
 import {endpoints,trace,targetKey as linkKey} from '../core/traceability.mjs'
+import {decisionDraft} from '../core/workshop.mjs'
 import {parseSpec,kinds,priorities,statuses} from '../core/architecture-spec.mjs'
 import {stem} from '../core/formats.mjs'
 
@@ -39,22 +40,23 @@ export function reviewForms({dialog,current,source,conflicted,save,intelligence,
       const error=add(panel,'p','error')
       const actions=add(panel,'div','reviewActions')
       button(actions,'Cancel',()=>popup.close(),null,'outline')
-      button(actions,label,()=>{
+      submitOnEnter(panel,button(actions,label,()=>{
         try{
           if(conflicted()||current()!==name||source()!==text)throw Error('The diagram changed. Reopen Review before editing.')
           const done=run(text)
           popup.close()
           done?.()
         }catch(e){error.textContent=e.message}
-      },null,'primary')
+      },null,'primary'))
       panel.querySelector('input,textarea')?.focus()
     }
     return {panel,finish}
   }
   function record(data,kind,{existing,question,finding,scope}={}){
     const decision=kind==='decision'
+    const draft=question&&decisionDraft(question,question.answer)
     const {panel,finish}=form((existing?'Edit ':finding&&!decision?'Track ':'Add ')+kind)
-    const name=input(panel,decision?'Decision title':'Question',existing?.title||existing?.text||finding?.[decision?'title':'question']||question?.answer?.split('\n')[0]||question?.text||'')
+    const name=input(panel,decision?'Decision title':'Question',existing?.title||existing?.text||finding?.[decision?'title':'question']||draft?.title||'')
     const target=options(panel,'Linked to',destinations(data),finding?findingTarget(finding,data.flows)||'':targetKey(existing?.on||question?.on||scope))
     const defaultOwner=data.model.services.find(s=>s.id===target.value.split(' -> ')[0])?.owner
     const owner=input(panel,'Owner',existing?existing.owner||'':question?.owner??defaultOwner??'')
@@ -63,7 +65,7 @@ export function reviewForms({dialog,current,source,conflicted,save,intelligence,
     let state,why,confirm
     if(decision){
       state=enumInput(panel,'Status',['proposed','agreed','rejected','superseded'],existing?.status||'proposed')
-      why=input(panel,'Rationale',existing?.rationale||question?.answer||'','textarea')
+      why=input(panel,'Rationale',existing?.rationale||draft?.rationale||'','textarea')
       const row=add(panel,'label','reviewConfirm')
       confirm=add(row,'input');confirm.type='checkbox'
       add(row,'span','','Participants explicitly agreed to this decision.')
@@ -89,9 +91,9 @@ export function reviewForms({dialog,current,source,conflicted,save,intelligence,
     if(!answer)return notify('Enter an answer first.')
     const {panel,finish}=form('Confirm a separate decision')
     add(panel,'p','',q.text)
-    const title=input(panel,'Decision title',answer.split('\n')[0])
-    const why=input(panel,'Rationale',q.text,'textarea')
-    add(panel,'p','reviewAnswer',answer)
+    const draft=decisionDraft(q,answer)
+    const title=input(panel,'Decision title',draft.title)
+    const why=input(panel,'Rationale',draft.rationale,'textarea')
     const row=add(panel,'label','reviewConfirm')
     const agreed=add(row,'input');agreed.type='checkbox'
     add(row,'span','','Participants explicitly agreed to this decision.')

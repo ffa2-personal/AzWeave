@@ -1,3 +1,4 @@
+import {connectionLabel} from './studio-controls.js'
 import {nodeMove} from './documentation-moves.js'
 import {d2Connectors,d2Positions} from './d2-view.js'
 import {append,pin,pins,unpin,unique} from '../core/d2-source.mjs'
@@ -13,7 +14,7 @@ const $=s=>document.querySelector(s)
 const NS='http://www.w3.org/2000/svg'
 const esc=value=>window.CSS?.escape?CSS.escape(value):value.replace(/["\\]/g,'\\$&')
 
-export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,panBy,refit,flowConnect,flowRemove,format,onConnect,onSelect,onEdge}){
+export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,panBy,refit,flowConnect,flowRemove,format,onConnect,onSelect,onEdge,inspected}){
   let editMode=false,selected=null,svg=null,drag=null,link=null,renderedCode=''
   let offset=[0,0],anchor=null
   let selection=new Set()
@@ -48,6 +49,22 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
       else commitPositions(draft.text,positions)
       notify([`Removed ${label}`+(count?` and ${count} connection${count===1?'':'s'}`:'')+'.',
         draft.affected.length?'Updated '+draft.affected.join(', ')+'.':'','Undo restores it.'].filter(Boolean).join(' '))
+    }catch(e){notify(e.message)}
+    finally{removing=false}
+  }
+  // Delete acts on the arrow or group in the inspector when no service is selected.
+  async function removeInspected({id,src,group}){
+    const original=source(),edge=src&&svg.d2.edges.find(e=>e.id===id)
+    if(removing||svg.d2.sequence||(src?!edge:!group))return
+    const title=id=>nodeEl(id)?.d2Shape.label?.split('\n')[0]||id
+    if(!edge)return notify(`${svg.d2.nodes.get(id)?.label?.split('\n')[0]||id} is a group. Delete the services inside it first.`)
+    removing=true
+    try{
+      const draft=await api('studioPreview',{text:original,format:format(),edit:{kind:'connection',action:{op:'remove',ids:[id]}}})
+      if(!editMode||drag||link||source()!==original||renderedCode!==original)throw Error('The diagram changed. Select the connection again.')
+      if(inLanes())replace(draft.text,true)
+      else commitPositions(draft.text,positionsNow())
+      notify(`Removed the connection ${connectionLabel(edge,title)}. Undo restores it.`)
     }catch(e){notify(e.message)}
     finally{removing=false}
   }
@@ -105,9 +122,12 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
       return
     }
     if(['Delete','Backspace'].includes(e.key)&&!e.shiftKey){
-      if(!selection.size)return
+      const item=!selection.size&&inspected()
+      if(!selection.size&&!item)return
       e.preventDefault()
-      if(!e.repeat)nodeAction('remove')
+      if(e.repeat)return
+      if(!item)nodeAction('remove')
+      else if(source()===renderedCode)removeInspected(item)
       return
     }
     const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]

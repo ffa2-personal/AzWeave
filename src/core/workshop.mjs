@@ -46,14 +46,21 @@ export function trackFinding(text,f,flows){
   return upsertRecord(text,{kind:'question',base:f.id,label:f.question,
     fields:{on:findingTarget(f,flows),rule:f.id,status:'open'}})
 }
+// Summaries can show a decision by its title alone, so the title gives both the
+// question and what was agreed. A longer answer stays complete in the rationale.
+export function decisionDraft(q,value=''){
+  const answer=value.trim(),text=q.text.trim(),[first]=answer.split('\n')
+  return {title:first?text+(/[?.!:]$/.test(text)?' ':': ')+first.trim():text,rationale:answer.includes('\n')?answer:''}
+}
 export function answerQuestion(text,q,value,decide=false){
   const answer=value.trim()
   if(!answer)throw Error('Enter an answer.')
   const fields={answer,status:'answered'}
   if(decide){
     if(q.decision)throw Error('Already linked to a decision.')
-    const decision=upsertRecord(text,{kind:'decision',base:q.id,label:answer.split('\n')[0],
-      fields:{on:q.on,rule:q.rule,owner:q.owner,status:'agreed',rationale:q.text}})
+    const {title,rationale}=decisionDraft(q,answer)
+    const decision=upsertRecord(text,{kind:'decision',base:q.id,label:title,
+      fields:{on:q.on,rule:q.rule,owner:q.owner,status:'agreed',rationale:rationale||undefined}})
     text=decision.text
     fields.decision=decision.id
   }

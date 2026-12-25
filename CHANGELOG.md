@@ -10,7 +10,9 @@
 - `check_layout` checks one layer, scenario or step when given its `board` key. It reports board text that would be too small to read in Present, and so does **Views → Check layout** in Studio.
 - MCP results are shorter. `azweave_reference` lists topics and returns one at a time or searches them, and `inspect_visual` cuts long labels unless `fullLabels` is true. The full guide is still available as a resource.
 - `create_diagram` returns the full path of the new file and `list_diagrams` returns the library folder with the filenames in `items`. Reconnect MCP clients to pick up these changes.
-- A shape with a link that Studio can't open, such as a link to a board, can be selected and moved. Studio and MCP now warn about these links. Only http and https links work.
+- [Boards open as pages in **Views**](docs/STUDIO_UI.md#opening-boards), with zoom and pan. Links such as `link: layers.details` open the board from the drawing and no longer cause a warning.
+- [Zoom and pan a scene in Present](docs/STUDIO_UI.md#zooming-while-presenting) with the mouse, trackpad or keyboard.
+- A shape with a link that Studio can't open, such as a link to a missing board or a file, can be selected and moved. Studio and MCP warn about these links.
 
 - Select a service and press **Delete** to [remove it with its connections](docs/STUDIO_UI.md#removing-a-service) in one undoable step. MCP offers the same `component` edit. Services that a question, decision, journey, scenario or step depends on stay until you change that link.
 - **Delete** also [removes a selected connection](docs/STUDIO_UI.md#removing-a-connection) and keeps both services. MCP offers the same `connection` edit. Pressing it on a group now explains what to do.

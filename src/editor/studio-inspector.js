@@ -8,6 +8,7 @@ import {endpoints} from '../core/traceability.mjs'
 import {edgeSelection} from '../core/workshop.mjs'
 import {joins} from '../core/records.mjs'
 import {d2Icon} from '../core/azure.js'
+import {pageTitle} from './explorer.js'
 import {catalogEntry} from '../intelligence/services.mjs'
 import {$,add,icon,button,link,tool,section,input,nodeNames,connectionLabel,statusIcon} from './studio-controls.js'
 
@@ -117,7 +118,7 @@ export function styleCards(svg){
   }
 }
 
-export function setupInspector({source,api,current,editor,visual,openView,ask,dialog,showPanel,mode,locate,documentation,contentTools,reviewContext}){
+export function setupInspector({source,api,current,editor,visual,openView,openBoard,ask,dialog,showPanel,mode,locate,documentation,contentTools,reviewContext}){
   const body=$('#inspectorBody')
   let svg,code,selected,pendingFocus,tab='properties',declared,name
   function commit(next){
@@ -297,6 +298,8 @@ export function setupInspector({source,api,current,editor,visual,openView,ask,di
     if(edge&&n.operation)journeysForOperation(body,model,n.operation,locate)
     const piece=section(body,block?'Content':edge?'Connection':'Configuration')
     documentation.indicator(piece,n)
+    const board=svg.d2.boardLinks.get(n.id)
+    if(board)link(piece,'Open board',pageTitle(svg.d2,board),()=>openBoard(board),'ArrowRight')
     if(block){
       contentTools.controls(piece,n,block,()=>editLabel(n,{dialog,api,source,current,commit}))
     }else if(edge){

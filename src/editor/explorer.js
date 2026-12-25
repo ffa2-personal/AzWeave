@@ -4,6 +4,7 @@ import {checkDrawing,copyGeometry} from './diagram-checks.js'
 import {isConflict} from '../core/collisions.mjs'
 import {readableWindow} from '../core/legibility.mjs'
 import {svgToPng} from './png.js'
+import {basePage} from '../core/links.mjs'
 
 const $=selector=>document.querySelector(selector)
 function add(parent,tag,text){
@@ -30,13 +31,35 @@ export function routeActions(checks,{clean,applied,apply,restore,improve}){
   else if(improve)button(checks,'Improve connectors',improve)
 }
 
+// Make an element open a page with the mouse or keyboard.
+function openable(el,label,open){
+  el.classList.add('boardLink')
+  el.setAttribute('role','link')
+  el.setAttribute('tabindex','0')
+  el.setAttribute('aria-label',label)
+  el.addEventListener('pointerdown',event=>event.stopPropagation())
+  el.onclick=event=>{event.preventDefault();event.stopPropagation();open()}
+  el.onkeydown=event=>{if(['Enter',' '].includes(event.key)){event.preventDefault();event.stopPropagation();open()}}
+}
+export const pageTitle=(graph,key)=>key===basePage?'Base drawing':graph.boards.get(key).title
+// D2 draws a link icon on the corner of each linked shape. Shapes themselves
+// stay selectable, so only the icon opens the board.
+export function linkIcons(svg,graph,open){
+  const icons=new Map([...svg.querySelectorAll('g.appendix-icon')].map(el=>[(el.getAttribute('transform')||'').match(/-?[\d.]+/g)?.map(Number).join(),el]))
+  for(const [id,key] of graph.boardLinks||[]){
+    const shape=graph.nodes.get(id),el=shape&&icons.get([shape.pos.x+shape.width-16,shape.pos.y-16].join())
+    if(el)openable(el,'Open board '+pageTitle(graph,key),()=>open(key))
+  }
+}
+
 export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,actions,outline:studioOutline}){
   const dialog=$('#explorer'),canvas=$('#exploreCanvas'),info=$('#exploreInfo'),view=$('#perspective')
   const list=$('#exploreList'),search=$('#findComponent'),flows=$('#flowDetails div'),checks=$('#geometryDetails div')
   let graph,original,ancestors,selection,projection,svg,token=0,scale=1,file,clean,fullCamera,selected
   const collapsed=new Set(),extra=new Set(),cache=new Map()
   const nodeElements=new Map(),edgeElements=new Map()
-  let savedViews
+  let savedViews,page=basePage,trail=[]
+  const pages=$('#boardPage'),back=$('#pageBack')
   const selectionFor=(extra=[])=>savedViews?.resolve(graph,view.value,extra)??selectView(graph,view.value,extra)
   function updateOutline(action){
     studioOutline?.({graph,projection,selected,nodeElements,edgeElements,action})
@@ -71,6 +94,45 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
     const x=canvas.scrollLeft+canvas.clientWidth/2,y=canvas.scrollTop+canvas.clientHeight/2
     setScale(scale*factor)
     canvas.scrollTo(x*factor-canvas.clientWidth/2,y*factor-canvas.clientHeight/2)
+  }
+  canvas.addEventListener('wheel',event=>{
+    if(!svg||!event.ctrlKey&&!event.metaKey)return
+    event.preventDefault()
+    autoFit=false
+    const before=svg.getBoundingClientRect(),unit=event.deltaMode===1?16:event.deltaMode===2?canvas.clientHeight:1
+    const across=(event.clientX-before.left)/before.width,down=(event.clientY-before.top)/before.height
+    setScale(scale*Math.exp(-Math.max(-20,Math.min(20,event.deltaY*unit))*.01))
+    const after=svg.getBoundingClientRect()
+    canvas.scrollLeft+=after.left+across*after.width-event.clientX
+    canvas.scrollTop+=after.top+down*after.height-event.clientY
+  },{passive:false})
+  // Drag to pan. A short press still reaches the shape below it.
+  canvas.addEventListener('pointerdown',event=>{
+    const box=canvas.getBoundingClientRect()
+    if(event.button||event.pointerType!=='mouse'||event.clientX>box.left+canvas.clientWidth||event.clientY>box.top+canvas.clientHeight)return
+    let last=event,moving=false
+    const move=next=>{
+      if(!next.buttons)return stop()
+      if(!moving&&Math.hypot(next.clientX-event.clientX,next.clientY-event.clientY)<4)return
+      if(!moving){moving=true;autoFit=false;canvas.setPointerCapture(event.pointerId);canvas.classList.add('panning')}
+      canvas.scrollLeft-=next.clientX-last.clientX
+      canvas.scrollTop-=next.clientY-last.clientY
+      last=next
+    }
+    const stop=()=>{
+      canvas.classList.remove('panning')
+      removeEventListener('pointermove',move)
+      removeEventListener('pointerup',stop)
+      removeEventListener('pointercancel',stop)
+    }
+    addEventListener('pointermove',move)
+    addEventListener('pointerup',stop)
+    addEventListener('pointercancel',stop)
+  })
+  canvas.onkeydown=event=>{
+    if(event.ctrlKey||event.metaKey||event.altKey)return
+    const run={'+':()=>zoom(1.4),'=':()=>zoom(1.4),'-':()=>zoom(1/1.4),'0':fit}[event.key]
+    if(run){event.preventDefault();run()}
   }
   function focus(el){
     if(!svg||!el)return
@@ -149,7 +211,7 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
   }
   let applied
   async function diagnose(improve=false){
-    if(!svg||!$('#geometryDetails').open)return
+    if(!svg||pictureOnly()||!$('#geometryDetails').open)return
     const current=svg
     await document.fonts.ready
     if(current!==svg||!dialog.open||!$('#geometryDetails').open)return
@@ -202,6 +264,53 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
   function rememberCamera(){
     if(svg&&clean?.original)fullCamera={autoFit,scale,x:canvas.scrollLeft,y:canvas.scrollTop}
   }
+  // The marker and mask IDs of the main preview stay unique in the document.
+  function privateIds(svg){
+    for(const def of svg.querySelectorAll('mask[id],marker[id]'))def.id='explore-'+def.id
+    for(const attr of ['mask','marker-start','marker-end']){
+      for(const el of svg.querySelectorAll(`[${attr}]`)){
+        const value=el.getAttribute(attr)
+        if(value.startsWith('url(#'))el.setAttribute(attr,value.replace('url(#','url(#explore-'))
+      }
+    }
+  }
+  // A board, or a base drawing without an outline, is one read-only picture.
+  const pictureOnly=()=>page!==basePage||graph.sequence||!graph.nodes.size
+  function listPages(){
+    if(!graph.boards.has(page))page=basePage
+    pages.replaceChildren(new Option('Base drawing',basePage),...[...graph.boards].map(([key,{kind,title}])=>
+      new Option(`${kind[0].toUpperCase()+kind.slice(1)} · ${title}`,key)))
+    pages.hidden=!graph.boards.size
+  }
+  function openPage(key,linked){
+    if(linked)trail.push(page)
+    else trail=[]
+    page=key
+    render()
+    if(linked)back.focus({preventScroll:true})
+  }
+  function renderPage(){
+    const root=page===basePage?new DOMParser().parseFromString(original,'image/svg+xml').documentElement:graph.boards.get(page).root
+    svg=document.importNode(root,true)
+    const {width,height}=svg.viewBox.baseVal
+    svg.setAttribute('width',width)
+    svg.setAttribute('height',height)
+    svg.style.maxWidth='none'
+    const label=document.createElementNS(svg.namespaceURI,'title')
+    label.textContent=viewLabel()
+    svg.prepend(label)
+    clean={xml:new XMLSerializer().serializeToString(svg),width,height,original:false}
+    // A copy loses the link properties; both trees have the same order.
+    const from=root.querySelectorAll('*'),to=[...svg.querySelectorAll('*')].filter(el=>el!==label)
+    from.forEach((el,i)=>{
+      if(el.boardLink)openable(to[i],'Open '+(el.boardLink===basePage?'':'board ')+pageTitle(graph,el.boardLink)+' · '+[...el.querySelectorAll('text'),el].find(t=>t.localName==='text')?.textContent,()=>openPage(el.boardLink,true))
+    })
+    privateIds(svg)
+    canvas.append(svg)
+    fit()
+    info.textContent=pageTitle(graph,page)
+    $('#saveViewSvg').disabled=$('#saveViewPng').disabled=false
+  }
   async function render(target,origin){
     const request=++token
     rememberCamera()
@@ -212,6 +321,15 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
     canvas.replaceChildren()
     checks.replaceChildren()
     $('#saveViewSvg').disabled=$('#saveViewPng').disabled=true
+    const picture=!!pictureOnly()
+    dialog.classList.toggle('boardPage',picture)
+    pages.value=page
+    back.hidden=!trail.length
+    if(trail.length)back.querySelector('span').textContent='Back to '+pageTitle(graph,trail.at(-1))
+    canvas.tabIndex=0
+    canvas.setAttribute('role','region')
+    canvas.setAttribute('aria-label',viewLabel())
+    if(picture)return renderPage()
     selection=selectionFor(extra)
     projection=visibleGraph(graph,collapsed,selection.included)
     outline()
@@ -269,13 +387,8 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
       clean={xml:new XMLSerializer().serializeToString(svg),width,height,original:originalView}
       // The main preview remains in the same document. Give its copy private
       // mask IDs so moving a caption only changes this preview's cutout.
-      for(const def of svg.querySelectorAll('mask[id],marker[id]'))def.id='explore-'+def.id
-      for(const attr of ['mask','marker-start','marker-end']){
-        for(const el of svg.querySelectorAll(`[${attr}]`)){
-          const value=el.getAttribute(attr)
-          if(value.startsWith('url(#'))el.setAttribute(attr,value.replace('url(#','url(#explore-'))
-        }
-      }
+      privateIds(svg)
+      if(originalView)linkIcons(svg,graph,key=>openPage(key,true))
       for(const el of svg.querySelectorAll('g[data-id]')){
         const node=byKey.get(el.dataset.id)
         if(!node)continue
@@ -321,7 +434,8 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
     for(const id of selectionFor().collapsed)collapsed.add(id)
     render()
   }
-  const viewLabel=()=>`AzWeave · ${view.selectedOptions[0].textContent} view`
+  const viewName=()=>pictureOnly()?pageTitle(graph,page):view.selectedOptions[0].textContent+' view'
+  const viewLabel=()=>'AzWeave · '+viewName()
   // An image has no title bar. Draw the view name below the diagram.
   function labelled(){
     const xml=new DOMParser().parseFromString(clean.xml,'image/svg+xml'),root=xml.documentElement
@@ -344,7 +458,7 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
   async function save(format){
     if(!clean)return
     const {xml,width,height}=labelled()
-    const name=`${file.replace(/\.(d2|azweave)$/i,'')} - ${view.value}.${format}`
+    const name=`${file.replace(/\.(d2|azweave)$/i,'')} - ${pictureOnly()?viewName().replace(/[<>:"/\\|?*\u0000-\u001f]+/g,'-'):view.value}.${format}`
     let blob=new Blob([xml],{type:'image/svg+xml'})
     if(format==='png')blob=await svgToPng(xml,width,height)
     const link=document.createElement('a')
@@ -360,6 +474,12 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
   $('#exploreMinus').onclick=()=>zoom(1/1.4)
   $('#exploreFit').onclick=fit
   view.onchange=$('#resetView').onclick=reset
+  pages.onchange=()=>openPage(pages.value)
+  back.onclick=()=>{
+    page=trail.pop()
+    render()
+    ;(back.hidden?pages:back).focus({preventScroll:true})
+  }
   search.oninput=outline
   search.onkeydown=event=>{
     if(event.key!=='Enter'||event.isComposing)return
@@ -386,6 +506,7 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
       cache.clear()
       if(name!==file){
         file=name
+        page=basePage
         selected=null
         collapsed.clear()
         extra.clear()
@@ -406,14 +527,29 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
         return
       }
       ancestors=hierarchy(graph.nodes)
+      trail=[]
+      listPages()
       savedViews?.update()
       fullCamera=null
       if(!graph.nodes.has(selected))selected=null
       for(const id of collapsed)if(!graph.nodes.get(id)?.group)collapsed.delete(id)
       for(const id of extra)if(!graph.nodes.has(id))extra.delete(id)
     },
+    get viewName(){return viewName()},
+    openPage(key){
+      if(!graph)return
+      if(!dialog.open){
+        if(actions)dialog.show()
+        else dialog.showModal()
+      }
+      openPage(key)
+      pages.focus({preventScroll:true})
+    },
     open(group,restore=false){
-      if(!graph||graph.sequence)return notify('Wait for an architecture preview.')
+      if(!graph||graph.sequence&&!graph.boards.size)return notify('Wait for an architecture preview.')
+      trail=[]
+      if(group||restore)page=basePage
+      else if(page===basePage&&!graph.nodes.size&&graph.boards.size)page=graph.boards.keys().next().value
       if(group){
         view.value='full'
         extra.clear()

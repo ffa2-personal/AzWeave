@@ -18,6 +18,7 @@ import {setupFlowchart} from './flowchart.js'
 import {setupInspector,styleCards} from './studio-inspector.js'
 import {setupDocumentation} from './documentation.js'
 import {buildD2} from './d2-view.js'
+import {pageTitle} from './explorer.js'
 import {setupReview} from './studio-review.js'
 import {setupWorkshop} from './workshop.js'
 import {setupOutline} from './studio-outline.js'
@@ -75,7 +76,7 @@ export function setupStudio(app){
   const popup=$('#studioDialog')
   popup.querySelector('button').onclick=()=>popup.close()
   iconize()
-  const helpers={...app,showPanel,openView,dialog,mode,page,graph:()=>svg?.d2}
+  const helpers={...app,showPanel,openView,openBoard,dialog,mode,page,graph:()=>svg?.d2}
   const contentTools=setupContent({...helpers,insertService,added:id=>pendingService=id})
   helpers.contentTools=contentTools
   let shell
@@ -95,7 +96,11 @@ export function setupStudio(app){
   const outline=setupOutline({
     icon:d2Icon,selected:()=>inspector.selected,
     description:(graph,node)=>catalogEntry(graph.model?.services.find(s=>s.id===node.id)?.catalogId)?.description,
-    inspect:(detail,target)=>button(detail,'Inspect in Design',()=>app.locate(target),'Pencil','outline')
+    inspect:(detail,target)=>{
+      const board=svg?.d2.boardLinks.get(target.node||target.edge)
+      if(board)button(detail,'Open board '+pageTitle(svg.d2,board),()=>openBoard(board),'ArrowRight','outline')
+      button(detail,'Inspect in Design',()=>app.locate(target),'Pencil','outline')
+    }
   })
   const preference=key=>(localStorage.getItem('studio.'+key)??(['flags','wheel'].includes(key)?'off':'on'))==='on'
   setupNamedViews(helpers)
@@ -106,7 +111,7 @@ export function setupStudio(app){
     const panel=dialog('Export')
     const run=el=>()=>{popup.close();el.click()}
     if(explorer.open){
-      const title=$('#perspective').selectedOptions[0].textContent+' view'
+      const title=app.explorer.viewName
       link(panel,'View (.svg)',title,run($('#saveViewSvg')),'Network').disabled=$('#saveViewSvg').disabled
       link(panel,'View (.png)',title,run($('#saveViewPng')),'Download').disabled=$('#saveViewPng').disabled
     }
@@ -214,13 +219,20 @@ export function setupStudio(app){
     if(next==='requirements'||next==='handoff')return openView(next==='handoff'?'baseline':'requirements')
     const el=next==='explore'?explorer:story
     if(el.open)return
-    if(!svg||el===explorer&&(!svg.d2.nodes.size||svg.d2.sequence))return notify('This view needs a valid architecture preview.')
+    if(!svg||el===explorer&&(!svg.d2.nodes.size||svg.d2.sequence)&&!svg.d2.boards.size)return notify('This view needs a valid architecture preview.')
     if(!leave())return
     page('design')
     if(el===story&&story.classList.contains('editingStory'))editStory.click()
     if(el===story)storySlides.open()
     else app.explorer.open()
     if(el.open)page(next)
+  }
+  function openBoard(key){
+    if(!svg||explorer.open)return app.explorer.openPage(key)
+    if(!leave())return
+    page('design')
+    app.explorer.openPage(key)
+    page('explore')
   }
   for(const el of docked)el.addEventListener('close',()=>{
     if(el.open||docked.some(d=>d.open)||active==='home')return
@@ -482,7 +494,7 @@ export function setupStudio(app){
   function shortcuts(){
     const panel=dialog('Keyboard shortcuts')
     add(panel,'small','','In Code, press Escape then Tab to leave the editor. Disable single-key shortcuts in Settings.')
-    for(const [label,key] of [['Quick find','Ctrl K'],['Insert','A'],['Text block','T'],['Markdown block','M'],['Select and move','V'],['Pan','H'],['Connect services','C'],['Remove selection','Delete'],['Name a selected connection','F2'],['Fit diagram','F'],['Pan canvas','Scroll'],['Zoom','Ctrl + scroll or pinch'],['Undo / redo','Ctrl Z / Ctrl Y'],['Save now','Ctrl S'],['Save an answer','Ctrl Enter'],['Open connection points','Alt + click line'],['Previous / next scene','← / →'],['Close or cancel','Esc']]){
+    for(const [label,key] of [['Quick find','Ctrl K'],['Insert','A'],['Text block','T'],['Markdown block','M'],['Select and move','V'],['Pan','H'],['Connect services','C'],['Remove selection','Delete'],['Name a selected connection','F2'],['Fit diagram','F'],['Pan canvas','Scroll'],['Zoom','Ctrl + scroll or pinch'],['Undo / redo','Ctrl Z / Ctrl Y'],['Save now','Ctrl S'],['Save an answer','Ctrl Enter'],['Open connection points','Alt + click line'],['Previous / next scene','← / →'],['Zoom a scene','+ / −'],['Pan a zoomed scene','Shift + arrows'],['Fit a scene','0'],['Close or cancel','Esc']]){
       const row=add(panel,'div','shortcut',label)
       add(row,'kbd','',key)
     }
@@ -534,7 +546,7 @@ export function setupStudio(app){
   mode('canvas')
   showPanel(false)
   return {
-    list,design,inspect,leave,page,outline,openView,insertService,added:id=>pendingService=id,
+    list,design,inspect,leave,page,outline,openView,openBoard,insertService,added:id=>pendingService=id,
     showView:review.showView,viewReady:review.viewReady,trace:review.trace,
     flowConnect(from,to,ordinary){
       if(!ordinary&&!/^# @flowchart /m.test(app.source())){

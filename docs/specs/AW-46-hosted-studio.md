@@ -139,7 +139,7 @@ The storage-full check ran in Edge and Chrome only, because Firefox gives tests 
 | Reload at 20 Mbps and 40 ms | 0.8 s |
 | Tab memory after the first drawing | About 215 MB |
 
-Times are the median of three runs on one development PC. The complete site is 21 files and 21 MB. At 6.6 MB each, 100 GB covers about 15,000 first visits a month. 
+Times are the median of three runs on one development PC. The complete site is 21 files and 21 MB. At 6.6 MB each, 100 GB covers about 15,000 first visits a month.
 
 **Deployed check, 25 December 2026.** The editing walkthrough and private marker check passed over HTTPS in Edge 159, Chrome 159 and Firefox 162. Azure sent 6.8 MB on a cold visit in Chrome, and the first drawing was ready in 1.6 s (median of three runs from one PC).
 

@@ -54,6 +54,7 @@ Follow the [roadmap](../ROADMAP.md) for wave exit tests. The Wave 2A visual edit
 | 4 | [AW-29](AW-29-measurements.md) | Verification of service objectives | P1 | L | SDA-05, SDA-07 | Evaluate availability, recovery point, latency and throughput evidence. |
 | 4 | [AW-14](AW-14-pricing-export.md) | Pricing worksheet | P2 | M | AW-08 | Prepare a rough estimate with explicit assumptions. |
 | 5 | [AW-33](AW-33-distribution.md) | Installation and upgrades | P2 | M | AW-21 | Verify local setup, upgrades and rollback. |
+| Hosted | [AW-46](AW-46-hosted-studio.md) | Hosted Studio without sign-in | To be confirmed | XL | Phase 1 feasibility | Open the complete Studio from a link and keep diagrams on the device. |
 
 AW-31 covers versioned conformance fixtures and the Studio and MCP upgrade preview. The integration branch supports separate D2 Workshop copies through Enable Workshop, the shared API and MCP. Grammar and deprecation rules remain open. AW-11 builds on Studio’s existing semantic comparison. AW-28 can use normalized fixtures while AW-13 is in development.
 
@@ -116,7 +117,7 @@ Priorities below describe the original implementation order. See the [SDA index]
 
 The worked [Orders API example](SDA.md) connects decisions and open questions to requirements, review and handoff.
 
-**Deliberately not planned:** real-time collaboration, hosted accounts, more layout engines, and AWS/GCP icon packs. These conflict with the local-first approach or compete on drawing.
+**Deliberately not planned:** real-time collaboration, hosted accounts, cloud diagram storage, more layout engines, and AWS/GCP icon packs. These conflict with the local-first approach or compete on drawing. [AW-46](AW-46-hosted-studio.md) hosts the application without accounts or stored diagrams.
 
 ## Large diagram performance tests
 

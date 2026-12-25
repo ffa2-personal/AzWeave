@@ -329,6 +329,14 @@ export function setupFlowchart({editor,source,current,api,notify,visual,showPane
   return {
     select,shortcuts,
     connect(a,b){if(!enabled||!graph)return false;showPanel(true);connection(a,b);return true},
+    // Flowchart steps keep their own checks for outcomes and lanes.
+    remove(ids){
+      if(!graph||!roles)return false
+      if(ids.length>1){notify('Delete one flowchart step at a time.');return true}
+      if(!enabled)open(true)
+      apply({op:'delete',id:ids[0]})
+      return true
+    },
     invalidate(reset){
       canvas.querySelector('.flowInline')?.remove()
       graph=null;panel.inert=true;toggle.disabled=true

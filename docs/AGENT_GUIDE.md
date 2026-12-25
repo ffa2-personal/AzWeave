@@ -257,6 +257,8 @@ Call `validate_d2` with that object. Inspect `expectationsMet`, `warnings`, `sha
 
 To rename an arrow, read the exact `edges[].id` from `inspect_visual`. Preview a `connectionLabel` edit with that ID and the new text. Check the displayed label, sibling arrows and protocol before applying the same edit against the inspected revision. On a conflict, inspect and preview again. An empty string clears the displayed label. Use the sequence editor for messages and Code for shared or rich connection labels.
 
+To remove services, preview a `component` edit with exact shape IDs from `inspect_visual`. Tell the user which `removedConnections` go and which views or scenes in `affected` change. If the edit is refused because a question, decision or journey refers to the component, ask what should happen to that record. Never delete or relink it just to make the removal pass.
+
 For public standalone notes and code, inspect `blocks` and `explanations` in `inspect_visual`. Use the `content` edit to create, resize or remove a block, and `set_node_label` to revise its content. Use the `explanation` edit only for a dotted association. Keep existing arrows and use ordinary connections for runtime behavior. Record private information in attached documentation.
 
 Use `render_diagram` with the saved view ID or board key to check the exported scope. An explanation appears only when both endpoints remain visible. A folded group cannot stand in for a hidden endpoint. Scenarios and steps can inherit the link. Independent layers start separately. Mermaid warns when it omits explanatory links. Keep the original source and never recreate these links as runtime arrows.

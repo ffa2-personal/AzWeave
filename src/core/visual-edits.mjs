@@ -3,6 +3,7 @@ import {labelLiteral} from './node-label.mjs'
 import {withExplanations} from './explanation-svg.mjs'
 import {visibleGraph} from './visibility.mjs'
 import {blockInventory,planBlock} from './content-blocks.mjs'
+import {planRemoval} from './component-edits.mjs'
 import {runD2} from './d2-engine.mjs'
 import {readDesign,planEntity,verifyDesign,addRelationship,removeRelationship} from './designers.mjs'
 import {parseSequence,verifySequence,editSequence} from './sequence.mjs'
@@ -246,6 +247,9 @@ function plan(text,before,edit){
     case 'content':case 'explanation':
       if(/^# @flowchart /m.test(text))throw Error('Use a simple diagram or architecture for standalone content edits.')
       return planBlock(text,before,edit)
+    case 'component':
+      if(/^# @flowchart /m.test(text))throw Error('Remove flowchart steps in Code.')
+      return planRemoval(text,before,action)
     case 'table':case 'class':return entityChange(text,before,edit)
     case 'relationship':return relationshipChange(text,before,action)
     case 'view':return viewChange(text,graphOf(before),action)

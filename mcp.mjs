@@ -359,7 +359,7 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
     })
   tool('inspect_visual','Inspect Studio content blocks and explanations, tables, UML classes, relationships, ordered sequences, annotations, spans, shared styles, grids, saved views and boards by name OR draft text. Includes the current revision for saved files. No writes.',
     source,true,args=>inspectVisual(documentSource(args)))
-  const visualKinds='content, explanation, connectionLabel, table, class, relationship, sequence, style, grid, view or board'
+  const visualKinds='component, content, explanation, connectionLabel, table, class, relationship, sequence, style, grid, view or board'
   tool('preview_visual_edit','Preview one Studio edit ('+visualKinds+') by name OR draft text. Use inspect_visual IDs and zero-based indexes. Returns validated source, affected items and IDs. Pass the source to render_diagram. No writes.',
     {...source,edit:visualEdit},true,args=>previewVisual(documentSource(args),args.edit))
   tool('apply_visual_edit','Apply one Studio edit ('+visualKinds+') to an existing diagram. Use the same edit and saved revision as preview_visual_edit. Inspect affected relationships and scenes before removal. Returns the new revision.',

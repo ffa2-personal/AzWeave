@@ -108,6 +108,22 @@ export async function checkVisualMcp(browser,base,dir){
       assert.equal(sequence.messages[1].annotations[0].text,'Review credentials')
       assert.equal(sequence.spans.length,1)
 
+      // A component removed by either interface takes the same connections.
+      const removal='# @layout elk\napi: Client\ndb: Orders\ncache: Cache\napi -> db: Read\napi -> cache\ncache -> db\n'
+      const remaining=await open('Removal parity.'+ext,prefix+removal,[{kind:'component',action:{op:'remove',ids:['cache']}}])
+      const byMcp=await remaining()
+      const twin=await open('Removal twin.'+ext,prefix+removal,[])
+      await loc('#drawing g.node[data-id="cache"]').click()
+      await page.keyboard.press('Delete')
+      await loc('#drawing g.node[data-id="cache"]').waitFor({state:'detached'})
+      await page.waitForFunction(()=>document.querySelector('#status span')?.textContent==='Saved locally')
+      const byStudio=await twin()
+      assert.deepEqual(byStudio.shapes.map(n=>n.id).sort(),['api','db'])
+      // Studio pins the remaining components, so only their geometry differs.
+      const same=({pos,...shape})=>shape
+      assert.deepEqual(byStudio.shapes.map(same),byMcp.shapes.map(same))
+      assert.deepEqual(byStudio.edges,byMcp.edges)
+
       // Both interfaces must preserve the same MCP-created blocks and arrows.
       const name='Content parity.'+ext
       const blockSource=prefix+'# @layout elk\n# keep me\napi: Client\ndb: Orders\napi -> db: Read\napi -> db: Write\n'

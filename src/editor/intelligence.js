@@ -120,7 +120,14 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
         drafts.delete(q.id)
         return edit(next,token,'questions')
       }
-      action(panel,'Save answer',submit).className='saveAnswer'
+      const save=action(panel,'Save answer',submit)
+      save.className='saveAnswer'
+      save.title='Save answer · Ctrl+Enter'
+      reply.addEventListener('keydown',e=>{
+        if(e.key!=='Enter'||!(e.ctrlKey||e.metaKey)||e.isComposing)return
+        e.preventDefault()
+        save.click()
+      })
       action(panel,'Drop',token=>set({status:'dropped'},token))
       return
     }

@@ -71,7 +71,7 @@ export function setupReviewPreview(app){
     if(target.operation&&!$('#inspector').contains(document.activeElement)&&$('#drawing .located'))
       $('#inspectorBody [data-field=interaction]')?.focus()
   }
-  const name=id=>label(graph()?.nodes.get(id)?.label)||id
+  const name=id=>label(targetName({node:id}))
   const path=ids=>ids.map(name).join(' → ')
   function back(){
     ideas.close()

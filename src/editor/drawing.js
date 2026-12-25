@@ -65,5 +65,6 @@ export function buildDrawing(result,icon){
   }
   svg.d2={nodes,edges:result.edges.map(e=>({...e,group:groups.get(encode(e.id))})),world:svg.querySelector('.d2-svg')||svg}
   svg.d2.routing=result.routing
+  svg.d2.placedLabels=new Set(result.placedLabels)
   return svg
 }

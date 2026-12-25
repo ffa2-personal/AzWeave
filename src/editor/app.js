@@ -428,7 +428,33 @@ function outline(svg){
   const match=previous&&items.find(i=>i.element.dataset.id===previous)
   if(match)focusItem(match)
 }
+// Zoom and the screen position of one stable node: the selection, or the node
+// nearest the middle of the canvas that the next drawing still contains.
+function captureView(){
+  if(auto||!drawing.querySelector('g.node'))return
+  const area=canvas.getBoundingClientRect(),cx=area.left+area.width/2,cy=area.top+area.height/2
+  const centre=el=>{const r=el.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}
+  const nodes=[...drawing.querySelectorAll('g.node[data-id]')].map(el=>{
+    const point=centre(el)
+    return {id:el.dataset.id,point,rank:el.dataset.id===visual.selected?-1:Math.hypot(point[0]-cx,point[1]-cy)}
+  }).sort((a,b)=>a.rank-b.rank)
+  const zoomed=scale
+  return ()=>{
+    auto=false
+    scale=zoomed
+    transform()
+    const next=new Map([...drawing.querySelectorAll('g.node[data-id]')].map(el=>[el.dataset.id,el]))
+    const anchor=nodes.find(n=>next.has(n.id))
+    if(!anchor)return
+    const [px,py]=centre(next.get(anchor.id))
+    x+=anchor.point[0]-px
+    y+=anchor.point[1]-py
+    transform()
+  }
+}
+let keepView=false
 function schedule(reset=false){
+  const keep=keepView&&!reset
   $('#d2Layout').value=layoutOf(source())
   $('#d2Routing').value=routingOf(source(),isAzWeave(name))
   $('#refs b').textContent=references(source()).length
@@ -456,6 +482,7 @@ function schedule(reset=false){
       const show=async result=>{
         while(id===sequence&&visual.busy)await new Promise(requestAnimationFrame)
         if(id!==sequence)return
+        const restoreView=keep?captureView():null
         visual.beforeRender(code)
         showLayoutInfo(result.layout,result.engine,result.warnings)
         drawing.replaceChildren(result.element)
@@ -476,7 +503,8 @@ function schedule(reset=false){
         minimap.render(rendered)
         visual.afterRender(svg,code)
         studio.render(svg,code,rendered,result.warnings?.length||0)
-        if(auto)fit()
+        if(restoreView)restoreView()
+        else if(auto)fit()
       }
       const result=await d2.render(code)
       await show(result)
@@ -509,12 +537,28 @@ $('#plus').onclick=()=>zoom(scale*1.2)
 $('#minus').onclick=()=>zoom(scale/1.2)
 $('#fit').onclick=()=>{$('#groups').value='';fit()}
 $('#percent').onclick=()=>{x=y=0;zoom(1)}
+// A trackpad pinch arrives as a wheel event with ctrlKey set. Everything else
+// pans, unless the user chose wheel zoom in Settings.
 canvas.onwheel=e=>{
   if(visual.busy){e.preventDefault();return}
   if(e.target.closest('pre,#blankArchitecture'))return
   e.preventDefault()
+  const unit=e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1
+  let dx=e.deltaX*unit,dy=e.deltaY*unit
+  const pinch=e.ctrlKey||e.metaKey
+  if(!pinch&&(e.shiftKey||!studio.wheelZoom)){
+    // Some browsers already turn Shift+wheel into a horizontal delta.
+    if(e.shiftKey&&!dx)[dx,dy]=[dy,0]
+    auto=false
+    focused=null
+    x-=dx
+    y-=dy
+    transform()
+    return
+  }
   const old=scale,rect=canvas.getBoundingClientRect()
-  zoom(scale*Math.exp(-e.deltaY*.001))
+  // Pinch deltas are small and frequent; a wheel notch is about 100.
+  zoom(scale*Math.exp(pinch?-Math.max(-20,Math.min(20,dy))*.01:-dy*.001))
   x+=(e.clientX-rect.left-rect.width/2+0)*(1-scale/old)
   y+=(e.clientY-rect.top-rect.height/2)*(1-scale/old)
   transform()
@@ -821,12 +865,20 @@ async function syncLibrary(){
     if(doc&&doc.revision!==hash){
       revision=doc.revision
       moves.length=0
-      editor.setState(state(doc.text))
-      saved=source()
-      position(editor.state)
-      historyButtons(editor.state)
-      schedule(true)
-      notify('Loaded changes from disk')
+      const before=source(),next=doc.text.replace(/\r\n?/g,'\n')
+      saved=next
+      if(next===before)return
+      // One undoable edit of the changed range keeps the caret, selection,
+      // zoom and undo history. Undo writes the previous text as a normal save.
+      let from=0,to=before.length,end=next.length
+      while(from<to&&from<end&&before[from]===next[from])from++
+      while(to>from&&end>from&&before[to-1]===next[end-1]){to--;end--}
+      keepView=true
+      try{editor.dispatch({changes:{from,to,insert:next.slice(from,end)},annotations:isolateHistory.of('full')})}
+      finally{keepView=false}
+      clearTimeout(saveTimer)
+      status()
+      notify('Loaded changes from disk. Undo restores the previous version.')
     }
   }catch{/* The editor can still be exported if the local server stops. */}
   finally{syncing=false}

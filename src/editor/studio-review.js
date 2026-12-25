@@ -43,9 +43,18 @@ export function setupReview(app){
   let selectedId,activeView
   const preview=setupReviewPreview({...app,ideas,list,index,top,targets,tools,description,close,save,summary,targetName,
     remember:id=>selectedId=id})
+  // Saving a record redraws Review before the next preview is ready. Use the
+  // last names of the same file until then, never its internal IDs.
+  let named={}
+  function nodeLabels(){
+    const nodes=graph()?.nodes
+    if(nodes)named={file:current(),labels:new Map([...nodes].map(([id,n])=>[id,n.label]))}
+    return named.file===current()?named.labels:null
+  }
   function targetName(on){
-    if(!on||!graph())return targetLabel(on)
-    const name=id=>graph().nodes.get(id)?.label||id
+    const labels=nodeLabels()
+    if(!on||!labels)return targetLabel(on)
+    const name=id=>labels.get(id)||id
     if(on.node)return name(on.node)
     return [`${name(on.src)} → ${name(on.dst)}`,on.operation].filter(Boolean).join(' · ')
   }
@@ -59,6 +68,7 @@ export function setupReview(app){
   }
   function showView(view){
     if(view!==activeView)ideas.scrollTop=0
+    nodeLabels()
     activeView=view
     const review=preview.handles(view)
     page(review?'review':view==='baseline'?'handoff':'design')

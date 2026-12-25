@@ -30,6 +30,28 @@ function serviceName(service){
   return services[service?.catalogId]||catalogEntry(service?.catalogId)?.title||service?.service
 }
 
+// Fit a title by estimated width: the fewest evenly filled lines that keep the
+// type close to full size, otherwise the best split at a smaller size. The
+// estimate also works for drawings outside the page.
+export function fitTitle(label,width,maxLines=2,perChar=8){
+  const words=label.split(/\s+/).filter(Boolean)
+  const longest=lines=>Math.max(...lines.map(s=>s.length))
+  function split(list,count){
+    let best=[list.join(' ')]
+    if(count>1)for(let i=1;i<list.length;i++){
+      const lines=[list.slice(0,i).join(' '),...split(list.slice(i),count-1)]
+      if(longest(lines)<longest(best))best=lines
+    }
+    return best
+  }
+  let fit
+  for(let count=1;count<=Math.min(maxLines,words.length);count++){
+    const lines=split(words,count),size=Math.min(1,width/(longest(lines)*perChar))
+    if(!fit||size>fit.size)fit={lines,size}
+    if(size>=(count===1?1:.85))break
+  }
+  return fit?.size>=.7?fit:null
+}
 // Restyle only the standard rectangular icon cards. Preserve authored colors,
 // geometry, links, non-rectangular shapes, multi-line labels and routing.
 export function styleCards(svg){
@@ -42,24 +64,40 @@ export function styleCards(svg){
     if(!rect||!image||!text||text.children.length||!text.matches('.text-bold.fill-N1')||
       rect.style.strokeDasharray||rect.style.strokeWidth!=='1.5'||rect.getAttribute('rx')!=='6'||
       text.style.fontSize!=='16px'||text.style.textAnchor!=='middle'||n.width<125||n.height<48)continue
-    // Explicit label.near and icon.near placements must survive export.
+    // Explicit label.near and icon.near placements must survive export. Names
+    // that a layout engine moved outside the box return to the card.
     const {x,y}=n.pos,mid=x+n.width/2,cy=y+n.height/2
-    if(Math.abs(Number(text.getAttribute('x'))-mid)>1||Math.abs(Number(text.getAttribute('y'))-y-21)>1||
+    if(svg.d2.placedLabels?.has(n.id)&&(Math.abs(Number(text.getAttribute('x'))-mid)>1||Math.abs(Number(text.getAttribute('y'))-y-21)>1||
       Math.abs(Number(image.getAttribute('x'))+Number(image.getAttribute('width'))/2-mid)>1||
-      Math.abs(Number(image.getAttribute('y'))+Number(image.getAttribute('height'))/2-cy)>1)continue
-    const type=serviceName(declared.get(n.id))
+      Math.abs(Number(image.getAttribute('y'))+Number(image.getAttribute('height'))/2-cy)>1))continue
+    let type=serviceName(declared.get(n.id))
     const compact=n.height<95
-    if(n.label.length*8>n.width-(compact?50:12)||type?.length*6.5>n.width-10)continue
-    const size=compact?24:36
+    const title=fitTitle(n.label,n.width-(compact?50:12),compact?Math.min(3,Math.floor((n.height-12)/16)):2)
+    if(!title)continue
+    const count=title.lines.length,wrapped=count>1
+    // A wrapped title already naming the service needs no repeated subtitle.
+    if(wrapped&&type===n.label)type=null
+    const room=Math.floor((n.width-10)/6.5)
+    if(type?.length>room)type=type.slice(0,room-1).trimEnd()+'…'
+    const size=compact?24:wrapped?28:36
     rect.style.cssText='fill:white;stroke:#c8d6e7;stroke-width:1.2'
     rect.setAttribute('rx',compact?String(n.height/2):'11')
     image.setAttribute('x',compact?x+14:mid-size/2)
-    image.setAttribute('y',compact?cy-12:cy-(type?39:31))
+    image.setAttribute('y',compact?cy-12:cy-(wrapped?type?46:38:type?39:31))
     image.setAttribute('width',size)
     image.setAttribute('height',size)
     text.setAttribute('x',compact?mid+13:mid)
-    text.setAttribute('y',cy+(compact?5:type?20:27))
-    text.style.cssText=`fill:#1a2c45;text-anchor:middle;font:635 ${compact?14:15.6}px Inter,Arial,sans-serif;letter-spacing:-.32px`
+    const baseline=cy+(compact?5-(count-1)*8:wrapped?type?1:9:type?20:27)
+    text.setAttribute('y',baseline)
+    if(wrapped)text.replaceChildren(...title.lines.map((line,i)=>{
+      const span=text.ownerDocument.createElementNS(text.namespaceURI,'tspan')
+      span.setAttribute('x',text.getAttribute('x'))
+      span.setAttribute('y',baseline+i*(compact?16:18))
+      // Keep the words separate in copied text and accessible names.
+      span.textContent=line+(i<count-1?' ':'')
+      return span
+    }))
+    text.style.cssText=`fill:#1a2c45;text-anchor:middle;font:635 ${+((compact?14:15.6)*title.size).toFixed(2)}px Inter,Arial,sans-serif;letter-spacing:-.32px`
     if(type&&!compact){
       const subtitle=text.cloneNode(false)
       subtitle.style.cssText='fill:#5b6e86;text-anchor:middle;font:12.35px Inter,Arial,sans-serif'

@@ -42,6 +42,7 @@ import {checkVisualA11y} from './browser-visual-a11y.mjs'
 import {checkStudio} from './browser-studio.mjs'
 import {checkStudioContinuity} from './browser-continuity.mjs'
 import {checkConflict} from './browser-conflict.mjs'
+import {checkEveryday} from './browser-everyday.mjs'
 
 const root=new URL('../',import.meta.url)
 const candidates=[process.env.AZWEAVE_BROWSER,
@@ -88,6 +89,7 @@ try{
   await checkVisualA11y(browser,base,dir)
   await checkStudio(browser,base,dir)
   await checkConflict(browser,base,dir)
+  await checkEveryday(browser,base,dir)
   await checkJourneys(browser,base,dir)
   await checkDocumentation(browser,base,dir)
   await checkObjectives(browser,base,dir)
@@ -1699,8 +1701,9 @@ api -> db: Read`
   const revisionOf=name=>page.evaluate(async n=>(await (await fetch('/api/read',{method:'POST',
     headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n})})).json()).revision,name)
   const graphIds=()=>page.locator('#drawing > svg').evaluate(svg=>[[...svg.d2.nodes.keys()],svg.d2.edges.map(e=>e.id)])
-  async function untouched(name,text,revision,ids){
-    assert.equal(await page.locator('#undo').isDisabled(),true,`${name}: Explore added undo history`)
+  // A change loaded from disk is one undoable edit made before Explore opened.
+  async function untouched(name,text,revision,ids,loaded=false){
+    assert.equal(await page.locator('#undo').isDisabled(),!loaded,`${name}: Explore added undo history`)
     assert.equal(await page.locator('#redo').isDisabled(),true)
     assert.equal(fs.readFileSync(join(dir,name),'utf8'),text)
     assert.equal(await revisionOf(name),revision)
@@ -2111,7 +2114,7 @@ west: { apps: Apps { c } }`
   await page.waitForFunction(()=>document.querySelector('#drawing > svg')?.d2.nodes.size===5)
   await waitForReady()
   await page.locator('button[data-tool=pan]').click()
-  const editedState=['Views.azweave',design(false),await revisionOf('Views.azweave'),await graphIds()]
+  const editedState=['Views.azweave',design(false),await revisionOf('Views.azweave'),await graphIds(),true]
   assert.notEqual(editedState[2],viewState[2])
   await untouched(...editedState)
   const remaining=Object.keys(words).filter(key=>key!=='worker')

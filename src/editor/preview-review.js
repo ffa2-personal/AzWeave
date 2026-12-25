@@ -77,6 +77,9 @@ export function setupReviewPreview(app){
     ideas.close()
     requestAnimationFrame(()=>$('#go-review').focus())
   }
+  // The bar is drawn again when counts arrive. Keep the user's place in it.
+  const control=el=>el.dataset.reviewTab||el.textContent
+  let drawn
   function nav(view,data){
     const az=isAzWeave(current()),model=data?.model||graph()?.model
     const spec=az&&intelligence.companion()?parseSpec(intelligence.companion(),model):null
@@ -84,7 +87,9 @@ export function setupReviewPreview(app){
       review:data&&data.findings.filter(f=>f.pillar!=='Dependencies').length+data.warnings.length,
       dependencies:data?.dependencies?.results.length,decisions:model?.decisions?.length||0,
       requirements:spec&&!spec.diagnostics.length?spec.requirements.length:null}
-    const focused=tools.contains(document.activeElement)
+    const focused=tools.contains(document.activeElement)&&control(document.activeElement)
+    const expand=drawn===view&&tools.querySelector('.reviewExtra')?.open
+    drawn=view
     tools.hidden=false
     tools.replaceChildren()
     button(tools,'Back to Design',back,'ArrowLeft','reviewBack outline')
@@ -93,7 +98,7 @@ export function setupReviewPreview(app){
     primary.setAttribute('aria-label','Review sections')
     const more=add(tools,'details','reviewExtra')
     const title=add(more,'summary','','More tools')
-    more.open=['suggest','guidance','journeys','objectives','intent','model'].includes(view)
+    more.open=expand||['suggest','guidance','journeys','objectives','intent','model'].includes(view)
     if(more.open)title.textContent='More tools'
     for(const [key,[text,ic]] of Object.entries(sections)){
       if(!az&&!basic.has(key))continue
@@ -110,7 +115,8 @@ export function setupReviewPreview(app){
     const foot=add(tools,'div','reviewFooter')
     button(foot,'Design summary',summary,'FileText')
     button(foot,az?'Review handoff':'Export diagram',()=>az?openView('baseline'):$('#export').click(),'PackageCheck')
-    if(focused)tools.querySelector('[aria-current]')?.focus({preventScroll:true})
+    if(focused)([...tools.querySelectorAll('button,summary')].find(el=>control(el)===focused)||
+      tools.querySelector('[aria-current]'))?.focus({preventScroll:true})
   }
   function begin(view){
     const on=handles(view)

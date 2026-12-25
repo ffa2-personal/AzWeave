@@ -2,6 +2,7 @@ import {withExplanations} from '../core/explanation-svg.mjs'
 import {visibleGraph,projectionSource,hierarchy} from '../core/visibility.mjs'
 import {checkDrawing,copyGeometry} from './diagram-checks.js'
 import {isConflict} from '../core/collisions.mjs'
+import {svgToPng} from './png.js'
 
 const $=selector=>document.querySelector(selector)
 function add(parent,tag,text){
@@ -343,19 +344,7 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
     const {xml,width,height}=labelled()
     const name=`${file.replace(/\.(d2|azweave)$/i,'')} - ${view.value}.${format}`
     let blob=new Blob([xml],{type:'image/svg+xml'})
-    if(format==='png'){
-      const image=new Image()
-      image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml)
-      await image.decode()
-      const c=document.createElement('canvas'),ratio=Math.min(2,8192/Math.max(width,height))
-      c.width=Math.ceil(width*ratio)
-      c.height=Math.ceil(height*ratio)
-      const ctx=c.getContext('2d')
-      ctx.fillStyle='white'
-      ctx.fillRect(0,0,c.width,c.height)
-      ctx.drawImage(image,0,0,c.width,c.height)
-      blob=await new Promise(resolve=>c.toBlob(resolve))
-    }
+    if(format==='png')blob=await svgToPng(xml,width,height)
     const link=document.createElement('a')
     link.href=URL.createObjectURL(blob)
     link.download=name

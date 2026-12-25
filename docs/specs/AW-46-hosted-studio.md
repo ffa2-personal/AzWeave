@@ -148,7 +148,7 @@ Times are the median of three runs on one development PC. The complete site is 2
 - TALA does not finish the `Commerce landing zone` example in either edition. Both stop it after three minutes and keep the ELK drawing. The TALA comparison leaves this example out.
 - Firefox reports one refused `eval` in its console when the page loads. Its source is not identified. Editing and drawing work.
 - If the browser blocks storage, Studio keeps diagrams in memory, shows **Not saved · storage blocked** (or **full** or **unavailable**) and asks before the page closes. Download anything worth keeping.
-- Updating and rolling back passed on the local test server, not yet on Azure.
+- An update on Azure kept an open tab working and its drafts intact. Rolling back passed on the local test server, not yet on Azure.
 - Browsers can remove drafts when space runs low. Safari can also remove them after about seven days of use without a visit to the site. The first-visit notice says so.
 - A tab left open during an update keeps editing. Offline viewer export asks for a reload first.
 - Managed devices and pairing with a local helper remain to be tested. Pairing belongs to phase 5.

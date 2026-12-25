@@ -1,6 +1,8 @@
 import {compileAzWeave,latestAzWeaveVersion,parseAzWeave} from './azweave.mjs'
 import {inspectArchitecture} from './inspect.mjs'
-import {routingOf} from './d2-source.mjs'
+import {routingOf,isD2Name} from './d2-source.mjs'
+import {isAzWeave} from './formats.mjs'
+import {fail} from './library-rules.mjs'
 
 // Leave all original D2 declarations, diagram metadata and relative order intact.
 // The two native formats have different default routing policies.
@@ -49,4 +51,21 @@ export async function previewWorkshopCopy(text){
     if(!blockers.length)result.text=candidate
   }catch(e){blockers.push('Could not compile the AzWeave copy. '+e.message)}
   return result
+}
+
+// Studio and MCP both revalidate the source and derive the candidate here.
+export function createWorkshopCopy({api}){
+  return async function workshopCopy({name,revision,to,text}){
+    if(!isD2Name(name))fail('Choose a saved D2 diagram.')
+    const doc=await api('read',{name})
+    if((to!==undefined||revision!==undefined)&&revision!==doc.revision)
+      fail('The D2 file changed. Reopen the latest diagram and preview again.',409)
+    const plan=await previewWorkshopCopy(doc.text)
+    if(to===undefined)return {...plan,revision:doc.revision}
+    if(!isAzWeave(to))fail('Choose a new .azweave file name.')
+    if(plan.blockers.length)fail(plan.blockers.join(' '))
+    if(text!==undefined&&text!==plan.text)fail('Use the unchanged candidate from the D2 preview.')
+    const made=await api('create',{name:to,text:plan.text,workshopFrom:{name,revision}})
+    return {name:to,revision:made.revision,shapes:plan.topology.after.nodes.length,connections:plan.topology.after.edges.length,warnings:plan.warnings}
+  }
 }

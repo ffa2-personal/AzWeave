@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {disposeD2} from '../src/core/d2-engine.mjs'
 import {inspectVisual,previewVisual,renderVisual} from '../src/core/visual-edits.mjs'
-import {visualEdit} from '../src/server/visual-schema.mjs'
+import {visualEdit} from '../src/core/visual-schema.mjs'
 import {writeViews} from '../src/core/named-views.mjs'
 import {labelLiteral} from '../src/core/node-label.mjs'
 

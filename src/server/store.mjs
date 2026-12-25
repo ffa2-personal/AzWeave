@@ -3,8 +3,9 @@ import {isUtf8} from 'node:buffer'
 import {join,resolve,isAbsolute} from 'node:path'
 import {createHash,randomUUID} from 'node:crypto'
 import {isD2Name} from '../core/d2-source.mjs'
-import {isAzWeave,nativeName,sourceFormat,stem} from '../core/formats.mjs'
-import {validateItems} from './documentation-validation.mjs'
+import {isAzWeave,nativeName,sourceFormat} from '../core/formats.mjs'
+import {validateItems} from '../core/documentation-validation.mjs'
+import {fail,checkName,checkText,checkSize,encodeDocumentation,moveMap,remapDocumentation} from '../core/library-rules.mjs'
 
 const configuredDir=process.env.AZWEAVE_DIR
 const root=resolve(import.meta.dirname,'../..')
@@ -16,14 +17,10 @@ if(!readOnly&&!fs.existsSync(dir)){
   if(configuredDir)fs.mkdirSync(dir,{recursive:true})
   else fs.cpSync(join(root,'examples'),dir,{recursive:true})
 }
-export const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status})}
+export {fail}
 const version=text=>createHash('sha256').update(text).digest('hex')
 function file(name){
-  if(typeof name!=='string'||!name.trim()||name!==name.trim()||
-    /[<>:"/\\|?*\x00-\x1f]|[.]$|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name))
-    fail('Choose a valid file name without a path.')
-  if(!nativeName(name)&&!/\.(mmd|mermaid)$/i.test(name))fail('Include a .d2 or .azweave filename.')
-  if(!stem(name).trim())fail('Enter a diagram name before the extension.')
+  checkName(name)
   const path=join(dir,name)
   const stat=fs.lstatSync(path,{throwIfNoEntry:false})
   if(stat&&!stat.isFile())fail('Invalid file.')
@@ -39,14 +36,10 @@ export function api(action,args){
 }
 // The full native filename is part of the private companion's name. An
 // Orders.d2 and an Orders.azweave can coexist without sharing documentation.
-const documentationLimit=2*1024*1024
 function sidecarStat(path){
   const stat=fs.lstatSync(path,{throwIfNoEntry:false})
   if(stat&&(!stat.isFile()||stat.nlink!==1))fail('Documentation must be a regular file without links.')
   return stat
-}
-function checkSize(size){
-  if(size>documentationLimit)fail('Documentation exceeds 2 MiB.',413)
 }
 function readSidecar(path){
   const stat=sidecarStat(path)
@@ -68,39 +61,13 @@ function readSidecar(path){
   }catch{fail('Invalid version 1 documentation file. Check the companion before editing.')}
   return {documentationRevision:version(data),items:doc.items}
 }
-function encodeSidecar(items){
-  try{validateItems(items)}catch(e){fail(e.message)}
-  const data=JSON.stringify({version:1,items})+'\n'
-  checkSize(Buffer.byteLength(data))
-  return data
-}
 function moveTargets(path,moves,expected){
-  if(!Array.isArray(moves))fail('Expected a list of node moves.')
-  const targets=new Map(),used=new Set()
-  for(const move of moves){
-    if(![move?.from,move?.to].every(id=>typeof id==='string'&&id.trim())||targets.has(move.from)||used.has(move.to))
-      fail('Each node move must have a unique source and destination.')
-    targets.set(move.from,move.to)
-    used.add(move.to)
-  }
-  if(!targets.size)return
+  if(!moveMap(moves).size)return
   const {items,documentationRevision}=readSidecar(path)
   if(expected!==undefined&&documentationRevision!==expected)
     fail('Documentation changed while checking node moves. Retry the save.',409)
-  let changed=false,expanded=0
-  for(const {target} of items){
-    for(const key of ['node','src','dst']){
-      const to=targets.get(target[key])
-      if(to&&to!==target[key]){
-        // Bound repeated expansions before serializing the remapped file.
-        expanded+=to.length
-        checkSize(expanded)
-        target[key]=to
-        changed=true
-      }
-    }
-  }
-  if(changed)return encodeSidecar(items)
+  const moved=remapDocumentation(items,moves)
+  if(moved)return encodeDocumentation(moved)
 }
 const temporary=()=>join(dir,randomUUID()+'.tmp')
 function replaceFile(path,data){
@@ -147,9 +114,7 @@ function library(action,{name,text,revision,to,documentationRevision,items,nodeM
   }
   acquire()
   try{
-    if(action==='create'||action==='save'){
-      if(typeof text!=='string'||text.length>8000000)fail('Invalid or oversized diagram.')
-    }
+    if(action==='create'||action==='save')checkText(text)
     if(action==='create'){
       if(workshopFrom){
         if(!isD2Name(workshopFrom.name)||!isAzWeave(name))fail('Workshop needs a D2 original and a new .azweave file.')
@@ -167,7 +132,7 @@ function library(action,{name,text,revision,to,documentationRevision,items,nodeM
     if(action==='saveDocumentation'){
       if(readSidecar(sidecar).documentationRevision!==documentationRevision)
         fail('Documentation changed on disk. Read it again before updating.',409)
-      const data=encodeSidecar(items)
+      const data=encodeDocumentation(items)
       replaceFile(sidecar,data)
       return {revision,documentationRevision:version(data),items}
     }

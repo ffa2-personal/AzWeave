@@ -9,6 +9,8 @@ export const words={
   synced:'Loaded changes from disk. Undo restores the previous version.'
 }
 export const drafts=null
+// Designs arriving in a link. The local edition shares a folder with its MCP server instead.
+export const incoming=null
 
 export async function viewerTemplate(){
   const response=await fetch('/offline.html')

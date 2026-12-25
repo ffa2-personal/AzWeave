@@ -12,7 +12,7 @@ export const words={
   changed:'changed in another tab',removal:'from this browser',
   loaded:'Loaded the saved version. Undo restores your edits.',
   kept:'Saved your version over the other tab’s changes.',
-  synced:'Loaded changes from another tab'
+  synced:'Loaded changes from another tab. Undo restores the previous version.'
 }
 // A first visit starts with a synthetic example instead of an empty library.
 const store=openStore({seed:{'Orders platform.azweave':orders}})

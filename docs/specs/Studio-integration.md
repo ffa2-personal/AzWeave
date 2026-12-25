@@ -2,6 +2,12 @@
 
 [Install from main](../INSTALL.md) · [Current Studio guide](../STUDIO_UI.md) · [Classic recovery](#recovering-classic)
 
+## Component removal
+
+Studio **Delete** and the MCP `component` edit share [one planner](../../src/core/component-edits.mjs) for D2 and AzWeave. It removes the exact components and their connections, then recompiles and rejects the edit if anything else changed. MCP previews it read-only and writes against the inspected revision. Studio applies the same result as one undo step.
+
+Two differences are deliberate. Studio also fixes the remaining components in place, like its other canvas edits, because a person is looking at that layout. MCP leaves automatic layouts automatic. Flowchart steps keep the flowchart panel's own delete in Studio, which checks outcomes and lanes. MCP has no flowchart step editor, so it refuses and the assistant edits the source.
+
 ## Phase 13
 
 [PR #20](https://github.com/ffa2-personal/AzWeave/pull/20) updated [verification](../../.github/workflows/ci.yml) and synchronized the designer browser test with rendering. PR updates supersede earlier verification runs for the same PR. Pushes to the former integration branch no longer run a duplicate suite. Every push to `main` runs verification independently. The full PR matrix still covers both operating systems, browser interactions, Studio and MCP parity, exports and rollback. CodeQL runs separately.

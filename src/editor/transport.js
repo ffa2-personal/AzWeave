@@ -6,7 +6,7 @@ export const words={
   saved:'Saved locally',changed:'changed on disk',removal:'from disk',
   loaded:'Loaded the version on disk. Undo restores your edits.',
   kept:'Saved your version over the changes on disk.',
-  synced:'Loaded changes from disk'
+  synced:'Loaded changes from disk. Undo restores the previous version.'
 }
 export const drafts=null
 

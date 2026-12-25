@@ -9,14 +9,33 @@
 - Choose the diagram name to switch files. Use the Studio menu for Settings, Requirements and Home. **Ctrl+K** finds tools by name.
 - Keep the same tab open for undo and redo. Finish dialog edits and save story edits before leaving. Press Escape in a block width field to cancel a pending width.
 - Review and Workshop keep unsubmitted answers for the current session. Save the answer before changing diagrams or reloading. Saving an answer alone does not record an agreement.
-- If an assistant changes the source while you edit, **Decide later** keeps your edits local. Use **Ctrl+S** to reopen the choices. Check **Saved locally** before closing the tab.
+- If an assistant changes the source while you edit, **Decide later** keeps your edits local. Use **Ctrl+S** to reopen the choices. On a Mac, use **Cmd** in place of **Ctrl**. Check **Saved locally** before closing the tab.
 - **Diagram saved · Requirements unsaved** means your edits to the companion are still in this tab. Choose **Review → Requirements → Download companion**. Check the latest JSON in your downloads before leaving. After reopening, choose **Select companion file** and select that copy.
 - In Workshop, **Add a question** starts at **Whole diagram**. To attach it to a component or connection, use **Ask about this** or choose **Linked to**.
 - Draft workload targets are provisional. Enter a value such as `3s` in **Edit targets**. Record the conditions in a proposed decision or an open question such as “Can the two pilot regions meet 3s at 25 concurrent users?” A slide caption alone stays outside the engineering contract. Check the actual files before sharing.
 
 To draw manually, use **Design → Insert** to create shapes, services, Markdown, code and notes. Edit a block in the inspector. **Link explanation** draws a dotted association. Choose a regular arrow for a runtime connection. Use **Views → Back to Design** to return to the editor. **Review** collects questions and checks, **Workshop** supports discussion, the arrow beside **Present** opens the story editor, and **Deliver** prepares customer packages and engineering handoff.
 
+## Moving around the canvas
+
+Scroll to pan, or hold **Shift** to pan sideways with a mouse wheel. Pinch on a trackpad, or hold **Ctrl** (**Cmd** on a Mac) and scroll, to zoom at the pointer. If you prefer the wheel to zoom, choose **Settings → Zoom with the mouse wheel instead of panning**.
+
+When an assistant or another tool saves the open file, Studio loads the change without moving your view. Zoom and selection stay as they were, and **Undo** restores the previous version.
+
+## Removing a service
+
+Select one or more services and press **Delete** (or **Backspace**), or choose **Delete** under **Actions** in **More design tools**. Studio removes their connections too, keeps everything else in place and says what changed. One **Undo** restores all of it. Saved views and scenes drop the removed service. Attached documentation is kept and marked as missing its node, so you can point it at another service.
+
+Studio stops and names the reason when removal would lose more than the drawing:
+
+- A question, decision, journey, objective, scenario or step refers to the service. Change that link first.
+- The service is locked, or a saved view or scene would be left empty.
+- The item is a group. Remove its contents first.
+- The code uses quoted names or chained connections such as `a -> b -> c`. Edit it in Code.
+
 ## Editing a connection label
+
+A connection is selected as soon as you draw it, so **F2** names it straight away.
 
 In Design, select an arrow and choose **Edit connection label** in the inspector. You can also double-click the caption or press **F2** with the arrow selected and keyboard shortcuts enabled. **Enter** saves, **Shift+Enter** inserts a line break and **Escape** cancels. To remove the caption, choose **Clear label** and then **Save label**.
 
@@ -83,6 +102,7 @@ Run `npm run build`, `npm test` and `npm run test:browser` with an isolated `AZW
 | [Visual accessibility](../scripts/browser-visual-a11y.mjs) | Check keyboard focus, reflow and control bounds at 320 and 1360 pixels. Set `AZWEAVE_AXE` to a trusted local axe.min.js to run the additional automated accessibility scan. |
 | [Alternatives](../scripts/browser-alternatives.mjs) | Compare two files, check that both drawings load, read the warnings before the findings, add a companion to each side and compare with a D2 file. Check reflow at 390px and confirm that no file changes. |
 | [Save conflicts](../scripts/browser-conflict.mjs) and [offline viewer](../scripts/browser-offline.mjs) | Check conflict choices and recovery. Exercise the exported viewer with the editor stopped. |
+| [Keyboard editing](../scripts/browser-editing.mjs) | Delete one or several services and undo once. Check locked, linked and flowchart items, name a new connection, save an answer with Ctrl+Enter and read the question count with invalid code. |
 | [Studio workspaces](../scripts/browser-studio.mjs) | Check navigation and overflow from 320px through desktop widths. Resize Explore with both automatic fit and manual zoom. |
 
 Before release, repeat the editing tasks with a screen reader and keyboard, check the operating system's high contrast and reduced motion settings, and verify zoom and touch on real devices. Record the browser, assistive technology and any blockers. Automated checks alone cannot establish accessibility conformance. The [live presenter rehearsal](ROADMAP.md#wave-1--discovery-and-guided-workshops) remains a separate release requirement.

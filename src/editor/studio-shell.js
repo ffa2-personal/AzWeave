@@ -182,6 +182,7 @@ export function setupStudioShell(app){
   doc.classList.toggle('evening',localStorage.getItem('preview.dark')==='true')
   $('#fileSwitch').after($('#createDiagram'),nav)
   status.append($('#status'))
+  let counted={}
   function refresh(){
     const page=doc.dataset.page
     for(const b of nav.children){
@@ -189,7 +190,10 @@ export function setupStudioShell(app){
       if(b.id==='go-'+k)b.setAttribute('aria-current','page')
       else b.removeAttribute('aria-current')
     }
-    const graph=app.graph(),count=graph?.model?.questions?.filter(q=>q.status==='open').length||0
+    const graph=app.graph()
+    // Without a valid preview the number is unknown, not zero. Keep the last one.
+    if(graph||!app.source().trim())counted={file:current(),count:graph?.model?.questions?.filter(q=>q.status==='open').length||0}
+    const broken=!graph&&!$('#syntaxError').hidden,known=counted.file===current(),count=known?counted.count:0
     const n=graph?.content?.blocks?.length||0
     const explanations=graph?.content?.explanations||[]
     const problem=graph?.content?.notice||explanations.some(e=>e.broken)
@@ -198,7 +202,7 @@ export function setupStudioShell(app){
       quantity([...graph.nodes.values()].filter(s=>!s.group).length-n,'component'),quantity(graph.edges.length,'connection'),
       n?quantity(n,'block'):'',explanations.length?quantity(explanations.length,'explanation'):''
     ].filter(Boolean).join('   ·   ')
-    issues.querySelector('span').textContent=problem?'Review explanation links':!isAzWeave(current())?'Review findings':quantity(count,'open question')
+    issues.querySelector('span').textContent=problem?'Review explanation links':!isAzWeave(current())?'Review findings':broken?'Fix the code to update questions':known?quantity(count,'open question'):'Counting questions…'
     issues.onclick=problem?()=>contentTools.manage():exec('review')
     issues.hidden=!current()
     $('#questionCount').hidden=!count

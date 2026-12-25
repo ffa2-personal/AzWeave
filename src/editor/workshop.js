@@ -258,7 +258,7 @@ export function setupWorkshop({editor,source,api,conflicted,current},showCode,ro
     if(!dialog.open)return
     if(e.altKey&&['ArrowLeft','ArrowRight'].includes(e.key)){
       e.preventDefault();go(step+(e.key==='ArrowRight'?1:-1))
-    }else if(e.ctrlKey&&e.key==='Enter'&&active()){e.preventDefault();submit?.()}
+    }else if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&active()){e.preventDefault();submit?.()}
     else if(e.ctrlKey&&['z','y'].includes(e.key)&&!e.target.closest('input,textarea')&&active()){
       e.preventDefault();(e.key==='z'?undo:redo)(editor)
     }

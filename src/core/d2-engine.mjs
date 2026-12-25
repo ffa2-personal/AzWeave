@@ -266,6 +266,11 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
     else if(count)extra.skippedBoards=count
     const fragments=d2Fragments(text,graph.ast,shapes)
     extra.baseRefs=baseReferences(graph.ast,nodes)
+    // Layout engines also move names out of a box. Only the author's own
+    // label.near and icon.near leave an attribute on the graph object.
+    const objects=graph.objects||[],aligned=objects.length===diagram.shapes.length
+    extra.placedLabels=diagram.shapes.filter((s,i)=>!aligned||
+      objects[i].attributes?.labelPosition||objects[i].attributes?.iconPosition).map(s=>s.id)
     extra.markdownEdges=diagram.connections.filter(e=>e.language==='markdown').map(e=>e.id)
     const svg=explainSvg(renderLanes(await engine.render(diagram,renderOptions),lanes),shapes,content.explanations)
     return {...extra,layout,shapes,edges,boards,boardIndex,direction,sequence,fragments,svg,content}

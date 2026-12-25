@@ -6,6 +6,15 @@
 
 - Shapes can be selected and moved in Firefox.
 
+- Select a service and press **Delete** to [remove it with its connections](docs/STUDIO_UI.md#removing-a-service) in one undoable step. MCP offers the same `component` edit. Services that a question, decision, journey, scenario or step depends on stay until you change that link.
+- A new connection is selected as soon as you draw it. Press **F2** to name it.
+- **Ctrl+Enter** saves an answer in Review. **Cmd+S** and **Cmd+Enter** work on a Mac.
+- In Review, keyboard focus stays on the tab you moved to and **More tools** stays open while the checks load.
+- While the code is invalid, Studio keeps the last question count instead of showing zero.
+- Scrolling pans the Studio canvas. Pinch or **Ctrl**+scroll zooms, and [Settings](docs/STUDIO_UI.md#moving-around-the-canvas) can restore wheel zoom.
+- Changes saved by an assistant load without resetting zoom, selection or undo.
+- Services with long names, or names that a layout moved outside the box, use the same Studio card. Names placed with `label.near` stay put.
+- Review keeps showing service names after an answer is saved.
 - Exporting a large diagram as PNG no longer freezes Studio, Explore or the offline viewer. Closing a table or class designer no longer takes focus back from a control you have already moved to.
 
 - Compare two designs for the same workload in **Review → Compare** or with the read-only MCP tool `compare_alternatives`. See both drawings, the architecture differences and the review questions that only one design raises. Different targets, requirements or missing companions are flagged first. Two Orders API examples compare App Service with Container Apps.

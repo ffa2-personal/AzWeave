@@ -6,7 +6,7 @@ import {EditorState} from '@codemirror/state'
 import {foldService,foldGutter,foldKeymap} from '@codemirror/language'
 import {Blocks,X,Sparkles} from 'lucide'
 import {setupIntelligence} from './intelligence.js'
-import {setupExplorer,routeActions} from './explorer.js'
+import {setupExplorer,routeActions,linkIcons} from './explorer.js'
 import {withExplanations} from '../core/explanation-svg.mjs'
 import {selectView} from '../core/architecture-views.mjs'
 import {offlineViewer,viewerWarning} from '../core/offline-viewer.mjs'
@@ -535,6 +535,7 @@ function schedule(reset=false){
         attachLinks(svg,code)
         $('#syntaxError').hidden=true
         rendered=new XMLSerializer().serializeToString(svg)
+        linkIcons(svg,svg.d2,key=>studio.openBoard(key))
         explorer.update(name,svg,rendered)
         minimap.render(rendered)
         visual.afterRender(svg,code)

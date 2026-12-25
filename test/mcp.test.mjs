@@ -1642,9 +1642,9 @@ test('assistants can tell the user where a design was saved',async t=>{
 })
 test('links Studio cannot open are reported by every tool that checks a drawing',async t=>{
   const {dir,connect}=library(t),client=await connect('--read-only')
-  const text='api: "Orders API" {link: layers.details}\ndb: "Orders DB"\napi -> db\nlayers: {\n  details: { note: "More detail" }\n}\n'
+  const text='api: "Orders API" {link: ./notes.pdf}\ndb: "Orders DB" {link: layers.details}\napi -> db\nlayers: {\n  details: { note: "More detail" }\n}\n'
   fs.writeFileSync(join(dir,'Links.d2'),text)
-  const message=/"layers\.details" on Orders API does not work in Studio\. Only http and https links work\./
+  const message=/"\.\/notes\.pdf" on Orders API does not work in Studio\. Only links to boards and http or https addresses work\./
   const call=async(name,args)=>{
     const result=await client.callTool({name,arguments:args})
     assert.ok(!result.isError,result.content[0].text)
@@ -1656,7 +1656,7 @@ test('links Studio cannot open are reported by every tool that checks a drawing'
   }
   assert.match((await call('render_diagram',{text})).warnings.join(' '),message)
   assert.match((await call('check_layout',{text})).notes.join(' '),message)
-  assert.match((await call('d2_reference',{topic:'icons'})).markdown,/Only http and https links work/)
+  assert.match((await call('d2_reference',{topic:'icons'})).markdown,/Studio opens links to boards and http or https addresses/)
   assert.match((await call('d2_reference',{topic:'boards'})).markdown,/Scenarios & steps/)
 })
 

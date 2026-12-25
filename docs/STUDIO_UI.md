@@ -22,6 +22,18 @@ Scroll to pan, or hold **Shift** to pan sideways with a mouse wheel. Pinch on a 
 
 When an assistant or another tool saves the open file, Studio loads the change without moving your view. Zoom and selection stay as they were, and **Undo** restores the previous version.
 
+## Opening boards
+
+When a design has layers, scenarios or steps, **Views** shows a page list with the base drawing and every board. Boards are read-only pages with the same zoom controls. Drag or scroll to pan, and pinch or hold **Ctrl** and scroll to zoom. With the drawing focused, press **+**, **−** or **0** to zoom or fit. **Export** saves the open page.
+
+A shape with a link such as `link: layers.details` has a link icon that opens the board. For a linked connection, select it and choose **Open board** in the inspector. On a board, select the linked shape itself. **Back to…** returns to the page you came from, and **Back to Design** returns to the editor.
+
+## Zooming while presenting
+
+In **Present**, pinch or hold **Ctrl** and scroll to zoom at the pointer, then drag or scroll to pan. You can also press **+** and **−**, pan with **Shift** and the arrow keys, and press **0** to fit the scene again. Plain arrow keys always change scene, and each scene starts fitted. The zoom controls disappear while the pointer is still.
+
+An exported HTML presentation contains no scripts, so it can't zoom at the pointer. Select **Actual size** and scroll, or use the browser's own zoom. **Actual size** stays on when you change slide.
+
 ## Removing a service
 
 Select one or more services and press **Delete** (or **Backspace**), or choose **Delete** under **Actions** in **More design tools**. Studio removes their connections too, keeps everything else in place and says what changed. One **Undo** restores all of it. Saved views and scenes drop the removed service. Attached documentation is kept and marked as missing its node, so you can point it at another service.
@@ -115,7 +127,8 @@ Run `npm run build`, `npm test` and `npm run test:browser` with an isolated `AZW
 | [Alternatives](../scripts/browser-alternatives.mjs) | Compare two files, check that both drawings load, read the warnings before the findings, add a companion to each side and compare with a D2 file. Check reflow at 390px and confirm that no file changes. |
 | [Save conflicts](../scripts/browser-conflict.mjs) and [offline viewer](../scripts/browser-offline.mjs) | Check conflict choices and recovery. Exercise the exported viewer with the editor stopped. |
 | [Inspector](../scripts/browser-inspector.mjs) | Fit a wide design and select boxes at both ends. Check that each stays in view and clear of the toolbar at the same zoom, and that decision and question icons differ by status. Check that **Views → Check layout** names board text that is too small to present. |
-| [Links](../scripts/browser-links.mjs) | Open a design with a board link. Read the warning, then select and drag the shape. Check that a web link still opens in a new tab. |
+| [Links](../scripts/browser-links.mjs) | Open a design with a link to a file. Read the warning, then select and drag the shape. Check that a web link still opens in a new tab. |
+| [Boards and presenting](../scripts/browser-pages.mjs) | Open boards from the page list, a link icon and the inspector, follow nested links and return. Check that the list is hidden without boards. In Present, zoom, pan and fit with the mouse and keyboard, change scene and open the exported presentation at actual size. |
 | [Keyboard editing](../scripts/browser-editing.mjs) | Delete one or several services, or one connection, and undo once. Check locked, linked, grouped and flowchart items, name a new connection, save an answer with Ctrl+Enter, undo it in Review, drop a question and restore it, add a question with Enter and read the question count with invalid code. |
 | [Studio workspaces](../scripts/browser-studio.mjs) | Check navigation and overflow from 320px through desktop widths. Resize Explore with both automatic fit and manual zoom. |
 

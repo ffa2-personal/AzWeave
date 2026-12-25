@@ -1,6 +1,15 @@
 import {webLink} from './references.mjs'
 
 const kinds=['layers','scenarios','steps']
+// The base drawing's key. Boards use their path, such as ["layers","network"].
+export const basePage='[]'
+const plain=link=>link.replace(/"/g,'').toLowerCase()
+// The page a compiled D2 link opens. D2 writes board links from the root.
+export function linkedPage(link,keys){
+  if(typeof link!=='string')return
+  if(link==='root')return basePage
+  return keys.find(key=>plain('root.'+JSON.parse(key).join('.'))===plain(link))
+}
 const boardPath=/^(?:_\.)*(?:layers|scenarios|steps)\./i
 const literal=value=>{
   const node=value&&Object.values(value).find(v=>v?.value!==undefined)
@@ -42,16 +51,24 @@ function droppedLinks(ast){
   return found
 }
 
-// Studio opens only plain web addresses. Report each other link once, on the
-// first board that shows it.
+// Studio opens plain web addresses and boards that have content. Report each
+// other link once, on the first board that shows it.
 export function linkWarnings(diagram,ast){
-  const warnings=[],dropped=droppedLinks(ast)
+  const warnings=[],dropped=droppedLinks(ast),pages=[]
+  function collect(board,path){
+    for(const kind of kinds)for(const child of board[kind]||[]){
+      const keys=[...path,kind,child.name]
+      if(child.shapes.length)pages.push(JSON.stringify(keys))
+      collect(child,keys)
+    }
+  }
+  collect(diagram,[])
   function visit(board,path,inherited){
     const key=JSON.stringify(path),seen=new Set(inherited)
     const labels=new Map(board.shapes.map(s=>[s.id,!s.language&&s.label?.replace(/\s+/g,' ').trim()||s.id]))
     const check=(id,name,value,source)=>{
       const link=value||dropped.get(key+'\n'+source.toLowerCase())
-      if(!link||webLink(link)||seen.has(id+'\n'+link))return
+      if(!link||webLink(link)||linkedPage(value,pages)||seen.has(id+'\n'+link))return
       seen.add(id+'\n'+link)
       // D2 rewrites board links from the root of the file.
       const written=link==='root'?'_':link.replace(/^root\.(?=(?:layers|scenarios|steps)\.)/,'')
@@ -59,7 +76,7 @@ export function linkWarnings(diagram,ast){
       let secret=false
       try{const url=new URL(link);secret=!!(url.username||url.password)}catch{/* Not an absolute address. */}
       const message=secret?`The link on ${place} does not work in Studio because it contains a user name or password. Remove them from the address.`:
-        `The link "${written.length>100?written.slice(0,100)+'…':written}" on ${place} does not work in Studio. Only http and https links work.`
+        `The link "${written.length>100?written.slice(0,100)+'…':written}" on ${place} does not work in Studio. ${/^root\.|^_$/.test(link)||boardPath.test(link)?'The board is missing or empty.':'Only links to boards and http or https addresses work.'}`
       warnings.push({code:'unsupported-link',id,...(path.length?{board:key}:{}),message})
     }
     for(const shape of board.shapes)check(shape.id,labels.get(shape.id),shape.link,shape.id)

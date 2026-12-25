@@ -194,7 +194,7 @@ In **Views → Save view**, give a selection a name or choose a visibility rule 
 
 In **Design → More design tools → Scenarios & steps**, create a scenario to compare alternatives. Steps build on one another in order. Layers start empty. Choose a component or add one, optionally connect it, and use **Preview changes → Save board**. A service icon here is a visual proposal and leaves the base service model unchanged.
 
-In **Present → Edit story**, choose a saved view or board under **Diagram view**. Save the story before exporting a presentation. See the [Studio guide](docs/STUDIO_UI.md) for editing limits and keyboard checks.
+In **Present → Edit story**, choose a saved view or board under **Diagram view**. Save the story before exporting a presentation. To read a board without a story, choose it from the page list in **Views**. See the [Studio guide](docs/STUDIO_UI.md) for editing limits and keyboard checks.
 
 ## Keyboard and display options
 

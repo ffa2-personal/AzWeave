@@ -536,3 +536,14 @@ body.studio{
 .studio #ideaList>[data-warning]{background:#fff8e6;border-color:#e5c26b}
 .studio #ideaList [data-differences] ul{margin:6px 0 0;padding-left:20px;line-height:1.65}
 @media(max-width:700px){.studio #ideaList>.alternativePair{grid-template-columns:minmax(0,1fr)}.studio .alternativeFrame{height:180px}}
+/* A board in Views is one read-only page. Outline tools need the base drawing. */
+#pageNote{display:none;color:var(--muted);font-size:12px;white-space:nowrap}
+#boardPage{flex:none;max-width:240px}
+#pageBack{flex:none;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#explorer.boardPage #pageNote{display:inline}
+.studio #explorer.boardPage :is(#perspective,#manageViews,#exploreSide,.legend,[aria-label="Toggle outline"]){display:none}
+#exploreCanvas.panning,#exploreCanvas.panning *{cursor:grabbing!important}
+#exploreCanvas svg{user-select:none}
+.boardLink{cursor:pointer;pointer-events:all}
+.boardLink:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+@media(max-width:760px){#boardPage,#pageBack{flex:1 1 0;min-width:0;max-width:none;padding-inline:4px}#explorer.boardPage #pageNote{display:none}}

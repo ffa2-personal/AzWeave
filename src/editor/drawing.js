@@ -41,7 +41,7 @@ export function buildDrawing(result,icon){
       link.setAttribute('href',url)
       link.setAttribute('target','_blank')
       link.setAttribute('rel','noopener noreferrer')
-    }else link.removeAttribute('href')
+    }else link.replaceWith(...link.childNodes) // An empty <a> would still block selection.
   }
   const svg=document.adoptNode(root)
   const groups=new Map([...svg.querySelectorAll('g[class]')].map(g=>[g.classList[0],g]))

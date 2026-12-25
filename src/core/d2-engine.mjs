@@ -15,6 +15,7 @@ import {mapTarget,targetEdits} from './azweave-records.mjs'
 import {connectionPairs} from './traceability.mjs'
 import {layoutOptions} from './layout-options.mjs'
 import {baseReferences} from './references.mjs'
+import {linkWarnings} from './links.mjs'
 
 // Each D2 instance has its own WASM worker. A check (or the two sides of a
 // comparison) must never sit in front of the next editor render.
@@ -58,8 +59,8 @@ function remember(text,sourceFormat,layout,job){
 // Disk previews and client-provided objects are never inputs to a review.
 export function rememberPreview({text,sourceFormat='d2'},result){
   const {layout,shapes,edges,sequence,direction,boardIndex:boards,model,warnings,compiledD2}=result
-  const inventory={layout,shapes,edges,sequence,direction,boards}
-  if(model)Object.assign(inventory,{model,warnings,compiledD2})
+  const inventory={layout,shapes,edges,sequence,direction,boards,warnings}
+  if(model)Object.assign(inventory,{model,compiledD2})
   remember(text,sourceFormat,layout,Promise.resolve(structuredClone(inventory)))
 }
 
@@ -85,7 +86,7 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
   const semantic=sourceFormat==='azweave'
   const compiled=semantic?compileAzWeave(text):null
   const d2=compiled?.text??text
-  const extra=semantic?{model:compiled.model,warnings:compiled.warnings}:{}
+  const extra=semantic?{model:compiled.model,warnings:compiled.warnings}:{warnings:[]}
   if(semantic&&(!check||includeD2))extra.compiledD2=d2
   try{
     if(format){
@@ -127,6 +128,7 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
       const nodeMoves=diagram.shapes.map(({id})=>({from:id,to:to(id)})).filter(move=>move.from!==move.to)
       return {text:remapExplanations(remapViews(remapPorts(code,diagram.connections,updated.connections,to),to),to),nodeMoves}
     }
+    extra.warnings.push(...linkWarnings(diagram,graph.ast))
     const positions=pins(text)
     const nodes=new Map(diagram.shapes.map(s=>[s.id,s]))
     // The renderer collapses column endpoints to the parent table. Retain

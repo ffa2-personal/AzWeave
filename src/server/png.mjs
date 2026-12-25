@@ -123,7 +123,7 @@ export async function renderPng({svg,width}){
   if(fonts.every(font=>font.chars)){
     const missing=new Set()
     for(const [,inner] of svg.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)){
-      const label=decodeXml(inner.replace(/<[^>]*>/g,''))
+      const label=decodeXml(inner.split('<').map((part,i)=>i?part.slice(part.indexOf('>')+1):part).join(''))
       if([...label].some(c=>!invisible.test(c)&&!fonts.some(font=>font.chars.has(c.codePointAt(0)))))missing.add(label.trim().slice(0,70))
     }
     if(missing.size)warnings.push(`The PNG shows empty boxes for characters its fonts lack: ${[...missing].slice(0,5).map(s=>JSON.stringify(s)).join(', ')}${

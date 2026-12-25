@@ -2,6 +2,14 @@
 
 [Install from main](../INSTALL.md) · [Current Studio guide](../STUDIO_UI.md) · [Classic recovery](#recovering-classic)
 
+## Connection removal
+
+Studio **Delete** on a selected arrow and the MCP `connection` edit share [one planner](../../src/core/component-edits.mjs) for D2 and AzWeave. It keeps both components, renumbers later parallel connections with their indexed style and ports, then recompiles and rejects the edit if anything else changed. The two differences below also apply here.
+
+Service cards are a Studio drawing style. MCP `render_diagram` returns the engine's own drawing, because its image shows the source as other D2 tools draw it. Filtered Views keep the plain drawing too, because their SVG and PNG downloads must match the [archived exports](../../scripts/parity/exports.mjs).
+
+Undo in Review is Studio-only because it uses the editor's history. MCP writes are checked against a revision, and an assistant reverts by applying the opposite edit.
+
 ## Component removal
 
 Studio **Delete** and the MCP `component` edit share [one planner](../../src/core/component-edits.mjs) for D2 and AzWeave. It removes the exact components and their connections, then recompiles and rejects the edit if anything else changed. MCP previews it read-only and writes against the inspected revision. Studio applies the same result as one undo step.

@@ -3,13 +3,17 @@
 ## Unreleased
 
 - Select a service and press **Delete** to [remove it with its connections](docs/STUDIO_UI.md#removing-a-service) in one undoable step. MCP offers the same `component` edit. Services that a question, decision, journey, scenario or step depends on stay until you change that link.
+- **Delete** also [removes a selected connection](docs/STUDIO_UI.md#removing-a-connection) and keeps both services. MCP offers the same `connection` edit. Pressing it on a group now explains what to do.
+- **Ctrl+Z** and **Ctrl+Shift+Z** work in Review, and dropping a question offers **Undo**.
+- A decision recorded from an answer starts with a title that gives the question and the answer, so a summary shows both. **Enter** submits the short forms in Review.
+- **Suggestions** lists changes to the design before links to documentation.
 - A new connection is selected as soon as you draw it. Press **F2** to name it.
 - **Ctrl+Enter** saves an answer in Review. **Cmd+S** and **Cmd+Enter** work on a Mac.
 - In Review, keyboard focus stays on the tab you moved to and **More tools** stays open while the checks load.
 - While the code is invalid, Studio keeps the last question count instead of showing zero.
 - Scrolling pans the Studio canvas. Pinch or **Ctrl**+scroll zooms, and [Settings](docs/STUDIO_UI.md#moving-around-the-canvas) can restore wheel zoom.
 - Changes saved by an assistant load without resetting zoom, selection or undo.
-- Services with long names, or names that a layout moved outside the box, use the same Studio card. Names placed with `label.near` stay put.
+- Services with long or very short names, or names that a layout moved outside the box, use the same Studio card. So do the drawings in **Review → Compare**. Names placed with `label.near` stay put.
 - Review keeps showing service names after an answer is saved.
 - Exporting a large diagram as PNG no longer freezes Studio, Explore or the offline viewer. Closing a table or class designer no longer takes focus back from a control you have already moved to.
 

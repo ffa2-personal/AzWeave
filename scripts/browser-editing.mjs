@@ -78,15 +78,25 @@ export async function checkEditing(browser,base,dir){
     await node('a').click()
     await notice('Connected Data → Web')
     await page.locator('#drawing .inspected').waitFor()
-    await page.keyboard.press('Delete')
-    await page.waitForTimeout(400)
-    assert.equal(await page.locator('#drawing g.node').count(),3)
     await page.keyboard.press('F2')
     const label=page.locator('#studioDialog textarea')
     await label.waitFor()
     await label.fill('Refresh')
     await label.press('Enter')
     await settled(plain,t=>/c -> a: "?Refresh/.test(t),'the new connection is named')
+
+    // Delete removes only the selected connection, and one Undo restores it.
+    await page.locator('#drawing .inspected').waitFor()
+    const linked=disk(plain),still=await center('b')
+    await page.locator('#canvas').focus()
+    await page.keyboard.press('Delete')
+    await notice('Removed the connection Data → Web')
+    await settled(plain,t=>!/Refresh/.test(t)&&/a -> b/.test(t),'only that connection is deleted')
+    assert.equal(await page.locator('#drawing g.node').count(),3)
+    const place=await center('b')
+    assert.ok(Math.hypot(place[0]-still[0],place[1]-still[1])<2,'services stay in place')
+    await page.locator('#undo').click()
+    await settled(plain,t=>t===linked,'one Undo restores the connection')
 
     // A flowchart step keeps the flowchart rules.
     await open(flow,'work')
@@ -103,6 +113,20 @@ export async function checkEditing(browser,base,dir){
     await page.keyboard.press('Delete')
     await notice('is linked to question')
     assert.equal(await node('platform.api').count(),1)
+    // So does a group, and an arrow with an open question.
+    await page.keyboard.press('Escape')
+    await page.locator('#drawing g.cluster').first().click({position:{x:12,y:12}})
+    await page.locator('#inspectorBody').getByText('Boundary').first().waitFor()
+    await page.keyboard.press('Delete')
+    await notice('is a group')
+    await page.evaluate(()=>{
+      const edge=document.querySelector('#drawing > svg').d2.edges.find(e=>e.id==='platform.(api -> db)[0]')
+      edge.group.querySelector('.edge-hit').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))
+    })
+    await page.locator('#drawing .inspected').waitFor()
+    await page.locator('#canvas').focus()
+    await page.keyboard.press('Delete')
+    await notice('is linked to question')
     assert.equal(disk(name),text)
 
     // Command+S on a Mac is the same as Ctrl+S.
@@ -142,8 +166,56 @@ export async function checkEditing(browser,base,dir){
     await page.locator('.reviewRow').filter({hasText:/answered/i}).first().waitFor()
     await settled(name,t=>/Private endpoint/.test(t),'the answer is saved')
     assert.equal(await page.locator('#questionCount').innerText(),'2')
+
+    // Ctrl+Z undoes and redoes the answer without leaving Review.
+    const count=n=>page.waitForFunction(v=>document.querySelector('#questionCount')?.textContent===v,n)
+    const answered=disk(name)
+    await page.keyboard.press('Control+z')
+    await settled(name,t=>!/Private endpoint/.test(t),'Ctrl+Z undoes the answer')
+    await count('3')
+    assert.equal(await page.locator('#ideas').evaluate(d=>d.open),true)
+    await page.keyboard.press('Control+Shift+z')
+    await settled(name,t=>t===answered,'the answer is redone')
+    await count('2')
+
+    // Drop offers Undo.
+    await page.locator('.reviewRow').filter({hasText:'500/s'}).click()
+    await page.locator('#ideaList button:text-is("Drop"):visible').click()
+    await settled(name,t=>/status: dropped/.test(t),'the question is dropped')
+    await page.locator('output button').filter({hasText:'Undo'}).click()
+    await settled(name,t=>t===answered,'Undo restores the dropped question')
+    await count('2')
+
+    // Ctrl+Z in Review never reaches back to edits made on the canvas.
+    await page.keyboard.press('Control+z')
+    await settled(name,t=>!/Private endpoint/.test(t),'the answer is undone again')
+    const start=disk(name)
+    await page.keyboard.press('Control+z')
+    await notice('Nothing to undo in Review')
+    assert.equal(disk(name),start)
+
+    // Enter submits a new question; a decision starts from its question.
+    await page.getByRole('button',{name:'Add question',exact:true}).first().click()
+    await page.locator('#studioDialog input').first().fill('Who approves the network change?')
+    await page.keyboard.press('Enter')
+    await settled(name,t=>/Who approves the network change/.test(t),'Enter adds the question')
+    await page.locator('.reviewRow').filter({hasText:'500/s'}).click()
+    await page.locator('#ideaList textarea:visible').first().fill('Load test in March')
+    await page.locator('#ideaList button').filter({hasText:'Record decision'}).filter({visible:true}).click()
+    const dialog=page.locator('#studioDialog')
+    assert.equal(await dialog.getByLabel('Decision title').inputValue(),'How was 500/s at 200ms validated? Load test in March')
+    assert.equal(await dialog.getByLabel('Rationale').inputValue(),'')
+    await page.keyboard.press('Escape')
+
+    // Suggestions that change the design come before documentation links.
+    await page.locator('#ideas').getByText('More tools').click()
+    await page.locator('[data-review-tab=suggest]').click()
+    await page.locator('.reviewRow').first().waitFor()
+    const rows=(await page.locator('.reviewRow').allInnerTexts()).map(t=>/^Document /.test(t))
+    assert.ok(rows.includes(true)&&rows.includes(false))
+    assert.equal(rows.lastIndexOf(false),rows.indexOf(true)-1,'design suggestions come first')
     assert.deepEqual(errors,[])
-    console.log('PASS: Delete, naming a new connection, Cmd+S, Ctrl+Enter and the question count work from the keyboard.')
+    console.log('PASS: Delete services and connections, name a connection, Cmd+S, answer, undo and add questions from the keyboard.')
   }finally{
     await page.close()
     for(const f of [name,flow,plain])rmSync(join(dir,f),{force:true})

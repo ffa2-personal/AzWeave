@@ -19,6 +19,8 @@ export async function checkEveryday(browser,base,dir){
 direction: right
 api: Orders API {${card}}
 placed: Orders cache {${card}; label.near: outside-bottom-center}
+lake: OneLake {service: fabric.onelake}
+bi: Power BI {service: fabric.power-bi}
 api -> placed
 `)
   const node=id=>page.locator(`#drawing [data-id="${id}"]`)
@@ -48,6 +50,12 @@ api -> placed
     await page.getByRole('button',{name:'Open '+tala,exact:true}).click()
     await node('placed').waitFor()
     await page.waitForFunction(()=>document.querySelector('#drawing [data-id="api"].serviceCard'))
+    // Short names in the narrow box that D2 chooses are cards too.
+    for(const id of ['lake','bi']){
+      const [title,rect,icon]=await node(id).evaluate(g=>g.classList.contains('serviceCard')&&[':scope > text','rect',':scope > image']
+        .map(s=>{const {left,right,top,bottom}=g.querySelector(s).getBoundingClientRect();return {left,right,top,bottom}}))
+      assert.ok(title.left>=icon.right-1&&title.right<=rect.right&&title.top>=rect.top&&title.bottom<=rect.bottom,id+' name is inside its card')
+    }
     assert.equal(await node('placed').evaluate(g=>g.classList.contains('serviceCard')),false)
     await page.locator('.previewBrand').click()
     await page.getByRole('button',{name:'Open '+name,exact:true}).click()

@@ -66,6 +66,17 @@ export function section(parent,title){
   add(piece,'div','eyebrow',title)
   return piece
 }
+// Enter in a one-line field submits its dialog. Text areas use Ctrl+Enter, so
+// plain Enter stays a line break.
+export function submitOnEnter(panel,button){
+  panel.addEventListener('keydown',e=>{
+    if(e.key!=='Enter'||e.isComposing||e.repeat||e.shiftKey||e.altKey)return
+    const line=e.target.matches('input:not([type=checkbox])'),chord=e.ctrlKey||e.metaKey
+    if(!line&&!(chord&&e.target.matches('textarea')))return
+    e.preventDefault()
+    button.click()
+  })
+}
 export function input(parent,label,value='',tag='input'){
   const row=add(parent,'label','studioField')
   add(row,'span','',label)

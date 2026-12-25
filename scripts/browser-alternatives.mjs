@@ -46,6 +46,9 @@ export async function checkAlternatives(browser,base,dir){
       const images=[...document.querySelectorAll('#ideaList .alternativeFrame img')]
       return images.length===2&&images.every(i=>i.complete&&i.naturalWidth>0)
     })
+    // They use the same service cards as the canvas.
+    assert.deepEqual(await loc('#ideaList .alternativeFrame img').evaluateAll(els=>els.map(i=>
+      new DOMParser().parseFromString(decodeURIComponent(i.src.slice(i.src.indexOf(',')+1)),'image/svg+xml').querySelectorAll('.serviceCard').length)),[2,2])
     const why=loc('#ideaList [data-side=a] details').first()
     await why.locator('summary').click()
     assert.ok(await why.locator('a[href^="https://learn.microsoft.com/"]').count())

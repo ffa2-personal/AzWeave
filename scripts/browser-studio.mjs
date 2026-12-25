@@ -94,7 +94,8 @@ export async function checkStudio(browser,base,dir){
     await stepReady();await saved()
     const edited=compileAzWeave(readFileSync(proposal,'utf8')).model
     assert.equal(edited.connections[0].connectivity,'private')
-    assert.equal(edited.decisions.at(-1).title,'Confirm access with the team')
+    // The title gives the question and what was agreed.
+    assert.equal(edited.decisions.at(-1).title,edited.questions.find(q=>q.decision===edited.decisions.at(-1).id).text.replace(/([^?.!:])$/,'$1:')+' Confirm access with the team')
     await action('View recap')
     const brief=await download(()=>action('Export .md'))
     assert.equal(brief,await workshop.locator('pre').textContent())
@@ -185,7 +186,7 @@ export async function checkStudio(browser,base,dir){
     await saved()
     const decision=model().decisions.find(d=>d.id===model().questions[0].decision)
     assert.equal(decision.status,'agreed')
-    assert.equal(decision.title,'Use a private endpoint.')
+    assert.equal(decision.title,model().questions[0].text+' Use a private endpoint.')
     assert.deepEqual(decision.on,model().questions[0].on)
     await click('[data-review-tab=decisions]')
     await page.waitForSelector('[data-decision=sql-auth]',{state:'attached'})

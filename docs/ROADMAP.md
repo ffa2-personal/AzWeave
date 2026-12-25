@@ -120,7 +120,7 @@ Finish [AW-31 language compatibility and migration](specs/AW-31-compatibility.md
 
 ## Hosted edition
 
-**Planned. Nothing is built or deployed.** [AW-46](specs/AW-46-hosted-studio.md) lets anyone open the complete Studio from a link, without signing in. Diagrams stay in the browser or a folder the user chooses. Local assistants can connect through an optional MCP connector.
+**In progress. The browser editor is built and tested locally, not deployed.** [AW-46](specs/AW-46-hosted-studio.md) lets anyone open the complete Studio from a link, without signing in. Diagrams stay in the browser or a folder the user chooses. Local assistants can connect through an optional MCP connector.
 
 1. **Prove it first.** Check browser rendering and connector pairing before starting the migration.
 2. **Release 1.** Complete Studio in the browser, with local saving, offline use and live edits from local assistants. An online pilot comes earlier.

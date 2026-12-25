@@ -43,6 +43,8 @@ jobs:
             command: npm run test:browser
           - name: Workflows and rollback
             command: npm run test:parity
+          - name: Browser edition
+            command: npm run test:hosted
     steps:
       - uses: actions/checkout@v6
         with:

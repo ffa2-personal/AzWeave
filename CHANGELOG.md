@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A web build of Studio runs the whole editor in the browser and saves diagrams there, with no login or server. Build it with `npm run build:web` and test it with `npm run test:hosted`. It is [not deployed yet](docs/specs/AW-46-hosted-studio.md#phase-1-result), and has no assistant connection or local folder.
+
+- Shapes can be selected and moved in Firefox.
+
 - Exporting a large diagram as PNG no longer freezes Studio, Explore or the offline viewer. Closing a table or class designer no longer takes focus back from a control you have already moved to.
 
 - Compare two designs for the same workload in **Review → Compare** or with the read-only MCP tool `compare_alternatives`. See both drawings, the architecture differences and the review questions that only one design raises. Different targets, requirements or missing companions are flagged first. Two Orders API examples compare App Service with Container Apps.

@@ -78,6 +78,12 @@ Suppose the team runs a recovery drill and the store takes its first order after
 - **Present** walks people through the plan one scene at a time. Start the five-scene presentation in your Orders platform copy. The last scene lists the questions still open. You should see the question about the last recovery drill. The private endpoint question you answered should be gone.
 - **Views** lets you follow a connection or fold groups to see the big picture. Try **Home → New diagram → AzWeave · Commerce landing zone** for a [larger example](../examples/Commerce%20landing%20zone.azweave). In **Views**, choose **Executive** to see eight shapes. Search for `orders.api` and press **Enter** to reveal the service inside its group. Your original drawing stays the same.
 
+## Where are my diagrams kept?
+
+**Local Studio** keeps them as files in your library folder. Assistants connected through MCP can work on the same files.
+
+**Studio in the browser** is built but not published yet. It keeps diagrams in that browser only, and sends no diagram content, filenames or notes to a server. Anyone using the same browser profile can open them, and clearing site data removes them, so download a copy of anything you want to keep. It has no assistant connection or local folder.
+
 ## How can a customer or partner use this during development?
 
 Suppose a partner will build the store. When their coding agent starts planning, it needs to know which decisions the customer approved and how the team will test them. The team can carry those answers forward from the workshop:

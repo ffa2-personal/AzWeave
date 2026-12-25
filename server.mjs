@@ -68,6 +68,16 @@ const server = http.createServer(async(req,res)=>{
         const {before,after}=JSON.parse(body)
         result=await (await import('./src/core/semantic-diff.mjs')).compareDesigns(before,after)
       }
+      else if(action==='alternatives'){
+        const {a,b}=JSON.parse(body)
+        result=await (await import('./src/core/alternatives.mjs')).compareAlternatives(a,b)
+      }
+      // A small read-only drawing. ELK keeps it from waiting for, or cancelling, a TALA preview.
+      else if(action==='thumbnail'){
+        const {text,sourceFormat}=JSON.parse(body)
+        const {svg}=await (await import('./src/core/d2-engine.mjs')).runD2({text,sourceFormat,baseOnly:true,previewLayout:'elk'})
+        result=(await import('./src/core/layout-check.mjs')).portableSvg(svg,1,800)
+      }
       else if(action==='summary'){
         const {text,sourceFormat:format,name,date,spec,policies,evidence,asOf}=JSON.parse(body)
         result=await (await import('./src/core/summary.mjs')).designSummary(text,{format,name,date,spec,policies,evidence,asOf})

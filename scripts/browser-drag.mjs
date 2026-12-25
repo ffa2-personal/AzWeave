@@ -3,6 +3,7 @@ import {navigateStudio,expandEvidence} from './browser-navigation.mjs'
 // Starts a separate server and temporary library; never edits the user's files.
 import {checkDocumentation} from './browser-documentation.mjs'
 import {checkIntent} from './browser-intent.mjs'
+import {checkAlternatives} from './browser-alternatives.mjs'
 import {checkInteractions} from './browser-interactions.mjs'
 import {checkObjectives} from './browser-objectives.mjs'
 import {checkJourneys} from './browser-journeys.mjs'
@@ -92,6 +93,7 @@ try{
   await checkObjectives(browser,base,dir)
   await checkInteractions(browser,base,dir)
   await checkIntent(browser,base,dir)
+  await checkAlternatives(browser,base,dir)
   await checkWorkspace()
 }finally{
   await browser?.close()
@@ -154,12 +156,17 @@ async function checkWorkspace(){
   async function split(){
     await page.locator('button[data-mode=split]').click()
   }
+  const pngTimeout=45000
   const downloadFile=async(format,warning)=>{
     await page.locator('#export').click()
     if(format==='html')page.once('dialog',dialog=>dialog.accept())
-    // Rasterizing the largest routed SVG can exceed the default UI action timeout.
-    const done=page.waitForEvent('download',{timeout:format==='png'?45000:8000})
-    await page.locator(`#studioDialog [data-format=${format}]`).click()
+    // Encoding the largest routed PNG blocks the page for longer than the default
+    // timeout. The click cannot return until then, so it needs the same allowance.
+    const timeout=format==='png'?pngTimeout:8000
+    const done=page.waitForEvent('download',{timeout})
+    // A step that fails must report its own error, not the abandoned download.
+    done.catch(()=>{})
+    await page.locator(`#studioDialog [data-format=${format}]`).click({timeout})
     if(warning)await page.locator('#studioDialog .error').filter({hasText:warning}).waitFor()
     if(format==='md')await page.locator('#studioDialog .primary').click()
     return done
@@ -1213,8 +1220,8 @@ async function checkWorkspace(){
   const viewText=fs.readFileSync(await (await viewDownload).path(),'utf8')
   assert.match(viewText,/Security view/)
   assert.doesNotMatch(viewText,/recovery-time|# azweave/)
-  const pngView=page.waitForEvent('download')
-  await page.locator('#saveViewPng').click()
+  const pngView=page.waitForEvent('download',{timeout:pngTimeout})
+  await page.locator('#saveViewPng').click({timeout:pngTimeout})
   assert.equal(fs.readFileSync(await (await pngView).path()).subarray(1,4).toString(),'PNG')
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('#drawing g.node[data-id]').count(),2)
@@ -1548,8 +1555,8 @@ async function checkWorkspace(){
   await page.getByRole('button',{name:'Restore routes'}).click()
   await improve()
   assert.deepEqual(await geometry('#exploreCanvas'),flowRoutes)
-  const viewPng=page.waitForEvent('download')
-  await page.locator('#saveViewPng').click()
+  const viewPng=page.waitForEvent('download',{timeout:pngTimeout})
+  await page.locator('#saveViewPng').click({timeout:pngTimeout})
   assert.equal(fs.readFileSync(await (await viewPng).path()).subarray(1,4).toString(),'PNG')
   await page.getByRole('button',{name:'Apply to preview'}).click()
   assert.deepEqual(await geometry('#drawing'),flowRoutes)
@@ -1885,8 +1892,10 @@ west: { apps: Apps { c } }`
     await settled()
   }
   const saveView=async format=>{
-    const done=page.waitForEvent('download')
-    await page.locator(format==='svg'?'#saveViewSvg':'#saveViewPng').click()
+    const timeout=format==='png'?pngTimeout:8000
+    const done=page.waitForEvent('download',{timeout})
+    done.catch(()=>{})
+    await page.locator(format==='svg'?'#saveViewSvg':'#saveViewPng').click({timeout})
     return fs.readFileSync(await (await done).path())
   }
   // Repeated toggles, then Expand all: Explore shows the original drawing again.

@@ -32,7 +32,7 @@ export function setupStudioShell(app){
     ['requirements','Requirements','ListChecks','policy evidence'],['handoff','Engineering handoff','PackageCheck','approval baseline Spec Kit'],
     ['explore','Explore','Network','views'],['present','Edit story','Play','present scenes']])
       register(key,name,()=>navigate(key),ic,alias)
-  for(const [key,name] of Object.entries({catalog:'Service catalog',guidance:'Guidance',suggest:'Suggestions',questions:'Questions',decisions:'Decisions',journeys:'Journeys',objectives:'Objectives',intent:'Intent',changes:'Changes',model:'Model'}))
+  for(const [key,name] of Object.entries({catalog:'Service catalog',guidance:'Guidance',suggest:'Suggestions',questions:'Questions',decisions:'Decisions',journeys:'Journeys',objectives:'Objectives',intent:'Intent',changes:'Changes',compare:'Compare designs',model:'Model'}))
     register('view-'+key,name,()=>openView(key),'ListChecks')
   for(const key of ['canvas','split','code'])register(key,key[0].toUpperCase()+key.slice(1),()=>{navigate('design');if(doc.dataset.page==='design')mode(key)},'FileCode')
   register('findings','Review findings',()=>openView('review'),'ClipboardCheck')

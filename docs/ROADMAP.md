@@ -90,7 +90,7 @@ All three milestones are implemented locally. The [automated walkthrough](STUDIO
 
 ## Wave 2B — Architecture decisions
 
-- [AW-11 Compare alternatives](specs/AW-11-alternatives.md) compares two saved designs. [AW-26 what-if analysis](specs/AW-26-what-if.md) then previews a single edit without saving.
+- [AW-11 Compare alternatives](specs/AW-11-alternatives.md) compares two saved designs and is implemented. [AW-26 what-if analysis](specs/AW-26-what-if.md) then previews a single edit without saving.
 - [AW-24 architecture health dashboard](specs/AW-24-health.md) shows blockers and next actions using the same evaluation as the CLI.
 - [AW-30 architecture lifecycle](specs/AW-30-lifecycle.md) ties current and proposed revisions to approvals and snapshots.
 

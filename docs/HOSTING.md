@@ -42,7 +42,7 @@ node scripts/browser-hosted.mjs studio --url=https://<site address>
 
 Check out the last good commit in a separate worktree, then build and deploy it with the same commands. Drafts are stored by the browser for each site address, so an update or rollback keeps them.
 
-A different address has its own drafts. Diagrams saved at the temporary `azurestaticapps.net` address do not appear at `azweave.com`. Download them first.
+A different address has its own drafts. Diagrams saved at the `azurestaticapps.net` address do not appear at `azweave.com`. Download them before you set a default domain, because the old address then redirects.
 
 ## Connect azweave.com
 
@@ -50,9 +50,9 @@ A different address has its own drafts. Diagrams saved at the temporary `azurest
 2. At the DNS provider, add the `TXT` record that Azure shows. Leave the mail records unchanged.
 3. Once Azure accepts it, point `@` to the site address with an `ALIAS` record. Replace any existing `A`, `ALIAS` or redirect record for `@`.
 4. Add `www.azweave.com` in Azure and a `CNAME` for `www` to the site address.
-5. In **Custom domains**, set `azweave.com` as the default, so `www` redirects to it.
+5. In **Custom domains**, set `azweave.com` as the default, so `www` and the `azurestaticapps.net` address redirect to it.
 
-DNS changes can take up to 72 hours. Azure issues and renews the certificate. Follow Microsoft's guide to [apex domains](https://learn.microsoft.com/azure/static-web-apps/apex-domain-external).
+DNS changes can take up to 72 hours. Browsers show a security warning until Azure has issued the certificate. Azure issues and renews the certificate. Follow Microsoft's guide to [apex domains](https://learn.microsoft.com/azure/static-web-apps/apex-domain-external).
 
 ## Remove everything
 

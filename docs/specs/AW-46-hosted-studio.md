@@ -1,6 +1,6 @@
 # AW-46 Hosted Studio without sign-in
 
-**Priority** To be confirmed · **Size** XL, split by phase · **Wave** Hosted edition · **Status** The online pilot runs at a temporary Azure address. `azweave.com` is not connected yet. See [hosting](../HOSTING.md).
+**Priority** To be confirmed · **Size** XL, split by phase · **Wave** Hosted edition · **Status** The online pilot runs at [azweave.com](https://azweave.com). See [hosting](../HOSTING.md).
 
 [Roadmap](../ROADMAP.md#hosted-edition) · [Delivery status and shared rules](README.md)
 

@@ -1,6 +1,7 @@
 import {createElement,ArrowUpRight,ChevronRight,CircleHelp,CheckCircle2,ArrowLeft,ArrowRight,ArrowLeftRight,Columns2,Minus,
   MoveRight,FileCode,Plus,Pencil,LocateFixed,Box,BookOpen,FileText,Network,Download,PanelRight,
-  ClipboardCheck,ListChecks,PackageCheck,Ellipsis,Search,Trash2,Settings,Blocks,Link,FolderOpen,Plug,Scan,Play} from 'lucide'
+  ClipboardCheck,ListChecks,PackageCheck,Ellipsis,Search,Trash2,Settings,Blocks,Link,FolderOpen,Plug,Scan,Play,
+  CircleDashed,CircleMinus,CircleX,History} from 'lucide'
 import {endpoints} from '../core/visibility.mjs'
 
 export const $=s=>document.querySelector(s)
@@ -25,7 +26,10 @@ export function connectionLabel(edge,name=id=>id){
 }
 const icons={ArrowUpRight,ChevronRight,CircleHelp,CheckCircle2,ArrowLeft,ArrowRight,ArrowLeftRight,Columns2,Minus,MoveRight,
   FileCode,Plus,Pencil,LocateFixed,Box,BookOpen,FileText,Network,Download,PanelRight,
-  ClipboardCheck,ListChecks,PackageCheck,Ellipsis,Search,Trash2,Settings,Blocks,Link,FolderOpen,Plug,Scan,Play}
+  ClipboardCheck,ListChecks,PackageCheck,Ellipsis,Search,Trash2,Settings,Blocks,Link,FolderOpen,Plug,Scan,Play,CircleDashed,CircleMinus,CircleX,History}
+// Each status has its own shape, so it can be told apart without color.
+export const statusIcon=status=>({agreed:'CheckCircle2',answered:'CheckCircle2',proposed:'CircleDashed',rejected:'CircleX',
+  superseded:'History',dropped:'CircleMinus',open:'CircleHelp'})[status]||'FileText'
 
 export function add(parent,tag,cls='',text){
   const el=document.createElement(tag)

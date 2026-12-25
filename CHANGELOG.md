@@ -18,6 +18,9 @@
 - **Ctrl+Enter** saves an answer in Review. **Cmd+S** and **Cmd+Enter** work on a Mac.
 - In Review, keyboard focus stays on the tab you moved to and **More tools** stays open while the checks load.
 - While the code is invalid, Studio keeps the last question count instead of showing zero.
+- Opening the inspector keeps the selected box in view and clear of the toolbar, without changing the zoom.
+- Decision and question icons in the inspector show their status, so a superseded decision no longer looks agreed.
+- Review no longer reports an identity as unused when the arrow follows the data into the service that signs in.
 - Scrolling pans the Studio canvas. Pinch or **Ctrl**+scroll zooms, and [Settings](docs/STUDIO_UI.md#moving-around-the-canvas) can restore wheel zoom.
 - Changes saved by an assistant load without resetting zoom, selection or undo.
 - Services with long or very short names, or names that a layout moved outside the box, use the same Studio card. So do the drawings in **Review → Compare**. Names placed with `label.near` stay put.

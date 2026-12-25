@@ -127,7 +127,7 @@ export const modelChecks=[
     'rpo-redundancy','Match data protection to the recovery point','recovery redundancy','The recovery point objective is one hour or less and a data store declares no redundancy.',
     'A short recovery point limits how much recent data a restore may lose. Backup frequency and replication lag both count against it.'),
   check(undefined,'Security','Which connections from {id} use its {identity} identity?',
-    'identity-unused','Trace where an identity is used','managedIdentity access','A service declares an identity but none of its outgoing connections declares authentication.',
+    'identity-unused','Trace where an identity is used','managedIdentity access','A service declares an identity but no outgoing connection declares authentication and no incoming connection uses that identity.',
     'An identity grants nothing until a destination authorizes it. Declaring authentication on each call shows where it needs permissions.'),
   check(undefined,'Security','Which managed identity does {src} use to reach {dst}?',
     'auth-without-identity','Name the calling identity','managedIdentity access','A connection declares managed-identity authentication and its source service declares no identity.',

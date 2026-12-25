@@ -9,7 +9,7 @@ import {edgeSelection} from '../core/workshop.mjs'
 import {joins} from '../core/records.mjs'
 import {d2Icon} from '../core/azure.js'
 import {catalogEntry} from '../intelligence/services.mjs'
-import {$,add,icon,button,link,tool,section,input,nodeNames,connectionLabel} from './studio-controls.js'
+import {$,add,icon,button,link,tool,section,input,nodeNames,connectionLabel,statusIcon} from './studio-controls.js'
 
 const titles={environment:'Environment',region:'Region',identity:'Identity',owner:'Owner',sku:'SKU',tier:'Tier',
   redundancy:'Redundancy',boundary:'Boundary','address-space':'Address space',protocol:'Protocol',connectivity:'Network',
@@ -343,8 +343,8 @@ export function setupInspector({source,api,current,editor,visual,openView,ask,di
       }
       const questions=(model.questions||[]).filter(relevant),decisions=(model.decisions||[]).filter(relevant)
       add(work.firstChild,'b','counter',questions.length+decisions.length)
-      for(const q of questions)link(work,q.text,q.status==='open'?'Open question':q.status,()=>openView('questions',q.id),q.status==='open'?'CircleHelp':'CheckCircle2')
-      for(const r of decisions)link(work,r.title,`${r.status||'Recorded'} decision`,()=>openView('decisions',r.id),'CheckCircle2')
+      for(const q of questions)link(work,q.text,q.status==='open'?'Open question':q.status,()=>openView('questions',q.id),statusIcon(q.status))
+      for(const r of decisions)link(work,r.title,`${r.status||'Recorded'} decision`,()=>openView('decisions',r.id),statusIcon(r.status))
       button(work,'Add question',()=>ask(n),'Plus','textButton')
     }else link(work,'Review findings','Check this diagram',()=>openView('review'),'ClipboardCheck')
     reviewContext(work,n)

@@ -9,11 +9,12 @@ import {reviewForms} from './preview-review-forms.js'
 const sections={
   questions:['Questions','CircleHelp'],review:['Findings','ClipboardCheck'],dependencies:['Dependencies','Network'],
   requirements:['Requirements','ListChecks'],decisions:['Decisions','CheckCircle2'],changes:['Changes','ArrowLeftRight'],
+  compare:['Compare','Columns2'],
   suggest:['Suggestions','Plus'],guidance:['Guidance','BookOpen'],journeys:['Journeys','Network'],
   objectives:['Objectives','ListChecks'],intent:['Intent','Link'],model:['Model','Box']
 }
 const minimum={journeys:'0.4',objectives:'0.5',intent:'0.7'}
-const basic=new Set(['review','suggest','changes','guidance'])
+const basic=new Set(['review','suggest','changes','compare','guidance'])
 const narrow=()=>matchMedia('(max-width:800px)').matches
 const titleCase=s=>s.charAt(0).toUpperCase()+s.slice(1)
 const label=s=>String(s||'').split('\n')[0].slice(0,85)
@@ -97,7 +98,7 @@ export function setupReviewPreview(app){
     for(const [key,[text,ic]] of Object.entries(sections)){
       if(!az&&!basic.has(key))continue
       if(minimum[key]&&key!==view&&(!model?.version||!since(model.version,minimum[key])))continue
-      const main=['questions','review','dependencies','requirements','decisions','changes'].includes(key)
+      const main=['questions','review','dependencies','requirements','decisions','changes','compare'].includes(key)
       const tab=button(main?primary:more,text,()=>openView(key),ic,'reviewNavItem')
       tab.dataset.reviewTab=key
       if(view===key)tab.setAttribute('aria-current','page')
@@ -127,6 +128,7 @@ export function setupReviewPreview(app){
     ideas.scrollTop=0
     if(view==='guidance')description.textContent='Browse the local guidance library and its Microsoft sources.'
     if(view==='changes')description.textContent='Compared with the file you opened. Layout changes are excluded.'
+    if(view==='compare')description.textContent='See what differs from another saved design. Nothing is changed or scored.'
   }
   function related(on){
     if(!scope)return true

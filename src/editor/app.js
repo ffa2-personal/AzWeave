@@ -18,6 +18,7 @@ import {setupAzure} from '../core/azure.js'
 import {setupVisual} from './visual.js'
 import {setupD2,portableD2,buildD2} from './d2-view.js'
 import {viewer} from './viewer.js'
+import {svgToPng} from './png.js'
 import {readStory} from '../core/story-source.mjs'
 import {setupStory} from './story.js'
 import {Presentation} from 'lucide'
@@ -844,17 +845,7 @@ async function exportDiagram(format){
     blob=new Blob([portableD2(code)],{type:'text/plain'})
   }
   if(format==='png'){
-    const image=new Image()
-    image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(rendered)
-    await image.decode()
-    const c=document.createElement('canvas'),ratio=Math.min(2,8192/Math.max(w,h))
-    c.width=Math.ceil(w*ratio)
-    c.height=Math.ceil(h*ratio)
-    const ctx=c.getContext('2d')
-    ctx.fillStyle='white'
-    ctx.fillRect(0,0,c.width,c.height)
-    ctx.drawImage(image,0,0,c.width,c.height)
-    blob=await new Promise(resolve=>c.toBlob(resolve))
+    try{blob=await svgToPng(rendered,w,h)}catch(error){return notify(error.message)}
   }
   link.href=URL.createObjectURL(blob)
   link.click()

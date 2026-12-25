@@ -1,0 +1,21 @@
+# azweave: 0.2
+# Synthetic alternative. Compare it with Orders API (Container Apps).azweave.
+direction: right
+
+requirements: {
+  availability: "99.9%"
+  recovery-point: "15m"
+}
+
+api: "Orders API" {
+  service: azure.app-service
+  identity: system-assigned
+}
+db: "Orders database" {
+  service: azure.sql-database
+}
+
+api -> db: "Insert order" {
+  authentication: managed-identity
+  protocol: TDS
+}

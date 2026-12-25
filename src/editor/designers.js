@@ -23,9 +23,14 @@ export function setupDesigners({api,source,editor,conflicted,dialog,current,grap
     if(!file||!graph()||graph().sequence||/^# @flowchart /m.test(text))return notify('Open an architecture or simple diagram first.')
     const {entities,links}=readDesign(text,uml)
     const noun=uml?'class':'table',member=uml?'member':'column'
+    const before=document.activeElement
     const panel=dialog(uml?'UML class designer':'Database designer')
     const modal=$('#studioDialog')
-    modal.addEventListener('close',()=>trigger.focus(),{once:true})
+    // The close event arrives a frame late. Leave focus alone if the user has
+    // already moved on, or Enter would reopen this designer.
+    modal.addEventListener('close',()=>{
+      if(!modal.open&&[before,document.body].includes(document.activeElement))trigger.focus()
+    },{once:true})
     const root=add(panel,'div','schemaDesigner')
     const choices=[['','New '+noun],...entities.map(e=>[e.id,e.label===e.id?e.id:e.label+' · '+e.id]),[':link','Relationships']]
     const selected=$('#drawing .selected[data-id]')?.dataset.id

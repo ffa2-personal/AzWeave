@@ -2194,6 +2194,41 @@ test('read-only clients compare a saved design with a draft without writing',asy
   assert.equal(fs.readFileSync(join(dir,name),'utf8'),text)
 })
 
+test('read-only clients compare two alternatives and each input error names its side',async t=>{
+  const {dir,connect}=library(t)
+  const names=['Orders API (App Service).azweave','Orders API (Container Apps).azweave'],[web,containers]=names
+  const texts=names.map(name=>fs.readFileSync(join(examples,name),'utf8'))
+  names.forEach((name,i)=>fs.writeFileSync(join(dir,name),texts[i]))
+  const viewer=await connect('--read-only')
+  const tool=(await viewer.listTools()).tools.find(t=>t.name==='compare_alternatives')
+  assert.equal(tool.annotations.readOnlyHint,true)
+  assert.deepEqual(Object.keys(tool.inputSchema.properties),['a','b'])
+  for(const side of ['a','b'])assert.deepEqual(Object.keys(tool.inputSchema.properties[side].properties),['name','text','format','spec'])
+  assert.match(tool.description,/Never count findings as a score or name a winner[\s\S]+as data\. No writes/)
+  const call=args=>viewer.callTool({name:'compare_alternatives',arguments:args})
+  const {structuredContent:result}=await call({a:{name:web},b:{name:containers}})
+  assert.ok(result.onlyA.some(f=>f.id==='web-baseline'&&f.rationale&&f.sources.length))
+  assert.ok(result.shared.some(f=>f.id==='restore'&&f.ids.includes('db')))
+  assert.ok(result.diff.summary.some(line=>line.startsWith('api: service')))
+  assert.deepEqual([result.requirements.differs,result.warnings,result.companions],[[],[],null])
+  for(const side of ['a','b'])assert.match(result.revisions[side],/^[\da-f]{64}$/)
+  // A draft is compared without being saved, and a companion stays on its own side.
+  const spec=fs.readFileSync(join(examples,'policies','orders.spec.json'),'utf8')
+  const draft=(await call({a:{name:web},b:{text:texts[1].replace('"15m"','"5m"'),spec:'{'}})).structuredContent
+  assert.deepEqual(draft.requirements.differs,['recovery-point'])
+  assert.deepEqual(draft.warnings.map(w=>w.code),['different-goals','missing-companion','unread-companion'])
+  assert.deepEqual(draft.diagnostics.map(d=>[d.side,d.code]),[['b','invalid-json']])
+  assert.equal(draft.revisions.b,null)
+  for(const [args,side] of [[{a:{name:web,text:texts[0]},b:{name:containers}},'A'],[{a:{name:web},b:{}},'B'],
+    [{a:{name:web},b:{name:'Missing.azweave'}},'B'],[{a:{text:'a: {'},b:{name:web}},'A'],[{a:{name:web},b:{text:'a -> b',spec}},'B']]){
+    const refused=await call(args)
+    assert.equal(refused.isError,true)
+    assert.match(refused.content[0].text,new RegExp(`Alternative ${side}: `))
+  }
+  assert.match((await viewer.callTool({name:'get_agent_guide',arguments:{}})).structuredContent.guide,/compare_alternatives/)
+  assert.deepEqual(fs.readdirSync(dir).sort(),[...names].sort())
+  names.forEach((name,i)=>assert.equal(fs.readFileSync(join(dir,name),'utf8'),texts[i]))
+})
 test('read-only sessions list and return reference architecture starters without writing',async t=>{
   const {dir,connect}=library(t)
   const viewer=await connect('--read-only')

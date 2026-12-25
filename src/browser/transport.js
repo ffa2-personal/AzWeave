@@ -4,6 +4,7 @@ import orders from '../../examples/Orders platform.azweave'
 import {openStore} from './store.mjs'
 import {createRun} from './actions.mjs'
 import {createDrafts} from './drafts.js'
+export {incoming} from './links.js'
 
 // Same exports as src/editor/transport.js, answered inside the browser.
 export const hosted=true

@@ -1,4 +1,4 @@
-import {hosted,words,drafts,viewerTemplate,request as send} from './transport.js'
+import {hosted,words,drafts,incoming,viewerTemplate,request as send} from './transport.js'
 import {undoNodeMove,nodeMove,composeMoves} from './documentation-moves.js'
 import {createIcons,Plus,Search,FolderOpen,ArrowUpRight,PanelLeft,Pencil,CircleCheck,Upload,Download,ChevronDown,CodeXml,Undo2,Redo2,Copy,Eye,Maximize,Minus,Scan,FileCode,Ellipsis} from 'lucide'
 import {EditorView,lineNumbers,keymap,Decoration} from '@codemirror/view'
@@ -912,5 +912,5 @@ refresh(localStorage.getItem('last')||'Orders platform.azweave').catch(e=>{
   // No diagram is open, so nothing is saved.
   if(!name)$('#status').hidden=true
   notify(e.message)
-})
+}).then(()=>incoming?.start({api,open:refresh,notify}))
 drafts?.start()

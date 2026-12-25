@@ -12,6 +12,7 @@
   "scripts": {
     "start": "node server.mjs",
     "build": "node scripts/build.mjs",
+    "build:mcp": "node scripts/build-mcp.mjs",
     "build:web": "node scripts/build.mjs && node scripts/build-web.mjs",
     "icons": "node scripts/icons.mjs",
     "check:guidance": "node scripts/check-guidance.mjs",

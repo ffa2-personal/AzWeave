@@ -123,8 +123,9 @@ Finish [AW-31 language compatibility and migration](specs/AW-31-compatibility.md
 **In progress. The online pilot runs at a temporary Azure address.** [AW-46](specs/AW-46-hosted-studio.md) lets anyone open the complete Studio from a link, without signing in. Diagrams stay in the browser or a folder the user chooses. Local assistants can connect through an optional MCP connector.
 
 1. **Prove it first.** Check browser rendering and connector pairing before starting the migration.
-2. **Release 1.** Complete Studio in the browser, with local saving, offline use and live edits from local assistants. An online pilot comes earlier.
-3. **Release 2.** ChatGPT and Claude plugins that open an independent editable copy in Studio.
+2. **Open designs from an assistant.** [AW-47](specs/AW-47-studio-links.md) adds a standalone MCP server that opens a design in Studio through a link.
+3. **Release 1.** Complete Studio in the browser, with local saving, offline use and live edits from local assistants. An online pilot comes earlier.
+4. **Release 2.** ChatGPT and Claude plugins that open an independent editable copy in Studio.
 
 The local edition stays supported. The order relative to Waves 2B–5 is still open.
 

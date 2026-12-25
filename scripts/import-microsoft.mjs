@@ -1,7 +1,8 @@
 // The Power Platform and Entra archives linked in README.md are extracted
 // under the directory passed as the argument. Fabric comes from npm.
-import {readFileSync,readdirSync,writeFileSync} from 'node:fs'
+import {readFileSync,readdirSync,renameSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
 
 const root=process.argv[2]
 const catalog=[]
@@ -12,7 +13,8 @@ function add(pack,title,key,path){
   catalog.push({pack,title,key,src:'data:image/svg+xml;base64,'+Buffer.from(svg).toString('base64')})
 }
 const slug=text=>text.toLowerCase().replaceAll(' ','-')
-const fabric='node_modules/@fabric-msft/svg-icons/svg'
+// npm may install the package beside this one instead of inside it.
+const fabric=fileURLToPath(new URL('svg',import.meta.resolve('@fabric-msft/svg-icons')))
 const titles={
   fabric:'Microsoft Fabric',one_lake:'OneLake',power_bi:'Power BI',purview:'Microsoft Purview',
   copilot:'Microsoft Copilot',event_house:'Eventhouse',dataflow_gen2:'Dataflow Gen2',
@@ -42,5 +44,8 @@ for(const file of readdirSync(entra).filter(file=>file.endsWith('.svg'))){
   const title=file.replace(/( color icon)?\.svg$/,'').replace(' Product Family','')
   add('entra',title,slug(title.replace('Microsoft ','')),join(entra,file))
 }
-writeFileSync('generated/microsoft.json',JSON.stringify(catalog))
+// A server that starts meanwhile reads the old catalog or the new one, never a part.
+const part=`generated/microsoft.json.${process.pid}.tmp`
+writeFileSync(part,JSON.stringify(catalog))
+renameSync(part,'generated/microsoft.json')
 for(const pack of ['fabric','power','entra'])console.log(pack,catalog.filter(i=>i.pack===pack).length)

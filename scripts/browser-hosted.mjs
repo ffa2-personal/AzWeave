@@ -4,12 +4,13 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {chromium,firefox} from 'playwright-core'
+import {checkLinks} from './hosted/links.mjs'
 import {checkStore} from './hosted/store.mjs'
 import {checkEngine} from './hosted/engine.mjs'
 import {checkBlocked,checkStudio} from './hosted/studio.mjs'
 import {checkUnsafe,checkUpdate} from './hosted/updates.mjs'
 
-const groups={store:checkStore,engine:checkEngine,studio:checkStudio,blocked:checkBlocked,update:checkUpdate,unsafe:checkUnsafe}
+const groups={store:checkStore,engine:checkEngine,studio:checkStudio,blocked:checkBlocked,update:checkUpdate,unsafe:checkUnsafe,links:checkLinks}
 const names=process.argv.slice(2).filter(name=>!name.startsWith('--'))
 for(const name of names)assert.ok(groups[name],`Unknown group ${name}. Use ${Object.keys(groups).join(', ')}.`)
 const candidates=process.env.AZWEAVE_BROWSER?[process.env.AZWEAVE_BROWSER]:[

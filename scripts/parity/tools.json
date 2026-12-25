@@ -15,6 +15,7 @@
     "inspect_visual",
     "preview_visual_edit",
     "render_diagram",
+    "open_in_studio",
     "export_offline_viewer",
     "check_layout",
     "compare_designs",

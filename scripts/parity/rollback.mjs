@@ -15,14 +15,26 @@ const releases=[
   ['2100343ea02d2265862a141b96e077d047d254af',true]   // shared engine before dual UI
 ]
 
+// A snapshot borrows today's node_modules, so every package it was locked to
+// must be unchanged. A package added since at the top level is never loaded by
+// it. A nested one could replace a version an existing package uses.
+export function sameDependencies(before,now){
+  const {'':root,...packages}=before,{'':current,...installed}=now
+  const added=Object.keys(installed).filter(path=>!packages[path]&&/^node_modules\/(?:@[^/]+\/)?[^/]+$/.test(path))
+  for(const path of added)delete installed[path]
+  const names=new Set(added.map(path=>path.slice('node_modules/'.length)))
+  const kept=deps=>Object.fromEntries(Object.entries(deps??{}).filter(([name])=>!names.has(name)))
+  assert.deepEqual({...packages,'':root},{...installed,'':{...current,dependencies:kept(current.dependencies),devDependencies:kept(current.devDependencies)}},
+    'Historical dependency versions differ. Build that snapshot with its own locked dependencies.')
+}
+
 export async function historical(base,dir,revision,run){
   const cwd=mkdtempSync(join(base,revision.slice(0,7)+'-')),archive=cwd+'.tar'
   execFileSync('git',['archive','--format=tar','--output='+archive,revision,
     'src','public','docs','examples','knowledge','schemas','scripts','bin','server.mjs','mcp.mjs','package.json','package-lock.json'])
   execFileSync('tar',['-xf',archive,'-C',cwd])
   const lock=path=>JSON.parse(readFileSync(path,'utf8')).packages
-  assert.deepEqual(lock(join(cwd,'package-lock.json')),lock('package-lock.json'),
-    'Historical dependency versions differ. Build that snapshot with its own locked dependencies.')
+  sameDependencies(lock(join(cwd,'package-lock.json')),lock('package-lock.json'))
   mkdirSync(join(cwd,'generated'))
   for(const file of ['azure.json','microsoft.json'])
     copyFileSync(join('generated',file),join(cwd,'generated',file))

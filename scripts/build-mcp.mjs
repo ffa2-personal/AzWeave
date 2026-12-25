@@ -3,7 +3,7 @@ import {execSync} from 'node:child_process'
 import {dirname,join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {build} from 'esbuild'
-import {blankIcon} from './mcp-package/blank-icon.mjs'
+import {blankIcon} from '../src/core/blank-icon.mjs'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 const json=path=>JSON.parse(fs.readFileSync(join(root,path),'utf8'))
@@ -34,7 +34,7 @@ export async function buildMcp(out){
   for(const path of files)put(path,fs.readFileSync(join(root,path)))
   // Icon names let search and validation work before the artwork arrives.
   for(const path of artwork)put(path,JSON.stringify(json(path).map(icon=>({...icon,src:blankIcon}))))
-  for(const name of ['start.mjs','blank-icon.mjs','README.md'])put(name,fs.readFileSync(join(root,'scripts/mcp-package',name)))
+  for(const name of ['start.mjs','README.md'])put(name,fs.readFileSync(join(root,'scripts/mcp-package',name)))
   const {version,license,repository,engines}=json('package.json'),lock=json('package-lock.json')
   const dependencies=Object.fromEntries([...packages].sort().map(name=>[name,lock.packages['node_modules/'+name].version]))
   const manifest={name:'azweave-mcp',version,description:'AzWeave MCP server: draft and check Azure architecture diagrams, then open them in Studio at azweave.com.',

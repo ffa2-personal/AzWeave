@@ -118,6 +118,8 @@ Run the same [checks in CI](docs/ARCHITECTURE_CI.md) with `node bin/azweave.mjs 
 
 For engineering handoff, use **Deliver** to preview and download an [implementation contract](docs/AZWEAVE.md#implementation-contract), prepare [GitHub Spec Kit context](docs/SPEC_KIT.md), or [compare an approved design with an offline snapshot](docs/AZWEAVE.md#compare-implementation). Assistants can use `build_contract`, `prepare_spec_kit_context` and `compare_implementation` in read-only sessions.
 
+**Compare** puts the open diagram beside another one from your library, such as [Orders API (App Service)](<examples/Orders API (App Service).azweave>) and [Orders API (Container Apps)](<examples/Orders API (Container Apps).azweave>). It shows both drawings, what differs, and the review questions that apply to only one design or to both. Different targets or requirements are flagged first. Nothing is scored. Assistants get the same comparison from `compare_alternatives`.
+
 **Changes** lists what changed in the architecture since you opened the file, such as `Recovery point: 15m → 5m` or `api → db: connectivity added (private)`. Moving shapes and other layout edits are left out. With a companion selected in Requirements, it also lists the [requirements to review again](docs/AZWEAVE.md#links) and why, for example after a linked connection changes `connectivity`. Assistants get the same summary from `compare_designs`.
 
 Intelligence runs locally without an AI account or API key. For AI-assisted design, use [Connect assistant](#connect-an-assistant) to give your preferred MCP client access to `architecture_guidance`, `review_design` and `service_catalog`.

@@ -3,6 +3,7 @@ import {navigateStudio,expandEvidence} from './browser-navigation.mjs'
 // Starts a separate server and temporary library; never edits the user's files.
 import {checkDocumentation} from './browser-documentation.mjs'
 import {checkIntent} from './browser-intent.mjs'
+import {checkAlternatives} from './browser-alternatives.mjs'
 import {checkInteractions} from './browser-interactions.mjs'
 import {checkObjectives} from './browser-objectives.mjs'
 import {checkJourneys} from './browser-journeys.mjs'
@@ -92,6 +93,7 @@ try{
   await checkObjectives(browser,base,dir)
   await checkInteractions(browser,base,dir)
   await checkIntent(browser,base,dir)
+  await checkAlternatives(browser,base,dir)
   await checkWorkspace()
 }finally{
   await browser?.close()

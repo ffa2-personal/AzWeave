@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Compare two designs for the same workload in **Review → Compare** or with the read-only MCP tool `compare_alternatives`. See both drawings, the architecture differences and the review questions that only one design raises. Different targets, requirements or missing companions are flagged first. Two Orders API examples compare App Service with Container Apps.
+
 - [Install Studio locally](docs/INSTALL.md) from a ZIP or Git checkout. The guide covers first-save verification, separate requirements files, custom libraries and updates.
 - [Phase 13](docs/specs/Studio-integration.md#phase-13) cancels obsolete PR verification runs and keeps the full test matrix. The designer walkthrough waits for rendering before interacting with the diagram.
 

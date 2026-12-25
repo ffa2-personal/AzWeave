@@ -1,4 +1,4 @@
-import {createElement,ArrowUpRight,ChevronRight,CircleHelp,CheckCircle2,ArrowLeft,ArrowRight,ArrowLeftRight,Minus,
+import {createElement,ArrowUpRight,ChevronRight,CircleHelp,CheckCircle2,ArrowLeft,ArrowRight,ArrowLeftRight,Columns2,Minus,
   MoveRight,FileCode,Plus,Pencil,LocateFixed,Box,BookOpen,FileText,Network,Download,PanelRight,
   ClipboardCheck,ListChecks,PackageCheck,Ellipsis,Search,Trash2,Settings,Blocks,Link,FolderOpen,Plug,Scan,Play} from 'lucide'
 import {endpoints} from '../core/visibility.mjs'
@@ -23,7 +23,7 @@ export function connectionLabel(edge,name=id=>id){
   const symbol=left&&right?'↔':left||right?'→':'—'
   return `${name(from)} ${symbol} ${name(to)}`
 }
-const icons={ArrowUpRight,ChevronRight,CircleHelp,CheckCircle2,ArrowLeft,ArrowRight,ArrowLeftRight,Minus,MoveRight,
+const icons={ArrowUpRight,ChevronRight,CircleHelp,CheckCircle2,ArrowLeft,ArrowRight,ArrowLeftRight,Columns2,Minus,MoveRight,
   FileCode,Plus,Pencil,LocateFixed,Box,BookOpen,FileText,Network,Download,PanelRight,
   ClipboardCheck,ListChecks,PackageCheck,Ellipsis,Search,Trash2,Settings,Blocks,Link,FolderOpen,Plug,Scan,Play}
 

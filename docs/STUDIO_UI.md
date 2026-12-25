@@ -81,6 +81,7 @@ Run `npm run build`, `npm test` and `npm run test:browser` with an isolated `AZW
 | [Tables and classes](../scripts/browser-designers.mjs), [styles and grids](../scripts/browser-canvas-tools.mjs) | Create relationships, preview edits, preserve overrides, reorder items, undo and inspect exported geometry. |
 | [Named views and boards](../scripts/browser-views.mjs) | Reopen views, verify hidden labels are absent from images, link a cumulative step, check playback and cancel deletion. |
 | [Visual accessibility](../scripts/browser-visual-a11y.mjs) | Check keyboard focus, reflow and control bounds at 320 and 1360 pixels. Set `AZWEAVE_AXE` to a trusted local axe.min.js to run the additional automated accessibility scan. |
+| [Alternatives](../scripts/browser-alternatives.mjs) | Compare two files, check that both drawings load, read the warnings before the findings, add a companion to each side and compare with a D2 file. Check reflow at 390px and confirm that no file changes. |
 | [Save conflicts](../scripts/browser-conflict.mjs) and [offline viewer](../scripts/browser-offline.mjs) | Check conflict choices and recovery. Exercise the exported viewer with the editor stopped. |
 | [Studio workspaces](../scripts/browser-studio.mjs) | Check navigation and overflow from 320px through desktop widths. Resize Explore with both automatic fit and manual zoom. |
 

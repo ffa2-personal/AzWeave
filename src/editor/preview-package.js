@@ -1,3 +1,4 @@
+import {words} from './transport.js'
 import {strToU8,zipSync} from 'fflate'
 import {add,button} from './studio-controls.js'
 import {stem} from '../core/formats.mjs'
@@ -96,7 +97,7 @@ export function deliveryPackage(app){
     const warnings=[]
     const check=async()=>{
       const disk=await api('read',{name:file})
-      if(disk.revision!==app.revision()||disk.text!==original)throw Error('Wait for Saved locally or resolve the latest changes, then reopen Deliver.')
+      if(disk.revision!==app.revision()||disk.text!==original)throw Error(`Wait for ${words.saved} or resolve the latest changes, then reopen Deliver.`)
       if(!fresh())throw Error('The design changed. Reopen Deliver and prepare a new package.')
       if(!approved)return
       if(new Date().toISOString()<c.approval.approvedAt)throw Error('The approval time is in the future. Check the evaluation and approval times.')

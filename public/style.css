@@ -276,6 +276,8 @@ form div{justify-content:end;margin-top:20px}
 #nodeLabel:focus{border-color:var(--accent)}
 #resetLayoutBtn{flex:none;margin-left:auto}
 #preview.editing #drawing g.node[data-id]{pointer-events:bounding-box;cursor:grab}
+/* Firefox has no bounding-box value: make the shape and its icon clickable. */
+@supports not (pointer-events:bounding-box){#preview.editing #drawing g.node[data-id]>image{pointer-events:visible;cursor:grab}#preview.editing #drawing g.node[data-id]>.shape *{pointer-events:visible;cursor:grab}}
 #preview.editing #drawing svg{overflow:visible}
 #preview.editing #canvas{user-select:none;-webkit-user-select:none}
 #preview.editing #drawing image{-webkit-user-drag:none}
@@ -353,6 +355,8 @@ article:has(#palette:not([hidden])) :is(#source,#split){display:none}
 .az-edit-port:hover .port-ring,.az-edit-port.linking .port-ring{fill:#0069a4}
 .port-plus{fill:none;stroke:white;stroke-width:2;stroke-linecap:round;pointer-events:none}
 .az-link-preview{stroke:#0088c2;stroke-width:2.5;stroke-dasharray:6 6;pointer-events:none}
+#draftNotice{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:7;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;box-sizing:border-box;width:min(560px,calc(100vw - 32px));padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:white;color:var(--ink,#182436);box-shadow:0 8px 28px #0003}
+#draftNotice p{flex-basis:100%;margin:0;font-size:13px;line-height:1.45}
 output{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#27263d;color:white;border-radius:8px;padding:12px 18px;z-index:8}
 @media(max-width:1050px){#source{width:46%}#status:not(.busy) span{display:none}}
 @media(max-width:760px){article{flex-direction:column}#source{width:100%!important;height:42%;border-bottom:1px solid var(--line)}#split,footer,#status{display:none}#import,#export{padding:0 8px;font-size:12px}.bar{height:38px}#layoutBadge{max-width:86px;font-size:10px;padding:2px 6px}#groups{max-width:34%}}

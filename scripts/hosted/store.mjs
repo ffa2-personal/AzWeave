@@ -99,8 +99,9 @@ export async function checkStore(browser){
 
     // A full disk is reported as unsaved and the stored text survives. Chromium
     // caches the space left, so this profile has the limit from its first write.
-    const small=await browser.newContext()
-    try{
+    // Only Chromium lets a test set the limit.
+    const small=browser.browserType().name()==='chromium'&&await browser.newContext()
+    if(small)try{
       const tab=await small.newPage()
       await tab.goto(site.url)
       await (await small.newCDPSession(tab)).send('Storage.overrideQuotaForOrigin',{origin:site.url,quotaSize:2000000})

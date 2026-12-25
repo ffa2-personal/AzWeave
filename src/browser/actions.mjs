@@ -10,8 +10,8 @@ const internal=new Set(['layout','remember','verifyMoves'])
 
 // Answers every action of server.mjs inside the browser. `engine` is the
 // address of the bundled engine-worker.mjs.
-export function createRun({engine:url,timeout,budget}){
-  const store=openStore(),source=engineSource(url)
+export function createRun({engine:url,store=openStore(),timeout,budget}){
+  const source=engineSource(url)
   // A slow optional comparison must not occupy the editor's compiler queue.
   const engine=createEngine(source),comparison=createEngine(source)
   const preview=createPreview({engine,source,timeout,budget})

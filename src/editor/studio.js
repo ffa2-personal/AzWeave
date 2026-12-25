@@ -1,3 +1,4 @@
+import {hosted,drafts} from './transport.js'
 import {setupContent} from './preview-content.js'
 import {setupStudioShell} from './studio-shell.js'
 import {setupArchitecture} from './architecture.js'
@@ -468,6 +469,7 @@ export function setupStudio(app){
         else notify('Card style will apply on the next render.')
       }
     }
+    if(hosted)return link(panel,'Delete all drafts','Every diagram and note in this browser',()=>drafts.clear().catch(e=>notify(e.message)),'Trash2')
     link(panel,'Connect assistant','MCP and plugin setup',()=>{popup.close();app.connectAssistant()},'Plug')
     link(panel,'Open local folder','Diagram library',()=>app.api('folder'),'FolderOpen')
   }

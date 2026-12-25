@@ -1,3 +1,4 @@
+import {config} from 'zod'
 import {runD2,rememberPreview} from '../core/d2-engine.mjs'
 import {visualEdit} from '../core/visual-schema.mjs'
 import {previewVisual} from '../core/visual-edits.mjs'
@@ -19,6 +20,8 @@ import {fail} from '../core/library-rules.mjs'
 import {openStore} from './store.mjs'
 
 // The work server.mjs does for the local edition, off the page's own thread.
+// The page's security policy forbids generated code; don't let Zod try it.
+config({jitless:true})
 const store=openStore()
 const actions={
   // Internal: src/browser/preview.mjs and actions.mjs call these three.

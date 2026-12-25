@@ -62,21 +62,25 @@ export async function checkEngine(browser){
   const [engine,page_]=await bundles
   const {globalHeaders}=JSON.parse(fs.readFileSync('web/staticwebapp.config.json','utf8'))
   const site=await serve(new Map([['/',{type:'text/html',body:'<!doctype html><title>Engine</title>'}],
-    ['/engine.js',{type:'text/javascript',body:engine}],['/actions.js',{type:'text/javascript',body:page_}]]),globalHeaders)
+    ['/engine.js',{type:'text/javascript',body:engine}],['/actions.js',{type:'text/javascript',body:page_}]]),()=>globalHeaders)
   const context=await browser.newContext()
   try{
     const page=await context.newPage()
-    await page.goto(site.url)
-    await page.evaluate(async()=>{
-      const {createRun}=await import('/actions.js')
-      window.start=options=>{
-        const run=createRun({engine:'/engine.js',...options})
-        return async(action,data)=>{
-          try{return {value:await run(action,data)}}catch(e){return {error:e.message,status:e.status}}
+    // Each part starts in a fresh tab with its own engines.
+    const open=async()=>{
+      await page.goto(site.url)
+      await page.evaluate(async()=>{
+        const {createRun}=await import('/actions.js')
+        window.start=options=>{
+          const run=createRun({engine:'/engine.js',...options})
+          return async(action,data)=>{
+            try{return {value:await run(action,data)}}catch(e){return {error:e.message,status:e.status}}
+          }
         }
-      }
-      window.run=start()
-    })
+        window.run=start()
+      })
+    }
+    await open()
     const run=(action,data={})=>page.evaluate(([a,d])=>window.run(a,d),[action,data])
     const ok=async(action,data)=>{
       const {value,error}=await run(action,data)
@@ -125,17 +129,20 @@ export async function checkEngine(browser){
 
     // The newest TALA request wins; the older one never carries its text.
     const slow='# @layout tala\n'+Array.from({length:60},(_,i)=>`old${i} -> old${(i*7+3)%60}`).join('\n')
+    await open()
     const [old,latest]=await page.evaluate(async slow=>{
       const run=start({timeout:60000})
       return Promise.all([run('d2',{text:slow,sourceFormat:'d2'}),
         new Promise(resolve=>setTimeout(resolve,100)).then(()=>run('d2',{text:'# @layout tala\nnew -> db',sourceFormat:'d2'}))])
     },slow)
+    assert.equal(latest.error,undefined)
     assert.equal(latest.value.layout,'tala')
     assert.deepEqual(latest.value.shapes.map(s=>s.id).sort(),['db','new'])
     assert.equal(old.value.layout,'elk')
     assert.match(old.value.warnings.at(-1).message,/interrupted or took too long/)
 
     // A slow layout shows ELK at once, then the finished TALA drawing.
+    await open()
     const [interim,waited,again]=await page.evaluate(async()=>{
       const run=start({timeout:1}),data={text:'# @layout tala\na -> b: Later',sourceFormat:'d2'}
       return [await run('d2',data),await run('d2',{...data,wait:true}),await run('d2',data)]
@@ -147,6 +154,7 @@ export async function checkEngine(browser){
     assert.deepEqual(again,waited)
 
     // A stopped engine explains itself and the next request starts a new one.
+    await open()
     const [broken,retried]=await page.evaluate(async()=>{
       const fetcher=window.fetch
       window.fetch=()=>Promise.reject(TypeError('offline'))

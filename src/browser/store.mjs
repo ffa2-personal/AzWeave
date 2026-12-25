@@ -16,10 +16,14 @@ const storageError=error=>error?.name==='QuotaExceededError'?
   Object.assign(Error('Browser storage is full. This change is not saved. Download the diagram to keep it.'),{status:507}):
   error??Error('The browser did not save this change.')
 
-function connect(name){
+function connect(name,seed){
   return new Promise((resolve,reject)=>{
     const request=indexedDB.open(name,1)
-    request.onupgradeneeded=()=>request.result.createObjectStore(table).createIndex('name','name')
+    request.onupgradeneeded=()=>{
+      const records=request.result.createObjectStore(table)
+      records.createIndex('name','name')
+      for(const [name,text] of Object.entries(seed))records.add({name,text,updated:Date.now()},name.toLowerCase())
+    }
     request.onsuccess=()=>resolve(request.result)
     request.onerror=()=>reject(request.error)
   }).catch(()=>fail('This browser is blocking storage. Changes will not be saved.',503))
@@ -27,10 +31,11 @@ function connect(name){
 const notes=record=>record.documentation===undefined?{documentationRevision:'none',items:[]}:
   {documentationRevision:sha256(record.documentation),items:JSON.parse(record.documentation).items}
 
-export function openStore({name:database='azweave'}={}){
+// `seed` maps names to text for a library that does not exist yet.
+export function openStore({name:database='azweave',seed={}}={}){
   let connection
   async function open(){
-    const db=await (connection??=connect(database).catch(e=>{connection=null;throw e}))
+    const db=await (connection??=connect(database,seed).catch(e=>{connection=null;throw e}))
     // Let a newer version of the app upgrade the database, then reconnect.
     db.onversionchange=()=>{db.close();connection=null}
     db.onclose=()=>{connection=null}
@@ -131,5 +136,7 @@ export function openStore({name:database='azweave'}={}){
     if(action==='create'||action==='save')checkText(data.text)
     return transaction('readwrite',records=>action==='create'?create(records,data):change(records,action,data))
   }
-  return {api}
+  // Other tabs close their connection when asked, so this does not wait long.
+  const remove=async()=>{await answer(indexedDB.deleteDatabase(database))}
+  return {api,remove}
 }

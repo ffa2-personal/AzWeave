@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Assistants can open a design in the hosted Studio with `open_in_studio`. Studio asks before it keeps a copy, and the design is not sent to a server. A [standalone MCP server](docs/MCP.md#connect-without-a-clone) that needs no clone or build is ready for its first release.
+- Assistants can open a design in the hosted Studio with `open_in_studio`. Studio asks before it keeps a copy, and the design is not sent to a server. A [standalone MCP server](docs/MCP.md#connect-without-a-clone) needs no clone or build and is available as a preview.
 
 - A web build of Studio runs the whole editor in the browser and saves diagrams there, with no login or server. Build it with `npm run build:web` and test it with `npm run test:hosted`. The pilot runs at [azweave.com](https://azweave.com) on [Azure Static Web Apps](docs/HOSTING.md). It has no assistant connection or local folder.
 

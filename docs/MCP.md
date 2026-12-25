@@ -31,7 +31,7 @@ Replace both paths. In VS Code use `servers` instead of `mcpServers`, with `"typ
 
 ## Connect without a clone
 
-**Not published yet.** These commands work once the [first release](RELEASING_MCP.md) exists.
+**Preview.** These commands install [release 1.1.0-preview.1](https://github.com/ffa2-personal/AzWeave/releases/tag/mcp-v1.1.0-preview.1).
 
 Use this to draft with an assistant and edit at [azweave.com](https://azweave.com). You need [Node.js](https://nodejs.org/en/download) 22.12 or later. Nothing needs building. For the full Studio on your computer, use [Connect](#connect) instead.
 

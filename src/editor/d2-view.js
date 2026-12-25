@@ -31,8 +31,8 @@ export function buildD2(result){
   svg.d2.sequence=result.sequence
   svg.d2.baseRefs=result.baseRefs
   svg.d2.markdownEdges=result.markdownEdges
-  svg.d2.boards=new Map((result.boards||[]).map(({key,title,kind,svg,unrouted})=>[
-    key,{title,kind,unrouted,root:buildD2({svg,shapes:[],edges:[],warnings:result.warnings})}
+  svg.d2.boards=new Map((result.boards||[]).map(({key,title,kind,svg,unrouted,small})=>[
+    key,{title,kind,unrouted,small,root:buildD2({svg,shapes:[],edges:[],warnings:result.warnings})}
   ]))
   return svg
 }

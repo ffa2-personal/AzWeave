@@ -12,7 +12,7 @@ To start from a Microsoft baseline instead, choose one of the [reference archite
 
 **Export → AzWeave source** saves the editable file. **Architecture model** saves JSON for analysis, without visual layout. **Compiled D2** uses AzWeave catalog IDs; choose portable D2 to embed the icons. Neither D2 export nor Mermaid retains all semantic properties. Back up the `.azweave` file itself.
 
-Call `azweave_reference` or read `azweave://docs/azweave` for the language reference. Try this MCP input with `compile_azweave`:
+Call `azweave_reference` for one topic at a time or read `azweave://docs/azweave` for the whole reference. Try this MCP input with `compile_azweave`:
 
 ```json
 {
@@ -763,7 +763,7 @@ In a decision or question, `invalid-field` also covers a missing or unknown deci
 
 ### Connector routing
 
-An `.azweave` drawing uses Clear lines. Once the shapes are in place, AzWeave looks for right-angle paths around shapes, container titles and captions. Shapes stay put, `# @ports` sides are kept, and layers, scenarios and steps share the same routing limit. Straight lines may cross; `check_layout` counts those crossings separately from conflicts. A connection with no clear path, no free attachment point or no remaining search budget keeps its original route. **Views → Check layout** lists these connections. The MCP tools `render_diagram` and `check_layout` cover the base drawing only.
+An `.azweave` drawing uses Clear lines. Once the shapes are in place, AzWeave looks for right-angle paths around shapes, container titles and captions. Shapes stay put, `# @ports` sides are kept, and layers, scenarios and steps share the same routing limit. Straight lines may cross; `check_layout` counts those crossings separately from conflicts. A connection with no clear path, no free attachment point or no remaining search budget keeps its original route. **Views → Check layout** lists these connections. The MCP tools `render_diagram` and `check_layout` cover the base drawing unless you pass a `board` key.
 
 To keep the layout engine's own lines, add this comment on its own line, or choose **Engine lines** beside the layout menu:
 

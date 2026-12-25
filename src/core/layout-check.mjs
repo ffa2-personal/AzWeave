@@ -1,5 +1,6 @@
 import {collisions,pathPoints} from './collisions.mjs'
 import {pins} from './d2-source.mjs'
+import {readableWindow} from './legibility.mjs'
 import {d2Icon} from './azure.js'
 import {escapeId,decodeXml as decode} from './svg-xml.mjs'
 
@@ -124,13 +125,15 @@ const slack=240,occupied=.5
 const iconShare=.1,iconSide=24
 const limit=100
 
-export function layoutIssues(result,text=''){
+// board: result is one child board, with its own direction and no manual positions.
+export function layoutIssues(result,text='',board=false){
   const {shapes,edges}=result
   if(result.sequence)return {issues:[],total:0,crossings:[],crossingTotal:0,notes:['Sequence diagrams are not checked.']}
   const geometry=drawingGeometry(result)
   const shapeIds=new Set(shapes.map(s=>s.id)),edgeById=new Map(edges.map(e=>[e.id,e])),byId=new Map(shapes.map(s=>[s.id,s]))
-  const pinned=Object.keys(pins(text)).filter(id=>shapeIds.has(id))
-  const vertical=!/^direction:\s*(?:right|left)\b/m.test(text)
+  const pinned=board?[]:Object.keys(pins(text)).filter(id=>shapeIds.has(id))
+  const vertical=board?!/^(?:right|left)$/.test(result.direction):!/^direction:\s*(?:right|left)\b/m.test(text)
+  const at=board?"the board's":'the root'
   const turn=vertical?'right':'down'
   // Advice to add the routing line is for a source that has not chosen yet.
   const chosen=!!result.routing||!!result.unroutable||/^# @routing /m.test(text)
@@ -156,11 +159,11 @@ export function layoutIssues(result,text=''){
       const owner=a===b?'its own label':shapeIds.has(b)?`the ${byId.get(b).group?'title':'label'} of "${b}"`:`the label of connection "${b}"`
       const side=shapeIds.has(b)&&vertical
       add(mapped,ids,`Connection "${a}" runs through ${owner}${title?` (${JSON.stringify(title)})`:''}.`,...fixed(side?'direction':'shorten-label',
-        side?`Set the root "direction: ${turn}" so the connection enters from the side, clear of the title. Otherwise move the title with "label.near: top-left".`:
+        side?`Set ${at} "direction: ${turn}" so the connection enters from the side, clear of the title. Otherwise move the title with "label.near: top-left".`:
           `Shorten the label${title?` ${JSON.stringify(title)}`:''}, or move a shape title with "label.near". If lines still cross it, try "direction: ${turn}".`))
     }else if(kind==='Line through node')
       add(mapped,ids,`Connection "${a}" passes through "${b}", which it does not connect.`,...fixed('group',
-        `Put the endpoints of "${a}" in one container and "${b}" outside it, or declare "${b}" after them. Otherwise try the root "direction: ${turn}".`))
+        `Put the endpoints of "${a}" in one container and "${b}" outside it, or declare "${b}" after them. Otherwise try ${at} "direction: ${turn}".`))
     else if(kind==='Overlapping labels'||kind==='Caption over node')
       add(mapped,ids,kind==='Caption over node'?`The label of connection "${a}" covers "${b}".`:`The labels of "${a}" and "${b}" overlap.`,...fixed('shorten-label',
         `Shorten the label${edgeById.get(a)?.label?` ${JSON.stringify(edgeById.get(a).label)}`:''}, or separate the two with "direction: ${turn}" or a "near" placement.`))
@@ -206,6 +209,11 @@ export function layoutIssues(result,text=''){
     add('tiny-icon',[icon.id],`The ${Math.round(icon.width)}x${Math.round(icon.height)} icon of "${icon.id}" sits in a ${Math.round(node.width)}x${Math.round(node.height)} box.`,
       long?'shorten-label':'resize',long?`Shorten the label ${JSON.stringify(byId.get(icon.id).label)}, or use "shape: image" for a standalone icon with the label beneath.`:
         `Remove the explicit width and height from "${icon.id}", or use "shape: image" for a standalone icon with the label beneath.`)
+  }
+  if(board&&result.small){
+    const {ids,pixels}=result.small
+    add('small-text',ids,`Text is only about ${pixels} px high when this board is fitted to a ${readableWindow.join(' × ')} window: ${quote(ids.slice(0,10))}${ids.length>10?` and ${ids.length-10} more`:''}.`,
+      'split','Split the board into smaller ones. Move long code to a separate file, or attach it to its component as a snippet.')
   }
   const notes=[],unrouted=(result.routing?.unrouted||[]).filter(id=>edgeById.has(id))
   if(geometry.skipped.length)notes.push(`Not measured: ${quote(geometry.skipped)}.`)

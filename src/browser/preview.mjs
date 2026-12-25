@@ -38,11 +38,7 @@ export function createPreview({engine,source,timeout=2500,budget=180000}){
 
   return async function preview(request){
     if(typeof request.text!=='string'||request.format||request.move||request.check||request.compare)return engine.call('layout',request)
-    if(layoutOf(request.text)!=='tala'){
-      const result=await engine.call('layout',request)
-      await engine.call('remember',{request,result})
-      return result
-    }
+    if(layoutOf(request.text)!=='tala')return engine.call('draw',{request})
     const {wait,...source}=request
     const key=JSON.stringify(source),stored=recent.get(key)
     if(stored){
@@ -54,8 +50,7 @@ export function createPreview({engine,source,timeout=2500,budget=180000}){
     const result=await (wait?done:Promise.race([done,new Promise(resolve=>{timer=setTimeout(resolve,timeout)})]))
     clearTimeout(timer)
     if(result)return structuredClone(result)
-    const fallback=await engine.call('layout',{...source,previewLayout:'elk'})
-    await engine.call('remember',{request:source,result:fallback})
+    const fallback=await engine.call('draw',{request:source,previewLayout:'elk'})
     fallback.warnings??=[]
     if(result===undefined){
       fallback.pending=true

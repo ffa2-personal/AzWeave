@@ -20,10 +20,10 @@ Running it again changes nothing unless the Bicep changed. It never uploads or r
 
 ## Deploy the site
 
-Build both editions, because the web build copies files from the local one.
+Build and test. `test:hosted` rebuilds the site first.
 
 ```powershell
-npm ci; npm run build; npm run test:hosted
+npm ci; npm run test:hosted
 ```
 
 Then upload. The deployment token stays in memory. Never save it in a file or paste it into a chat.

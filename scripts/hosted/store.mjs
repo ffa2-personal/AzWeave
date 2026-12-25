@@ -37,7 +37,7 @@ export async function checkStore(browser){
     const made=await ok('create',{name:'Orders.d2',text})
     assert.deepEqual(made,{text,revision:sha(text)})
     assert.deepEqual(await ok('read',{name:'Orders.d2'}),{text,revision:sha(text)})
-    assert.deepEqual(await call('create',{name:'ORDERS.d2',text}),{error:'Name already in use.',status:409})
+    assert.deepEqual(await call('create',{name:'ORDERS.d2',text}),{error:'Name already in use.',status:400})
     assert.deepEqual(await call('create',{name:'a/b.d2',text}),{error:'Choose a valid file name without a path.',status:400})
     assert.equal((await call('read',{name:'Missing.d2'})).status,404)
     assert.equal((await call('create',{name:'Old.mmd',text})).status,400)
@@ -76,7 +76,7 @@ export async function checkStore(browser){
 
     // Renames keep the notes and the format; the letter case alone may change.
     await ok('create',{name:'Other.d2',text})
-    assert.equal((await call('rename',{name:'Orders.d2',to:'other.d2',revision})).status,409)
+    assert.equal((await call('rename',{name:'Orders.d2',to:'other.d2',revision})).status,400)
     assert.equal((await call('rename',{name:'Orders.d2',to:'Orders.azweave',revision})).error,'Keep the original diagram format.')
     await ok('rename',{name:'Orders.d2',to:'ORDERS.d2',revision})
     await ok('rename',{name:'ORDERS.d2',to:'Sales.d2',revision})
@@ -111,7 +111,45 @@ export async function checkStore(browser){
         text:Array.from({length:800000},()=>Math.random().toString(36)).join('').slice(0,7000000)}),sha(text))
       assert.deepEqual(full,{error:'Browser storage is full. This change is not saved. Download the diagram to keep it.',status:507})
       assert.equal((await ok('read',{name:'Other.d2'},tab)).text,text)
+
+      // No room for even the first diagram: work in memory and say why.
+      const none=await tab.evaluate(async()=>{
+        const {openStore}=await import('/store.js')
+        const seed={'Big.d2':Array.from({length:800000},()=>Math.random().toString(36)).join('').slice(0,7000000)}
+        const store=openStore({name:'fresh',seed})
+        return [await store.api('list'),store.problem]
+      })
+      assert.deepEqual(none,[['Big.d2'],'full'])
     }finally{await small.close()}
+
+    // After a rollback an older page can meet a newer library. It must not
+    // look empty, so nothing opens in its place.
+    const newer=await browser.newContext()
+    try{
+      const tab=await newer.newPage()
+      await tab.goto(site.url)
+      await tab.evaluate(()=>new Promise(resolve=>{
+        const request=indexedDB.open('azweave',2)
+        request.onsuccess=()=>{request.result.close();resolve()}
+      }))
+      await install(tab)
+      assert.deepEqual(await call('list',{},tab),{error:'A newer version of AzWeave saved this library. Reload the page to open it.',status:503})
+    }finally{await newer.close()}
+
+    // Deleting waits for a tab that has not let go, and says so.
+    const removal=await page.evaluate(async()=>{
+      const {openStore}=await import('/store.js')
+      const store=openStore({name:'shared'})
+      await store.api('list')
+      const held=await new Promise(resolve=>{
+        const request=indexedDB.open('shared')
+        request.onsuccess=()=>resolve(request.result)
+      })
+      let waited=0
+      await store.remove(()=>{waited++;held.close()})
+      return [waited,(await indexedDB.databases()).some(({name})=>name==='shared')]
+    })
+    assert.deepEqual(removal,[1,false])
 
     // Some private or locked-down profiles refuse storage altogether. The
     // library then lasts as long as the page, under the same rules.
@@ -128,7 +166,7 @@ export async function checkStore(browser){
       }
       assert.deepEqual(await use('list',{}),[])
       const first=await use('create',{name:'Draft.d2',text})
-      assert.equal((await call('create',{name:'draft.d2',text},tab)).status,409)
+      assert.equal((await call('create',{name:'draft.d2',text},tab)).status,400)
       // Two saves from one revision, started together: exactly one wins.
       const results=await Promise.all(['one','two'].map(text=>call('save',{name:'Draft.d2',text,revision:first.revision},tab)))
       assert.deepEqual(results.map(r=>r.status),[undefined,409])

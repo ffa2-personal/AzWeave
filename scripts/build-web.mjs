@@ -8,7 +8,7 @@ const root=fileURLToPath(new URL('../',import.meta.url))
 const read=path=>fs.readFileSync(join(root,path),'utf8')
 const sha=data=>createHash('sha256').update(data).digest('hex').slice(0,16)
 // Only these leave public/. index.html is rewritten below.
-const copied=['logo.svg','inter.woff2','mono.woff2','offline.html']
+const copied=['logo.svg','inter.woff2','mono.woff2']
 const wording=[
   ['<span>Saved locally</span>','<span>Saved in this browser</span>'],
   ['Diagrams saved in your local workspace.','Diagrams saved in this browser.'],
@@ -24,6 +24,11 @@ function replaceOnce(text,from,to){
 }
 const bundle=options=>build({absWorkingDir:root,bundle:true,minify:true,write:false,metafile:true,legalComments:'none',
   platform:'browser',loader:{'.azweave':'text','.d2':'text'},...options})
+// Only the version of this project's own package.json is public.
+const publicPackage={name:'public-package',setup(api){
+  api.onLoad({filter:/[\\/]package\.json$/},({path})=>path===join(root,'package.json')?
+    {contents:JSON.stringify({version:JSON.parse(read('package.json')).version}),loader:'json'}:undefined)
+}}
 const hostedTransport={name:'hosted-transport',setup(api){
   api.onResolve({filter:/^\.\/transport\.js$/},({resolveDir})=>
     /[\\/]src[\\/]editor$/.test(resolveDir)?{path:join(root,'src/browser/transport.js')}:undefined)
@@ -46,22 +51,28 @@ function licenses(metafiles){
 
 // Writes the hosted edition: static files with no server, plugin or library.
 export async function buildWeb(out){
-  for(const path of [...copied.map(name=>'public/'+name),'generated/azure.json'])
+  for(const path of [...copied.map(name=>'public/'+name),'public/offline.html','generated/azure.json'])
     if(!fs.existsSync(join(root,path)))throw Error(`Missing ${path}. Run npm run build first.`)
-  const engine=await bundle({entryPoints:['src/browser/engine-worker.mjs'],format:'esm'})
+  const engine=await bundle({entryPoints:['src/browser/engine-worker.mjs'],format:'esm',plugins:[publicPackage]})
   const engineCode=engine.outputFiles[0].contents,engineName=`assets/engine-${sha(engineCode)}.js`
-  const app=await bundle({entryPoints:['src/editor/app.js'],plugins:[hostedTransport],define:{AZWEAVE_ENGINE:JSON.stringify('/'+engineName)}})
+  const viewer=fs.readFileSync(join(root,'public/offline.html')),viewerName=`assets/offline-${sha(viewer)}.html`
+  const app=await bundle({entryPoints:['src/editor/app.js'],plugins:[publicPackage,hostedTransport],
+    define:{AZWEAVE_ENGINE:JSON.stringify('/'+engineName),AZWEAVE_VIEWER:JSON.stringify('/'+viewerName)}})
   const appCode=app.outputFiles[0].contents,appName=`assets/app-${sha(appCode)}.js`
 
   fs.rmSync(out,{recursive:true,force:true})
   fs.mkdirSync(join(out,'assets'),{recursive:true})
   fs.writeFileSync(join(out,engineName),engineCode)
   fs.writeFileSync(join(out,appName),appCode)
+  fs.writeFileSync(join(out,viewerName),viewer)
   for(const name of copied)fs.copyFileSync(join(root,'public',name),join(out,name))
   fs.copyFileSync(join(root,'web/staticwebapp.config.json'),join(out,'staticwebapp.config.json'))
   fs.writeFileSync(join(out,'licenses.txt'),licenses([engine.metafile,app.metafile]))
 
-  let html=read('public/index.html').replace(/<dialog id="setup"[\s\S]*?<\/dialog>\r?\n?/,'')
+  let html=read('public/index.html')
+  const setup=html.match(/<dialog id="setup"[\s\S]*?<\/dialog>\r?\n?/)?.[0]
+  if(!setup)throw Error('Expected the assistant setup dialog in public/index.html.')
+  html=html.replace(setup,'')
   for(const [from,to] of wording)html=replaceOnce(html,from,to)
   html=replaceOnce(html,'src="app.js"',`src="/${appName}"`)
   // A new page never pairs with styles cached from the version before it.

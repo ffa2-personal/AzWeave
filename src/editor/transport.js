@@ -10,6 +10,12 @@ export const words={
 }
 export const drafts=null
 
+export async function viewerTemplate(){
+  const response=await fetch('/offline.html')
+  if(!response.ok)throw Error('Offline viewer unavailable. Run npm run build.')
+  return response.text()
+}
+
 export async function request(action,data){
   const response=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
   const version=response.headers.get('X-AzWeave-Version')

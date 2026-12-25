@@ -9,7 +9,7 @@ function nextVersion(files){
   const names=[...files.keys()].filter(name=>name.startsWith('/assets/'))
   const renamed=text=>names.reduce((text,name)=>text.replaceAll(name,name.replace(/[\da-f]{16}/,hash=>[...hash].reverse().join(''))),text)
   return new Map([...files].map(([name,{type,body}])=>[renamed(name),
-    /html|javascript/.test(type)&&name!=='/offline.html'?{type,body:renamed(body.toString())}:{type,body}]))
+    /html|javascript/.test(type)&&!name.includes('offline')?{type,body:renamed(body.toString())}:{type,body}]))
 }
 
 // Deploying or rolling back replaces every file. Open tabs and drafts survive.
@@ -50,6 +50,13 @@ export async function checkUpdate(browser){
     await page.keyboard.insertText('# @layout tala')
     await layout('D2 · TALA')
     await $('#status:not(.busy)').waitFor({state:'attached'})
+    // The viewer template belongs to the old version, so nothing is mixed.
+    page.once('dialog',dialog=>dialog.accept())
+    await click('#export')
+    await click('#studioDialog [data-format=html]')
+    await page.getByText('AzWeave was updated. Reload the page, then export again.').waitFor()
+    const missing=errors.splice(0)
+    assert.ok(missing.every(text=>/404/.test(text)),missing.join('\n'))
     const text=await stored(page,name)
     assert.match(text,/^# @layout tala[\s\S]*# edit in A[\s\S]*# edit during the update/)
 

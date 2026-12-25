@@ -1,4 +1,4 @@
-import {hosted,words,drafts,request as send} from './transport.js'
+import {hosted,words,drafts,viewerTemplate,request as send} from './transport.js'
 import {undoNodeMove,nodeMove,composeMoves} from './documentation-moves.js'
 import {createIcons,Plus,Search,FolderOpen,ArrowUpRight,PanelLeft,Pencil,CircleCheck,Upload,Download,ChevronDown,CodeXml,Undo2,Redo2,Copy,Eye,Maximize,Minus,Scan,FileCode,Ellipsis} from 'lucide'
 import {EditorView,lineNumbers,keymap,Decoration} from '@codemirror/view'
@@ -781,9 +781,7 @@ async function exportDiagram(format){
       if(!confirm(viewerWarning+'\n\nExport offline viewer?'))return
       const xml=rendered,file=name
       try{
-        const response=await fetch('/offline.html')
-        if(!response.ok)throw Error('Offline viewer unavailable. Run npm run build.')
-        const template=await response.text()
+        const template=await viewerTemplate()
         if(file!==name||xml!==rendered)return notify('Preview changed. Export again.')
         const html=offlineViewer(template,file,{...projection,svg:xml,shapes:[...projection.nodes.values()]})
         blob=new Blob([html],{type:'text/html'})
@@ -851,5 +849,9 @@ const studio=setupStudio({
     $('#actions').hidden=false
     $('#edit').focus()
   }})
-refresh(localStorage.getItem('last')||'Orders platform.azweave').catch(e=>notify(e.message))
+refresh(localStorage.getItem('last')||'Orders platform.azweave').catch(e=>{
+  // No diagram is open, so nothing is saved.
+  if(!name)$('#status').hidden=true
+  notify(e.message)
+})
 drafts?.start()

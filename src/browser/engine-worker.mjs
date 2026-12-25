@@ -29,8 +29,14 @@ const store={api:(action,data)=>new Promise((resolve,reject)=>{
   postMessage({id:asks,ask:{action,data}})
 })}
 const actions={
-  // Internal: src/browser/preview.mjs and actions.mjs call these three.
+  // Internal: src/browser/preview.mjs and actions.mjs call these four.
   layout:runD2,
+  // Draws, and keeps the inventory for the reviews that follow.
+  async draw({request,...options}){
+    const result=await runD2({...request,...options})
+    rememberPreview(request,result)
+    return result
+  },
   remember:({request,result})=>{rememberPreview(request,result);return {}},
   verifyMoves:createVerifyMoves(store),
   studioPreview({text,format,edit}){

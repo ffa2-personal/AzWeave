@@ -22,15 +22,15 @@ export function siteHeaders(dir){
 }
 
 // Read the browser's library directly, not through the app under test.
-export const stored=(page,name)=>page.evaluate(name=>new Promise((resolve,reject)=>{
+export const stored=(page,name,field='text')=>page.evaluate(([name,field])=>new Promise((resolve,reject)=>{
   const open=indexedDB.open('azweave')
   open.onerror=()=>reject(open.error)
   open.onsuccess=()=>{
     const request=open.result.transaction('diagrams').objectStore('diagrams').get(name.toLowerCase())
-    request.onsuccess=()=>{open.result.close();resolve(request.result?.text)}
+    request.onsuccess=()=>{open.result.close();resolve(request.result?.[field])}
     request.onerror=()=>reject(request.error)
   }
-}),name)
+}),[name,field])
 
 export function driver(page){
   const $=selector=>page.locator(selector),click=selector=>$(selector).click()
@@ -85,7 +85,7 @@ export async function checkStudio(browser){
     assert.equal(await status(),'Saved in this browser')
     assert.equal(await stored(page,'Orders platform.azweave'),fs.readFileSync('examples/Orders platform.azweave','utf8'))
     const notice=$('#draftNotice')
-    await notice.filter({hasText:'Your diagrams stay in this browser. Anyone using this browser profile can open them, and clearing site data removes them. Download a copy to keep one.'}).waitFor()
+    await notice.filter({hasText:'Your diagrams stay in this browser. Anyone using this browser profile can open them. Clearing site data removes them, and the browser may remove them if space runs low or you don’t visit for a while. Download a copy to keep one.'}).waitFor()
     await notice.getByRole('button',{name:'Got it'}).click()
     assert.equal(await notice.count(),0)
 
@@ -144,6 +144,17 @@ export async function checkStudio(browser){
     assert.match((await download('d2')).toString(),/client -> api: marker-text/)
     page.once('dialog',dialog=>dialog.accept())
     assert.match((await download('html')).toString(),/Content-Security-Policy/)
+    // Attach a private note. It is saved beside the diagram and never sent.
+    await $('#drawing [data-id="api"]').click()
+    await page.getByRole('button',{name:/^Documentation/}).first().click()
+    await $('#studioDialog').getByRole('button',{name:'Add note'}).click()
+    await $('#studioDialog').getByLabel('Document ID').fill('marker-note')
+    await $('#studioDialog').getByLabel('Title').fill('Marker note')
+    await $('#studioDialog').getByLabel('Markdown').fill('marker-note-body')
+    await $('#studioDialog').getByRole('button',{name:'Save documentation'}).click()
+    await $('#studioDialog').getByText('Marker note').first().waitFor()
+    assert.match(await stored(page,'Secret-marker two.d2','documentation'),/marker-note-body/)
+    await page.keyboard.press('Escape')
     await load('Flow.mmd','flowchart LR\n A[Client] -->|HTTPS| B[API marker]')
     await file('Flow.d2')
     assert.match(await stored(page,'Flow.d2'),/API marker/)

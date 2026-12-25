@@ -81,6 +81,18 @@ export async function checkEngine(browser){
       })
     }
     await open()
+    // The engine script loads at once, so a deployment can't remove it first.
+    await page.waitForFunction(()=>performance.getEntriesByName(location.origin+'/engine.js').length,null,{timeout:5000})
+    // One drawing is one message to the worker.
+    const messages=await page.evaluate(async()=>{
+      const post=Worker.prototype.postMessage
+      let count=0
+      Worker.prototype.postMessage=function(...args){count++;return post.apply(this,args)}
+      await window.run('d2',{text:'# @layout elk\na -> b',sourceFormat:'d2'})
+      Worker.prototype.postMessage=post
+      return count
+    })
+    assert.equal(messages,1)
     const run=(action,data={})=>page.evaluate(([a,d])=>window.run(a,d),[action,data])
     const ok=async(action,data)=>{
       const {value,error}=await run(action,data)

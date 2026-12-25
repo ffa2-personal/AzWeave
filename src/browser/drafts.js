@@ -1,15 +1,23 @@
 const seen='draftNotice'
-const message='Your diagrams stay in this browser. Anyone using this browser profile can open them, and clearing site data removes them. Download a copy to keep one.'
+const message='Your diagrams stay in this browser. Anyone using this browser profile can open them. Clearing site data removes them, and the browser may remove them if space runs low or you don’t visit for a while. Download a copy to keep one.'
+const problems={
+  blocked:'This browser is blocking storage.',
+  full:'Browser storage is full.',
+  unavailable:'This browser could not open its storage. Diagrams saved earlier may still be there: reload to try again.'
+}
 
 export function createDrafts(store){
   let asked=false
   async function clear(){
     if(!confirm('Delete every diagram and its notes from this browser? Copies you downloaded are not affected.'))return
-    await store.remove()
+    try{
+      await store.remove(()=>show('Another AzWeave tab is still open. Close it to finish deleting your diagrams.',()=>[]))
+    }catch{return show('The browser did not delete your diagrams. Reload the page and try again.',()=>[])}
     localStorage.removeItem('last')
     location.reload()
   }
   function show(text,actions){
+    document.querySelector('#draftNotice')?.remove()
     const notice=document.createElement('div'),body=document.createElement('p')
     notice.id='draftNotice'
     notice.setAttribute('role','status')
@@ -30,9 +38,9 @@ export function createDrafts(store){
     async start(){
       try{await store.api('list')}
       catch(e){return show(e.message,()=>[])}
-      if(store.blocked){
+      if(store.problem){
         document.body.classList.add('storageBlocked')
-        return show('This browser is blocking storage. Changes will not be saved. Download a diagram to keep it.',
+        return show(problems[store.problem]+' Changes will not be saved. Download a diagram to keep it.',
           notice=>[['Got it','primary',()=>notice.remove()]])
       }
       if(localStorage.getItem(seen))return
@@ -45,7 +53,7 @@ export function createDrafts(store){
     persist(){
       if(asked)return
       asked=true
-      if(store.blocked)return addEventListener('beforeunload',event=>event.preventDefault())
+      if(store.problem)return addEventListener('beforeunload',event=>event.preventDefault())
       navigator.storage?.persist?.().catch(()=>{})
     }
   }

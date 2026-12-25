@@ -59,25 +59,32 @@ function connect(name,seed){
   return new Promise((resolve,reject)=>{
     const request=indexedDB.open(name,1)
     request.onupgradeneeded=()=>{
+      const {transaction}=request
+      // The request itself reports only that it was aborted, not why.
+      transaction.onabort=()=>reject(transaction.error)
       const records=request.result.createObjectStore(table)
       records.createIndex('name','name')
       for(const [name,text] of Object.entries(seed))records.add({name,text,updated:Date.now()},name.toLowerCase())
     }
     request.onsuccess=()=>resolve(request.result)
     request.onerror=()=>reject(request.error)
-  }).catch(()=>fail('This browser is blocking storage. Changes will not be saved.',503))
+  })
 }
+const reason=error=>error?.name==='QuotaExceededError'?'full':
+  ['UnknownError','AbortError','TimeoutError','DataError'].includes(error?.name)?'unavailable':'blocked'
 const notes=record=>record.documentation===undefined?{documentationRevision:'none',items:[]}:
   {documentationRevision:sha256(record.documentation),items:JSON.parse(record.documentation).items}
 
 // `seed` maps names to text for a library that does not exist yet.
 export function openStore({name:database='azweave',seed={}}={}){
-  let connection,opened=false,memory=null
+  let connection,opened=false,memory=null,problem=null
   async function open(){
     const db=await (connection??=connect(database,seed).catch(e=>{
       connection=null
+      if(e?.name==='VersionError')fail('A newer version of AzWeave saved this library. Reload the page to open it.',503)
       // Never swap a library that was already open for an empty one.
-      if(opened)throw e
+      if(opened)fail('This browser stopped giving access to saved diagrams. Reload the page to try again.',503)
+      problem=reason(e)
       memory??=openMemory(seed)
     }))
     if(!db)return null
@@ -116,7 +123,7 @@ export function openStore({name:database='azweave',seed={}}={}){
         fail('The D2 file changed. Reopen the latest diagram and preview again.',409)
     }
     if(await records.has(key(name)))
-      fail(workshopFrom?'Name already in use. Choose another name for the copy.':'Name already in use.',409)
+      workshopFrom?fail('Name already in use. Choose another name for the copy.',409):fail('Name already in use.')
     await records.put({name,text,updated:Date.now()},key(name))
     return {text,revision:sha256(text)}
   }
@@ -147,7 +154,7 @@ export function openStore({name:database='azweave',seed={}}={}){
       checkName(to)
       if(!nativeName(to)||sourceFormat(name)!==sourceFormat(to))fail('Keep the original diagram format.')
       if(key(to)!==key(name)){
-        if(await records.has(key(to)))fail('Name already in use.',409)
+        if(await records.has(key(to)))fail('Name already in use.')
         await records.delete(key(name))
       }
       await put({name:to},to)
@@ -173,8 +180,15 @@ export function openStore({name:database='azweave',seed={}}={}){
     if(action==='create'||action==='save')checkText(data.text)
     return transaction('readwrite',records=>action==='create'?create(records,data):change(records,action,data))
   }
-  // Other tabs close their connection when asked, so this does not wait long.
-  const remove=async()=>{if(!memory)await answer(indexedDB.deleteDatabase(database))}
-  // `blocked` is known once the first request has been answered.
-  return {api,remove,get blocked(){return !!memory}}
+  // Other tabs close their connection when asked. `waiting` is called if one
+  // does not, for example because the browser has frozen it.
+  async function remove(waiting){
+    if(memory)return
+    const request=indexedDB.deleteDatabase(database)
+    request.onblocked=()=>waiting?.()
+    await answer(request)
+  }
+  // Why the library is only in memory, known once a request has been answered:
+  // 'blocked', 'full', 'unavailable' or null.
+  return {api,remove,get problem(){return problem}}
 }

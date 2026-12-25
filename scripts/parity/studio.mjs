@@ -38,7 +38,7 @@ async function checkTools(client,readOnly){
   for(const {name,annotations} of tools){
     const read=access.read.includes(name)
     assert.deepEqual(annotations,{
-      readOnlyHint:read,destructiveHint:access.destructive.includes(name),idempotentHint:read,openWorldHint:false
+      readOnlyHint:read,destructiveHint:access.destructive.includes(name),idempotentHint:read&&name!=='open_in_studio',openWorldHint:name==='open_in_studio'
     },name)
   }
 }

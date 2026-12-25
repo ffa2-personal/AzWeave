@@ -6,7 +6,7 @@
 
 A successful presales conversation can end with a proposal. A consulting engagement, approved baseline, implementation specification or deployment is optional.
 
-**[Install Studio locally](docs/INSTALL.md)** · **[Try your first design](#quick-start)** · **[Connect an assistant](docs/MCP.md#connect)** · **[Plan implementation with GitHub Spec Kit](docs/SPEC_KIT.md)**
+**[Install Studio locally](docs/INSTALL.md)** · **[Try your first design](#quick-start)** · **[Connect an assistant](docs/MCP.md#connect)** · **[Open designs at azweave.com](docs/MCP.md#connect-without-a-clone)** · **[Plan implementation with GitHub Spec Kit](docs/SPEC_KIT.md)**
 
 Try the [guided Orders workshop](docs/WORKSHOP.md#guided-orders-workshop) to preview a design from requirements, check identity prerequisites, capture decisions and export a Markdown summary.
 

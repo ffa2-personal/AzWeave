@@ -4,6 +4,7 @@
 /public/app.js*
 /public/offline.html
 /dist-web/
+/dist-mcp/
 /generated/
 /plugin/
 /public/*.LEGAL.txt

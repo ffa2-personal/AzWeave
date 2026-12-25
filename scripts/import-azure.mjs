@@ -1,6 +1,6 @@
 // Run with the extracted Azure_Public_Service_Icons/Icons folder from
 // https://learn.microsoft.com/azure/architecture/icons/ (Microsoft, V25).
-import {readFileSync,readdirSync,writeFileSync} from 'node:fs'
+import {readFileSync,readdirSync,renameSync,writeFileSync} from 'node:fs'
 import {basename,dirname,join} from 'node:path'
 const root=process.argv[2]
 const catalog=new Map()
@@ -17,5 +17,8 @@ for(const file of readdirSync(root,{recursive:true}).sort()){
   if(/<script|<foreignObject|(?:href|src)\s*=\s*["']https?:/i.test(svg))throw Error(file)
   catalog.set(key,{key,title,categories:[category],src:'data:image/svg+xml;base64,'+Buffer.from(svg).toString('base64')})
 }
-writeFileSync('generated/azure.json',JSON.stringify([...catalog.values()]))
+// A server that starts meanwhile reads the old catalog or the new one, never a part.
+const part=`generated/azure.json.${process.pid}.tmp`
+writeFileSync(part,JSON.stringify([...catalog.values()]))
+renameSync(part,'generated/azure.json')
 console.log(`${catalog.size} Azure icons`)

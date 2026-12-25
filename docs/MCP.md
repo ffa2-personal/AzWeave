@@ -29,6 +29,53 @@ The editor need not be open for stdio. The client starts the process; don't past
 
 Replace both paths. In VS Code use `servers` instead of `mcpServers`, with `"type": "stdio"` in the `azweave` entry. For ChatGPT web or Microsoft 365 Copilot see [authenticated Streamable HTTP](../README.md#optional-streamable-http). A cloud client cannot connect directly to your machine's loopback address. Never expose the editor as an MCP endpoint.
 
+## Connect without a clone
+
+**Not published yet.** These commands work once the [first release](RELEASING_MCP.md) exists.
+
+Use this to draft with an assistant and edit at [azweave.com](https://azweave.com). You need [Node.js](https://nodejs.org/en/download) 22.12 or later. Nothing needs building. For the full Studio on your computer, use [Connect](#connect) instead.
+
+**Claude Code on Windows**
+
+```powershell
+claude mcp add azweave --scope user -- cmd /c npx -y https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.1/azweave-mcp-1.1.0-preview.1.tgz
+```
+
+**Claude Code on macOS or Linux**
+
+```sh
+claude mcp add azweave --scope user -- npx -y https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.1/azweave-mcp-1.1.0-preview.1.tgz
+```
+
+**Codex**
+
+```sh
+codex mcp add azweave -- npx -y https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.1/azweave-mcp-1.1.0-preview.1.tgz
+```
+
+**Claude Desktop.** Add this to `claude_desktop_config.json`, then quit and restart. On macOS use `"command": "npx"` and remove `"/c", "npx"` from `args`. In VS Code use `servers` instead of `mcpServers` and add `"type": "stdio"`.
+
+```json
+{
+  "mcpServers": {
+    "azweave": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.1/azweave-mcp-1.1.0-preview.1.tgz"]
+    }
+  }
+}
+```
+
+The first start takes about 20 seconds while npm installs the server and Microsoft's icons download. If the client gives up, start it again. Diagrams are saved in `Documents/AzWeave`. Set `AZWEAVE_DIR` to an absolute path to use another folder, or add `--read-only` after the address to remove the editing tools. To update, replace the address with a newer release.
+
+### Open a design in Studio
+
+Ask the assistant to open the design in Studio. `open_in_studio` opens your browser, and Studio asks **Add to this browser?** before it keeps a copy. Opening the same design again adds a numbered copy.
+
+- **Privacy.** The design travels in the part of the link that browsers do not send to the server. Anyone with the link can read it, including speaker notes and recorded decisions. [Attached documentation](AZWEAVE.md#attached-documentation) is left out. Your assistant's provider still sees whatever the assistant reads.
+- **One way.** The assistant cannot see later edits in Studio. Download the file and give it back to continue.
+- **Size.** A link holds up to 1,000,000 characters, far more than the largest example. Import the file in Studio if a design is larger.
+
 ## Local plugin and skills
 
 `npm run build` generates `plugin/` from this checkout's [agent guide](AGENT_GUIDE.md), [workshop instructions](WORKSHOP_SKILL.md) and [command definitions](../src/server/plugin.mjs). The generated directory contains local Node and MCP paths. Keep it private and rebuild after moving the checkout or changing Node. Local installation reads the plugin in place. Review changes to this checkout before rebuilding.
@@ -113,6 +160,7 @@ Tools that evaluate or compare a `spec` also accept a sibling `policies?` argume
 | `apply_visual_edit` | `name`, `revision`, `edit` | Save one validated edit and return its revision. Writable sessions only. |
 | `render_diagram` | `name` **or** `text` with `format?`, `view?` or `board?`, `scale?` (0.1–4, default 1) | The drawing as an embedded `image/svg+xml` resource with bundled icons inlined, after the JSON text. Structured `width` and `height` in pixels (long side capped at 1600), `shapes`, `edges`, `layout`, `warnings` and, for saved files, `revision`. See [visual feedback](#see-and-check-the-drawing). |
 | `export_offline_viewer` | `name` **or** `text` with `format?` | A complete interactive [offline Explore viewer](#share-offline-explore) as a `text/html` resource, after the JSON text. No library writes. |
+| `open_in_studio` | `name` **or** `text` with `format?` and `title?`; `includeLink?` | Opens a copy in the [hosted Studio](#open-a-design-in-studio). Returns the name, link length and a privacy notice. With `includeLink`, returns the link and opens nothing. No library writes. |
 | `check_layout` | `name` **or** `text` with `format?` | `issues`, each with `kind`, real `shapes` and `edges` IDs, `message`, `action` and a suggested `fix`. Also `total`, `crossings` and `crossingTotal` (information, no fix), `routing` and `unrouted` when the clear router drew the file, `notes`, `layout`, shape and connection counts and, for saved files, `revision`. |
 | `compare_alternatives` | `a` and `b`, each `name` **or** `text` with `format?` and `spec?` (that side's companion, inline only) | `diff`, the findings `onlyA`, `onlyB` and `shared`, `requirements`, `companions`, `diagnostics`, `warnings`, `compileWarnings`, `scope` and `revisions`. See [compare alternatives](#compare-alternatives). |
 | `compare_designs` | `before` and `after`, each `name` **or** `text` with `format?` and `spec?` (companion JSON text or object, inline only) | `summary` lines in plain English and `changes` per section, ignoring layout metadata. Also `storyChanged`, `warnings` and `revisions`. With a `spec`, also `impact`, the requirements to review again, and `diagnostics`. See [what changed](#say-what-changed). |

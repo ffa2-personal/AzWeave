@@ -1528,6 +1528,26 @@ test('local assistant can edit a diagram without overwriting concurrent changes'
   assert.equal((await call('validate_d2',{text:'A: {'})).isError,true)
 })
 
+test('links Studio cannot open are reported by every tool that checks a drawing',async t=>{
+  const {dir,connect}=library(t),client=await connect('--read-only')
+  const text='api: "Orders API" {link: layers.details}\ndb: "Orders DB"\napi -> db\nlayers: {\n  details: { note: "More detail" }\n}\n'
+  fs.writeFileSync(join(dir,'Links.d2'),text)
+  const message=/"layers\.details" on Orders API does not work in Studio\. Only http and https links work\./
+  const call=async(name,args)=>{
+    const result=await client.callTool({name,arguments:args})
+    assert.ok(!result.isError,result.content[0].text)
+    return result.structuredContent
+  }
+  for(const result of [await call('validate_d2',{text}),await call('inspect_diagram',{name:'Links.d2'})]){
+    assert.deepEqual(result.warnings.map(w=>[w.code,w.id]),[['unsupported-link','api']])
+    assert.match(result.warnings[0].message,message)
+  }
+  assert.match((await call('render_diagram',{text})).warnings.join(' '),message)
+  assert.match((await call('check_layout',{text})).notes.join(' '),message)
+  assert.match((await call('d2_reference',{topic:'icons'})).markdown,/Only http and https links work/)
+  assert.match((await call('d2_reference',{topic:'boards'})).markdown,/Scenarios & steps/)
+})
+
 test('read-only Mermaid login conversion preserves both guarded paths without changing the library',async t=>{
   const {dir,connect}=library(t),client=await connect('--read-only')
   const name='User login.mmd',source=fs.readFileSync(new URL('../examples/User login.mmd',import.meta.url),'utf8')

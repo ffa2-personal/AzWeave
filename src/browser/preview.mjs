@@ -1,0 +1,66 @@
+import {layoutOf} from '../core/d2-source.mjs'
+import {createEngine} from './engine.mjs'
+
+// The browser's version of src/server/preview.mjs, with the same timing and
+// messages. Finished TALA layouts hold diagram content: they stay in memory.
+const keepRecent=20
+
+export function createPreview({engine,source,timeout=2500,budget=180000}){
+  const recent=new Map()
+  function remember(key,result){
+    recent.delete(key)
+    recent.set(key,result)
+    if(recent.size>keepRecent)recent.delete(recent.keys().next().value)
+  }
+  // TALA can't be cancelled, so it has a worker of its own to stop. One layout
+  // runs at a time and the newest request wins.
+  const tala=createEngine(source)
+  let job
+  function arrange(key,request){
+    if(job?.key===key)return job.done
+    if(job)tala.stop()
+    const mine=job={key},timer=setTimeout(()=>{if(job===mine)tala.stop()},budget)
+    mine.done=tala.call('layout',request).then(async result=>{
+      remember(key,result)
+      await engine.call('remember',{request,result})
+      return result
+    },error=>{
+      if(error.stopped)return null
+      throw error
+    }).finally(()=>{
+      clearTimeout(timer)
+      if(job===mine)job=null
+    })
+    // A compile error after the caller stopped waiting has no one to report to.
+    mine.done.catch(()=>{})
+    return mine.done
+  }
+
+  return async function preview(request){
+    if(typeof request.text!=='string'||request.format||request.move||request.check||request.compare)return engine.call('layout',request)
+    if(layoutOf(request.text)!=='tala'){
+      const result=await engine.call('layout',request)
+      await engine.call('remember',{request,result})
+      return result
+    }
+    const {wait,...source}=request
+    const key=JSON.stringify(source),stored=recent.get(key)
+    if(stored){
+      remember(key,stored)
+      return structuredClone(stored)
+    }
+    const done=arrange(key,source)
+    let timer
+    const result=await (wait?done:Promise.race([done,new Promise(resolve=>{timer=setTimeout(resolve,timeout)})]))
+    clearTimeout(timer)
+    if(result)return structuredClone(result)
+    const fallback=await engine.call('layout',{...source,previewLayout:'elk'})
+    await engine.call('remember',{request:source,result:fallback})
+    fallback.warnings??=[]
+    if(result===undefined){
+      fallback.pending=true
+      fallback.warnings.push({message:'TALA is still arranging this diagram. Showing ELK until it finishes. Your source layout is unchanged.'})
+    }else fallback.warnings.push({message:'TALA was interrupted or took too long. Showing an ELK preview. Your source layout is unchanged.'})
+    return fallback
+  }
+}

@@ -4,8 +4,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {chromium} from 'playwright-core'
 import {checkStore} from './hosted/store.mjs'
+import {checkEngine} from './hosted/engine.mjs'
 
-const groups={store:checkStore}
+const groups={store:checkStore,engine:checkEngine}
 const names=process.argv.slice(2).filter(name=>!name.startsWith('--'))
 for(const name of names)assert.ok(groups[name],`Unknown group ${name}. Use ${Object.keys(groups).join(', ')}.`)
 const candidates=process.env.AZWEAVE_BROWSER?[process.env.AZWEAVE_BROWSER]:[

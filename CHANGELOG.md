@@ -8,6 +8,7 @@
 
 - Shapes can be selected and moved in Firefox.
 - `check_layout` checks one layer, scenario or step when given its `board` key. It reports board text that would be too small to read in Present, and so does **Views → Check layout** in Studio.
+- `render_diagram` returns a PNG with `output: "png"`, so assistants that can't view SVG can check a drawing. It works offline and leaves out the SVG unless `includeSvg` is true. Warnings name blank icons and characters the fonts lack.
 - MCP results are shorter. `azweave_reference` lists topics and returns one at a time or searches them, and `inspect_visual` cuts long labels unless `fullLabels` is true. The full guide is still available as a resource.
 - `create_diagram` returns the full path of the new file and `list_diagrams` returns the library folder with the filenames in `items`. Reconnect MCP clients to pick up these changes.
 - [Boards open as pages in **Views**](docs/STUDIO_UI.md#opening-boards), with zoom and pan. Links such as `link: layers.details` open the board from the drawing and no longer cause a warning.

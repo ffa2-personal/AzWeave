@@ -2,6 +2,7 @@ import {collisions,pathPoints} from './collisions.mjs'
 import {pins} from './d2-source.mjs'
 import {readableWindow} from './legibility.mjs'
 import {d2Icon} from './azure.js'
+import {blankIcon} from './blank-icon.mjs'
 import {escapeId,decodeXml as decode} from './svg-xml.mjs'
 
 // Node has no DOM, so read geometry from the SVG text D2 just rendered.
@@ -257,14 +258,16 @@ export function layoutIssues(result,text='',board=false){
 
 // A standalone image: bundled artwork inlined, nothing fetched when it is opened.
 export function portableSvg(svg,scale=1,longest=1600){
-  const warnings=[]
+  const warnings=[],blank=new Set()
   let out=svg.replace(/(<image\b[^>]*?\bhref=")([^"]*)(")/g,(all,before,code,after)=>{
     const item=d2Icon(decode(code))
+    if(item?.src===blankIcon)blank.add(item.code)
     if(item)return before+item.src+after
     if(/^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,/i.test(code))return all
     warnings.push(`Offline icon unavailable: ${code.slice(0,70)}`)
     return before+after
   })
+  if(blank.size)warnings.push(`These icons are blank because the Microsoft artwork had not been downloaded when AzWeave started: ${[...blank].join(', ')}. It downloads in the background. Restart the MCP connection in a minute to see them.`)
   const root=/<svg\b[^>]*>/.exec(out)
   const view=(/\bviewBox="([^"]+)"/.exec(root?.[0]||'')?.[1]||'').trim().split(/[\s,]+/).map(Number)
   if(view.length!==4||!view.every(Number.isFinite))throw Error('Unexpected D2 SVG output.')

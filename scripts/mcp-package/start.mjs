@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import {spawn} from 'node:child_process'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
-import {blankIcon} from './blank-icon.mjs'
+import {blankIcon} from './src/core/blank-icon.mjs'
 
 const here=import.meta.dirname,[major,minor]=process.versions.node.split('.').map(Number)
 if(major<22||major===22&&minor<12){

@@ -274,7 +274,7 @@ For AW-39 through AW-45, start with `inspect_visual` on the saved `name` or inli
 
 ## Check what the reader sees
 
-A successful compile says nothing about legibility. Before saving a new diagram and after any structural edit, call `check_layout` with the draft `text` or the saved `name`. Call `render_diagram` as well if your client can view the returned `image/svg+xml` resource. Both are read-only, run offline and work in read-only sessions. PNG export needs the editor.
+A successful compile says nothing about legibility. Before saving a new diagram and after any structural edit, call `check_layout` with the draft `text` or the saved `name`. Call `render_diagram` as well and look at the result: use `output: "png"` if your client shows you images, or the default `image/svg+xml` resource if it can view that. Read `warnings` first, because blank icons or empty boxes in a PNG may not be faults in the design. Both are read-only, run offline and work in read-only sessions. PNG export needs the editor.
 
 Each issue has a `kind`, the actual `shapes` and `edges` IDs, a `message`, an `action` and a `fix`:
 

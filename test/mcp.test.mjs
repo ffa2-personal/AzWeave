@@ -2211,6 +2211,17 @@ require('node:net').Socket.prototype.connect=require('node:dns').lookup=require(
   const images=[...resource.text.matchAll(/<image\b[^>]*?\bhref="([^"]*)"/g)]
   assert.equal(images.length,2)
   assert.ok(images.every(m=>m[1].startsWith('data:image/')))
+  // The network guard above covers the PNG renderer too.
+  const picture=await call('render_diagram',{name,output:'png'})
+  assert.deepEqual(picture.content.map(c=>c.type),['text','image'])
+  assert.ok(!picture.content[0].text.includes('<svg'))
+  const png=Buffer.from(picture.content[1].data,'base64'),seen=picture.structuredContent
+  assert.equal(picture.content[1].mimeType,'image/png')
+  assert.deepEqual([seen.format,seen.mimeType,seen.width,seen.height],['png','image/png',png.readUInt32BE(16),png.readUInt32BE(20)])
+  assert.deepEqual([seen.shapes,seen.edges,seen.revision,seen.warnings],[view.shapes,view.edges,revision,view.warnings])
+  const both=await call('render_diagram',{name,output:'png',includeSvg:true})
+  assert.deepEqual(both.content.map(c=>c.type),['text','image','resource'])
+  assert.equal(both.content[2].resource.text,resource.text)
   const large=(await call('render_diagram',{text,scale:4})).structuredContent
   assert.equal(large.height,1600)
   assert.equal(large.revision,undefined)

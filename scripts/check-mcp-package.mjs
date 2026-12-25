@@ -10,7 +10,7 @@ import {Client} from '@modelcontextprotocol/sdk/client/index.js'
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js'
 import access from './parity/tools.json' with {type:'json'}
 import {buildMcp} from './build-mcp.mjs'
-import {blankIcon} from './mcp-package/blank-icon.mjs'
+import {blankIcon} from '../src/core/blank-icon.mjs'
 
 const root=fs.mkdtempSync(join(tmpdir(),'azweave-npx-')),archive=fs.readFileSync(await buildMcp(join(root,'out')))
 const site=http.createServer((_,res)=>{res.setHeader('Content-Type','application/octet-stream');res.end(archive)}).listen(0,'127.0.0.1')
@@ -32,6 +32,8 @@ try{
   const saved=await client.callTool({name:'create_diagram',arguments:{name:'Orders.azweave',text}})
   assert.equal(saved.isError,undefined,saved.content[0].text)
   assert.ok(fs.existsSync(join(root,'Documents','AzWeave','Orders.azweave')))
+  const png=await client.callTool({name:'render_diagram',arguments:{text,format:'azweave',output:'png'}})
+  assert.equal(png.content[1]?.type,'image',png.content[0].text)
   await client.close()
   const first=ms
   const catalog=fs.globSync(join(root,'cache/_npx/*/node_modules/azweave-mcp/generated/microsoft.json'))[0]

@@ -36,6 +36,7 @@
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@mermaid-js/diagram-flowchart": "^13.0.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@resvg/resvg-wasm": "^2.6.2",
     "dompurify": "^3.5.1",
     "esbuild": "^0.28.2",
     "lucide": "^1.93.0",

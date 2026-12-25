@@ -51,7 +51,7 @@ test('the package holds the server and nothing private',()=>{
   for(const name of ['start.mjs','mcp.mjs','package.json','npm-shrinkwrap.json','README.md','LICENSE','THIRD_PARTY_NOTICES.md','public/offline.html','docs/AGENT_GUIDE.md'])
     assert.ok(files.includes(name),name)
   for(const name of files)
-    assert.match(name,/^(?:(?:start|mcp|blank-icon)\.mjs|package\.json|npm-shrinkwrap\.json|README\.md|LICENSE|THIRD_PARTY_NOTICES\.md|(?:src\/(?:core|server|intelligence)|schemas|knowledge|docs|generated|scripts)\/.+|examples\/Orders API\.azweave|public\/offline\.html)$/)
+    assert.match(name,/^(?:(?:start|mcp)\.mjs|package\.json|npm-shrinkwrap\.json|README\.md|LICENSE|THIRD_PARTY_NOTICES\.md|(?:src\/(?:core|server|intelligence)|schemas|knowledge|docs|generated|scripts)\/.+|examples\/Orders API\.azweave|public\/offline\.html)$/)
   const art=[...azure,...microsoft].map(icon=>icon.src.slice(-200)),paths=[repo,repo.replaceAll('\\','/'),repo.replaceAll('\\','\\\\')]
   for(const name of files){
     const text=fs.readFileSync(join(installed,name),'latin1')
@@ -85,6 +85,9 @@ test('a first start without icons still drafts, saves and links',async t=>{
   assert.ok(link.startsWith('https://azweave.com/#open=1.'))
   assert.deepEqual(await decodeLink(new URL(link).hash),{name:'Orders.azweave',text})
   assert.equal((await call('render_diagram',{name:'Orders.azweave'})).shapes.length,2)
+  const picture=await call('render_diagram',{name:'Orders.azweave',output:'png'})
+  assert.equal(picture.format,'png')
+  assert.match(picture.warnings.join(' '),/blank/)
   assert.ok(JSON.stringify(await call('search_icons',{query:'app service'})).includes('app-services'))
   assert.ok((await call('list_reference_architectures')).items.length)
   await call('export_offline_viewer',{name:'Orders.azweave'})

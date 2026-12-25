@@ -265,6 +265,7 @@ const minimap=setupMinimap(canvas,drawing,(dx,dy)=>{
 const visual=setupVisual(editor,{
   notify,api,openIcons:id=>iconLibrary.open(id),getCanvas:()=>canvas,
   flowConnect:(...args)=>studio.flowConnect(...args),onSelect:id=>studio.selectNode(id),onEdge:id=>studio.selectEdge(id),
+  flowRemove:ids=>studio.flowRemove(ids),onConnect:(from,to)=>studio.connected(from,to),format:()=>sourceFormat(name),
   holdViewport:()=>{auto=false;focused=null},
   refit:()=>{auto=true;focused=null},
   panBy:(dx,dy)=>{x+=dx;y+=dy;transform()}
@@ -796,7 +797,7 @@ document.onkeydown=e=>{
     if(!visual.busy)(e.shiftKey||e.key.toLowerCase()==='y'?redo:undo)(editor)
   }
   if(e.key==='Escape')closeMenus()
-  if(e.ctrlKey && e.key==='s'){e.preventDefault();flush().then(()=>notify(savedMessage()),e=>conflict||notify(e.message))}
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='s'){e.preventDefault();flush().then(()=>notify(savedMessage()),e=>conflict||notify(e.message))}
 }
 async function exportDiagram(format){
   const semantic=isAzWeave(name)

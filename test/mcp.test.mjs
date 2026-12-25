@@ -156,6 +156,13 @@ for(const format of ['azweave','d2'])test('visual MCP previews and revisioned ed
   await apply(removeBlock)
   assert.deepEqual((await inspect()).blocks,[])
   assert.deepEqual((await inspect()).edges,original.edges)
+  seed('app: Client\nstore: Data\ncache: Cache\napp -> store: Read\napp -> cache\n')
+  const drop={kind:'component',action:{op:'remove',ids:['cache']}}
+  const dropped=await apply(drop)
+  assert.deepEqual(dropped.removed,['cache'])
+  assert.deepEqual(dropped.removedConnections,['(app -> cache)[0]'])
+  assert.deepEqual((await inspect()).edges.map(e=>e.id),['(app -> store)[0]'])
+  await apply(drop,true)
   seed('start\n')
   const create=(kind,id,member)=>apply({kind,id,action:{op:'create',members:[member]}})
   await create('table','users',{name:'id',type:'int',constraint:'primary-key'})

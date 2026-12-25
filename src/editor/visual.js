@@ -13,13 +13,14 @@ const $=s=>document.querySelector(s)
 const NS='http://www.w3.org/2000/svg'
 const esc=value=>window.CSS?.escape?CSS.escape(value):value.replace(/["\\]/g,'\\$&')
 
-export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,panBy,refit,flowConnect,onSelect,onEdge}){
+export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,panBy,refit,flowConnect,flowRemove,format,onConnect,onSelect,onEdge}){
   let editMode=false,selected=null,svg=null,drag=null,link=null,renderedCode=''
   let offset=[0,0],anchor=null
   let selection=new Set()
   const preview=$('#preview'),bar=$('#visualBar'),hint=$('#editHint'),tools=$('#selectionTools'),labelInput=$('#nodeLabel')
   const source=()=>editor.state.doc.toString()
   const actions=$('#nodeActions')
+  let removing=false
   let clipboard=null,pasteCount=0,locks=new Set()
   const inLanes=()=>!!svg?.querySelector('[data-lane]')
   const laneNotice='Swimlanes arrange steps automatically. Use Move to lane or remove all lanes to resume manual layout.'
@@ -30,10 +31,31 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     holdViewport()
     replace(pin(code,positions),true)
   }
+  async function removeSelected(){
+    const original=source(),ids=[...selection]
+    if(removing||!ids.length||flowRemove(ids))return
+    const label=ids.length===1?nodeEl(ids[0]).d2Shape.label?.split('\n')[0]||ids[0]:ids.length+' components'
+    removing=true
+    try{
+      const draft=await api('studioPreview',{text:original,format:format(),edit:{kind:'component',action:{op:'remove',ids}}})
+      if(!editMode||drag||link||source()!==original||renderedCode!==original)throw Error('The diagram changed. Select the component again.')
+      const count=draft.removedConnections.length
+      // Fix the remaining components in place, as other canvas edits do.
+      const positions=positionsNow()
+      for(const id of ids)delete positions[id]
+      select(null)
+      if(inLanes()||!Object.keys(positions).length)replace(draft.text,true)
+      else commitPositions(draft.text,positions)
+      notify([`Removed ${label}`+(count?` and ${count} connection${count===1?'':'s'}`:'')+'.',
+        draft.affected.length?'Updated '+draft.affected.join(', ')+'.':'','Undo restores it.'].filter(Boolean).join(' '))
+    }catch(e){notify(e.message)}
+    finally{removing=false}
+  }
   function nodeAction(action){
     if(!editMode||drag||link||source()!==renderedCode)return
     const code=source(),d2=!!svg.d2,positions=positionsNow()
     if(!selection.size&&action!=='paste')return
+    if(action==='remove')return void removeSelected()
     if(inLanes()&&action==='lock')return notify(laneNotice)
     try{
       if(action==='lock'){
@@ -80,6 +102,12 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
       if(!action||e.shiftKey||(action==='paste'?!clipboard:!selection.size))return
       e.preventDefault()
       if(!e.repeat)nodeAction(action)
+      return
+    }
+    if(['Delete','Backspace'].includes(e.key)&&!e.shiftKey){
+      if(!selection.size)return
+      e.preventDefault()
+      if(!e.repeat)nodeAction('remove')
       return
     }
     const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]
@@ -421,7 +449,9 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
       if(flowConnect?.(from,to,ordinary))return
       if(svg.d2.edges.some(e=>e.src===from&&e.dst===to))throw Error('These nodes are already connected.')
       replace(append(source(),`${from} -> ${to}`))
-      notify(`Connected ${from} → ${to}`)
+      const [a,b]=[from,to].map(id=>nodeEl(id).d2Shape.label?.split('\n')[0]||id)
+      onConnect(from,to)
+      notify(`Connected ${a} → ${b}.`+(localStorage.getItem('studio.shortcuts')==='off'?'':' Press F2 to name it.'))
     }catch(error){notify(error.message)}
   }
   function startLink(e,from,port){

@@ -86,6 +86,13 @@ export function remapExplanations(text,to){
   meta.data.links=next
   return rewrite(text,meta)
 }
+export function dropExplanations(text,gone){
+  const meta=metadata(text)
+  const next=meta.data.links.filter(pair=>!pair.some(id=>gone.has(id)))
+  if(meta.notice||next.length===meta.data.links.length)return text
+  meta.data.links=next
+  return rewrite(text,meta)
+}
 export function blockInventory(text,shapes,model){
   const service=new Set(model?.services?.map(n=>n.id))
   const nodes=new Map(shapes.map(n=>[n.id,n]))

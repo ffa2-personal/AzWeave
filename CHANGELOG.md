@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Select a service and press **Delete** to [remove it with its connections](docs/STUDIO_UI.md#removing-a-service) in one undoable step. MCP offers the same `component` edit. Services that a question, decision, journey, scenario or step depends on stay until you change that link.
+- A new connection is selected as soon as you draw it. Press **F2** to name it.
+- **Ctrl+Enter** saves an answer in Review. **Cmd+S** and **Cmd+Enter** work on a Mac.
+- While the code is invalid, Studio keeps the last question count instead of showing zero.
 - Scrolling pans the Studio canvas. Pinch or **Ctrl**+scroll zooms, and [Settings](docs/STUDIO_UI.md#moving-around-the-canvas) can restore wheel zoom.
 - Changes saved by an assistant load without resetting zoom, selection or undo.
 - Services with long names, or names that a layout moved outside the box, use the same Studio card. Names placed with `label.near` stay put.

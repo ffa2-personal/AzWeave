@@ -41,6 +41,7 @@ import {checkVisualA11y} from './browser-visual-a11y.mjs'
 import {checkStudio} from './browser-studio.mjs'
 import {checkStudioContinuity} from './browser-continuity.mjs'
 import {checkConflict} from './browser-conflict.mjs'
+import {checkEditing} from './browser-editing.mjs'
 import {checkEveryday} from './browser-everyday.mjs'
 
 const root=new URL('../',import.meta.url)
@@ -89,6 +90,7 @@ try{
   await checkStudio(browser,base,dir)
   await checkConflict(browser,base,dir)
   await checkEveryday(browser,base,dir)
+  await checkEditing(browser,base,dir)
   await checkJourneys(browser,base,dir)
   await checkDocumentation(browser,base,dir)
   await checkObjectives(browser,base,dir)

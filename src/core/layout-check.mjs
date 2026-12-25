@@ -238,6 +238,7 @@ export function layoutIssues(result,text=''){
   for(const board of result.boards||[])told(board,`On board "${board.title}": `)
   if(!chosen&&issues.some(i=>lineKinds.has(i.kind)))
     notes.push('A "# @routing clear" line reroutes connections around boxes, titles and captions without moving a shape.')
+  for(const w of result.warnings||[])if(w.code==='unsupported-link')notes.push(w.message)
   if(result.skippedBoards)notes.push(`Only the base board is checked. Child boards skipped for routing and rendering: ${result.skippedBoards}.`)
   else if(result.boards?.length)notes.push('Only the base board is checked.')
   if(issues.length>limit)notes.push(`Showing the first ${limit} of ${issues.length} issues.`)

@@ -17,6 +17,36 @@ async function capture(page,selector){
   return {file:file.suggestedFilename(),bytes:readFileSync(await file.path())}
 }
 
+// PNGs are drawn in tiles since the archived build, which can round an edge
+// differently. The pictures must have the same size and no visible difference.
+async function samePictures(browser,modern,classic){
+  const page=await browser.newPage()
+  try{
+    for(const key of ['png','Briefing Png']){
+      const {a,b,different,total}=await page.evaluate(async files=>{
+        const [a,b]=await Promise.all(files.map(async data=>{
+          const image=new Image()
+          image.src='data:image/png;base64,'+data
+          await image.decode()
+          const c=document.createElement('canvas')
+          c.width=image.naturalWidth
+          c.height=image.naturalHeight
+          const ctx=c.getContext('2d',{willReadFrequently:true})
+          ctx.drawImage(image,0,0)
+          return {size:[c.width,c.height],data:ctx.getImageData(0,0,c.width,c.height).data}
+        }))
+        let different=0
+        for(let i=0;i<a.data.length;i++)if(Math.abs(a.data[i]-b.data[i])>32)different++
+        return {a:a.size,b:b.size,different,total:a.data.length}
+      },[modern[key].content,classic[key].content])
+      assert.deepEqual(a,b,key+' size')
+      assert.ok(different<total/2000,`${key}: ${different} of ${total} values differ visibly`)
+      console.log('PASS',key,'picture matches,',different,'of',total,'values differ visibly')
+      modern[key].content=classic[key].content
+    }
+  }finally{await page.close()}
+}
+
 async function presentation(page,html,doc){
   // Inspect the contents of every embedded image, not just the outer HTML.
   const slides=await page.evaluate(text=>{
@@ -113,7 +143,7 @@ async function downloads(browser,origin,doc,studio,base){
       // The offline app embeds the stylesheet of its own build. Compare all
       // public graph data and rendered SVG, excluding the application shell.
       const content=format==='md'?text:format==='story'?await presentation(page,text,doc):
-        format==='html'?JSON.parse(text.match(/id="viewerGraph">([^<]+)<\/script>/)[1]):digest(bytes)
+        format==='html'?JSON.parse(text.match(/id="viewerGraph">([^<]+)<\/script>/)[1]):format==='png'?bytes.toString('base64'):digest(bytes)
       results[format]={file,content}
     }
     await page.click(studio?'#modebar .front .outline':'#workspaces [data-page=explore]')
@@ -129,7 +159,7 @@ async function downloads(browser,origin,doc,studio,base){
         assert.ok(svg.includes('md-native')&&!svg.includes('## Public scope'))
         assert.equal(await page.locator('#exploreList [data-component="brief"]').innerText(),'Public scope')
       }else assert.equal(bytes.toString('ascii',1,4),'PNG')
-      results['Briefing '+format]={file,content:digest(bytes)}
+      results['Briefing '+format]={file,content:format==='Png'?bytes.toString('base64'):digest(bytes)}
     }
     assert.deepEqual(errors,[])
     return results
@@ -159,6 +189,7 @@ export default async function exports({browser,origin,dir,env,base}){
         console.log('PASS exact Phase 11C target wording in Studio and MCP, all other summary text unchanged')
         classic.md.content=expected
       }
+      await samePictures(browser,modern,classic)
       assert.deepEqual(modern,classic)
       assert.equal(readFileSync(join(dir,doc.name),'utf8'),doc.text)
       const result=await call('render_diagram',{name:doc.name,view:'view-1'})

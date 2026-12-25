@@ -7,6 +7,7 @@
 - A web build of Studio runs the whole editor in the browser and saves diagrams there, with no login or server. Build it with `npm run build:web` and test it with `npm run test:hosted`. The pilot runs at [azweave.com](https://azweave.com) on [Azure Static Web Apps](docs/HOSTING.md). It has no assistant connection or local folder.
 
 - Shapes can be selected and moved in Firefox.
+- A question you cancelled or undid in **Add question** is no longer added when you press **Enter** in another dialog, such as Quick find.
 - `check_layout` checks one layer, scenario or step when given its `board` key. It reports board text that would be too small to read in Present, and so does **Views → Check layout** in Studio.
 - MCP results are shorter. `azweave_reference` lists topics and returns one at a time or searches them, and `inspect_visual` cuts long labels unless `fullLabels` is true. The full guide is still available as a resource.
 - `create_diagram` returns the full path of the new file and `list_diagrams` returns the library folder with the filenames in `items`. Reconnect MCP clients to pick up these changes.

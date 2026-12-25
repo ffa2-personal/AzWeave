@@ -144,6 +144,7 @@ Times are the median of three runs on one development PC. The complete site is 2
 
 - TALA does not finish the `Commerce landing zone` example in either edition. Both stop it after three minutes and keep the ELK drawing. The TALA comparison leaves this example out.
 - Firefox reports one refused `eval` in its console when the page loads. Its source is not identified. Editing and drawing work.
+- If the browser blocks storage, Studio keeps diagrams in memory, shows **Not saved · storage blocked** and asks before the page closes. Download anything worth keeping.
 - HTTPS, managed devices and pairing with a local helper remain to be tested. Pairing belongs to phase 5.
 
 ### Release 2

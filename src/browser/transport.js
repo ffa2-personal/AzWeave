@@ -8,7 +8,8 @@ import {createDrafts} from './drafts.js'
 // Same exports as src/editor/transport.js, answered inside the browser.
 export const hosted=true
 export const words={
-  saved:'Saved in this browser',changed:'changed in another tab',removal:'from this browser',
+  get saved(){return store.blocked?'Not saved · storage blocked':'Saved in this browser'},
+  changed:'changed in another tab',removal:'from this browser',
   loaded:'Loaded the saved version. Undo restores your edits.',
   kept:'Saved your version over the other tab’s changes.',
   synced:'Loaded changes from another tab'

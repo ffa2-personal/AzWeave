@@ -13,7 +13,7 @@ const internal=new Set(['layout','remember','verifyMoves'])
 export function createRun({engine:url,store=openStore(),timeout,budget}){
   const source=engineSource(url)
   // A slow optional comparison must not occupy the editor's compiler queue.
-  const engine=createEngine(source),comparison=createEngine(source)
+  const engine=createEngine(source,store.api),comparison=createEngine(source)
   const preview=createPreview({engine,source,timeout,budget})
   return async function run(action,data={}){
     if(localOnly.has(action))fail('Available in the local edition.')

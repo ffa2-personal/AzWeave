@@ -165,6 +165,14 @@ export async function checkEngine(browser){
     })
     assert.equal(broken.error,'The drawing engine did not load. Check your connection and try again.')
     assert.equal(retried.value.layout,'elk')
+
+    // With storage blocked, notes still reach the library held by the page.
+    await page.addInitScript(()=>{IDBFactory.prototype.open=()=>{throw new DOMException('Denied','SecurityError')}})
+    await open()
+    const {revision:draft}=await ok('create',{name:'Blocked.d2',text:'a -> b'})
+    const note={id:'n',title:'Notes',kind:'markdown',content:'Kept in memory',target:{node:'a'}}
+    await ok('documentation',{action:'set',name:'Blocked.d2',revision:draft,documentationRevision:'none',item:note})
+    assert.equal((await ok('documentation',{action:'list',name:'Blocked.d2'})).items.length,1)
   }finally{
     await context.close()
     site.close()

@@ -55,7 +55,8 @@ export function driver(page){
       await wait()
     }}
 }
-// Firefox reports D2's own worker probing for eval, which the policy refuses.
+// Firefox reports one refused eval when the page loads. Its source is not
+// identified; Edge and Chrome report none.
 export const watch=(page,errors)=>{
   const add=text=>{if(!/'eval'[\s\S]*'wasm-unsafe-eval'/.test(text))errors.push(text)}
   page.on('pageerror',e=>add(e.message))
@@ -225,14 +226,29 @@ export async function checkBlocked(browser){
   const site=await serve(siteFiles('dist-web'),siteHeaders('dist-web')),context=await browser.newContext()
   try{
     const page=await context.newPage(),errors=[]
-    page.on('pageerror',e=>errors.push(e.message))
+    watch(page,errors)
     await page.addInitScript(()=>{
       const refuse=()=>{throw new DOMException('Denied','SecurityError')}
       IDBFactory.prototype.open=refuse
       Object.defineProperty(window,'localStorage',{get:refuse,configurable:true})
     })
     await page.goto(site.url)
-    await page.locator('#draftNotice').filter({hasText:'This browser is blocking storage. Changes will not be saved.'}).waitFor({timeout:15000})
+    page.setDefaultTimeout(15000)
+    const {$,click,file,code,download}=driver(page)
+    await $('#draftNotice').filter({hasText:'This browser is blocking storage. Changes will not be saved.'}).waitFor()
+    await file('Orders platform.azweave')
+    const status=()=>$('#status').innerText()
+    assert.equal(await status(),'Not saved · storage blocked')
+    await click('#draftNotice .primary')
+    // Studio still works, and the edit can be downloaded.
+    await code('\n# unsaved edit\n')
+    assert.equal(await status(),'Not saved · storage blocked')
+    assert.match((await download('azweave')).toString(),/# unsaved edit/)
+    // Leaving would lose it, so the browser asks first.
+    let asked=false
+    page.once('dialog',dialog=>{asked=dialog.type()==='beforeunload';dialog.accept()})
+    await page.reload()
+    assert.equal(asked,true)
     assert.deepEqual(errors,[])
   }finally{
     await context.close()

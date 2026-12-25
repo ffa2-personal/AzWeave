@@ -30,6 +30,11 @@ export function createDrafts(store){
     async start(){
       try{await store.api('list')}
       catch(e){return show(e.message,()=>[])}
+      if(store.blocked){
+        document.body.classList.add('storageBlocked')
+        return show('This browser is blocking storage. Changes will not be saved. Download a diagram to keep it.',
+          notice=>[['Got it','primary',()=>notice.remove()]])
+      }
       if(localStorage.getItem(seen))return
       show(message,notice=>[
         ['Got it','primary',()=>{localStorage.setItem(seen,'seen');notice.remove()}],
@@ -40,6 +45,7 @@ export function createDrafts(store){
     persist(){
       if(asked)return
       asked=true
+      if(store.blocked)return addEventListener('beforeunload',event=>event.preventDefault())
       navigator.storage?.persist?.().catch(()=>{})
     }
   }

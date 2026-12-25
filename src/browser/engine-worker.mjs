@@ -17,12 +17,17 @@ import {createDocumentation} from '../core/documentation.mjs'
 import {createVerifyMoves} from '../core/documentation-moves.mjs'
 import {createWorkshopCopy} from '../core/workshop-copy.mjs'
 import {fail} from '../core/library-rules.mjs'
-import {openStore} from './store.mjs'
 
 // The work server.mjs does for the local edition, off the page's own thread.
 // The page's security policy forbids generated code; don't let Zod try it.
 config({jitless:true})
-const store=openStore()
+// The page owns the library, so there is one even when storage is blocked.
+const asked=new Map()
+let asks=0
+const store={api:(action,data)=>new Promise((resolve,reject)=>{
+  asked.set(++asks,{resolve,reject})
+  postMessage({id:asks,ask:{action,data}})
+})}
 const actions={
   // Internal: src/browser/preview.mjs and actions.mjs call these three.
   layout:runD2,
@@ -60,7 +65,12 @@ const actions={
 
 // Data and results travel as JSON text, so they have the same shape as the
 // local edition's HTTP requests and responses.
-self.onmessage=async({data:{id,action,data}})=>{
+self.onmessage=async({data:{id,action,data,answer,result,error}})=>{
+  if(answer){
+    const {resolve,reject}=asked.get(answer)
+    asked.delete(answer)
+    return error?reject(Object.assign(Error(error.message),{status:error.status})):resolve(result)
+  }
   try{
     if(!Object.hasOwn(actions,action))fail('Unknown action.')
     postMessage({id,result:JSON.stringify(await actions[action](JSON.parse(data)))})

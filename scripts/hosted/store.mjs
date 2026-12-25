@@ -113,14 +113,30 @@ export async function checkStore(browser){
       assert.equal((await ok('read',{name:'Other.d2'},tab)).text,text)
     }finally{await small.close()}
 
-    // Some private or locked-down profiles refuse storage altogether.
+    // Some private or locked-down profiles refuse storage altogether. The
+    // library then lasts as long as the page, under the same rules.
     const locked=await browser.newContext()
     try{
       const tab=await locked.newPage()
       await tab.addInitScript(()=>{IDBFactory.prototype.open=()=>{throw new DOMException('Denied','SecurityError')}})
       await tab.goto(site.url)
       await install(tab)
-      assert.deepEqual(await call('list',{},tab),{error:'This browser is blocking storage. Changes will not be saved.',status:503})
+      const use=async(action,data)=>{
+        const {value,error}=await call(action,data,tab)
+        assert.equal(error,undefined,action)
+        return value
+      }
+      assert.deepEqual(await use('list',{}),[])
+      const first=await use('create',{name:'Draft.d2',text})
+      assert.equal((await call('create',{name:'draft.d2',text},tab)).status,409)
+      // Two saves from one revision, started together: exactly one wins.
+      const results=await Promise.all(['one','two'].map(text=>call('save',{name:'Draft.d2',text,revision:first.revision},tab)))
+      assert.deepEqual(results.map(r=>r.status),[undefined,409])
+      await use('rename',{name:'Draft.d2',to:'Final.d2',revision:sha('one')})
+      assert.equal((await use('read',{name:'Final.d2'})).text,'one')
+      assert.deepEqual(await use('list',{}),['Final.d2'])
+      await use('delete',{name:'Final.d2',revision:sha('one')})
+      assert.deepEqual(await use('list',{}),[])
     }finally{await locked.close()}
   }finally{
     await context.close()

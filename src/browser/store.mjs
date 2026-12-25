@@ -12,6 +12,45 @@ const answer=request=>new Promise((resolve,reject)=>{
   request.onsuccess=()=>resolve(request.result)
   request.onerror=()=>reject(request.error)
 })
+// The two kinds of library offer the same few operations on their records.
+const stored=records=>({
+  get:key=>answer(records.get(key)),
+  has:async key=>await answer(records.getKey(key))!==undefined,
+  put:(record,key)=>answer(records.put(record,key)),
+  delete:key=>answer(records.delete(key)),
+  // An index on the names lists the library without loading its diagrams.
+  names:()=>new Promise((resolve,reject)=>{
+    const names=[],request=records.index('name').openKeyCursor()
+    request.onerror=()=>reject(request.error)
+    request.onsuccess=()=>{
+      const cursor=request.result
+      if(!cursor)return resolve(names)
+      names.push(cursor.key)
+      cursor.continue()
+    }
+  })
+})
+// Used when the browser refuses storage: the library lasts as long as the page.
+function openMemory(seed){
+  let saved=new Map(Object.entries(seed).map(([name,text])=>[name.toLowerCase(),{name,text}])),last=Promise.resolve()
+  // One at a time, and a failure changes nothing, as in a database transaction.
+  return work=>{
+    const job=last.then(async()=>{
+      const records=new Map(saved)
+      const result=await work({
+        get:async key=>records.get(key),
+        has:async key=>records.has(key),
+        put:async(record,key)=>{records.set(key,record)},
+        delete:async key=>{records.delete(key)},
+        names:async()=>[...records.values()].map(({name})=>name)
+      })
+      saved=records
+      return result
+    })
+    last=job.catch(()=>{})
+    return job
+  }
+}
 const storageError=error=>error?.name==='QuotaExceededError'?
   Object.assign(Error('Browser storage is full. This change is not saved. Download the diagram to keep it.'),{status:507}):
   error??Error('The browser did not save this change.')
@@ -33,9 +72,16 @@ const notes=record=>record.documentation===undefined?{documentationRevision:'non
 
 // `seed` maps names to text for a library that does not exist yet.
 export function openStore({name:database='azweave',seed={}}={}){
-  let connection
+  let connection,opened=false,memory=null
   async function open(){
-    const db=await (connection??=connect(database,seed).catch(e=>{connection=null;throw e}))
+    const db=await (connection??=connect(database,seed).catch(e=>{
+      connection=null
+      // Never swap a library that was already open for an empty one.
+      if(opened)throw e
+      memory??=openMemory(seed)
+    }))
+    if(!db)return null
+    opened=true
     // Let a newer version of the app upgrade the database, then reconnect.
     db.onversionchange=()=>{db.close();connection=null}
     db.onclose=()=>{connection=null}
@@ -44,13 +90,14 @@ export function openStore({name:database='azweave',seed={}}={}){
   // `work` may await only requests of this transaction: anything else lets it
   // commit early. The result counts once the whole transaction has completed.
   async function transaction(mode,work){
-    const db=await open()
+    const db=memory?null:await open()
+    if(!db)return memory(work)
     return new Promise((resolve,reject)=>{
       const tx=db.transaction(table,mode,{durability:mode==='readwrite'?'strict':'default'})
       let result,error
       tx.oncomplete=()=>resolve(result)
       tx.onabort=()=>reject(storageError(error??tx.error))
-      work(tx.objectStore(table)).then(value=>{result=value},e=>{
+      work(stored(tx.objectStore(table))).then(value=>{result=value},e=>{
         error=e
         try{tx.abort()}catch{reject(storageError(e))}
       })
@@ -58,19 +105,9 @@ export function openStore({name:database='azweave',seed={}}={}){
   }
   const key=name=>name.toLowerCase()
   async function find(records,name){
-    return await answer(records.get(key(name)))??fail('Diagram not found. It may have been renamed or deleted.',404)
+    return await records.get(key(name))??fail('Diagram not found. It may have been renamed or deleted.',404)
   }
-  // An index on the names lists the library without loading its diagrams.
-  const list=()=>transaction('readonly',records=>new Promise((resolve,reject)=>{
-    const names=[],request=records.index('name').openKeyCursor()
-    request.onerror=()=>reject(request.error)
-    request.onsuccess=()=>{
-      const cursor=request.result
-      if(!cursor)return resolve(names.sort((a,b)=>a.localeCompare(b)))
-      names.push(cursor.key)
-      cursor.continue()
-    }
-  }))
+  const list=()=>transaction('readonly',async records=>(await records.names()).sort((a,b)=>a.localeCompare(b)))
 
   async function create(records,{name,text,workshopFrom}){
     if(workshopFrom){
@@ -78,15 +115,15 @@ export function openStore({name:database='azweave',seed={}}={}){
       if(sha256((await find(records,workshopFrom.name)).text)!==workshopFrom.revision)
         fail('The D2 file changed. Reopen the latest diagram and preview again.',409)
     }
-    if(await answer(records.getKey(key(name)))!==undefined)
+    if(await records.has(key(name)))
       fail(workshopFrom?'Name already in use. Choose another name for the copy.':'Name already in use.',409)
-    await answer(records.add({name,text,updated:Date.now()},key(name)))
+    await records.put({name,text,updated:Date.now()},key(name))
     return {text,revision:sha256(text)}
   }
   async function change(records,action,{name,text,revision,to,documentationRevision,items,nodeMoves}){
     const record=await find(records,name)
     if(sha256(record.text)!==revision)fail('The diagram changed in another tab. Read the latest version before updating.',409)
-    const put=(update,at=name)=>answer(records.put({...record,updated:Date.now(),...update},key(at)))
+    const put=(update,at=name)=>records.put({...record,updated:Date.now(),...update},key(at))
     if(action==='saveDocumentation'){
       if(notes(record).documentationRevision!==documentationRevision)
         fail('Documentation changed in another tab. Read it again before updating.',409)
@@ -110,11 +147,11 @@ export function openStore({name:database='azweave',seed={}}={}){
       checkName(to)
       if(!nativeName(to)||sourceFormat(name)!==sourceFormat(to))fail('Keep the original diagram format.')
       if(key(to)!==key(name)){
-        if(await answer(records.getKey(key(to)))!==undefined)fail('Name already in use.',409)
-        await answer(records.delete(key(name)))
+        if(await records.has(key(to)))fail('Name already in use.',409)
+        await records.delete(key(name))
       }
       await put({name:to},to)
-    }else await answer(records.delete(key(name)))
+    }else await records.delete(key(name))
     return {}
   }
 
@@ -137,6 +174,7 @@ export function openStore({name:database='azweave',seed={}}={}){
     return transaction('readwrite',records=>action==='create'?create(records,data):change(records,action,data))
   }
   // Other tabs close their connection when asked, so this does not wait long.
-  const remove=async()=>{await answer(indexedDB.deleteDatabase(database))}
-  return {api,remove}
+  const remove=async()=>{if(!memory)await answer(indexedDB.deleteDatabase(database))}
+  // `blocked` is known once the first request has been answered.
+  return {api,remove,get blocked(){return !!memory}}
 }

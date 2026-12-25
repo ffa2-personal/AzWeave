@@ -14,8 +14,9 @@ export function engineSource(url){
   })()
 }
 
-// One worker, started on first use and again after it stops.
-export function createEngine(source){
+// One worker, started on first use and again after it stops. `api` answers
+// its requests to the library, which only the page opens.
+export function createEngine(source,api){
   let worker,next=0,stops=0
   const waiting=new Map()
   const stopped=()=>Object.assign(Error('The drawing engine stopped. Try again.'),{stopped:true})
@@ -27,8 +28,14 @@ export function createEngine(source){
     waiting.clear()
   }
   function start(url){
-    worker=new Worker(url,{type:'module'})
-    worker.onmessage=({data:{id,result,error}})=>{
+    const current=worker=new Worker(url,{type:'module'})
+    worker.onmessage=async({data:{id,result,error,ask}})=>{
+      if(ask){
+        let reply
+        try{reply={result:await api(ask.action,ask.data)}}
+        catch({message,status}){reply={error:{message,status}}}
+        return current.postMessage({answer:id,...reply})
+      }
       const {resolve,reject}=waiting.get(id)
       waiting.delete(id)
       if(error)reject(Object.assign(Error(error.message),error.status&&{status:error.status}))

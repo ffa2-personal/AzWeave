@@ -1,6 +1,6 @@
 # AW-46 Hosted Studio without sign-in
 
-**Priority** To be confirmed · **Size** XL, split by phase · **Wave** Hosted edition · **Status** Planned. Nothing is built or deployed.
+**Priority** To be confirmed · **Size** XL, split by phase · **Wave** Hosted edition · **Status** The online pilot runs at [azweave.com](https://azweave.com). See [hosting](../HOSTING.md).
 
 [Roadmap](../ROADMAP.md#hosted-edition) · [Delivery status and shared rules](README.md)
 
@@ -30,7 +30,10 @@ The models below are the record. **Agreed** means the product owner accepted it 
 | Publish ChatGPT and Claude plugins in release 2. Each opens an independent editable copy | Agreed |
 | Keep Container Apps and App Service as release 2 hosts until both are measured | Agreed |
 | Add lean [Considerations](#considerations) to Review and MCP | Agreed |
-| Deliver release 1 from Azure Static Web Apps | Proposed |
+| Use `https://azweave.com` as the single address. `www` redirects to it | Agreed |
+| Serve the Microsoft icon catalog in the public app, reading the [icon terms](https://learn.microsoft.com/en-us/azure/architecture/icons/#icon-terms) as allowing use in architecture diagrams | Agreed by the product owner on 25 December 2026. This is not legal advice or Microsoft's permission |
+| Deliver the online pilot from Azure Static Web Apps, Free plan | Agreed |
+| Deliver the rest of release 1 from Azure Static Web Apps | Proposed |
 | Share one validation and interchange engine across hosts | Proposed |
 | Allow one active writer per session | Proposed |
 | Limit the connector to the selected diagram or folder, read-only by default | Proposed |
@@ -112,6 +115,44 @@ Use a synthetic Orders design and a large diagram, in both formats, served over 
 
 Proceed if the browser can edit and validate locally and the connector reaches only the intended tab. If a layout fails, keep the source intact and label any temporary preview. Never upload a diagram to make the trial pass.
 
+### Phase 1 result
+
+**Go for browser editing. The connector is not tested yet.** Recorded on 25 December 2026 from a local server that applies the planned response headers over HTTP, with no local Studio server behind it. Run `npm run test:hosted` to repeat the checks.
+
+| Check | Edge 159 | Chrome 159 | Firefox 162 | Safari |
+| --- | --- | --- | --- | --- |
+| Library, conflicts and blocked storage | Pass | Pass | Pass | Not tested |
+| Same results as the local server for each example | Pass | Pass | Pass | Not tested |
+| Edit, connect, import, rename and export | Pass | Pass | Pass | Not tested |
+| Update and rollback with a tab open | Pass | Pass | Pass | Not tested |
+| Unsafe links, scripts and remote images | Pass | Pass | Pass | Not tested |
+
+The storage-full check ran in Edge and Chrome only, because Firefox gives tests no way to set the limit. Private marker text appeared in no request during the walkthrough.
+
+| Cold visit in Chrome | Result |
+| --- | ---: |
+| Transfer, Brotli level 5 | 6.6 MB (15.3 MB uncompressed) |
+| First paint, no network limit | 0.1 s |
+| First drawing ready to edit, no network limit | 0.8 s |
+| First paint at 20 Mbps and 40 ms | 0.3 s |
+| First drawing ready to edit at 20 Mbps and 40 ms | 3.7 s |
+| Reload at 20 Mbps and 40 ms | 0.8 s |
+| Tab memory after the first drawing | About 215 MB |
+
+Times are the median of three runs on one development PC. The complete site is 21 files and 21 MB. At 6.6 MB each, 100 GB covers about 15,000 first visits a month.
+
+**Deployed check, 25 December 2026.** The editing walkthrough and private marker check passed over HTTPS in Edge 159, Chrome 159 and Firefox 162. Azure sent 6.8 MB on a cold visit in Chrome, and the first drawing was ready in 1.6 s (median of three runs from one PC).
+
+**Known limits**
+
+- TALA does not finish the `Commerce landing zone` example in either edition. Both stop it after three minutes and keep the ELK drawing. The TALA comparison leaves this example out.
+- Firefox reports one refused `eval` in its console when the page loads. Its source is not identified. Editing and drawing work.
+- If the browser blocks storage, Studio keeps diagrams in memory, shows **Not saved · storage blocked** (or **full** or **unavailable**) and asks before the page closes. Download anything worth keeping.
+- An update on Azure kept an open tab working and its drafts intact. Rolling back passed on the local test server, not yet on Azure.
+- Browsers can remove drafts when space runs low. Safari can also remove them after about seven days of use without a visit to the site. The first-visit notice says so.
+- A tab left open during an update keeps editing. Offline viewer export asks for a reload first.
+- Managed devices and pairing with a local helper remain to be tested. Pairing belongs to phase 5.
+
 ### Release 2
 
 Allow another 24–40 days, plus directory review time: remote MCP service 5–8, interactive preview 6–10, distribution 3–5 for each of two hosts, Studio handoff 3–5 and release checks 4–7.
@@ -130,12 +171,13 @@ Allow 8–13 days, outside the release estimates. The first example is `AC-001` 
 
 ## Files
 
-Expected areas, to be confirmed in phase 1: a browser host for the shared engine and its storage, a dedicated web build beside [build.mjs](../../scripts/build.mjs), a connector beside [mcp.mjs](../../mcp.mjs), and hosted browser tests. The web build must exclude the generated plugin, private libraries, exports, caches, secrets and local paths.
+The browser host and its storage are in [src/browser](../../src/browser/). [build-web.mjs](../../scripts/build-web.mjs) writes the site to `dist-web/`, with response headers from [staticwebapp.config.json](../../web/staticwebapp.config.json). [browser-hosted.mjs](../../scripts/browser-hosted.mjs) runs the hosted checks. The connector will sit beside [mcp.mjs](../../mcp.mjs). The web build must exclude the generated plugin, private libraries, exports, caches, secrets and local paths.
 
 ## Studio and MCP parity
 
-Hosted Studio and paired MCP clients use the same validation, preview and revision checks as the local edition, in both source formats. Read-only sessions expose no write tools. Two platform exceptions are planned:
+Hosted Studio and paired MCP clients use the same validation, preview and revision checks as the local edition, in both source formats. Read-only sessions expose no write tools. The platform exceptions are:
 
+- The online pilot has no assistant connection or local folder. Studio hides both commands. To use an assistant, download the source and open it in the local edition.
 - Firefox and Safari have standard editing without connected folders or live MCP, because browser support for local access varies.
 - Release 2 plugins work on submitted copies and have no access to a local library.
 
@@ -150,11 +192,9 @@ Hosted Studio and paired MCP clients use the same validation, preview and revisi
 
 ## Open questions
 
-- Can the browser match local layouts and exports for large files?
 - Can the approved browser pair with the connector on a managed work device?
 - How will we detect failures without collecting diagrams, filenames or notes?
 - How much bandwidth does the pilot use at peak demand?
-- Do the icon and layout engine terms allow public hosting?
 - Should Considerations ship before the browser migration, during release 1 or after it?
 
 ## Out of scope

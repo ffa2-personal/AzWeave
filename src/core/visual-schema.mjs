@@ -1,7 +1,7 @@
-import {languages} from '../core/node-label.mjs'
+import {languages} from './node-label.mjs'
 import {z} from 'zod'
-import {constraints,relations} from '../core/designers.mjs'
-import {presets} from '../core/named-views.mjs'
+import {constraints,relations} from './designers.mjs'
+import {presets} from './named-views.mjs'
 
 const object=z.strictObject
 const line=z.string().trim().min(1).max(500).regex(/^[^\r\n]+$/)

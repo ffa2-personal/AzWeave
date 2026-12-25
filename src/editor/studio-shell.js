@@ -1,3 +1,4 @@
+import {hosted} from './transport.js'
 import {$,add,button,link,tool} from './studio-controls.js'
 import {since} from '../core/azweave.mjs'
 import {workshopAdoption} from './enable-workshop.js'
@@ -50,7 +51,7 @@ export function setupStudioShell(app){
   }
   register('directory','Find a tool',app.directory,'ListChecks','Search Studio commands')
   register('outline','Outline',inDesign(actions.outline),'ListChecks','Source tree')
-  register('assistant','Connect assistant',()=>app.connectAssistant(),'Plug','MCP and plugin setup')
+  if(!hosted)register('assistant','Connect assistant',()=>app.connectAssistant(),'Plug','MCP and plugin setup')
   register('advanced','More design tools',inDesign(()=>{app.tools(true);$('#designTools button:not([hidden]):enabled')?.focus()}),'Blocks','Advanced controls')
   register('inspector','Inspector',inDesign(()=>showPanel(true)),'PanelRight','Selection properties and documentation')
   register('sequence','Sequence editor',inDesign(()=>{showPanel(true);$('#sequencePanel .seqItem')?.focus()}),'ListChecks','Participants, messages and notes')

@@ -1,3 +1,4 @@
+import {hosted,words,drafts,viewerTemplate,request as send} from './transport.js'
 import {undoNodeMove,nodeMove,composeMoves} from './documentation-moves.js'
 import {createIcons,Plus,Search,FolderOpen,ArrowUpRight,PanelLeft,Pencil,CircleCheck,Upload,Download,ChevronDown,CodeXml,Undo2,Redo2,Copy,Eye,Maximize,Minus,Scan,FileCode,Ellipsis} from 'lucide'
 import {EditorView,lineNumbers,keymap,Decoration} from '@codemirror/view'
@@ -61,16 +62,17 @@ function notify(message,action){
 let serverVersion
 async function api(action,data={}){
   if(['d2','compareLayout','review','checkDraft','summary'].includes(action))data={sourceFormat:sourceFormat(name),...data}
-  const r=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
-  serverVersion=r.headers.get('X-AzWeave-Version')
-  if(!r.ok){
-    let message=await r.text()
+  try{
+    const {result,version}=await send(action,data)
+    serverVersion=version
+    return result
+  }catch(e){
+    serverVersion=e.version??serverVersion
     const version=data.sourceFormat==='azweave'&&data.text?.match(/^#\s*azweave:\s*(\S+)\s*$/im)?.[1]
-    if(version&&since(latestAzWeaveVersion,version)&&message.includes('Unsupported AzWeave version'))
-      message=`Studio supports AzWeave ${version}, but the running server rejected it. Restart the AzWeave server and reload Studio. ${message}`
-    throw Object.assign(Error(message),{status:r.status})
+    if(!hosted&&version&&since(latestAzWeaveVersion,version)&&e.message.includes('Unsupported AzWeave version'))
+      e.message=`Studio supports AzWeave ${version}, but the running server rejected it. Restart the AzWeave server and reload Studio. ${e.message}`
+    throw e
   }
-  return r.json()
 }
 const highlight=EditorView.decorations.compute(['doc'],state=>{
   const marks=[]
@@ -130,7 +132,7 @@ function state(doc){
       if(!pending&&source()===saved)moves.length=0
       schedule()
       // Keep edits local until the user resolves a save conflict.
-      if(conflict)return status('Not saved · changed on disk')
+      if(conflict)return status(`Not saved · ${words.changed}`)
       status('Saving…')
       clearTimeout(saveTimer)
       saveTimer=setTimeout(()=>flush().catch(e=>conflict||notify(e.message)),350)
@@ -160,7 +162,7 @@ const intelligence=setupIntelligence({editor,api,source,notify,conflicted:()=>!!
   }})
 function savedMessage(){
   if(intelligence.companionPending())return 'Diagram saved · Requirements unsaved'
-  return intelligence.companionDraft()?'Diagram saved · Check JSON download':'Saved locally'
+  return intelligence.companionDraft()?'Diagram saved · Check JSON download':words.saved
 }
 function status(text){
   $('#status span').textContent=text||savedMessage()
@@ -182,7 +184,7 @@ function showConflict(){
 async function flush(){
   clearTimeout(saveTimer)
   if(conflict){
-    status('Not saved · changed on disk')
+    status(`Not saved · ${words.changed}`)
     showConflict()
     throw Error('Resolve the save conflict first.')
   }
@@ -208,7 +210,7 @@ async function flush(){
   }catch(e){
     if(e.status===409){
       conflict=true
-      status('Not saved · changed on disk')
+      status(`Not saved · ${words.changed}`)
       showConflict()
     }else status('Save failed')
     throw e
@@ -225,7 +227,7 @@ $('#conflictLoad').onclick=async()=>{
     // One undoable transaction, so Undo brings the user's edits back.
     editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:doc.text},annotations:isolateHistory.of('full')})
     status()
-    notify('Loaded the version on disk. Undo restores your edits.')
+    notify(words.loaded)
   }catch(e){notify(e.message)}
 }
 $('#conflictCopy').onclick=()=>{
@@ -238,7 +240,7 @@ $('#conflictKeep').onclick=async()=>{
     conflict=false
     conflictDialog.close()
     await flush()
-    notify('Saved your version over the changes on disk.')
+    notify(words.kept)
   }catch(e){if(!conflict)notify(e.message)}
 }
 window.onbeforeunload=e=>{
@@ -672,7 +674,7 @@ function promptFor(action,n='',text,message=''){
   dialog.querySelector('h2').textContent=action+' diagram'+(deleting?'?':'')
   input.hidden=input.disabled=deleting
   input.value=stem(n)
-  $('form p').textContent=deleting?`Permanently delete “${n}” and any attached documentation from disk?`:
+  $('form p').textContent=deleting?`Permanently delete “${n}” and any attached documentation ${words.removal}?`:
     action==='Duplicate'?'The copy includes diagram source only. Attached documentation stays with the original.':message
   const submit=$('form .primary')
   submit.textContent=action
@@ -830,9 +832,7 @@ async function exportDiagram(format){
       if(!confirm(viewerWarning+'\n\nExport offline viewer?'))return
       const xml=rendered,file=name
       try{
-        const response=await fetch('/offline.html')
-        if(!response.ok)throw Error('Offline viewer unavailable. Run npm run build.')
-        const template=await response.text()
+        const template=await viewerTemplate()
         if(file!==name||xml!==rendered)return notify('Preview changed. Export again.')
         const html=offlineViewer(template,file,{...projection,svg:xml,shapes:[...projection.nodes.values()]})
         blob=new Blob([html],{type:'text/html'})
@@ -886,7 +886,7 @@ async function syncLibrary(){
       finally{keepView=false}
       clearTimeout(saveTimer)
       status()
-      notify('Loaded changes from disk. Undo restores the previous version.')
+      notify(words.synced)
     }
   }catch{/* The editor can still be exported if the local server stops. */}
   finally{syncing=false}
@@ -908,4 +908,9 @@ const studio=setupStudio({
     $('#actions').hidden=false
     $('#edit').focus()
   }})
-refresh(localStorage.getItem('last')||'Orders platform.azweave')
+refresh(localStorage.getItem('last')||'Orders platform.azweave').catch(e=>{
+  // No diagram is open, so nothing is saved.
+  if(!name)$('#status').hidden=true
+  notify(e.message)
+})
+drafts?.start()

@@ -1,4 +1,4 @@
-import {operationId} from '../core/azweave.mjs'
+import {operationId} from './azweave.mjs'
 
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
 const exact=(value,keys)=>object(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key))

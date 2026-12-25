@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A web build of Studio runs the whole editor in the browser and saves diagrams there, with no login or server. Build it with `npm run build:web` and test it with `npm run test:hosted`. The pilot runs at [azweave.com](https://azweave.com) on [Azure Static Web Apps](docs/HOSTING.md). It has no assistant connection or local folder.
+
+- Shapes can be selected and moved in Firefox.
+
 - Select a service and press **Delete** to [remove it with its connections](docs/STUDIO_UI.md#removing-a-service) in one undoable step. MCP offers the same `component` edit. Services that a question, decision, journey, scenario or step depends on stay until you change that link.
 - **Delete** also [removes a selected connection](docs/STUDIO_UI.md#removing-a-connection) and keeps both services. MCP offers the same `connection` edit. Pressing it on a group now explains what to do.
 - **Ctrl+Z** and **Ctrl+Shift+Z** work in Review, and dropping a question offers **Undo**.

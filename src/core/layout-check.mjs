@@ -6,7 +6,8 @@ import {escapeId,decodeXml as decode} from './svg-xml.mjs'
 // Node has no DOM, so read geometry from the SVG text D2 just rendered.
 // Everything stays in the nested <svg>'s viewBox units, which are the same
 // units as runD2's shape positions, so no offset is applied anywhere.
-const encode=id=>Buffer.from(escapeId(id)).toString('base64')
+// btoa takes one character per byte, so encode the ID as UTF-8 first.
+const encode=id=>btoa(Array.from(new TextEncoder().encode(escapeId(id)),byte=>String.fromCharCode(byte)).join(''))
 const tag=/<(\/?)([A-Za-z][\w:-]*)((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/g
 function attributes(source){
   const out={}

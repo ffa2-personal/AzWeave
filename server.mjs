@@ -34,7 +34,7 @@ const server = http.createServer(async(req,res)=>{
       if(action==='folder')open(dir)
       else if(action==='studioPreview'){
         const {text,format,edit}=JSON.parse(body)
-        const {visualEdit}=await import('./src/server/visual-schema.mjs')
+        const {visualEdit}=await import('./src/core/visual-schema.mjs')
         const {previewVisual}=await import('./src/core/visual-edits.mjs')
         if(!['d2','azweave'].includes(format)||typeof text!=='string')fail('Invalid diagram',400)
         result=await previewVisual({text,format},visualEdit.parse(edit))

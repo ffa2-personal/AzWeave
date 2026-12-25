@@ -5,7 +5,7 @@ import {blockInventory,remapExplanations,planBlock} from '../src/core/content-bl
 import {previewVisual,renderVisual} from '../src/core/visual-edits.mjs'
 import {writeViews} from '../src/core/named-views.mjs'
 import {exportMermaid} from '../src/core/interchange.mjs'
-import {visualEdit} from '../src/server/visual-schema.mjs'
+import {visualEdit} from '../src/core/visual-schema.mjs'
 
 after(disposeD2)
 const marker='# @explain {"version":1,"links":[["brief","team.a"]]}'

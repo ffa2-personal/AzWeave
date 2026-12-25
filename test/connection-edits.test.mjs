@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {blankAzWeave} from '../src/core/azweave.mjs'
 import {previewVisual} from '../src/core/visual-edits.mjs'
-import {visualEdit} from '../src/server/visual-schema.mjs'
+import {visualEdit} from '../src/core/visual-schema.mjs'
 import {disposeD2} from '../src/core/d2-engine.mjs'
 
 after(disposeD2)

@@ -39,7 +39,7 @@ import reportSchema from './schemas/architecture-report-v1.schema.json' with {ty
 import pkg from './package.json' with {type:'json'}
 import {manual,index,topics,lookup,diagnostic} from './src/core/d2-guide.mjs'
 import {runD2} from './src/core/d2-engine.mjs'
-import {visualEdit} from './src/server/visual-schema.mjs'
+import {visualEdit} from './src/core/visual-schema.mjs'
 import {inspectVisual,previewVisual,renderVisual} from './src/core/visual-edits.mjs'
 import {review} from './src/intelligence/intelligence.mjs'
 import {guidance} from './src/intelligence/guidance.mjs'

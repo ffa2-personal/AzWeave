@@ -1,0 +1,60 @@
+import test,{after} from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import {homedir,tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {buildWeb} from '../scripts/build-web.mjs'
+
+const dir=fs.mkdtempSync(join(tmpdir(),'azweave-web-'))
+after(()=>fs.rmSync(dir,{recursive:true,force:true}))
+const out=join(dir,'dist-web')
+await buildWeb(out)
+const files=fs.readdirSync(out,{recursive:true}).map(String).map(name=>name.replaceAll('\\','/'))
+  .filter(name=>fs.statSync(join(out,name)).isFile()).sort()
+const read=name=>fs.readFileSync(join(out,name),'utf8')
+
+test('the web build contains only public files',()=>{
+  const allowed=/^(index\.html|licenses\.txt|staticwebapp\.config\.json|logo\.svg|[\w-]+\.(css|woff2)|assets\/(app|engine)-[\da-f]{16}\.js|assets\/offline-[\da-f]{16}\.html)$/
+  assert.deepEqual(files.filter(name=>!allowed.test(name)),[])
+  for(const name of ['index.html','licenses.txt','staticwebapp.config.json','studio.css','inter.woff2'])assert.ok(files.includes(name),name)
+  assert.equal(files.filter(name=>name.startsWith('assets/')).length,3)
+})
+test('no file names this computer, a private library or a source map',()=>{
+  const paths=[process.cwd(),homedir()].flatMap(path=>[path,path.replaceAll('\\','/'),path.replaceAll('\\','\\\\')])
+  for(const name of files){
+    const text=read(name).toLowerCase()
+    for(const secret of [...paths,'Diagrams/','sourceMappingURL'])assert.ok(!text.includes(secret.toLowerCase()),`${name} contains ${secret}`)
+  }
+})
+test('the scripts carry the version of package.json and nothing else from it',()=>{
+  const {version,repository}=JSON.parse(fs.readFileSync('package.json','utf8'))
+  for(const name of files.filter(name=>/^assets\/.*js$/.test(name))){
+    const text=read(name)
+    for(const part of [typeof repository==='string'?repository:repository.url,'"test:hosted"','node scripts/build'])assert.ok(!text.includes(part),`${name} contains ${part}`)
+    assert.ok(text.includes(version))
+  }
+})
+test('the build fits the Free plan',()=>{
+  const sizes=files.map(name=>fs.statSync(join(out,name)).size)
+  assert.ok(Math.max(...sizes)<25e6)
+  assert.ok(sizes.reduce((a,b)=>a+b)<250e6)
+  assert.ok(fs.statSync(join(out,'staticwebapp.config.json')).size<=20480)
+})
+test('the page loads the hashed app and speaks of the browser, not the disk',()=>{
+  const html=read('index.html')
+  const app=files.find(name=>name.startsWith('assets/app-')),engine=files.find(name=>name.startsWith('assets/engine-'))
+  assert.ok(html.includes(`src="/${app}"`))
+  assert.ok(read(app).includes(`/${engine}`))
+  assert.match(html,/Saved in this browser/)
+  assert.doesNotMatch(html,/id="setup"|Saved locally|local workspace|changed on disk|version on disk/i)
+})
+test('a rebuild of the same source gives the same file names',async()=>{
+  const again=join(dir,'again')
+  await buildWeb(again)
+  assert.deepEqual(fs.readdirSync(join(again,'assets')).sort(),fs.readdirSync(join(out,'assets')).sort())
+})
+test('distributed packages keep their licence texts',()=>{
+  const text=read('licenses.txt')
+  for(const name of ['@d2lang/d2','@codemirror/view','zod','lucide','dompurify'])assert.ok(text.includes(`\n${name}\n`),name)
+  assert.match(text,/Mozilla Public License/)
+})

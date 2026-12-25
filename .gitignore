@@ -3,6 +3,7 @@
 /node_modules/
 /public/app.js*
 /public/offline.html
+/dist-web/
 /generated/
 /plugin/
 /public/*.LEGAL.txt

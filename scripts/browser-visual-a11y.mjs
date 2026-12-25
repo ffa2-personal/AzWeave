@@ -75,6 +75,19 @@ export async function checkVisualA11y(browser,base,dir){
         await dialog.waitFor({state:'hidden'})
         if(!await trigger.evaluate(el=>el===document.activeElement))errors.push(tool+' lost focus')
       }
+      // The close event arrives a frame after the dialog closes. It must not
+      // take focus back from a control the user has already moved to.
+      await press(loc('#tableDesigner'))
+      await dialog.waitFor()
+      const kept=await page.evaluate(async()=>{
+        const popup=document.querySelector('#studioDialog'),next=document.querySelector('#classDesigner')
+        const closed=new Promise(resolve=>popup.addEventListener('close',resolve,{once:true}))
+        popup.close()
+        next.focus()
+        await closed
+        return document.activeElement===next
+      })
+      if(!kept)errors.push('A closing designer took focus back')
       await press(loc('#modebar .front .outline'))
       const manage=loc('#manageViews')
       await loc('#saveViewSvg:enabled').waitFor({state:'attached'})

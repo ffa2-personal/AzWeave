@@ -18,6 +18,7 @@
     "export_offline_viewer",
     "check_layout",
     "compare_designs",
+    "compare_alternatives",
     "prepare_baseline",
     "verify_baseline",
     "build_contract",

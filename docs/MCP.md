@@ -114,6 +114,7 @@ Tools that evaluate or compare a `spec` also accept a sibling `policies?` argume
 | `render_diagram` | `name` **or** `text` with `format?`, `view?` or `board?`, `scale?` (0.1–4, default 1) | The drawing as an embedded `image/svg+xml` resource with bundled icons inlined, after the JSON text. Structured `width` and `height` in pixels (long side capped at 1600), `shapes`, `edges`, `layout`, `warnings` and, for saved files, `revision`. See [visual feedback](#see-and-check-the-drawing). |
 | `export_offline_viewer` | `name` **or** `text` with `format?` | A complete interactive [offline Explore viewer](#share-offline-explore) as a `text/html` resource, after the JSON text. No library writes. |
 | `check_layout` | `name` **or** `text` with `format?` | `issues`, each with `kind`, real `shapes` and `edges` IDs, `message`, `action` and a suggested `fix`. Also `total`, `crossings` and `crossingTotal` (information, no fix), `routing` and `unrouted` when the clear router drew the file, `notes`, `layout`, shape and connection counts and, for saved files, `revision`. |
+| `compare_alternatives` | `a` and `b`, each `name` **or** `text` with `format?` and `spec?` (that side's companion, inline only) | `diff`, the findings `onlyA`, `onlyB` and `shared`, `requirements`, `companions`, `diagnostics`, `warnings`, `compileWarnings`, `scope` and `revisions`. See [compare alternatives](#compare-alternatives). |
 | `compare_designs` | `before` and `after`, each `name` **or** `text` with `format?` and `spec?` (companion JSON text or object, inline only) | `summary` lines in plain English and `changes` per section, ignoring layout metadata. Also `storyChanged`, `warnings` and `revisions`. With a `spec`, also `impact`, the requirements to review again, and `diagnostics`. See [what changed](#say-what-changed). |
 | `prepare_baseline` | `name` **or** `text` with `format?` for an `.azweave` source, `spec?`, `evidence?`, `evaluatedAt?` (UTC), `submit?`, `previous?` (approved record); all inline | A review candidate: `state` (`draft` or `in-review`), `scope`, `candidateDigest`, `designDigest`, `sourceDigests`, `versions`, `evidenceDigests`, `requirements`, `coverage`, the `report` envelope of checks and observations, `questions`, every blocker as `{code, id, message}`, `predecessor`, `diff` and the normalized `design`. For saved files, `revision`. See [review and baseline a revision](#review-and-baseline-a-revision). |
 | `verify_baseline` | `baseline` (record, inline), `name` **or** `text` with `format?`, `spec?`, `evidence?` with `asOf?` (UTC, required with `evidence`), `others?` (further records) | `valid` with `problems`, `state` (`approved` or `superseded`), `baselineDigest`, `reviewer`, `approvedAt`, `designMatches`, `sourceMatches`, `companionMatches`, `diff`, `impact`, `brokenReferences`, `diagnostics` and, with `asOf`, `evidence` (`asOf`, `expired`, `results`, `diagnostics`). The record is never changed. |
@@ -774,6 +775,27 @@ By default both tools use the base board's share of the file's routing budget, s
 When Clear lines is active (`.azweave` unless it says `# @routing engine`, `.d2` with `# @routing clear`), `check_layout` returns `routing: "clear"` and `unrouted`. These IDs identify connections that kept their original routes because no path or attachment point was available, or a routing limit was reached. Check `notes` for the reason, quicker searches, reduced clearances, potential shared lines and captions that did not fit. Connections to tables, classes and sequence members are listed separately. A `.d2` file with line conflicts and no routing choice gets a suggestion to add `# @routing clear`.
 
 When the shapes involved have manual positions, `action` is `unpin` and the fix names the IDs to remove from the `# @azweave` positions line. Apply one fix with `update_diagram`, `set_field` or `rename_node`, then check again. Positions come from the compiled layout and the rendered SVG. Label boxes outside connector captions are estimated from text length, so confirm a borderline report in the image. Only the base board is checked, sequence diagrams are skipped, and at most 100 issues are returned.
+
+## Compare alternatives
+
+`compare_alternatives` puts two designs for the same workload side by side. It is read-only and works in `--read-only` sessions. An input error names the side, such as `Alternative B: Supply exactly one of name or text.` Try it with the two synthetic examples in `examples/`:
+
+```json
+{"a":{"name":"Orders API (App Service).azweave"},"b":{"name":"Orders API (Container Apps).azweave"}}
+```
+
+| Result | Contents |
+| --- | --- |
+| `warnings` | Read these first, as `{code, message}`: `different-goals`, `different-requirements`, `missing-companion`, `unread-companion` or `graph-only`. |
+| `diff` | The [`compare_designs`](#say-what-changed) `summary`, `changes` and `storyChanged` from A to B. |
+| `onlyA`, `onlyB`, `shared` | Review findings, matched by rule, shapes and operation. A renamed shape still matches. A shared finding has `inB` (`question`, `evidence`, `ids`) when side B words it differently. |
+| `requirements` | Inline goals as `same` and `differs` keys, with both `values` for each difference. `null` when either side is `.d2`. |
+| `companions` | `null` without a `spec`. Otherwise the state of `a` and `b` (`read`, `missing`, `unread`) and, when both were read, a `comparison` by requirement ID. |
+| `diagnostics` | Companion problems with `side`, `code`, `pointer` and `message`. |
+| `compileWarnings` | Compiler and lint warnings with their `side`. |
+| `revisions` | `a` and `b`: the revision of a saved side, `null` for inline text. |
+
+Findings are questions to verify, not a score, and the tool never picks a design. Unlike `compare_designs`, it never applies one side's companion to the other. In the editor, use **Review → Compare**.
 
 ## Say what changed
 

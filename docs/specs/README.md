@@ -25,7 +25,7 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 | Service catalog | AW-15a, AW-15b, AW-16 waves A, B and C (81 profiles, 55 resource mappings); shared resource types need an explicit catalog ID | — | Gaps: Private DNS zone, Fabric Activator, Site Recovery and managed Prometheus lack distinct icons; catalog titles come from icon files. Unverified `kind` values: `FormRecognizer`, `ContentSafety`, Machine Learning `Default` |
 | [Language](../LANGUAGE_ROADMAP.md) | AW-01, AW-02 decisions, AW-03 questions, AW-04 review loop, AW-08 model fields and performance goals. LANG-01 named operations (0.3), LANG-02 ordered journeys (0.4), [LANG-03 scoped latency objectives](../AZWEAVE.md#scoped-latency-objectives) (0.5) and [LANG-04 interaction and delivery](../AZWEAVE.md#interaction-and-delivery) (0.6). [LANG-05 through LANG-08](../AZWEAVE.md#design-intent) add lineage, permissions, failure scenarios and dated assumptions (0.7) in Studio and MCP. AW-31 includes versioned fixtures and upgrade previews. | — | Validate the 0.7 preview in a workshop. Review external companion links separately after a rename. |
 | Studio | Design, Views, Review, Workshop, Present and Deliver on `main`. Requirements are in Review. See [unreleased changes](../../CHANGELOG.md#unreleased). | — | [Studio UI checks](../STUDIO_UI.md) and AW-32 visual quality |
-| Review | AW-07 requirement checks, AW-05 design summary and AW-06 semantic diff | — | AW-11 |
+| Review | AW-07 requirement checks, AW-05 design summary, AW-06 semantic diff and [AW-11](AW-11-alternatives.md) alternatives in Studio and MCP | — | AW-24 |
 | MCP and plugin | AW-09 customer meeting prompts, AW-17, AW-18, AW-19 `render_diagram` (SVG) and `check_layout`, AW-20 five reference architecture starters, [AW-21 local plugin and skills](AW-21-plugin-and-skills.md) | — | PNG rendering still needs the editor |
 | Spec-driven Architecture | [SDA-01](SDA-01-requirements.md) companion, [SDA-02](SDA-02-traceability.md) traceability, [SDA-03](SDA-03-baselines.md) baselines, [SDA-04](SDA-04-fitness-functions.md) checks, [SDA-05](SDA-05-evidence.md) recovery-time evidence, [SDA-06](SDA-06-policy-packs.md) policies, [SDA-07](SDA-07-cli-ci.md) CLI, [SDA-08](SDA-08-implementation-contract.md) contracts, [SDA-09](SDA-09-spec-kit.md) Spec Kit and [SDA-10](SDA-10-architecture-drift.md) offline comparison. [Automated handoff tests](../../test/reference-handoff.test.mjs) cover the AW-20 Fabric and Foundry starters. | — | Pilot the handoff with a delivery engineer. ARM import depends on AW-13. Only the base diagram is evaluated. `evaluatorVersion` stays 1 until a release has produced baselines |
 
@@ -41,7 +41,6 @@ Follow the [roadmap](../ROADMAP.md) for wave exit tests. The Wave 2A visual edit
 | Wave | ID | Spec | Priority | Size | Depends on | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | Preview–5 | [AW-31](AW-31-compatibility.md) | Language compatibility and migration | P1 | L | AW-01, AW-06, AW-18 | Detect changes in meaning and preview safe upgrades. |
-| 2B | [AW-11](AW-11-alternatives.md) | Compare alternatives | P0 | M | AW-06, AW-16 wave A | Compare saved designs and their findings. |
 | 2B | [AW-24](AW-24-health.md) | Architecture health dashboard | P0 | M | SDA-07, AW-04 | Find review blockers and the next action in Studio. |
 | 2B | [AW-26](AW-26-what-if.md) | What-if analysis | P1 | M | AW-11, AW-17, AW-35, SDA-07 | Preview the consequences of one proposed edit. |
 | 2B | [AW-30](AW-30-lifecycle.md) | Architecture lifecycle | P1 | M | AW-06, SDA-03, SDA-10 | Track current, proposed, approved and observed revisions. |
@@ -54,6 +53,7 @@ Follow the [roadmap](../ROADMAP.md) for wave exit tests. The Wave 2A visual edit
 | 4 | [AW-29](AW-29-measurements.md) | Verification of service objectives | P1 | L | SDA-05, SDA-07 | Evaluate availability, recovery point, latency and throughput evidence. |
 | 4 | [AW-14](AW-14-pricing-export.md) | Pricing worksheet | P2 | M | AW-08 | Prepare a rough estimate with explicit assumptions. |
 | 5 | [AW-33](AW-33-distribution.md) | Installation and upgrades | P2 | M | AW-21 | Verify local setup, upgrades and rollback. |
+| Hosted | [AW-46](AW-46-hosted-studio.md) | Hosted Studio without sign-in | To be confirmed | XL | Phase 1 feasibility | Open the complete Studio from a link and keep diagrams on the device. |
 
 AW-31 covers versioned conformance fixtures and the Studio and MCP upgrade preview. Studio on `main` supports separate D2 Workshop copies through Enable Workshop, the shared API and MCP. Grammar and deprecation rules remain open. AW-11 builds on Studio’s existing semantic comparison. AW-28 can use normalized fixtures while AW-13 is in development.
 
@@ -65,6 +65,7 @@ Priorities below describe the original implementation order. See the [SDA index]
 | --- | --- | --- | --- | --- | --- |
 | [Studio Phase 9](Studio-integration.md#phase-9-switching-contract) | Two interfaces in one editor | P0 | L | Phase 8 | Keep Classic as the default and preserve work when switching. |
 | [Studio Phase 8](Studio-integration.md) | Shared rendering, editing and Workshop copy checks | P0 | L | Phase 7 | One local engine and file contract for Classic, the isolated client and MCP. |
+| [AW-11](AW-11-alternatives.md) | Compare alternatives | P0 | M | AW-06, AW-16 wave A | Compare saved designs and their findings. |
 | [AW-39](AW-39-database-designer.md) | Visual database and ERD designer | P0 | L | AW-38 | Edit tables, columns, keys and relationships on the canvas. |
 | [AW-40](AW-40-advanced-sequences.md) | Advanced visual sequences | P0 | L | AW-22, AW-38 | Edit activation spans, notes, waits and nested alternatives. |
 | [AW-41](AW-41-model-views.md) | Multiple visual views of one model | P0 | L | AW-38 | Save executive, technical and deployment views of one model. |
@@ -116,7 +117,7 @@ Priorities below describe the original implementation order. See the [SDA index]
 
 The worked [Orders API example](SDA.md) connects decisions and open questions to requirements, review and handoff.
 
-**Deliberately not planned:** real-time collaboration, hosted accounts, more layout engines, and AWS/GCP icon packs. These conflict with the local-first approach or compete on drawing.
+**Deliberately not planned:** real-time collaboration, hosted accounts, cloud diagram storage, more layout engines, and AWS/GCP icon packs. These conflict with the local-first approach or compete on drawing. [AW-46](AW-46-hosted-studio.md) hosts the application without accounts or stored diagrams.
 
 ## Large diagram performance tests
 

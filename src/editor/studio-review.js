@@ -13,7 +13,7 @@ import {targetLabel} from '../core/records.mjs'
 import {$,add,link,button,input} from './studio-controls.js'
 import platformSpec from '../../examples/Orders platform.spec.json'
 
-const labels={review:'Findings',questions:'Questions',decisions:'Decisions',journeys:'Journeys',objectives:'Objectives',changes:'Changes',
+const labels={review:'Findings',questions:'Questions',decisions:'Decisions',journeys:'Journeys',objectives:'Objectives',changes:'Changes',compare:'Compare',
   intent:'Intent',suggest:'Suggestions',requirements:'Requirements',baseline:'Handoff',model:'Model',catalog:'Add a service',guidance:'Guidance'}
 const editableViews={journeys:{version:'0.4',kind:'journey',render:reviewJourneys},
   intent:{version:'0.7',render:reviewIntent},

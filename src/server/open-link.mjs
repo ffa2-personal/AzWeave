@@ -1,11 +1,13 @@
 import fs from 'node:fs'
 import {spawn} from 'node:child_process'
 import {join} from 'node:path'
-import {tmpdir} from 'node:os'
+import {homedir,tmpdir} from 'node:os'
 
 const prefix='azweave-link-',lifetime=60_000
 const opener=()=>process.env.AZWEAVE_OPENER?JSON.parse(process.env.AZWEAVE_OPENER):
   [process.platform==='win32'?'explorer.exe':process.platform==='darwin'?'open':'xdg-open']
+// Ubuntu's Firefox is a snap: it cannot read /tmp or hidden folders.
+const parent=()=>process.platform==='linux'?homedir():tmpdir()
 const pages=new Set()
 const remove=folder=>{
   pages.delete(folder)
@@ -15,8 +17,9 @@ process.on('exit',()=>pages.forEach(remove))
 
 // A client that kills the server leaves its last page behind.
 function sweep(){
-  for(const name of fs.readdirSync(tmpdir()))if(name.startsWith(prefix)&&!pages.has(join(tmpdir(),name))){
-    const folder=join(tmpdir(),name),stat=fs.lstatSync(folder,{throwIfNoEntry:false})
+  const place=parent()
+  for(const name of fs.readdirSync(place))if(name.startsWith(prefix)&&!pages.has(join(place,name))){
+    const folder=join(place,name),stat=fs.lstatSync(folder,{throwIfNoEntry:false})
     if(stat?.isDirectory()&&Date.now()-stat.mtimeMs>5*lifetime)remove(folder)
   }
 }
@@ -25,7 +28,7 @@ function sweep(){
 // opens a short private page that continues to the link.
 export async function openLink(url){
   sweep()
-  const folder=fs.mkdtempSync(join(tmpdir(),prefix)),page=join(folder,'open.html')
+  const folder=fs.mkdtempSync(join(parent(),prefix)),page=join(folder,'open.html')
   pages.add(folder)
   const address=JSON.stringify(url).replaceAll('<','\\u003c')
   fs.writeFileSync(page,`<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Opening AzWeave Studio</title><p>Opening AzWeave Studio…</p><script>location.replace(${address})</script>\n`,{mode:0o600,flag:'wx'})

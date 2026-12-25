@@ -38,19 +38,19 @@ Use this to draft with an assistant and edit at [azweave.com](https://azweave.co
 **Claude Code on Windows**
 
 ```powershell
-claude mcp add azweave --scope user -- cmd /c npx -y https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.1/azweave-mcp-1.1.0-preview.1.tgz
+claude mcp add azweave --scope user '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.1/azweave-mcp-1.1.0-preview.1.tgz
 ```
 
 **Claude Code on macOS or Linux**
 
 ```sh
-claude mcp add azweave --scope user -- npx -y https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.1/azweave-mcp-1.1.0-preview.1.tgz
+claude mcp add azweave --scope user -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.1/azweave-mcp-1.1.0-preview.1.tgz
 ```
 
 **Codex**
 
 ```sh
-codex mcp add azweave -- npx -y https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.1/azweave-mcp-1.1.0-preview.1.tgz
+codex mcp add azweave -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.1/azweave-mcp-1.1.0-preview.1.tgz
 ```
 
 **Claude Desktop.** Add this to `claude_desktop_config.json`, then quit and restart. On macOS use `"command": "npx"` and remove `"/c", "npx"` from `args`. In VS Code use `servers` instead of `mcpServers` and add `"type": "stdio"`.
@@ -60,13 +60,15 @@ codex mcp add azweave -- npx -y https://github.com/ffa2-personal/AzWeave/release
   "mcpServers": {
     "azweave": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.1/azweave-mcp-1.1.0-preview.1.tgz"]
+      "args": ["/c", "npx", "-y", "--allow-remote=root", "https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.1/azweave-mcp-1.1.0-preview.1.tgz"]
     }
   }
 }
 ```
 
-The first start takes about 20 seconds while npm installs the server and Microsoft's icons download. If the client gives up, start it again. Diagrams are saved in `Documents/AzWeave`. Set `AZWEAVE_DIR` to an absolute path to use another folder, or add `--read-only` after the address to remove the editing tools. To update, replace the address with a newer release.
+npm 12 needs `--allow-remote=root` to run a package from a web address. The first start takes about 20 seconds while npm installs the server. If the client gives up, start it again. Icons download from Microsoft in the background, so drawings show them from the second start.
+
+Diagrams are saved in `Documents/AzWeave` inside your user folder, such as `C:\Users\you\Documents\AzWeave`. This stays the same when OneDrive moves your Documents folder. Set `AZWEAVE_DIR` to an absolute path to use another folder, or add `--read-only` after the address to remove the editing tools. To update, replace the address with a newer release.
 
 ### Open a design in Studio
 

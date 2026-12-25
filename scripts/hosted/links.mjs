@@ -91,6 +91,20 @@ export async function checkLinks(browser){
     }
     assert.deepEqual(await names(),library)
 
+    // The same link waiting in two tabs: both are kept.
+    const twice=await encodeLink({name:'Twice.d2',text:'x -> y\n'},site.url),other=await context.newPage()
+    watch(other,errors)
+    await visit(twice)
+    await ask.waitFor()
+    await other.goto(twice)
+    await other.locator('#linkDialog').waitFor()
+    await add()
+    await file('Twice.d2')
+    await other.locator('#linkDialog').getByRole('button',{name:'Add',exact:true}).click()
+    await other.locator('#fileSwitch[data-filename="Twice 2.d2"]').waitFor()
+    await other.close()
+    assert.equal(await stored(page,'Twice 2.d2'),'x -> y\n')
+
     // Markup in a name or a design is only text.
     await visit(await encodeLink({name:"Safe 'onload' & name.d2",text:'a: "<img src=x onerror=window.ran=1>"\n'},site.url))
     await ask.filter({hasText:"Safe 'onload' & name.d2"}).waitFor()

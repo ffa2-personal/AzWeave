@@ -10,6 +10,7 @@ import {Client} from '@modelcontextprotocol/sdk/client/index.js'
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js'
 import access from './parity/tools.json' with {type:'json'}
 import {buildMcp} from './build-mcp.mjs'
+import {blankIcon} from './mcp-package/blank-icon.mjs'
 
 const root=fs.mkdtempSync(join(tmpdir(),'azweave-npx-')),archive=fs.readFileSync(await buildMcp(join(root,'out')))
 const site=http.createServer((_,res)=>{res.setHeader('Content-Type','application/octet-stream');res.end(archive)}).listen(0,'127.0.0.1')
@@ -20,7 +21,7 @@ const env={...process.env,HOME:root,USERPROFILE:root,npm_config_cache:join(root,
 for(const name of ['AZWEAVE_DIR','AZWEAVE_ICON_ARCHIVES'])delete env[name]
 async function start(){
   const began=Date.now(),client=new Client({name:'npx-check',version:'1'})
-  await client.connect(new StdioClientTransport({command:npx[0],args:[...npx[1],'-y',address],cwd:root,env}),{timeout:180_000})
+  await client.connect(new StdioClientTransport({command:npx[0],args:[...npx[1],'-y','--allow-remote=root',address],cwd:root,env}),{timeout:180_000})
   return {client,ms:Date.now()-began}
 }
 const text='# azweave: 0.4\napi: "Orders API" {service: azure.app-service}\n'
@@ -33,6 +34,8 @@ try{
   assert.ok(fs.existsSync(join(root,'Documents','AzWeave','Orders.azweave')))
   await client.close()
   const first=ms
+  const catalog=fs.globSync(join(root,'cache/_npx/*/node_modules/azweave-mcp/generated/microsoft.json'))[0]
+  for(let n=0;n<90&&fs.readFileSync(catalog,'utf8').includes(blankIcon);n++)await new Promise(resolve=>setTimeout(resolve,1000))
   ;({client,ms}=await start())
   const svg=await picture(client),images=[...svg.matchAll(/data:image\/svg\+xml;base64,([\w+/=]+)/g)].map(([,data])=>Buffer.from(data,'base64').length)
   await client.close()

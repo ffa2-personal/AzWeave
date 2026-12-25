@@ -18,7 +18,7 @@ async function start(t,flags=[],env={}){
   fs.writeFileSync(join(dir,'Orders.azweave'),source)
   const client=new Client({name:'open-test',version:'1'})
   await client.connect(new StdioClientTransport({command:process.execPath,args:[join(import.meta.dirname,'..','mcp.mjs'),...flags],
-    env:{...process.env,AZWEAVE_DIR:dir,TMP:temp,TEMP:temp,TMPDIR:temp,AZWEAVE_STUDIO_URL:'http://127.0.0.1:9/',AZWEAVE_OPENER:JSON.stringify([process.execPath,stub]),...env}}))
+    env:{...process.env,AZWEAVE_DIR:dir,TMP:temp,TEMP:temp,TMPDIR:temp,HOME:temp,AZWEAVE_STUDIO_URL:'http://127.0.0.1:9/',AZWEAVE_OPENER:JSON.stringify([process.execPath,stub]),...env}}))
   t.after(async()=>{await client.close();fs.rmSync(root,{recursive:true,force:true,maxRetries:5})})
   const link=async()=>{
     for(let n=0;n<100&&!fs.existsSync(opened);n++)await new Promise(resolve=>setTimeout(resolve,50))
@@ -36,6 +36,7 @@ test('a saved design opens through a private page, in read-only sessions too',as
   assert.equal(result.isError,undefined,result.content[0].text)
   const {name,opened,characters,notice,link:shown}=result.structuredContent,url=await link()
   assert.deepEqual([name,opened,characters,shown],['Orders.azweave',true,url.length,undefined])
+  assert.match(notice,/did not appear[\s\S]*includeLink/)
   assert.match(notice,/Anyone with the link can read[\s\S]*speaker notes[\s\S]*Attached documentation is not included/)
   assert.ok(url.startsWith('http://127.0.0.1:9/#open=1.'))
   assert.deepEqual(await decodeLink(new URL(url).hash),{name:'Orders.azweave',text:source})

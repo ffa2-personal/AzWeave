@@ -51,7 +51,7 @@ Hosted Studio reads the link at startup, then clears it from the address bar and
 
 - One `.tgz` attached to a GitHub Release, run with `npx`. It holds the existing server's own source and guides, so there is nothing to build and no second implementation. `npx` installs its dependencies from npm at the versions locked in the package.
 - It includes all current tools. Diagrams are saved in `Documents/AzWeave` unless `AZWEAVE_DIR` is set. `--read-only` removes the editing tools.
-- It contains no Microsoft artwork, because [our notices](../../THIRD_PARTY_NOTICES.md) rule out redistributing the catalogs. The first start downloads the icons from Microsoft and checks their hashes, as the build does today. The server does not wait more than 15 seconds for them. Until they arrive, drawings leave icons blank, everything else works, and the next start tries again. The package holds icon names, so icon search works from the start.
+- It contains no Microsoft artwork, because [our notices](../../THIRD_PARTY_NOTICES.md) rule out redistributing the catalogs. The first start downloads the icons from Microsoft in the background and checks their hashes, as the build does today. The server never waits for them, because some clients allow only 10 seconds. Until they arrive, drawings leave icons blank, everything else works, and the next start tries again. The package holds icon names, so icon search works from the start.
 - It includes our licence and notices. Each dependency arrives with its own licence.
 
 ## Studio and MCP parity

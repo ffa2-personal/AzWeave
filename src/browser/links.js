@@ -40,9 +40,14 @@ export const incoming={
     async function receive(hash){
       const doc=await decodeLink(hash)
       if(!doc)return
-      const name=freeName(doc.name,await api('list'))
+      let name=freeName(doc.name,await api('list'))
       if(!await confirmAdd(name))return
-      await api('create',{name,text:doc.text})
+      // Another tab may take the name while this one waits for an answer.
+      for(let tries=0;;tries++){
+        name=freeName(doc.name,await api('list'))
+        try{await api('create',{name,text:doc.text});break}
+        catch(e){if(tries===4||!e.message.startsWith('Name already in use'))throw e}
+      }
       await open(name)
     }
     const next=hash=>last=last.then(()=>receive(hash)).catch(e=>notify(e.message))

@@ -24,9 +24,14 @@ before(async()=>{
   // The dependency versions are checked below; reuse this checkout's copies.
   fs.symlinkSync(join(repo,'node_modules'),join(root,'node_modules'),'junction')
 })
-after(()=>{
+after(async()=>{
   fs.rmSync(join(root,'node_modules'))
-  fs.rmSync(root,{recursive:true,force:true,maxRetries:5})
+  // Windows refuses while a background icon download still uses the folder.
+  for(let tries=0;;tries++)try{fs.rmSync(root,{recursive:true,force:true});break}
+  catch(e){
+    if(tries===40)throw e
+    await new Promise(resolve=>setTimeout(resolve,300))
+  }
 })
 async function start(t,flags=[],env={}){
   const home=fs.mkdtempSync(join(root,'home-')),inherited={...process.env}
@@ -107,4 +112,14 @@ test('the server stops when its connection closes',{timeout:30_000},async t=>{
   child.stdin.end()
   const stopped=await Promise.race([once(child,'exit').then(()=>true),new Promise(resolve=>setTimeout(resolve,5000,false))])
   assert.equal(stopped,true)
+})
+// Some networks drop the request without an answer. Clients allow as little as
+// 10 seconds, so the server must not wait for artwork.
+test('a stalled icon download does not hold up the server',{timeout:30_000},async t=>{
+  const script=join(installed,'scripts','icons.mjs'),original=fs.readFileSync(script)
+  fs.writeFileSync(script,'setTimeout(()=>{},7000)\n')
+  t.after(()=>fs.writeFileSync(script,original))
+  const began=Date.now(),{call}=await start(t)
+  await call('list_diagrams')
+  assert.ok(Date.now()-began<5000,`${Date.now()-began} ms`)
 })

@@ -15,20 +15,12 @@ if(major<22||major===22&&minor<12){
 process.env.AZWEAVE_DIR||=join(homedir(),'Documents','AzWeave')
 fs.mkdirSync(process.env.AZWEAVE_DIR,{recursive:true})
 
-// The package holds no Microsoft artwork. Fetch it from Microsoft once, but
-// never hold up the assistant: a slow download finishes for the next start.
-const ready=()=>['azure.json','microsoft.json'].every(name=>!fs.readFileSync(join(here,'generated',name),'utf8').includes(blankIcon))
-if(!ready()){
-  console.error('AzWeave is getting the Microsoft icons for the first time.')
-  await new Promise(resolve=>{
-    const child=spawn(process.execPath,[join(here,'scripts','icons.mjs')],{cwd:here,stdio:'ignore',windowsHide:true})
-    const timer=setTimeout(resolve,15_000)
-    const done=()=>{clearTimeout(timer);resolve()}
-    child.once('error',done)
-    child.once('exit',done)
-    child.unref()
-  })
-  if(!ready())console.error('The icons are not available yet. Drawings leave them blank and everything else works. AzWeave tries again at the next start.')
+// The package holds no Microsoft artwork. Fetch it from Microsoft for the next
+// start. Never wait: some networks don't answer, and assistants soon give up.
+const ready=['azure.json','microsoft.json'].every(name=>!fs.readFileSync(join(here,'generated',name),'utf8').includes(blankIcon))
+if(!ready){
+  console.error('AzWeave is getting the Microsoft icons. Drawings leave them blank until the next start.')
+  spawn(process.execPath,[join(here,'scripts','icons.mjs')],{cwd:here,stdio:'ignore',windowsHide:true,detached:true}).on('error',()=>{}).unref()
 }
 await import('./mcp.mjs')
 // npx stays between the assistant and this process, so a closed connection is

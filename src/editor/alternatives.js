@@ -1,20 +1,24 @@
 import {sourceFormat,isAzWeave,stem} from '../core/formats.mjs'
 import {maxSpecSource} from '../core/architecture-spec.mjs'
+import {buildD2} from './d2-view.js'
+import {styleCards} from './studio-inspector.js'
 
 // Review → Compare. The open diagram is A and a second file from the library is
 // B. Compiled and compared on the local server by the module the MCP tool uses;
 // nothing is written, and B's choice is kept in memory for this diagram only.
-export function setupAlternatives({api,list,add,card,action,explain,message}){
+export function setupAlternatives({api,cards,list,add,card,action,explain,message}){
   let state={}
   async function picture(box,text,format,title,live){
     const frame=add(box,'div','Drawing…')
     frame.className='alternativeFrame'
     try{
-      const {svg}=await api('thumbnail',{text,sourceFormat:format})
+      const result=await api('thumbnail',{text,sourceFormat:format})
       if(!live())return
+      const svg=buildD2(result)
+      if(cards())styleCards(svg)
       const image=new Image()
       image.alt='Drawing of '+title
-      image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)
+      image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg))
       frame.replaceChildren(image)
     }catch(e){if(live())frame.textContent='No drawing: '+e.message}
   }

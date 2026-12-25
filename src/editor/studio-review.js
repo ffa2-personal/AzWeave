@@ -10,7 +10,7 @@ import {setField} from '../core/azweave-edit.mjs'
 import {upsertRecord} from '../core/azweave-records.mjs'
 import {endpoints} from '../core/traceability.mjs'
 import {targetLabel} from '../core/records.mjs'
-import {$,add,link,button,input} from './studio-controls.js'
+import {$,add,link,button,input,submitOnEnter} from './studio-controls.js'
 import platformSpec from '../../examples/Orders platform.spec.json'
 
 const labels={review:'Findings',questions:'Questions',decisions:'Decisions',journeys:'Journeys',objectives:'Objectives',changes:'Changes',compare:'Compare',
@@ -133,7 +133,7 @@ export function setupReview(app){
     if(n)target.value=n.operation?`operation:${n.operation}`:n.src?connection(n):n.id
     if(model.version==='0.1')add(panel,'p','','Adding a question upgrades this file to AzWeave 0.2.')
     const error=add(panel,'p','error')
-    button(panel,'Add question',()=>{
+    submitOnEnter(panel,button(panel,'Add question',()=>{
       try{
         const next=upsertRecord(before,{kind:'question',label:title.value.trim(),
           fields:{on:target.value||undefined,owner:owner.value.trim()||undefined,status:'open'}})
@@ -141,7 +141,7 @@ export function setupReview(app){
         $('#studioDialog').close()
         openView('questions',next.id)
       }catch(e){error.textContent=e.message}
-    },'Plus','primary')
+    },'Plus','primary'))
     title.focus()
   }
   function editGoals(model){

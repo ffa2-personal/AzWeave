@@ -11,7 +11,6 @@ import {editJourney,editObjective} from '../core/azweave-records.mjs'
 import {previewMigration} from '../core/migration.mjs'
 import {compareDesigns} from '../core/semantic-diff.mjs'
 import {compareAlternatives} from '../core/alternatives.mjs'
-import {portableSvg} from '../core/layout-check.mjs'
 import {buildContract} from '../core/implementation-contract.mjs'
 import {createDocumentation} from '../core/documentation.mjs'
 import {createVerifyMoves} from '../core/documentation-moves.mjs'
@@ -60,10 +59,7 @@ const actions={
   migration:previewMigration,
   compare:({before,after})=>compareDesigns(before,after),
   alternatives:({a,b})=>compareAlternatives(a,b),
-  async thumbnail({text,sourceFormat}){
-    const {svg}=await runD2({text,sourceFormat,baseOnly:true,previewLayout:'elk'})
-    return portableSvg(svg,1,800)
-  },
+  thumbnail:({text,sourceFormat})=>runD2({text,sourceFormat,baseOnly:true,previewLayout:'elk'}),
   summary:({text,sourceFormat:format,name,date,spec,policies,evidence,asOf})=>
     designSummary(text,{format,name,date,spec,policies,evidence,asOf}),
   buildContract:({snapshot,state,asOf})=>buildContract(snapshot,{state,asOf})

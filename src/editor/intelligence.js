@@ -1,4 +1,4 @@
-import {isolateHistory} from '@codemirror/commands'
+import {isolateHistory,undo,redo,undoDepth} from '@codemirror/commands'
 import {appendRef} from '../core/references.mjs'
 import {findServices,serviceProperty} from '../intelligence/services.mjs'
 import {d2Icon} from '../core/azure.js'
@@ -28,12 +28,12 @@ function add(parent,tag,text){
 }
 const decisionOrder=['agreed','proposed','rejected','superseded'],questionOrder=['open','answered','dropped']
 const requirementOrder=['agreed','proposed','retired']
-export function setupIntelligence({editor,api,source,current,locate,baseline,workspace}){
+export function setupIntelligence({editor,api,source,notify,conflicted,cards,current,locate,baseline,workspace}){
   const dialog=$('#ideas'),list=$('#ideaList'),status=$('#ideaStatus'),search=$('#findService')
   const lookup=$('#findGuidance'),picker=$('#specFile'),proofs=$('#evidenceFile'),packs=$('#policyFiles')
   // The companion as last selected for one diagram, and the evidence file and
   // evaluation time selected with it. Kept in memory only.
-  let original,file,report,companion,evidence,selection,version=0,opened,changes
+  let original,file,report,companion,evidence,selection,version=0,opened,changes,shown,depth=0
   const drafts=new Map()
   const companionDraft=()=>companion?.file===current()&&!!companion.draft
   const companionPending=()=>companionDraft()&&!companion.requested
@@ -93,6 +93,27 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
       if(card?.dataset.operation===operation)card.querySelector('.inspectOperation')?.focus()
     }
   }
+  // Undo and redo in Review cover the edits made since it opened. Earlier canvas
+  // edits stay out of reach here, because their effect would not be visible.
+  async function step(run){
+    if(conflicted())return notify('Resolve the save conflict first.')
+    if(!file||current()!==file)return
+    if(run===undo&&undoDepth(editor.state)<=depth)return notify('Nothing to undo in Review. Earlier edits are under Undo in Design.')
+    if(!run(editor))return
+    original=source()
+    report=changes=null
+    const top=$('#ideaBody').scrollTop
+    await show(shown)
+    $('#ideaBody').scrollTop=top
+  }
+  document.addEventListener('keydown',e=>{
+    if(e.defaultPrevented||!dialog.open||dialog.dataset.reviewing!=='true'||!(e.ctrlKey||e.metaKey)||e.altKey||
+      document.querySelector('dialog:modal')||e.target.closest('input,textarea,select,[contenteditable=true]'))return
+    const key=e.key.toLowerCase()
+    if(key!=='z'&&key!=='y')return
+    e.preventDefault()
+    step(e.shiftKey||key==='y'?redo:undo)
+  })
   // An inline form opened by its own button; build returns what Save runs.
   function field(panel,tag,label,value=''){
     const el=add(panel,tag,'')
@@ -128,7 +149,16 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
         e.preventDefault()
         save.click()
       })
-      action(panel,'Drop',token=>set({status:'dropped'},token))
+      action(panel,'Drop',async token=>{
+        const before=source()
+        await set({status:'dropped'},token)
+        const after=source()
+        if(after===before)return
+        notify('Question dropped.',{label:'Undo',run(){
+          if(source()!==after||!dialog.open)return notify('The design changed. Use Reopen question instead.')
+          step(undo)
+        }})
+      })
       return
     }
     action(box,'Reopen question',token=>set({status:'open'},token))
@@ -564,11 +594,6 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
       if(!findings.length&&!warnings.length)card('No matching review rules','Add service icons for targeted questions. This is not a deployment assessment.')
       return
     }
-    for(const n of known.filter(n=>!n.linked)){
-      const box=card(`Document ${n.id}`,n.service.title)
-      learn(box,n.service)
-      action(box,'Attach Learn link',token=>apply(appendRef(original,{node:n.id,title:n.service.title+' · Microsoft Learn',url:n.service.learn},true),token))
-    }
     for(const s of suggestions){
       const box=card(`${s.create?'Add':'Connect'} ${s.target.title}`,`${s.evidence} ${s.title}.`)
       add(box,'p',`Applies when: ${s.appliesWhen}`)
@@ -581,6 +606,11 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
         if(!result.edges.some(e=>e.src===s.src&&e.dst===s.dst))throw Error('The expected connection was not created.')
         apply(next,token)
       })
+    }
+    for(const n of known.filter(n=>!n.linked)){
+      const box=card(`Document ${n.id}`,n.service.title)
+      learn(box,n.service)
+      action(box,'Attach Learn link',token=>apply(appendRef(original,{node:n.id,title:n.service.title+' · Microsoft Learn',url:n.service.learn},true),token))
     }
     if(!list.children.length)card('No matching additions','Use Services to add a component to this diagram.')
   }
@@ -614,9 +644,10 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
       add(box,'p',`${describe(hit.target)} · ${hit.reason}`).className='fine'
     }
   }
-  const showAlternatives=setupAlternatives({api,list,add,card,action,explain,message})
+  const showAlternatives=setupAlternatives({api,cards,list,add,card,action,explain,message})
   async function show(view){
     const token=++version
+    shown=view
     workspace.show(view)
     $('#ideaBody').scrollTop=0
     list.replaceChildren()
@@ -679,6 +710,7 @@ export function setupIntelligence({editor,api,source,current,locate,baseline,wor
     opened=baseline()
     lookup.value=search.value=''
     if(!dialog.open){
+      depth=undoDepth(editor.state)
       if(view!=='catalog')dialog.show()
       else dialog.showModal()
     }

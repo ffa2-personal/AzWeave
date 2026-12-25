@@ -80,7 +80,6 @@
 .reviewActions{justify-content:flex-end;border-top:1px solid var(--line);padding-top:15px}
 .reviewConfirm{display:flex;align-items:center;gap:10px;padding:10px 8px;background:#eff5ff;color:#244974;font-size:13px;border-radius:8px;white-space:normal}
 .reviewConfirm input{width:16px;height:16px;flex:none;accent-color:var(--accent)}
-.reviewAnswer{background:#f4f7fc;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere}
 .reviewChoices{max-height:22vh;overflow:auto}
 .studio #ideas[data-reviewing=true] .intentRows article{display:block;overflow-wrap:anywhere}
 .studio #ideas[data-reviewing=true] .intentRows article button{margin:6px 5px 0 0}

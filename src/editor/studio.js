@@ -542,6 +542,7 @@ export function setupStudio(app){
     connected(src,dst){pendingLink={src,dst}},
     selectNode(id){inspector.node(id);flow.select(id)},
     selectEdge,
+    get inspected(){return inspector.selected},
     get cards(){return preference('cards')},
     get wheelZoom(){return preference('wheel')},
     loaded(name){

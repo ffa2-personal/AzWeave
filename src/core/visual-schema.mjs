@@ -46,6 +46,9 @@ export const visualEdit=z.discriminatedUnion('kind',[
   object({kind:z.literal('component'),action:action('remove',{ids:ids.min(1).max(500)
     .refine(v=>new Set(v).size===v.length,'List each component once.')})
     .describe('Remove components by exact shape ID together with their connections. Groups, locked components and components that questions, decisions, journeys, scenarios or steps depend on are refused.')}),
+  object({kind:z.literal('connection'),action:action('remove',{ids:ids.min(1).max(500)
+    .refine(v=>new Set(v).size===v.length,'List each connection once.')})
+    .describe('Remove connections by exact edge ID, including the index. Both components stay. Later parallel connections move up one index, so read edgeIds in the result. Connections that questions, decisions, journeys, scenarios or steps depend on are refused.')}),
   object({kind:z.literal('connectionLabel'),id,label:z.string().max(32768).describe('Display text for one exact edge ID. An empty string clears it. Protocol and operation stay unchanged.')}),
   object({kind:z.literal('explanation'),action:object({op:z.enum(['add','remove']),from:id,to:id})}),
   entity('table',{constraint:z.enum(constraints).optional()}),

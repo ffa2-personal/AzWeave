@@ -239,7 +239,7 @@ export default async function run({browser,dir,env,origin,base},only=false){
     await field('Owner','#studioDialog').fill('Regional lead')
     await click('.reviewChoices summary')
     await page.locator('.reviewChoices label').filter({hasText:'· report'}).first().locator('input').check()
-    await page.locator('.reviewChoices label').filter({hasText:'Decision · '+agreement}).first().locator('input').check()
+    await page.locator('.reviewChoices label').filter({hasText:'Decision · '+question}).first().locator('input').check()
     await modal('Apply to companion')
     await $('.reviewDraft').waitFor()
     const spec=await download('Download companion')

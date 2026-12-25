@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {disposeD2} from '../src/core/d2-engine.mjs'
 import {designSummary} from '../src/core/summary.mjs'
 import {inspect} from '../src/core/inspect.mjs'
-import {outcome,editOutcome,editFields,edgeSelection,answerQuestion} from '../src/core/workshop.mjs'
+import {outcome,editOutcome,editFields,edgeSelection,answerQuestion,decisionDraft} from '../src/core/workshop.mjs'
 import {compileAzWeave} from '../src/core/azweave.mjs'
 
 after(disposeD2)
@@ -43,4 +43,14 @@ test('an answer alone never claims agreement',()=>{
   const model=compileAzWeave(answerQuestion(text,q,'Ask the owner')).model
   assert.equal(model.questions[0].status,'answered')
   assert.equal(model.decisions?.length??0,0)
+})
+test('a decision title gives the question and what was agreed',()=>{
+  const text=source+'questions: {access: "Who grants access?" {status: open}}\n'
+  const q=compileAzWeave(text).model.questions[0]
+  const decide=answer=>{const {title,rationale,status}=compileAzWeave(answerQuestion(text,q,answer,true)).model.decisions[0];return [title,rationale,status]}
+  assert.deepEqual(decide('The platform team'),['Who grants access? The platform team',undefined,'agreed'])
+  // A longer answer stays complete in the rationale.
+  assert.deepEqual(decide('The platform team\nAfter a weekly review'),['Who grants access? The platform team','The platform team\nAfter a weekly review','agreed'])
+  assert.equal(decisionDraft({text:'Pilot region'},'East').title,'Pilot region: East')
+  assert.deepEqual(decisionDraft({text:'Pilot region?'},''),{title:'Pilot region?',rationale:''})
 })

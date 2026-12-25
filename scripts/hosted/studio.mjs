@@ -1,3 +1,4 @@
+import {navigateStudio} from '../browser-navigation.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {join} from 'node:path'
@@ -160,6 +161,16 @@ export async function checkStudio(browser){
     assert.match(await stored(page,'Flow.d2'),/API marker/)
     await code('\n# marker comment\n')
     assert.match(await stored(page,'Flow.d2'),/marker comment/)
+
+    // Compare draws both designs, under the site's own content policy.
+    await navigateStudio(page,'review')
+    await click('[data-review-tab=compare]')
+    await $('#ideaList select[aria-label="Alternative B"]').selectOption('Orders platform.azweave')
+    await page.waitForFunction(()=>{
+      const images=[...document.querySelectorAll('#ideaList .alternativeFrame img')]
+      return images.length===2&&images.every(image=>image.complete&&image.naturalWidth>0)
+    })
+    await navigateStudio(page,'design')
 
     // A quiet tab follows edits made in another one.
     const second=await context.newPage()

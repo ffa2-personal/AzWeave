@@ -5,6 +5,7 @@ import {visibleGraph} from './visibility.mjs'
 import {blockInventory,planBlock} from './content-blocks.mjs'
 import {planRemoval,planConnectionRemoval} from './component-edits.mjs'
 import {runD2} from './d2-engine.mjs'
+import {layoutIssues} from './layout-check.mjs'
 import {readDesign,planEntity,verifyDesign,addRelationship,removeRelationship} from './designers.mjs'
 import {parseSequence,verifySequence,editSequence} from './sequence.mjs'
 import {inspectLayout,styleDraft,styleProps,contrast,gridPins,gridDraft} from './layout-designer.mjs'
@@ -38,7 +39,30 @@ function sequenceInfo(model){
       annotations:annotations.map(({actor,kind,text})=>({actor,kind,text}))})),spans
   }
 }
-export async function inspectVisual({text,format,revision}){
+const labelLimit=200
+// Long code and notes appear in several lists. Keep their start and length.
+function shorten(info){
+  let count=0
+  const short=item=>{
+    const next={...item}
+    for(const key of ['label','content'])if(typeof item[key]==='string'&&item[key].length>labelLimit){
+      next[key]=item[key].slice(0,labelLimit)+'…'
+      next[key+'Length']=item[key].length
+      count++
+    }
+    return next
+  }
+  const result={...info}
+  for(const key of ['shapes','edges','blocks'])if(info[key])result[key]=info[key].map(short)
+  if(info.boards)result.boards=info.boards.map(b=>({...b,nodes:b.nodes?.map(short)}))
+  if(count)result.shortened=`Labels over ${labelLimit} characters are cut and show their full length. Use fullLabels: true for all of them, or get_node_label for one base component of a saved file. Never write a cut label back.`
+  return result
+}
+export async function inspectVisual(doc,{fullLabels=false}={}){
+  const info=await visualInventory(doc)
+  return fullLabels?info:shorten(info)
+}
+async function visualInventory({text,format,revision}){
   const result=await compile(text,format,true)
   const {shapes,edges,warnings=[]}=result
   const info={format,revision,shapes,edges,warnings}
@@ -66,14 +90,25 @@ export async function inspectVisual({text,format,revision}){
     boards:result.boards.map(({key,kind,title,nodes,links})=>({key,kind,title,nodes,links}))}
 }
 
+async function readBoard({text,format},key){
+  const {layout,boards,warnings=[]}=await compile(text,format,'inventory')
+  const found=boards.find(b=>b.key===key)
+  if(!found)throw Error('Unknown or empty board. Use a board key from inspect_visual.')
+  return {...found,layout,warnings:warnings.filter(w=>w.board===key)}
+}
+export async function checkLayout({text,format},board){
+  const result=board?await readBoard({text,format},board):await runD2({text,sourceFormat:format,baseOnly:true})
+  // A board carries its routing report directly.
+  if(board&&result.unrouted)result.routing={engine:'clear',...result}
+  return {...layoutIssues(result,text,!!board),layout:result.layout,...(board?{board}:{}),shapes:result.shapes.length,connections:result.edges.length}
+}
+
 // Never send the full model as a fallback for a missing or empty projection.
 export async function renderVisual({text,format},{view,board}){
   if(view&&board)throw Error('Choose a saved view or a board, not both.')
   if(board){
-    const result=await compile(text,format,'inventory')
-    const found=result.boards.find(b=>b.key===board)
-    if(!found)throw Error('Unknown or empty board. Use a board key from inspect_visual.')
-    return {layout:result.layout,svg:found.svg,shapes:found.shapes,edges:found.edges}
+    const {layout,svg,shapes,edges}=await readBoard({text,format},board)
+    return {layout,svg,shapes,edges}
   }
   if(view){
     const v=readViews(text).find(v=>v.id===view)

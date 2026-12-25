@@ -1,24 +1,12 @@
 import {readFileSync} from 'node:fs'
+import {guideTopics} from './guide-topics.mjs'
 
 export const manual=readFileSync(new URL('../../docs/D2.md',import.meta.url),'utf8')
 const chunks=manual.split(/^## /m).slice(1)
-export const topics=chunks.map(chunk=>{
+export const {topics,index,lookup}=guideTopics(chunks.map(chunk=>{
   const [topic,title]=chunk.split('\n')[0].split(' — ')
   return {topic,title,markdown:'## '+chunk.trim()}
-})
-export const index=topics.map(({topic,title})=>({topic,title}))
-const terms=s=>s.toLowerCase().match(/[\w-]+/g)||[]
-export function lookup({topic,query}){
-  if(topic)return topics.find(t=>t.topic===topic)
-  if(!query)return {topics:index,usage:'Pick a topic or search by concept, e.g. nested groups or SQL foreign keys.'}
-  const words=[...new Set(terms(query))].filter(w=>w.length>1&&!['with','the','and','how','to','in','d2','for'].includes(w))
-  const hits=topics.map(item=>{
-    const title=terms(item.topic+' '+item.title),body=terms(item.markdown)
-    const score=words.reduce((sum,w)=>sum+(title.some(t=>t.startsWith(w))?8:body.some(t=>t.startsWith(w))?1:0),0)
-    return {score,item}
-  }).filter(h=>h.score).sort((a,b)=>b.score-a.score)
-  return hits.length?{results:hits.slice(0,3).map(h=>h.item)}:{results:[],topics:index}
-}
+}),'Pick a topic or search by concept, e.g. nested groups or SQL foreign keys.')
 export function diagnostic(message){
   const [,line,column]=message.match(/index:(\d+):(\d+)/)||[]
   const rules=[

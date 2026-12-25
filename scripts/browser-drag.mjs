@@ -43,7 +43,7 @@ import {checkStudio} from './browser-studio.mjs'
 import {checkStudioContinuity} from './browser-continuity.mjs'
 import {checkConflict} from './browser-conflict.mjs'
 import {checkEditing} from './browser-editing.mjs'
-import {checkInspector} from './browser-inspector.mjs'
+import {checkInspector,checkBoardText} from './browser-inspector.mjs'
 import {checkLinks} from './browser-links.mjs'
 import {checkEveryday} from './browser-everyday.mjs'
 
@@ -95,6 +95,7 @@ try{
   await checkEveryday(browser,base,dir)
   await checkEditing(browser,base,dir)
   await checkInspector(browser,base,dir)
+  await checkBoardText(browser,base,dir)
   await checkLinks(browser,base,dir)
   await checkJourneys(browser,base,dir)
   await checkDocumentation(browser,base,dir)

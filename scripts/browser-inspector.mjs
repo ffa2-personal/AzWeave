@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {navigateStudio} from './browser-navigation.mjs'
 
 // Opening the inspector keeps the selection in view, and record icons show status.
 export async function checkInspector(browser,base,dir){
@@ -68,5 +69,32 @@ export async function checkInspector(browser,base,dir){
   }finally{
     await page.close()
     for(const f of [wide,records])rmSync(join(dir,f),{force:true})
+  }
+}
+
+// Views → Check layout reports board text that Present would show too small.
+export async function checkBoardText(browser,base,dir){
+  const page=await browser.newPage({viewport:{width:1490,height:900}})
+  const errors=[],name='Board text.d2'
+  page.on('pageerror',e=>errors.push(e.message))
+  page.setDefaultTimeout(12000)
+  const lines=Array.from({length:90},(_,i)=>`      SELECT ${i} FROM orders`).join('\n')
+  writeFileSync(join(dir,name),`# @layout elk\na -> b: request\nlayers: {\n  code: {\n    script: |sql\n${lines}\n    |\n  }\n  fine: {\n    note: Short\n  }\n}\n`)
+  try{
+    await page.goto(base)
+    await page.locator('.previewBrand').click()
+    await page.getByRole('button',{name:'Open '+name,exact:true}).click()
+    await page.locator('#drawing g.node[data-id="a"]').waitFor()
+    await navigateStudio(page,'explore')
+    await page.locator('#geometryDetails summary').first().click()
+    const text=page.locator('#geometryDetails p').filter({hasText:'Text on board'})
+    await text.first().waitFor()
+    assert.equal(await text.count(),1)
+    assert.match(await text.textContent(),/“code” is only about \d px high .*1280 × 720 window: script\./)
+    assert.deepEqual(errors,[])
+    console.log('PASS: Check layout reports board text that is too small to present.')
+  }finally{
+    await page.close()
+    rmSync(join(dir,name),{force:true})
   }
 }

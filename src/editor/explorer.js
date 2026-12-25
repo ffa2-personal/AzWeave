@@ -2,6 +2,7 @@ import {withExplanations} from '../core/explanation-svg.mjs'
 import {visibleGraph,projectionSource,hierarchy} from '../core/visibility.mjs'
 import {checkDrawing,copyGeometry} from './diagram-checks.js'
 import {isConflict} from '../core/collisions.mjs'
+import {readableWindow} from '../core/legibility.mjs'
 import {svgToPng} from './png.js'
 
 const $=selector=>document.querySelector(selector)
@@ -169,7 +170,8 @@ export function setupExplorer({project,selectView,buildD2,notify,applyGeometry,a
         button(checks,`${why}: ${id}`,()=>focus(groups.get(id)))
       }
     }
-    if(clean.original)for(const {title,unrouted} of graph.boards.values()){
+    if(clean.original)for(const {title,unrouted,small} of graph.boards.values()){
+      if(small)add(checks,'p',`Text on board “${title}” is only about ${small.pixels} px high when fitted to a ${readableWindow.join(' × ')} window: ${small.ids.join(', ')}. Split the board or move long code to a file or attached snippet.`)
       if(unrouted?.length)add(checks,'p',`Original routes on board “${title}”: ${unrouted.join(', ')}`)
     }
     if(improve){

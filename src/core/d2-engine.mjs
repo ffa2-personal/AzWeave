@@ -16,6 +16,7 @@ import {connectionPairs} from './traceability.mjs'
 import {layoutOptions} from './layout-options.mjs'
 import {baseReferences} from './references.mjs'
 import {linkWarnings} from './links.mjs'
+import {smallText} from './legibility.mjs'
 
 // Each D2 instance has its own WASM worker. A check (or the two sides of a
 // comparison) must never sit in front of the next editor render.
@@ -240,7 +241,7 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
     // a fixed side still names the same connector there. A layer starts
     // empty: the same ID in it is another connector.
     const none=new Map()
-    async function collect(parent,path,fixed,above,inherited){
+    async function collect(parent,path,fixed,above,inherited,source){
       for(const kind of ['layers','scenarios','steps']){
         for(const child of parent[kind]||[]){
           const keys=[...path,kind,child.name],own=kind==='layers'?none:fixed
@@ -256,15 +257,20 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
             const nodes=new Map(boardInventory(child).shapes.map(s=>[s.id,s]))
             links=inherited.filter(({from,to,broken})=>!broken&&blockType(nodes.get(from))&&nodes.has(to))
           }
-          if(child.shapes.length)boards.push({key:JSON.stringify(keys),title:keys.filter((_,i)=>i%2).join(' / '),
+          const root=source[kind]?.find(b=>b.name===child.name)
+          if(child.shapes.length){
+            const svg=explainSvg(await engine.render(child,renderOptions),child.shapes,links),small=smallText(svg,child)
+            boards.push({key:JSON.stringify(keys),title:keys.filter((_,i)=>i%2).join(' / '),
             ...(boardDetails?{nodes:child.shapes.map(({id,label})=>({id,label})),links:child.connections.map(e=>e.id),
-              ...(boardDetails==='inventory'?boardInventory(child):{})}:{}),
-            kind:kind.slice(0,-1),svg:explainSvg(await engine.render(child,renderOptions),child.shapes,links),...routed?.report})
-          await collect(child,keys,own,routed,links)
+              ...(boardDetails==='inventory'?{...boardInventory(child),direction:root?.root?.attributes?.direction?.value||'down',
+                sequence:!!root?.root?.attributes?.shape?.value?.startsWith('sequence')}:{})}:{}),
+              kind:kind.slice(0,-1),svg,...(small?{small}:{}),...routed?.report})
+          }
+          await collect(child,keys,own,routed,links,root||{})
         }
       }
     }
-    if(!baseOnly)await collect(diagram,[],ports,base,content.explanations)
+    if(!baseOnly)await collect(diagram,[],ports,base,content.explanations,graph)
     else if(count)extra.skippedBoards=count
     const fragments=d2Fragments(text,graph.ast,shapes)
     extra.baseRefs=baseReferences(graph.ast,nodes)

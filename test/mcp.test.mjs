@@ -1455,7 +1455,7 @@ test('local assistant can edit a diagram without overwriting concurrent changes'
   assert.equal((await call('create_diagram',{name:'Demo.mmd',text})).isError,true)
   assert.equal((await call('create_diagram',{name,text:'flowchart LR\n A --> B'})).isError,true)
   const {revision}=await data(call('create_diagram',{name,text}))
-  assert.deepEqual(await data(call('list_diagrams',{})),[name])
+  assert.deepEqual(await data(call('list_diagrams',{})),{items:[name],folder:dir})
   assert.equal((await call('create_diagram',{name:'../outside.d2',text})).isError,true)
   assert.equal((await call('create_diagram',{name,text})).isError,true)
   const ref={title:'Docs',node:'A',url:'https://learn.microsoft.com/en-us/fabric/'}
@@ -1528,6 +1528,118 @@ test('local assistant can edit a diagram without overwriting concurrent changes'
   assert.equal((await call('validate_d2',{text:'A: {'})).isError,true)
 })
 
+test('check_layout checks one board and reports text too small to read',async t=>{
+  const {dir,connect}=library(t),client=await connect('--read-only')
+  const lines=Array.from({length:90},(_,i)=>`      SELECT ${i} FROM orders`).join('\n')
+  const text=`# @layout elk
+a -> b: request
+layers: {
+  code: {
+    direction: down
+    script: |sql
+${lines}
+    |
+    small: Note
+  }
+  crossed: {
+    direction: down
+    client: Client
+    azure: Azure {
+      api: API
+      db: Azure SQL
+      api -> db: Query
+    }
+    client -> azure.api: HTTPS
+  }
+  flow: {
+    shape: sequence-diagram
+    p -> q: hello
+  }
+}
+`
+  fs.writeFileSync(join(dir,'Boards.d2'),text)
+  const call=async args=>(await client.callTool({name:'check_layout',arguments:args}))
+  const base=(await call({name:'Boards.d2'})).structuredContent
+  assert.deepEqual([base.issues,base.connections,base.board],[[],1,undefined])
+  assert.match(base.notes.join(' '),/skipped for routing and rendering: 3/)
+  const board=async name=>{
+    const result=await call({name:'Boards.d2',board:JSON.stringify(['layers',name])})
+    assert.ok(!result.isError,result.content[0].text)
+    return result.structuredContent
+  }
+  const code=await board('code')
+  assert.equal(code.board,'["layers","code"]')
+  assert.equal(code.shapes,2)
+  assert.deepEqual(code.issues.map(i=>[i.kind,i.action,i.shapes]),[['small-text','split',['script','small']]])
+  assert.match(code.issues[0].message,/about \d px .*1280 × 720/)
+  assert.doesNotMatch(code.notes.join(' '),/base board|skipped/)
+  const crossed=await board('crossed')
+  assert.deepEqual(crossed.issues.map(i=>[i.kind,i.shapes,i.edges]),[['label-crossed',['azure'],['(client -> azure.api)[0]']]])
+  assert.match(crossed.issues[0].fix,/board's "direction: right"/)
+  assert.match((await board('flow')).notes.join(' '),/Sequence diagrams are not checked/)
+  const unknown=await call({name:'Boards.d2',board:'["layers","nope"]'})
+  assert.equal(unknown.isError,true)
+  assert.match(unknown.content[0].text,/board key from inspect_visual/)
+})
+test('the AzWeave guide is read by topic or search',async t=>{
+  const {connect}=library(t),client=await connect('--read-only')
+  const read=async(args={})=>{
+    const result=await client.callTool({name:'azweave_reference',arguments:args})
+    assert.ok(!result.isError,result.content[0].text)
+    return result
+  }
+  const list=await read(),{topics,usage}=list.structuredContent
+  assert.ok(list.content[0].text.length<4000)
+  assert.match(usage,/first-compile/)
+  assert.equal(new Set(topics.map(t=>t.topic)).size,topics.length)
+  const guide=(await client.readResource({uri:'azweave://docs/azweave'})).contents[0].text.replaceAll('\r\n','\n')
+  let rest=guide
+  for(const {topic} of topics){
+    const {markdown}=(await read({topic})).structuredContent
+    assert.ok(markdown.length<12000,topic)
+    assert.ok(rest.includes(markdown),topic)
+    rest=rest.replace(markdown,()=>'')
+  }
+  assert.equal(rest.trim(),'','every part of the guide belongs to a topic')
+  assert.equal((await read({query:'recovery objectives latency'})).structuredContent.results[0].topic,'scoped-latency-objectives')
+  assert.equal((await client.callTool({name:'azweave_reference',arguments:{topic:'nope'}})).isError,true)
+})
+test('inspect_visual shortens long labels unless asked for them in full',async t=>{
+  const {connect}=library(t),client=await connect('--read-only')
+  const code=Array.from({length:40},(_,i)=>`SELECT ${i} FROM orders`).join('\n')
+  const text=`script: |sql\n${code}\n|\napi: Orders API\nlayers: {\n  ops: {\n    copy: |sql\n${code}\n|\n  }\n}\n`
+  const inspect=async args=>(await client.callTool({name:'inspect_visual',arguments:{text,...args}})).structuredContent
+  const short=await inspect(),full=await inspect({fullLabels:true})
+  const shape=short.shapes.find(s=>s.id==='script')
+  assert.equal(shape.label,code.slice(0,200)+'…')
+  assert.equal(shape.labelLength,code.length)
+  assert.deepEqual([short.blocks[0].content,short.blocks[0].contentLength],[shape.label,code.length])
+  assert.deepEqual([short.boards[0].nodes[0].label,short.boards[0].nodes[0].labelLength],[shape.label,code.length])
+  const api=short.shapes.find(s=>s.id==='api')
+  assert.deepEqual([api.label,'labelLength' in api],['Orders API',false])
+  assert.match(short.shortened,/fullLabels.*get_node_label/)
+  assert.deepEqual([full.shapes.find(s=>s.id==='script').label,full.blocks[0].content,full.boards[0].nodes[0].label,full.shortened],[code,code,code,undefined])
+})
+test('assistants can tell the user where a design was saved',async t=>{
+  const {dir,connect}=library(t),client=await connect()
+  const call=async(name,args={})=>{
+    const result=await client.callTool({name,arguments:args})
+    assert.ok(!result.isError,result.content[0].text)
+    return result
+  }
+  const text='a -> b: Call\n',name='Saved.d2'
+  const made=(await call('create_diagram',{name,text})).structuredContent
+  assert.equal(made.path,join(dir,name))
+  assert.equal(fs.readFileSync(made.path,'utf8'),text)
+  assert.deepEqual((await call('list_diagrams')).structuredContent,{items:[name],folder:dir})
+  // The location stays out of everything that may be shared.
+  const folder=JSON.stringify(dir).slice(1,-1)
+  for(const [tool,args] of [['read_diagram',{name}],['design_summary',{name}],['render_diagram',{name}],['export_mermaid',{name}],
+    ['export_offline_viewer',{name}],['open_in_studio',{name,includeLink:true}]]){
+    const result=JSON.stringify(await call(tool,args))
+    assert.ok(!result.includes(folder)&&!result.includes(dir),tool)
+  }
+})
 test('links Studio cannot open are reported by every tool that checks a drawing',async t=>{
   const {dir,connect}=library(t),client=await connect('--read-only')
   const text='api: "Orders API" {link: layers.details}\ndb: "Orders DB"\napi -> db\nlayers: {\n  details: { note: "More detail" }\n}\n'
@@ -1577,13 +1689,13 @@ test('AzWeave drafts and saved files retain semantics across MCP operations',asy
   const text='# azweave: 0.1\ncloud: { boundary: subscription; web: Web {service: azure.app-service}; db: Orders {service: azure.sql-database}; web -> db: Query {authentication: managed-identity} }'
   const edge={src:'cloud.web',dst:'cloud.db'}
   const expected={expectedNodes:[edge.src,edge.dst],expectedEdges:[edge]}
-  const manual=await read('azweave_reference')
+  const manual=await read('azweave_reference',{topic:'nodes-and-containers'})
   const starter=await read('get_template',{template:'azweave'})
   const result=await read('compile_azweave',{text:starter.text,expectedEdges:[{src:'api',dst:'db'}]})
   assert.equal(result.expectationsMet,true)
   assert.equal(result.model.requirements['recovery-point'],'15m')
-  assert.match(manual.markdown,/service:/)
-  assert.equal((await viewer.readResource({uri:'azweave://docs/azweave'})).contents[0].text,manual.markdown)
+  assert.match(manual.markdown,/`service` activates/)
+  assert.ok((await viewer.readResource({uri:'azweave://docs/azweave'})).contents[0].text.replaceAll('\r\n','\n').includes(manual.markdown))
   const design=await viewer.getPrompt({name:'design_architecture',arguments:{brief:'Orders',format:'azweave'}})
   assert.match(design.messages[0].content.text,/azweave_reference[\s\S]+compile_azweave/)
   const compiled=await read('compile_azweave',{text,...expected})

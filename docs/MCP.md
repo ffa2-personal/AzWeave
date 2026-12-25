@@ -135,7 +135,7 @@ Tools that evaluate or compare a `spec` also accept a sibling `policies?` argume
 | Read-only tool | Arguments | Result |
 | --- | --- | --- |
 | `get_agent_guide` | `{}` | Session permissions, workflow guide and D2 topic index |
-| `azweave_reference` | `{}` | Complete [AzWeave language guide](AZWEAVE.md) as `markdown` |
+| `azweave_reference` | `topic?` or `query?` | Without arguments, the topics of the [AzWeave language guide](AZWEAVE.md) and what to read first. Otherwise one section as `markdown`, or up to three search `results`. The whole guide is the `azweave://docs/azweave` resource. |
 | `migrate_azweave` | `name` or `text`, `spec?`, `policies?` | Read-only [upgrade preview](#language-upgrades) for AzWeave or a separate Workshop copy from saved D2 |
 | `compile_azweave` | `text`, `expectedNodes?`, `expectedEdges?` | Portable `d2`, semantic `model` (catalog revision; each service with `catalogId` and `resourceType`), `expectationsMet`, warnings and compiled inventory |
 | `d2_reference` | `topic?` or `query?` | Topic index, exact section or up to three relevant sections, with runnable examples |
@@ -153,11 +153,11 @@ Tools that evaluate or compare a `spec` also accept a sibling `policies?` argume
 | `design_summary` | `name` **or** `text` with `format?`, `date?` (`YYYY-MM-DD`), `spec?` (companion JSON text or object, inline only), `evidence?` with `asOf?` as for `evaluate_architecture` | `markdown` and `warnings`. A handoff summary: requirements, decisions by status, open and answered questions, review questions that no record tracks, services, connections and references. Sections without content are omitted; `.d2` sources have no requirements, decisions or recorded questions. The same input gives the same text, and a date appears only when `date` is supplied. With `spec`, the Requirements section lists the companion's requirements and links, and with `evidence` each observation, labelled user-supplied; see [requirements in the summary](#requirements-in-the-summary). |
 | `format_d2` | `text`, `format?` | Reformatted source. For AzWeave, verifies the semantic model is preserved. No write |
 | `validate_d2` | `text`, `expectedNodes?`, `expectedEdges?` | Compiler output, `expectationsMet`, warnings, shapes, edges, boards, scene summaries, references |
-| `list_diagrams` | `{}` | `.d2` and `.azweave` filenames in the configured library |
+| `list_diagrams` | `{}` | `items`, the `.d2` and `.azweave` filenames, and `folder`, the full path of the library |
 | `get_node_label` | `name`, `id` | Visible base node label as `format`, `content`, `language` and `revision`. Available read-only. |
 | `read_diagram` | `name` | Exact source including notes, references, revision |
 | `inspect_diagram` | `name` | Compiled inventory, warnings, revision and (for AzWeave) `model`, without the whole source |
-| `inspect_visual` | `name` or `text`, `format?` | [Studio editing inventory](#visual-editing) and saved revision. Read-only. |
+| `inspect_visual` | `name` or `text`, `format?`, `fullLabels?` | [Studio editing inventory](#visual-editing) and saved revision. Labels and code over 200 characters are cut, with `labelLength` or `contentLength`, unless `fullLabels` is true. Read-only. |
 | `preview_visual_edit` | `name` or `text`, `format?`, `edit` | Validated source, effects, IDs and warnings. Read-only. |
 | `apply_visual_edit` | `name`, `revision`, `edit` | Save one validated edit and return its revision. Writable sessions only. |
 | `render_diagram` | `name` **or** `text` with `format?`, `view?` or `board?`, `scale?` (0.1–4, default 1) | The drawing as an embedded `image/svg+xml` resource with bundled icons inlined, after the JSON text. Structured `width` and `height` in pixels (long side capped at 1600), `shapes`, `edges`, `layout`, `warnings` and, for saved files, `revision`. See [visual feedback](#see-and-check-the-drawing). |
@@ -177,7 +177,7 @@ Tools that evaluate or compare a `spec` also accept a sibling `policies?` argume
 
 | Write tool | Arguments | Contract |
 | --- | --- | --- |
-| `create_diagram` | `name`, `text`, `workshopFrom?` | Create a new file exclusively. Include the source name and revision for a D2 Workshop copy. |
+| `create_diagram` | `name`, `text`, `workshopFrom?` | Create a new file exclusively. Returns `path`, its full location. Diagrams, links, exports and packages never include it. Include the source name and revision for a D2 Workshop copy. |
 | `update_diagram` | `name`, `text`, `revision` | Full replacement; preserve unaffected source |
 | `add_reference` | `name`, `revision`, `title`, `url`, `node?` | Append one HTTP(S) reference |
 | `set_story` | `name`, `revision`, `scenes` | Replace the entire ordered story. A scene can select a saved Explore view by its `view` ID from `inspect_diagram.views` with `mode: "all"` and no `board`. In `.azweave`, a scene can set `openQuestions: true` to include open questions in the visible caption and presentation export. See [scene schema and example](AGENT_GUIDE.md#presenting). |
@@ -817,15 +817,16 @@ Expect one `label-crossed` issue with `shapes: ["azure"]`, `edges: ["(client -> 
 | `crossing-on-bend` | Two connectors cross where one of them turns, so the eye can follow the wrong line. | `routing`, `direction` |
 | `shared-route` | Two connectors run along the same line for more than 30 units. | `direction` |
 | `oversized-container` | A container leaves more than 240 units empty across an axis and its contents span under half of it. | `resize`, `shorten-label` |
+| `small-text` | On a board only: text would be under 9 pixels high with the board fitted to a 1280 × 720 window, as in Present. | `split` |
 | `tiny-icon` | A shape's icon covers under a tenth of its box or is smaller than 24 units. | `resize`, `shorten-label` |
 
 Two connectors crossing on straight runs are not a conflict. They are returned in `crossings`, each with `kind: "edge-crossing"`, the two `edges` and a `message` but no `action` or `fix`, and counted in `crossingTotal`. `total` counts `issues` only.
 
-By default both tools use the base board's share of the file's routing budget, so its routes match Preview for the same layout. They skip routing and rendering layers, scenarios and steps. `render_diagram` reports the number skipped in `warnings`; `check_layout` reports it in `notes`. Pass a board key to `render_diagram` to inspect a child board.
+By default both tools use the base board's share of the file's routing budget, so its routes match Preview for the same layout. They skip routing and rendering layers, scenarios and steps. `render_diagram` reports the number skipped in `warnings`; `check_layout` reports it in `notes`. Pass a `board` key from `inspect_visual` to either tool for one child board, such as `["layers","network"]` encoded as a string. The result repeats the key.
 
 When Clear lines is active (`.azweave` unless it says `# @routing engine`, `.d2` with `# @routing clear`), `check_layout` returns `routing: "clear"` and `unrouted`. These IDs identify connections that kept their original routes because no path or attachment point was available, or a routing limit was reached. Check `notes` for the reason, quicker searches, reduced clearances, potential shared lines and captions that did not fit. Connections to tables, classes and sequence members are listed separately. A `.d2` file with line conflicts and no routing choice gets a suggestion to add `# @routing clear`.
 
-When the shapes involved have manual positions, `action` is `unpin` and the fix names the IDs to remove from the `# @azweave` positions line. Apply one fix with `update_diagram`, `set_field` or `rename_node`, then check again. Positions come from the compiled layout and the rendered SVG. Label boxes outside connector captions are estimated from text length, so confirm a borderline report in the image. Only the base board is checked, sequence diagrams are skipped, and at most 100 issues are returned.
+When the shapes involved have manual positions, `action` is `unpin` and the fix names the IDs to remove from the `# @azweave` positions line. Apply one fix with `update_diagram`, `set_field` or `rename_node`, then check again. Positions come from the compiled layout and the rendered SVG. Label boxes outside connector captions are estimated from text length, so confirm a borderline report in the image. Only the base board is checked unless you pass `board`, sequence diagrams are skipped, and at most 100 issues are returned.
 
 ## Compare alternatives
 

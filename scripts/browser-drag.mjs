@@ -2041,7 +2041,7 @@ west: { apps: Apps { c } }`
       const c=document.createElement('canvas')
       c.width=width||image.naturalWidth
       c.height=height||image.naturalHeight
-      const ctx=c.getContext('2d')
+      const ctx=c.getContext('2d',{willReadFrequently:true})
       ctx.fillStyle='white'
       ctx.fillRect(0,0,c.width,c.height)
       ctx.drawImage(image,0,0,c.width,c.height)
@@ -2057,13 +2057,14 @@ west: { apps: Apps { c } }`
     const from=Math.floor((box[3]-size*2.4)*saved.height/box[3])*saved.width*4
     let different=0,labelInk=0,strayInk=0
     for(let i=0;i<saved.data.length;i++){
-      if(saved.data[i]!==again.data[i])different++
+      if(Math.abs(saved.data[i]-again.data[i])>32)different++
       if(i>=from&&saved.data[i]<200)labelInk++
       if(i>=from&&bare.data[i]<200)strayInk++
     }
-    return {different,labelInk,strayInk,ratio:saved.width/box[2]}
+    return {different,total:saved.data.length,labelInk,strayInk,ratio:saved.width/box[2]}
   },[(await saveView('svg')).toString(),(await saveView('png')).toString('base64')])
-  assert.equal(png.different,0)
+  // Exports are drawn in tiles, which can round an edge differently by a pixel.
+  assert.ok(png.different<png.total/10000,`The PNG is not the exported view: ${png.different} of ${png.total}`)
   assert.ok(png.labelInk>0&&png.strayInk===0,JSON.stringify(png))
   assert.equal(png.ratio,2)
   for(const view of Object.keys(presets)){
@@ -2211,8 +2212,30 @@ west: { apps: Apps { c } }`
   console.log(`Routed.azweave: preview request ${engineMs} ms with engine lines, ${clearMs} ms with clear lines, routing adds ${clearMs-engineMs} ms (median of 5)`)
   const routedLines=await geometry('#drawing')
   assert.deepEqual(await geometry(await downloadText('svg')),routedLines)
+  // Drawing the largest PNG must leave the page usable. Compare with the whole
+  // export instead of a fixed limit, so a slow computer gives the same answer.
+  await page.evaluate(()=>{
+    const probe=window.pngProbe={start:0,longest:0},click=HTMLAnchorElement.prototype.click
+    let last
+    probe.timer=setInterval(()=>{const now=performance.now();if(probe.start)probe.longest=Math.max(probe.longest,now-last);last=now},5)
+    const decode=HTMLImageElement.prototype.decode
+    HTMLImageElement.prototype.decode=function(){probe.start||=last=performance.now();return decode.call(this)}
+    HTMLAnchorElement.prototype.click=function(){
+      probe.total=performance.now()-probe.start
+      probe.longest=Math.max(probe.longest,performance.now()-last)
+      clearInterval(probe.timer)
+      HTMLImageElement.prototype.decode=decode
+      HTMLAnchorElement.prototype.click=click
+      return click.call(this)
+    }
+  })
+  await previewPng()
+  const {longest,total}=await page.evaluate(()=>window.pngProbe)
+  console.log(`Routed.azweave: PNG export ${Math.round(total)} ms, longest pause ${Math.round(longest)} ms`)
+  assert.ok(longest<total/4,'PNG export froze the page')
   // The PNG is that exported SVG, whose lines are the Preview's, drawn once:
-  // every pixel equal, and not equal once the routed lines are taken out.
+  // no visible difference beyond rounded edges, which are under 1% of what
+  // taking out the routed lines changes.
   const routedPng=await page.evaluate(async([svg,encoded])=>{
     async function pixels(src,width,height){
       const image=new Image()
@@ -2221,7 +2244,7 @@ west: { apps: Apps { c } }`
       const c=document.createElement('canvas')
       c.width=width||image.naturalWidth
       c.height=height||image.naturalHeight
-      const ctx=c.getContext('2d')
+      const ctx=c.getContext('2d',{willReadFrequently:true})
       ctx.fillStyle='white'
       ctx.fillRect(0,0,c.width,c.height)
       ctx.drawImage(image,0,0,c.width,c.height)
@@ -2232,7 +2255,7 @@ west: { apps: Apps { c } }`
     const differing=async text=>{
       const {data}=await pixels(uri(text),saved.width,saved.height)
       let count=0
-      for(let i=0;i<data.length;i++)if(data[i]!==saved.data[i])count++
+      for(let i=0;i<data.length;i++)if(Math.abs(data[i]-saved.data[i])>32)count++
       return count
     }
     const xml=new DOMParser().parseFromString(svg,'image/svg+xml'),lines=[...xml.querySelectorAll('path.connection')]
@@ -2241,7 +2264,7 @@ west: { apps: Apps { c } }`
     return {width:saved.width,height:saved.height,lines:lines.length,same,without:await differing(new XMLSerializer().serializeToString(xml))}
   },[await downloadText('svg'),(await previewPng()).toString('base64')])
   assert.equal(routedPng.lines,routedLines.filter(([,d])=>d).length)
-  assert.equal(routedPng.same,0,'The PNG is not the exported SVG')
+  assert.ok(routedPng.same<routedPng.without/100,`The PNG is not the exported SVG: ${routedPng.same} against ${routedPng.without}`)
   assert.ok(routedPng.without>routedPng.lines*100,'The PNG does not show the routed lines')
   await openChecks()
   assert.match(await conflicts(),/^0 potential conflicts · \d+ crossings? · curves are sampled\.$/)

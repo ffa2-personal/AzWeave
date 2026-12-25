@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Exporting a large diagram as PNG no longer freezes Studio, Explore or the offline viewer. Closing a table or class designer no longer takes focus back from a control you have already moved to.
+
 - Compare two designs for the same workload in **Review → Compare** or with the read-only MCP tool `compare_alternatives`. See both drawings, the architecture differences and the review questions that only one design raises. Different targets, requirements or missing companions are flagged first. Two Orders API examples compare App Service with Container Apps.
 
 - [Install Studio locally](docs/INSTALL.md) from a ZIP or Git checkout. The guide covers first-save verification, separate requirements files, custom libraries and updates.

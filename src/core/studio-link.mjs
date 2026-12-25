@@ -1,11 +1,12 @@
-import {checkName,checkText,fail} from './library-rules.mjs'
+import {checkName,checkText,encodeDocumentation,fail} from './library-rules.mjs'
 import {nativeName,stem} from './formats.mjs'
 
 // A design travels after the # of an address, which browsers never send to the
-// server: #open=1.<base64url of raw deflate of {name,text} as JSON>.
+// server: #open=1.<base64url of raw deflate of {name,text} as JSON>. Version 2
+// adds `documentation`, so a Studio that would drop the items refuses the link.
 export const studioUrl='https://azweave.com/'
 export const linkLimit=1_000_000
-const prefix='#open=',version='1'
+const prefix='#open='
 // Room for 8,000,000 characters of source at up to three bytes each.
 const unpackedLimit=25_000_000
 const damaged='This link is damaged or incomplete. Ask for a new one.'
@@ -22,11 +23,13 @@ function check(name,text){
   checkText(text)
 }
 
-export async function encodeLink({name,text},base=studioUrl){
+export async function encodeLink({name,text,documentation=[]},base=studioUrl){
   check(name,text)
-  const packed=through(new TextEncoder().encode(JSON.stringify({name,text})),new CompressionStream('deflate-raw'))
-  const url=new URL(base).href+prefix+version+'.'+encode(new Uint8Array(await new Response(packed).arrayBuffer()))
-  if(url.length>linkLimit)fail('This design is too large for a link. Import its file in Studio instead.')
+  if(documentation.length)encodeDocumentation(documentation)
+  const doc={name,text,...(documentation.length&&{documentation})}
+  const packed=through(new TextEncoder().encode(JSON.stringify(doc)),new CompressionStream('deflate-raw'))
+  const url=new URL(base).href+prefix+(doc.documentation?2:1)+'.'+encode(new Uint8Array(await new Response(packed).arrayBuffer()))
+  if(url.length>linkLimit)fail(doc.documentation?'This design and its attached documentation are too large for a link. Leave out the documentation, or import the file in Studio instead.':'This design is too large for a link. Import its file in Studio instead.')
   return url
 }
 
@@ -36,7 +39,7 @@ export async function decodeLink(hash){
   if(hash.length>linkLimit)fail('The design in this link is too large.')
   const [,format,data]=/^(\d+)\.([\w-]+)$/.exec(hash.slice(prefix.length))??[]
   if(!format)fail(damaged)
-  if(format!==version)fail('This link was made by a newer version of AzWeave. Reload the page and try again.')
+  if(!['1','2'].includes(format))fail('This link was made by a newer version of AzWeave. Reload the page and try again.')
   let doc,size=0
   try{
     const bytes=Uint8Array.from(atob(data.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))
@@ -54,7 +57,10 @@ export async function decodeLink(hash){
   if(size>unpackedLimit||doc?.text?.length>8_000_000)fail('The design in this link is too large.')
   if(typeof doc?.name!=='string'||typeof doc.text!=='string')fail(damaged)
   check(doc.name,doc.text)
-  return {name:doc.name,text:doc.text}
+  if(format==='1')return {name:doc.name,text:doc.text}
+  if(!Array.isArray(doc.documentation)||!doc.documentation.length)fail(damaged)
+  encodeDocumentation(doc.documentation)
+  return {name:doc.name,text:doc.text,documentation:doc.documentation}
 }
 
 export function freeName(name,names){

@@ -4,6 +4,8 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {pathToFileURL} from 'node:url'
 import {encodeLink} from '../../src/core/studio-link.mjs'
+import {readCopy} from '../../src/core/studio-origin.mjs'
+import {sha256} from '../../src/core/digest.mjs'
 import {inspect} from '../../src/core/inspect.mjs'
 import {serve} from './serve.mjs'
 import {driver,siteFiles,siteHeaders,stored,watch} from './studio.mjs'
@@ -19,7 +21,7 @@ export async function checkLinks(browser){
     const page=await context.newPage()
     watch(page,errors)
     page.setDefaultTimeout(15000)
-    const {$,click,file,code}=driver(page),ask=$('#linkDialog')
+    const {$,click,file,code,download}=driver(page),ask=$('#linkDialog')
     const names=()=>page.evaluate(()=>new Promise(resolve=>{
       const open=indexedDB.open('azweave')
       open.onsuccess=()=>{
@@ -46,6 +48,7 @@ export async function checkLinks(browser){
     assert.equal(await page.evaluate(()=>location.href),site.url+'/')
     assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Cancel')
     assert.deepEqual(await names(),['Orders platform.azweave'])
+    assert.equal(await ask.locator('li').count(),0)
     await add()
     await file('Orders é.azweave')
     await same('Orders é.azweave',native)
@@ -74,6 +77,24 @@ export async function checkLinks(browser){
     await file('Flow.d2')
     await same('Flow.d2',flow)
     assert.match(await stored(page,'Orders é 2.azweave'),/# unsaved edit/)
+
+    // Attached notes are counted before Add and land on their components.
+    const note={id:'checks',kind:'code',language:'sql',title:'SQL <b>checklist</b>',content:'SELECT 1',target:{node:'db'}}
+    const noted='api -> db: Read\n'
+    await visit(await encodeLink({name:'Noted.d2',text:noted,documentation:[note,{...note,id:'second',title:'Second',target:{node:'api'}}]},site.url))
+    await ask.filter({hasText:'It includes 2 attached notes and snippets:'}).waitFor()
+    assert.deepEqual(await ask.locator('li').allTextContents(),['SQL <b>checklist</b>','Second'])
+    await add()
+    await file('Noted.d2')
+    assert.deepEqual(JSON.parse(await stored(page,'Noted.d2','documentation')).items.map(i=>i.target.node),['db','api'])
+    await $('#drawing g.node[data-id="db"]').click()
+    await $('#inspectorBody .counter').filter({hasText:/^1$/}).first().waitFor()
+
+    // A download names the version it came from. The stored design does not.
+    await code('\n# studio edit\n')
+    const returned=readCopy(String(await download('d2')))
+    assert.deepEqual(returned,{text:await stored(page,'Noted.d2'),origin:{name:'Noted.d2',revision:sha256(noted)}})
+    assert.match(returned.text,/# studio edit/)
 
     // Cancel, Escape and links that cannot be read keep nothing.
     const library=await names(),refused=await encodeLink({name:'Refused.d2',text:'a -> b\n'},site.url)

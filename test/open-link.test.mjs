@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os'
 import {Client} from '@modelcontextprotocol/sdk/client/index.js'
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js'
 import {decodeLink} from '../src/core/studio-link.mjs'
+import {readCopy,stampCopy} from '../src/core/studio-origin.mjs'
 
 const source='# azweave: 0.4\napi: "Orders API"\ndb: "Orders database"\napi -> db: "Insert órder"\n'
 // The stub opener keeps the page it was asked to open. No browser starts.
@@ -62,6 +63,75 @@ test('without a browser the link is offered, and asking for it opens nothing',as
   assert.equal(did,false)
   assert.equal((await decodeLink(new URL(link).hash)).text,source)
   assert.equal(fs.existsSync(opened),false)
+})
+const note={id:'checks',kind:'code',language:'sql',title:'SQL checklist',content:'SELECT 1',target:{node:'db'}}
+test('attached documentation is included only when asked, and listed',async t=>{
+  const {client,dir,call}=await start(t)
+  fs.writeFileSync(join(dir,'Orders.azweave.docs.json'),JSON.stringify({version:1,items:[note,{...note,id:'lost',target:{node:'gone'}}]})+'\n')
+  const read=async args=>{
+    const {structuredContent:result}=await call({name:'Orders.azweave',includeLink:true,...args})
+    return {result,doc:await decodeLink(new URL(result.link).hash)}
+  }
+  const plain=await read()
+  assert.equal(plain.doc.documentation,undefined)
+  assert.equal(plain.result.documentation,undefined)
+  const {result,doc}=await read({includeDocumentation:true})
+  assert.deepEqual(doc.documentation,[note])
+  assert.deepEqual(result.documentation,[{id:'checks',title:'SQL checklist',kind:'code',target:{node:'db'}}])
+  assert.deepEqual(result.skippedDocumentation.map(item=>item.id),['lost'])
+  assert.match(result.notice,/attached item listed here/)
+  assert.equal((await call({text:'a',format:'d2',includeDocumentation:true,includeLink:true})).isError,true)
+  assert.match((await client.listTools()).tools.find(({name})=>name==='open_in_studio').description,/compare_studio_copy/)
+})
+test('a copy returns through a comparison and never overwrites newer edits',async t=>{
+  const {client,dir,call}=await start(t),name='Orders.azweave',path=join(dir,name)
+  const tool=async(id,args)=>client.callTool({name:id,arguments:{name,...args}})
+  const compare=async args=>(await tool('compare_studio_copy',args)).structuredContent
+  const {revision}=(await call({name,includeLink:true})).structuredContent
+  const edited=source.replace('Orders API','Checkout API')+'cache: Cache\napi -> cache: Look up\n',copy=stampCopy(edited,{name,revision})
+
+  const found=await compare({text:copy})
+  assert.deepEqual([found.state,found.canSave,found.revision],['studio-changed',true,revision])
+  assert.deepEqual(found.overview.components,{added:['cache'],removed:[],changed:['api'],renamed:[]})
+  assert.deepEqual(found.overview.connections.added,['api -> cache'])
+  assert.deepEqual([(await compare({text:edited})).state,(await compare({text:edited,openedRevision:revision})).state],['unknown','studio-changed'])
+  assert.equal((await compare({text:source})).state,'identical')
+  assert.equal(fs.readFileSync(path,'utf8'),source,'comparing writes nothing')
+
+  // Unknown origin, an old revision and edits on both sides all refuse.
+  assert.match((await tool('save_studio_copy',{text:edited,revision})).content[0].text,/does not say which saved version/)
+  const newer=source+'audit: Audit\n'
+  fs.writeFileSync(path,newer)
+  assert.match((await tool('save_studio_copy',{text:copy,revision})).content[0].text,/Revision conflict/)
+  const both=await compare({text:copy})
+  assert.deepEqual([both.state,both.canSave],['both-changed',false])
+  assert.match((await tool('save_studio_copy',{text:copy,revision:both.revision})).content[0].text,/Both copies changed/)
+  assert.equal((await compare({text:stampCopy(source,{name,revision})})).state,'saved-changed')
+  assert.equal(fs.readFileSync(path,'utf8'),newer)
+
+  // Saving leaves out the origin line, keeps line breaks and names lost targets.
+  const crlf=source.replaceAll('\n','\r\n')
+  fs.writeFileSync(path,crlf)
+  fs.writeFileSync(path+'.docs.json',JSON.stringify({version:1,items:[note]})+'\n')
+  const opened=(await call({name,includeLink:true})).structuredContent.revision
+  const last=stampCopy('# azweave: 0.4\napi: "Orders API"\n',{name,revision:opened})
+  const saved=await tool('save_studio_copy',{text:last,revision:opened})
+  assert.equal(saved.isError,undefined,saved.content[0].text)
+  assert.equal(fs.readFileSync(path,'utf8'),'# azweave: 0.4\r\napi: "Orders API"\r\n')
+  assert.deepEqual(saved.structuredContent.unresolvedDocumentation.map(item=>item.id),['checks'])
+})
+test('read-only sessions compare a copy but cannot save it',async t=>{
+  const {client}=await start(t,['--read-only']),names=(await client.listTools()).tools.map(({name})=>name)
+  assert.deepEqual([names.includes('compare_studio_copy'),names.includes('save_studio_copy')],[true,false])
+})
+test('the origin line comes off without a trace',()=>{
+  const origin={name:'Orders é.d2',revision:'a'.repeat(64)}
+  for(const text of ['','a','a\n','a\r\n','a\n\n','\n']){
+    assert.deepEqual(readCopy(stampCopy(text,origin)),{text,origin},JSON.stringify(text))
+    assert.equal(stampCopy(stampCopy(text,origin),origin),stampCopy(text,origin))
+  }
+  assert.deepEqual(readCopy(stampCopy('a\n',origin)+'b\n'),{text:'a\nb\n',origin})
+  assert.deepEqual(readCopy('a\n# @origin {"name":1}\n'),{text:'a\n'})
 })
 test('pages left by an earlier server are removed',async t=>{
   const {temp,link,call}=await start(t),old=join(temp,'azweave-link-old'),recent=join(temp,'azweave-link-new')

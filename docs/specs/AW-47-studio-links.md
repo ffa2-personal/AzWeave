@@ -15,7 +15,7 @@ Someone using [azweave.com](https://azweave.com) should be able to add AzWeave t
 3. They ask to see it. Their browser opens azweave.com, which shows the design's name and asks **Add to this browser?**
 4. They choose **Add** and edit it as their own copy.
 
-To continue with the assistant after editing in Studio, they download the file and give it back.
+To continue with the assistant after editing in Studio, they download the file and give it back. The assistant shows what changed before it saves.
 
 ## Approaches
 
@@ -29,9 +29,9 @@ To continue with the assistant after editing in Studio, they download the file a
 
 ### Link
 
-`https://azweave.com/#open=1.<data>`, where `1` is the format version and `<data>` is the filename and source as JSON, compressed with raw deflate and encoded as base64url. Browsers do not send the part after `#` to the server.
+`https://azweave.com/#open=1.<data>`, where `1` is the format version (`2` when it includes documentation) and `<data>` is the filename and source as JSON, compressed with raw deflate and encoded as base64url. Browsers do not send the part after `#` to the server.
 
-- The link carries the source, including speaker notes and recorded decisions. It leaves out attached private documentation. The tool result says so.
+- The link carries the source, including speaker notes and recorded decisions. It leaves out attached private documentation unless the user asks for it. The tool result says which. Version 2 makes a Studio that would drop the items refuse the link instead.
 - The limit is 1,000,000 characters. A larger design is refused with advice to import the file in Studio.
 - The encoder and decoder share one module in `src/core`.
 
@@ -54,9 +54,13 @@ Hosted Studio reads the link at startup, then clears it from the address bar and
 - It contains no Microsoft artwork, because [our notices](../../THIRD_PARTY_NOTICES.md) rule out redistributing the catalogs. The first start downloads the icons from Microsoft in the background and checks their hashes, as the build does today. The server never waits for them, because some clients allow only 10 seconds. Until they arrive, drawings leave icons blank, everything else works, and the next start tries again. The package holds icon names, so icon search works from the start.
 - It includes our licence and notices. Each dependency arrives with its own licence.
 
+### Returning a copy
+
+Studio stores the name and revision of the design a link carried, beside the copy. The source stays exactly as it was. Only a download of the source adds a final `# @origin` comment with both values. `compare_studio_copy` reads that line, or `openedRevision` from the conversation, and works out which side changed. `save_studio_copy` writes only when the saved design still has that revision, and removes the line. When both changed or the origin is unknown, it writes nothing. There is no automatic merge.
+
 ## Studio and MCP parity
 
-Both use the same encoder, limits and validation. Local Studio already shares a folder with its MCP server and needs no link. Local and hosted Studio could later offer **Copy link**. That is out of scope here.
+Both use the same encoder, limits and validation. Local Studio already shares a folder with its MCP server and needs no link. Returning a copy is an MCP task because only the assistant can reach the saved original. In local Studio, import the download as a new file and use **Review → Compare**. Local and hosted Studio could later offer **Copy link**. That is out of scope here.
 
 ## Acceptance
 

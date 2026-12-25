@@ -28,6 +28,7 @@ import {blankAzWeave,latestAzWeaveVersion,since} from '../core/azweave.mjs'
 import {drawings,drawingSource} from '../core/diagram-templates.mjs'
 import {layoutOf,routingOf} from '../core/d2-source.mjs'
 import {isAzWeave,nativeName,stem,sourceFormat} from '../core/formats.mjs'
+import {stampCopy} from '../core/studio-origin.mjs'
 import previewStarter from '../../examples/Orders API.azweave'
 import platformStarter from '../../examples/Orders platform.azweave'
 import commerceStarter from '../../examples/Commerce landing zone.azweave'
@@ -844,7 +845,17 @@ async function exportDiagram(format){
   const code=semantic?projection?.compiledD2:source()
   link.download=title+'.'+format
   let blob=new Blob([rendered],{type:'image/svg+xml'})
-  if(format==='d2'||format==='azweave')blob=new Blob([format==='azweave'?source():code],{type:'text/plain'})
+  if(format==='d2'||format==='azweave'){
+    let text=format==='azweave'?source():code
+    // Lets an assistant check a returned copy against its own version.
+    if(hosted&&format===sourceFormat(name)){
+      try{
+        const {origin}=await api('read',{name})
+        if(origin)text=stampCopy(text,origin)
+      }catch{/* The download matters more than its origin. */}
+    }
+    blob=new Blob([text],{type:'text/plain'})
+  }
   if(format==='json')blob=new Blob([JSON.stringify(projection.model,null,2)+'\n'],{type:'application/json'})
   if(format==='mmd'){
     if(/^# @flowchart /m.test(code)&&!confirm('Mermaid loses explicit Start and End roles and swimlane ownership. Keep the original source to preserve them. Export anyway?'))return

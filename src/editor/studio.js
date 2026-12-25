@@ -96,7 +96,7 @@ export function setupStudio(app){
     description:(graph,node)=>catalogEntry(graph.model?.services.find(s=>s.id===node.id)?.catalogId)?.description,
     inspect:(detail,target)=>button(detail,'Inspect in Design',()=>app.locate(target),'Pencil','outline')
   })
-  const preference=key=>(localStorage.getItem('studio.'+key)??(key==='flags'?'off':'on'))==='on'
+  const preference=key=>(localStorage.getItem('studio.'+key)??(['flags','wheel'].includes(key)?'off':'on'))==='on'
   setupNamedViews(helpers)
   body.classList.toggle('noGrid',!preference('grid'))
   // The header exports the current perspective first, with all existing
@@ -454,7 +454,7 @@ export function setupStudio(app){
   }
   function settings(){
     const panel=dialog('Settings')
-    for(const [key,label] of [['shortcuts','Enable single-key shortcuts'],['grid','Show canvas grid'],['flags','Mark services with open questions'],['cards','Use Studio service cards for AzWeave diagrams']]){
+    for(const [key,label] of [['shortcuts','Enable single-key shortcuts'],['wheel','Zoom with the mouse wheel instead of panning'],['grid','Show canvas grid'],['flags','Mark services with open questions'],['cards','Use Studio service cards for AzWeave diagrams']]){
       const row=add(panel,'label','checkRow'),input=add(row,'input')
       input.type='checkbox'
       input.checked=preference(key)
@@ -462,6 +462,7 @@ export function setupStudio(app){
       input.onchange=()=>{
         localStorage.setItem('studio.'+key,input.checked?'on':'off')
         if(key==='shortcuts')return flow.shortcuts(input.checked)
+        if(key==='wheel')return
         if(key==='grid')body.classList.toggle('noGrid',!input.checked)
         else if(key==='flags')questionFlags()
         else if(current()&&active==='design'&&!ideas.open)app.schedule()
@@ -474,7 +475,7 @@ export function setupStudio(app){
   function shortcuts(){
     const panel=dialog('Keyboard shortcuts')
     add(panel,'small','','In Code, press Escape then Tab to leave the editor. Disable single-key shortcuts in Settings.')
-    for(const [label,key] of [['Quick find','Ctrl K'],['Insert','A'],['Text block','T'],['Markdown block','M'],['Select and move','V'],['Pan','H'],['Connect services','C'],['Fit diagram','F'],['Undo / redo','Ctrl Z / Ctrl Y'],['Open connection points','Alt + click line'],['Previous / next scene','← / →'],['Close or cancel','Esc']]){
+    for(const [label,key] of [['Quick find','Ctrl K'],['Insert','A'],['Text block','T'],['Markdown block','M'],['Select and move','V'],['Pan','H'],['Connect services','C'],['Fit diagram','F'],['Pan canvas','Scroll'],['Zoom','Ctrl + scroll or pinch'],['Undo / redo','Ctrl Z / Ctrl Y'],['Open connection points','Alt + click line'],['Previous / next scene','← / →'],['Close or cancel','Esc']]){
       const row=add(panel,'div','shortcut',label)
       add(row,'kbd','',key)
     }
@@ -538,6 +539,7 @@ export function setupStudio(app){
     selectNode(id){inspector.node(id);flow.select(id)},
     selectEdge,
     get cards(){return preference('cards')},
+    get wheelZoom(){return preference('wheel')},
     loaded(name){
       body.classList.toggle('noDiagram',!name)
       $('#fileSwitch span').textContent=stem(name)

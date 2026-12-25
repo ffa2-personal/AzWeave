@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Scrolling pans the Studio canvas. Pinch or **Ctrl**+scroll zooms, and [Settings](docs/STUDIO_UI.md#moving-around-the-canvas) can restore wheel zoom.
+- Changes saved by an assistant load without resetting zoom, selection or undo.
+- Services with long names, or names that a layout moved outside the box, use the same Studio card. Names placed with `label.near` stay put.
+- Review keeps showing service names after an answer is saved.
+
 - [Install Studio locally](docs/INSTALL.md) from a ZIP or Git checkout. The guide covers first-save verification, separate requirements files, custom libraries and updates.
 - [Phase 13](docs/specs/Studio-integration.md#phase-13) cancels obsolete PR verification runs and keeps the full test matrix. The designer walkthrough waits for rendering before interacting with the diagram.
 

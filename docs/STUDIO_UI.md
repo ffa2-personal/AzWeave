@@ -16,6 +16,12 @@
 
 To draw manually, use **Design → Insert** to create shapes, services, Markdown, code and notes. Edit a block in the inspector. **Link explanation** draws a dotted association. Choose a regular arrow for a runtime connection. Use **Views → Back to Design** to return to the editor. **Review** collects questions and checks, **Workshop** supports discussion, the arrow beside **Present** opens the story editor, and **Deliver** prepares customer packages and engineering handoff.
 
+## Moving around the canvas
+
+Scroll to pan, or hold **Shift** to pan sideways with a mouse wheel. Pinch on a trackpad, or hold **Ctrl** (**Cmd** on a Mac) and scroll, to zoom at the pointer. If you prefer the wheel to zoom, choose **Settings → Zoom with the mouse wheel instead of panning**.
+
+When an assistant or another tool saves the open file, Studio loads the change without moving your view. Zoom and selection stay as they were, and **Undo** restores the previous version.
+
 ## Editing a connection label
 
 In Design, select an arrow and choose **Edit connection label** in the inspector. You can also double-click the caption or press **F2** with the arrow selected and keyboard shortcuts enabled. **Enter** saves, **Shift+Enter** inserts a line break and **Escape** cancels. To remove the caption, choose **Clear label** and then **Save label**.

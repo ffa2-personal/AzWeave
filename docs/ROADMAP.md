@@ -118,6 +118,18 @@ Finish [AW-31 language compatibility and migration](specs/AW-31-compatibility.md
 
 **Exit test.** The versioned corpus passes, unsupported upgrades preserve the source and a failed application upgrade can be rolled back without changing the library. Language 1.0 still requires its own grammar and compatibility commitments.
 
+## Hosted edition
+
+**Planned. Nothing is built or deployed.** [AW-46](specs/AW-46-hosted-studio.md) lets anyone open the complete Studio from a link, without signing in. Diagrams stay in the browser or a folder the user chooses. Local assistants can connect through an optional MCP connector.
+
+1. **Prove it first.** Check browser rendering and connector pairing before starting the migration.
+2. **Release 1.** Complete Studio in the browser, with local saving, offline use and live edits from local assistants. An online pilot comes earlier.
+3. **Release 2.** ChatGPT and Claude plugins that open an independent editable copy in Studio.
+
+The local edition stays supported. The order relative to Waves 2B–5 is still open.
+
+**Exit test.** Open a link in a clean browser, prepare a recommendation, close the tab, reopen it offline and export a customer package. Network traffic contains no diagram content.
+
 ## Implemented foundations
 
 Implemented means available in this source tree. See the [changelog](../CHANGELOG.md) for release boundaries and the [status table](specs/README.md#status) for remaining limitations.
@@ -129,4 +141,4 @@ Implemented means available in this source tree. See the [changelog](../CHANGELO
 | Large diagrams | VIS-01–05 cover folding, views, diagnostics, routing and offline HTML from Studio and MCP | Dense routes may exhaust the budget. Test more shapes and [measure interactions](specs/README.md#large-diagram-performance-tests) before changing the D2 routing default. |
 | [Spec-driven Architecture](specs/SDA.md) | Requirements, traceability, baselines, checks, evidence, policies, [CLI and CI](ARCHITECTURE_CI.md), contracts, Spec Kit and snapshot comparison | Observations cover recovery time. Drift covers region and system-assigned identity in supplied normalized inventories. |
 
-Keep rendering, conversion and review local. Hosted accounts, real-time collaboration, additional layout engines and AWS/GCP icon packs remain outside the plan.
+Keep rendering, conversion and review on the user's device, including in the planned [hosted edition](#hosted-edition). Its release 2 chat plugins are the exception: they process only the source a user submits. Hosted accounts, cloud diagram storage, real-time collaboration, additional layout engines and AWS/GCP icon packs remain outside the plan.

@@ -1,0 +1,355 @@
+# azweave: 0.7
+# Proposal for hosting AzWeave on Azure.
+# Arrows show who starts each operation. Response data follows the same path.
+# The application is delivered over HTTPS. Ordinary diagrams and notes stay local.
+# @layout elk
+# @routing clear
+direction: down
+
+site: "Azure Static Web Apps" {
+  service: azure.static-web-apps
+  tooltip: "The public site serves editor files, fonts, icons and rendering code."
+  width: 245
+  height: 84
+  style.fill: "#ECF5FF"
+  style.stroke: "#327CC3"
+  style.border-radius: 12
+}
+provider: "External AI provider" {
+  shape: cloud
+  width: 252
+  height: 98
+  style.fill: "#FFF3DF"
+  style.stroke: "#BB7322"
+  style.font-color: "#81420E"
+  style.font-size: 15
+}
+
+device: "AzWeave   /   User device" {
+  label.near: top-left
+  style: {
+    fill: "#F8FAFC"
+    stroke: "#698198"
+    stroke-dash: 5
+    font-color: "#334A66"
+    font-size: 18
+    bold: true
+    border-radius: 18
+  }
+  web: "Browser  /  No sign-in" {
+    label.near: top-left
+    style: {
+      fill: "#EDF5FF"
+      stroke: "#93B5E1"
+      font-color: "#245C9F"
+      font-size: 16
+      bold: true
+      border-radius: 13
+    }
+    studio: "AzWeave Studio\nShared core" {
+      icon: "azure:browser"
+      width: 220
+      height: 80
+      style.fill: "#FFFFFF"
+      style.stroke: "#3474B9"
+      style.border-radius: 10
+      tooltip: "Design, review, run workshops, present and deliver."
+    }
+    cache: "Service worker\nOffline app cache" {
+      width: 201
+      height: 92
+      style.fill: "#FFFFFF"
+      style.stroke: "#3474B9"
+      style.border-radius: 10
+      tooltip: "Keep a complete version of the editor, workers, assets and export templates for offline use. Installation is optional."
+    }
+    worker: "D2 worker\nLocal rendering" {
+      width: 182
+      height: 78
+      style.fill: "#FFFFFF"
+      style.stroke: "#3474B9"
+      style.border-radius: 10
+      tooltip: "Compile, validate and arrange .d2 and .azweave diagrams in WebAssembly."
+    }
+    store: "IndexedDB\nDrafts and recovery" {
+      shape: rectangle
+      style.border-radius: 10
+      width: 195
+      height: 92
+      style.fill: "#FFFFFF"
+      style.stroke: "#3474B9"
+      tooltip: "Browser drafts are primary until the user verifies a folder save. Clearing site data can remove these records."
+    }
+  }
+  assist: "Optional  /  Local assistant and files" {
+    label.near: top-left
+    style: {
+      fill: "#ECF9F5"
+      stroke: "#72BCAF"
+      font-color: "#116556"
+      font-size: 16
+      bold: true
+      border-radius: 13
+    }
+    client: "Assistant and skills\nCodex, Claude or VS Code" {
+      width: 255
+      height: 80
+      style.fill: "#FFFFFF"
+      style.stroke: "#16816C"
+      style.border-radius: 10
+    }
+    connector: "Local MCP connector\nShared core" {
+      width: 218
+      height: 80
+      style.fill: "#126859"
+      style.font-color: "#FFFFFF"
+      style.stroke: "#126859"
+      style.border-radius: 10
+      tooltip: "Pair one open tab or a selected folder. Explicit write access and a matching revision are required."
+    }
+    local: "Local Studio\nShared core + file API" {
+      width: 240
+      height: 80
+      style.fill: "#FFFFFF"
+      style.stroke: "#16816C"
+      style.border-radius: 10
+    }
+    folder: "Project folder" {
+      icon: "azure:folder-blank"
+      width: 214
+      height: 80
+      style.fill: "#FFFFFF"
+      style.stroke: "#16816C"
+      style.border-radius: 10
+      tooltip: "A connected folder stays available to an authorized local MCP client after Studio closes."
+    }
+  }
+}
+
+chat: "Release 2   /   Proposed chat flow" {
+  label.near: top-left
+  style.fill: "#F5F1FF"
+  style.stroke: "#A898DB"
+  style.font-color: "#594198"
+  style.border-radius: 14
+  host: "ChatGPT or Claude\nInteractive preview" {
+    width: 255
+    height: 80
+    style.fill: "#FFFFFF"
+    style.stroke: "#7954BA"
+    style.border-radius: 10
+  }
+  api: "MCP + shared core\nAzure Container Apps" {
+    service: azure.container-apps
+    width: 255
+    height: 92
+    style.fill: "#FFFFFF"
+    style.stroke: "#7954BA"
+    style.border-radius: 10
+    tooltip: "Candidate host. Public HTTPS ingress in a Container Apps environment. Shared validation in memory. No local file tools."
+  }
+  copy: "Editable file\n.d2 or .azweave" {
+    width: 255
+    height: 80
+    style.fill: "#FFFFFF"
+    style.stroke: "#7954BA"
+    style.border-radius: 10
+  }
+}
+chat.host -> chat.api: "Submitted source" {
+  protocol: HTTPS
+  authentication: anonymous
+  connectivity: public
+  encryption: TLS
+  style.stroke: "#7954BA"
+}
+chat.host -> chat.copy: "Download" {style.stroke: "#7954BA"}
+chat.copy -> device.web.studio: "User imports" {
+  style.stroke: "#7954BA"
+  style.stroke-dash: 4
+}
+device.assist.local -> device.assist.folder: "File store" {style.stroke: "#12735F"}
+device.web.studio -> device.assist.folder: "Unpaired folder save" {
+  protocol: "File System Access API when unpaired"
+  style.stroke: "#12735F"
+  style.stroke-dash: 5
+}
+device.web.studio -> site: "First load and updates" {
+  operation: fetch-app
+  protocol: HTTPS
+  authentication: anonymous
+  connectivity: public
+  data: public
+  encryption: TLS
+  style.stroke: "#316CB5"
+}
+device.web.studio -> device.web.cache: "Offline launch" {
+  operation: offline-open
+  protocol: "Service worker and Cache API"
+  style.stroke: "#316CB5"
+}
+device.web.studio -> device.web.worker: "Render" {
+  operation: render-local
+  protocol: postMessage
+  style.stroke: "#316CB5"
+}
+device.web.studio -> device.web.store: "Autosave" {
+  operation: save-browser
+  protocol: IndexedDB
+  style.stroke: "#316CB5"
+}
+device.web.studio <-> device.assist.connector: "Paired session" {
+  protocol: "Loopback"
+  authentication: "One-time pairing"
+  connectivity: "Same device"
+  style.stroke: "#12735F"
+  style.stroke-dash: 4
+}
+device.assist.client -> device.assist.connector: "MCP · stdio" {
+  operation: invoke-tools
+  protocol: stdio
+  style.stroke: "#12735F"
+}
+device.assist.connector -> device.assist.folder: "Paired folder I/O" {
+  operation: write-folder
+  protocol: "Local file system"
+  style.stroke: "#12735F"
+}
+device.assist.client -> provider: "May send context" {
+  operation: provider-request
+  protocol: HTTPS
+  style.stroke: "#B36912"
+  style.stroke-dash: 4
+}
+
+decisions: {
+  considerations: "Add optional Considerations inside Review with equivalent MCP support" {
+    status: agreed
+    on: device.web.studio
+    rationale: "Compare alternatives by criterion, attach evidence and state a recommendation. Promote a choice to a linked decision only on explicit request. Retain the comparison. AC-001 is the first example. Keep ordinary drawing and presenting unchanged."
+  }
+  hosting-trial: "Keep both release 2 hosts until workload and cost are measured" {
+    status: agreed
+    on: chat.api
+    rationale: |md
+      **AC-001 · Public MCP hosting · Under evaluation**
+
+      The agreement covers the trial only. No host has been selected.
+      ChatGPT and Claude need a stateless HTTPS endpoint for submitted diagrams.
+      Studio imports an independent copy. Neither host needs the local library.
+
+      **Option A · Azure Container Apps** (AzWeave target architecture.azweave)
+      Consumption can scale to zero. A first request after idle may wait for startup.
+      We control the runtime image and maintain its build and registry.
+
+      **Option B · Azure App Service on Linux** (AzWeave target - App Service.azweave)
+      Deploy Node.js code directly and use Always On to avoid idle unloading.
+      Dedicated capacity is billed while idle. Validate runtime compatibility.
+
+      **Recommendation.** Test A first if usage is intermittent. Prefer B if it
+      meets latency needs at lower incremental cost using available capacity.
+      Traffic, spare capacity and acceptable latency are unconfirmed.
+
+      **Evidence pending.** Replay the same synthetic diagrams and pilot traffic
+      pattern in one region. Compare idle startup, warm p95 latency, errors,
+      peak memory, completed imports and actual charges over equal windows.
+      Confirm acceptable latency and errors before testing. Record measurements
+      and the reason for the final choice before closing AC-001.
+
+      [Scaling](https://learn.microsoft.com/en-us/azure/container-apps/scale-app)
+      [Always On](https://learn.microsoft.com/en-us/azure/app-service/configure-common)
+      [Plan billing](https://learn.microsoft.com/en-us/azure/app-service/overview-hosting-plans)
+    |
+  }
+  anonymous: "Offer the complete Studio without an AzWeave login" {
+    status: agreed
+    on: device.web.studio
+    rationale: "Customers and partners can start work by opening a link. Target the full experience in desktop Edge and Chrome and standard editing in other current desktop browsers."
+  }
+  offline: "Support offline use and optional installation" {
+    status: agreed
+    on: device.web.cache
+    rationale: "After the app is ready offline, reopen Studio and present without a network. External AI and web links may still need internet access."
+  }
+  local: "Save in the browser by default" {
+    status: agreed
+    on: device.web.store
+    rationale: "Users can draw and reopen drafts without any connector."
+  }
+  folder-primary: "A verified folder becomes primary" {
+    status: agreed
+    on: device.assist.folder
+    rationale: "Keep a dated recovery snapshot in the browser. Never silently overwrite a newer file with that snapshot."
+  }
+  assistant: "Support local MCP clients first" {
+    status: agreed
+    on: device.assist.client
+    rationale: "Local editing can work with existing assistants without running a public diagram API."
+  }
+  public-plugins: "Publish ChatGPT and Claude plugins in release 2" {
+    status: agreed
+    on: device.web.studio
+    rationale: "Keep release 1 local-first. Design the shared diagram, decision and validation code now so both chat clients can use it without access to local files."
+  }
+  plugin-handoff: "Open an independent editable copy from ChatGPT or Claude" {
+    status: agreed
+    on: device.web.studio
+    rationale: "Create and refine the diagram in chat, then import a copy with its decisions into Studio. Subsequent edits in either place stay separate. Sharing changes requires a new explicit action."
+  }
+  ownership: "Use one writer for each active session" {
+    status: proposed
+    on: device.assist.folder
+    rationale: "A browser owns its draft or unpaired file. When paired to a folder, route saves through the local store. Re-read before switching writers and stop on divergent revisions. External writers can still race a browser save."
+  }
+  engine: "Share validation and interchange across hosts" {
+    status: proposed
+    on: device.web.worker
+    rationale: "Package the same core in the browser worker, local Node processes and public service. Only the host adapter chooses how to access a document."
+  }
+  static: "Use Azure Static Web Apps to deliver the browser code" {
+    status: proposed
+    on: site
+    rationale: "Serve reviewed assets only. No Azure diagram database or hosted model is required."
+  }
+  pairing: "Limit the local connector to the selected diagram or folder" {
+    status: proposed
+    on: device.assist.connector
+    rationale: "Start read-only, preview changes and check both source and documentation revisions before writing."
+  }
+}
+questions: {
+  ac-001: "AC-001: Which host meets the agreed response and reliability targets at the lowest measured cost?" {
+    status: open
+    on: chat.api
+  }
+  public-host: "Can both chat hosts load the widget and download a source file within their limits?" {
+    on: chat.host
+  }
+  remote-limits: "What request limits and cold start time can the public service support?" {
+    on: chat.api
+  }
+  worker-fit: "Can the browser match the local layouts and exports for large files?" {
+    on: device.web.worker
+  }
+  managed-policy: "Can the approved browser pair with the connector on a managed device?" {
+    on: device.assist.connector
+  }
+  monitoring: "How will we detect failures without collecting diagrams, filenames or notes?" {
+    on: site
+    rule: observability
+  }
+  traffic: "How much bandwidth do loads at peak demand use in the pilot?" {
+    on: site
+    rule: capacity
+  }
+}
+
+# @ref {"node":"site","title":"Static Web Apps hosting","url":"https://learn.microsoft.com/en-us/azure/static-web-apps/overview"}
+# @ref {"node":"device.web.store","title":"Browser storage and eviction","url":"https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria"}
+# @ref {"node":"device.assist.connector","title":"Edge local network permissions","url":"https://learn.microsoft.com/en-us/deployedge/ms-edge-local-network-access"}
+# @ref {"node":"device.assist.client","title":"Local MCP transport","url":"https://modelcontextprotocol.io/specification/2025-11-25/basic/transports"}
+# @ref {"node":"device.web.cache","title":"Offline resources in Edge","url":"https://learn.microsoft.com/en-us/microsoft-edge/progressive-web-apps/how-to/offline"}
+# @ref {"node":"chat.api","title":"Container Apps ingress","url":"https://learn.microsoft.com/en-us/azure/container-apps/ingress-overview"}
+# @views [{"id":"view-1","name":"Draw without installation","preset":"selection","include":["site","device.web.studio","device.web.worker","device.web.store","device.web.cache"],"exclude":[],"collapsed":[]},{"id":"view-2","name":"Pair an open tab","preset":"selection","include":["site","device.web.studio","device.web.worker","device.web.store","device.assist.client","device.assist.connector","provider","device.web.cache"],"exclude":[],"collapsed":[]},{"id":"view-3","name":"Work from a folder","preset":"selection","include":["device.web.studio","device.web.store","device.assist.client","device.assist.connector","device.assist.folder","device.assist.local"],"exclude":[],"collapsed":[]},{"id":"view-4","name":"Chat to Studio","preset":"selection","include":["chat.host","chat.api","chat.copy","device.web.studio","device.web.store","device.web.worker"],"exclude":[],"collapsed":[]}]
+# @azweave {"version":1,"positions":{"site":[323,0],"provider":[1292,3],"device.web.studio":[335,320],"device.web.worker":[314,561],"device.web.store":[598,561],"device.assist.connector":[979,335],"device.assist.client":[1290,335],"device.assist.folder":[981,548],"device.web.cache":[80,561],"device.assist.local":[1300,548],"chat.host":[-415,325],"chat.api":[-415,550],"chat.copy":[-415,110]}}
+# @story [{"title":"Open online or offline","caption":"After one complete online setup, the cached editor can reopen offline. D2 renders locally and IndexedDB saves the draft. Installation is optional.","mode":"all","ids":[],"flow":true,"notes":"","view":"view-1"},{"title":"Invite a local assistant","caption":"Pair one tab with the proposed connector. Closing the tab ends access to this draft. The assistant may use its own cloud provider.","mode":"all","ids":[],"flow":true,"notes":"","view":"view-2"},{"title":"Continue after the tab closes","caption":"A connected project uses one local writer. The file is primary and the browser keeps a dated recovery snapshot.","mode":"all","ids":[],"flow":true,"notes":"","view":"view-3"},{"title":"Review in chat, continue in Studio","caption":"The chat host sends submitted source to the public service. Download an editable copy. Local edits stay separate.","mode":"all","ids":[],"flow":true,"notes":"","view":"view-4"},{"title":"AzWeave on Azure","caption":"Release 1 works independently. Release 2 reuses the engine in a separate service. An imported file is a copy.","mode":"all","ids":[],"flow":false,"notes":""}]

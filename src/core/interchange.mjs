@@ -4,6 +4,7 @@ import {runD2} from './d2-engine.mjs'
 import {references,refLine,reference} from './references.mjs'
 import {parseSequence,timeline,verifySequence} from './sequence.mjs'
 import {pin} from './d2-source.mjs'
+import {hierarchy} from './visibility.mjs'
 import {readStory,writeStory} from './story-source.mjs'
 
 const quote=s=>JSON.stringify(String(s)).replaceAll('${','\\${')
@@ -21,7 +22,15 @@ function identifiers(){
 }
 const directions={LR:'right',RL:'left',TB:'down',TD:'down',BT:'up'}
 const shapes={circle:'circle',doublecircle:'circle',stadium:'oval',diamond:'diamond',cylinder:'cylinder',hexagon:'hexagon',square:'rectangle',round:'rectangle',rect:'rectangle'}
-const decode=s=>s.replace(/<br\s*\/?>/gi,'\n').replace(/#(quot|\d{1,6});/g,(_,v)=>v==='quot'?'"':String.fromCodePoint(+v))
+// The Mermaid parser turns its #quot; and #35; codes into HTML entities, while
+// sequence text arrives as written. One pass reads both, so nothing is decoded twice.
+const entities={quot:'"',amp:'&',lt:'<',gt:'>',apos:"'",nbsp:'\u00a0'}
+const decode=s=>s.replace(/<br\s*\/?>/gi,'\n').replace(/&(?:#(\d{1,7})|#[xX]([\da-fA-F]{1,6})|([a-zA-Z]+));|#(?:quot|(\d{1,6}));/g,(all,decimal,hex,name,raw)=>{
+  if(name)return Object.hasOwn(entities,name)?entities[name]:all
+  if(all==='#quot;')return '"'
+  const code=hex?parseInt(hex,16):+(decimal??raw)
+  return code<=0x10ffff?String.fromCodePoint(code):all
+})
 function flow(text,warnings){
   const {model:m,diagnostics}=flowchart.parse(text,{config:{}})
   for(const d of diagnostics){
@@ -195,7 +204,9 @@ export async function exportMermaid(text){
     warnings.add('Mermaid omits explanatory links. Keep the original source to preserve them.')
   if(/^# @flowchart /m.test(text))warnings.add('Mermaid omits explicit Start and End roles and swimlane ownership. Keep the D2 file to preserve them.')
   const lines=[sequence?'sequenceDiagram':`flowchart ${{right:'LR',left:'RL',up:'BT',down:'TD'}[direction]||'TD'}`]
-  const parent=n=>n.id.includes('.')?n.id.slice(0,n.id.lastIndexOf('.')):''
+  // A dot inside a quoted ID is not a path. Only a real group is a parent.
+  const parents=hierarchy(new Map(nodes.map(n=>[n.id,n])))
+  const parent=n=>parents.get(n.id).at(-1)||''
   const emit=(group='',indent='  ')=>{
     for(const n of nodes.filter(n=>parent(n)===group)){
       const id=ids.get(n.id),label=escape(n.label||n.id)

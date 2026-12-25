@@ -7,6 +7,8 @@
 - A web build of Studio runs the whole editor in the browser and saves diagrams there, with no login or server. Build it with `npm run build:web` and test it with `npm run test:hosted`. The pilot runs at [azweave.com](https://azweave.com) on [Azure Static Web Apps](docs/HOSTING.md). It has no assistant connection or local folder.
 
 - Shapes can be selected and moved in Firefox.
+- Mermaid import reads entity codes such as `#quot;` and `#35;` as the characters they stand for, so labels with quotation marks and other special characters survive an export and re-import.
+- Mermaid export keeps shapes and groups whose quoted ID contains a dot, such as `"api.contoso.com"`. They were left out before.
 - `check_layout` checks one layer, scenario or step when given its `board` key. It reports board text that would be too small to read in Present, and so does **Views → Check layout** in Studio.
 - `render_diagram` returns a PNG with `output: "png"`, so assistants that can't view SVG can check a drawing. It works offline and leaves out the SVG unless `includeSvg` is true. Warnings name blank icons and characters the fonts lack.
 - MCP results are shorter. `azweave_reference` lists topics and returns one at a time or searches them, and `inspect_visual` cuts long labels unless `fullLabels` is true. The full guide is still available as a resource.

@@ -51,12 +51,17 @@ function compare({services,connections,requirements},shielded){
   const percent=/^\d+(?:\.\d+)?%?$/.test(availability)?parseFloat(availability):NaN
   const identities=new Map(services.map(s=>[s.id,s.identity]))
   const calls=(c,id)=>c.arrow!=='--'&&(c.src===id||(c.arrow==='<->'&&c.dst===id))
+  // An arrow can also follow the data, so the service that signs in may be its
+  // destination. "managed-identity" does not say whose: count it for the
+  // destination only when the source declares no identity of its own.
+  const receives=(c,{id,identity})=>c.arrow!=='--'&&c.dst===id&&(c.authentication===identity||
+    c.authentication==='managed-identity'&&['system-assigned','user-assigned'].includes(identity)&&!identities.get(c.src))
   const evidence={
     'residency-region':s=>geography&&(geographyOf(s.region)??geography)!==geography&&`Declared: region ${s.region}, data-residency ${residency}.`,
     'residency-unplaced':s=>geography&&!s.region&&`Declared: data-residency ${residency}, no region.`,
     'availability-redundancy':s=>percent>=99.9&&percent<=100&&!s.redundancy&&`Declared: availability ${availability}, no redundancy.`,
     'rpo-redundancy':s=>seconds!==null&&seconds<=3600&&!s.redundancy&&`Declared: recovery-point ${rpo}, no redundancy.`,
-    'identity-unused':s=>s.identity&&!connections.some(c=>c.authentication&&calls(c,s.id))&&`Declared: identity ${s.identity}, no outgoing authentication.`,
+    'identity-unused':s=>s.identity&&!connections.some(c=>c.authentication&&(calls(c,s.id)||receives(c,s)))&&`Declared: identity ${s.identity}, no connection shown using it.`,
     'backup-target':()=>recovery&&!shielded&&`Declared: ${recovery}, no backup or recovery service shown.`
   }
   const findings=[]

@@ -248,10 +248,24 @@ test('identity questions compare a declared identity with authenticated calls',a
   assert.equal(unused.question,'Which connections from api use its system-assigned identity?')
   // The caller is the arrow's source; a shape without a service has no identity to declare.
   const pair='api: {service: azure.app-service}\ndb: {service: azure.sql-database; identity: system-assigned}\n'
+  // Only db can hold the managed identity here, so the one question is which end calls.
   assert.deepEqual((await identity(pair+'db <- api: {authentication: managed-identity}')).map(f=>[f.id,f.ids]),
-    [['identity-unused',['db']],['auth-without-identity',['api','db']]])
+    [['auth-without-identity',['api','db']]])
   assert.deepEqual((await identity(pair+'db -> api: {authentication: managed-identity}')).map(f=>f.id),[])
   assert.deepEqual(await identity('db: {service: azure.sql-database}\nuser -> db: {authentication: managed-identity}'),[])
+})
+test('an identity is used when the arrow follows the data into its service',async()=>{
+  const unused=async(source,target='lake')=>(await declared(source)).filter(f=>f.id==='identity-unused'&&f.ids[0]===target).map(f=>f.evidence)
+  const read=(identity,authentication,storage='')=>`storage: {service: azure.storage-account${storage}}
+lake: {service: fabric.lakehouse; identity: ${identity}}
+storage -> lake: "Read"${authentication?` {authentication: ${authentication}}`:''}`
+  assert.deepEqual(await unused(read('workspace-identity','workspace-identity')),[])
+  assert.deepEqual(await unused(read('user-assigned','managed-identity')),[])
+  const evidence=['Declared: identity workspace-identity, no connection shown using it.']
+  assert.deepEqual(await unused(read('workspace-identity')),evidence)
+  assert.deepEqual(await unused(read('workspace-identity','key')),evidence)
+  // The source has an identity of its own, so managed-identity describes that caller.
+  assert.equal((await unused(read('system-assigned','managed-identity','; identity: system-assigned'))).length,1)
 })
 test('model checks need an .azweave model and are searchable by ID',async()=>{
   const source=`requirements: {availability: 99.99%; recovery-point: 5m; data-residency: EU}

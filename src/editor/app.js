@@ -311,6 +311,32 @@ new ResizeObserver(()=>{
   if(focused)focusItem(focused)
   else if(auto && w)fit()
 }).observe(canvas)
+// Opening or closing the inspector resizes the canvas, which centers the
+// drawing. Hold the drawing still instead, then pan only if the target ends up
+// outside the canvas or behind the toolbar.
+function holdStill(resize,target){
+  const measure=()=>{const {left,width}=canvas.getBoundingClientRect();return {width,middle:left+width/2}}
+  const before=measure()
+  resize()
+  const after=measure(),reveal=target&&after.width<before.width
+  // A fitted drawing is fitted again, unless that would move the selection.
+  if(focused||!before.width||!after.width||before.width===after.width||auto&&!reveal)return
+  auto=false
+  x+=before.middle-after.middle
+  transform()
+  if(reveal){
+    const gap=12,area=canvas.getBoundingClientRect(),bar=$('#floatBar').getBoundingClientRect(),box=target.getBoundingClientRect()
+    // The least movement that fits the box; one larger than the space stays.
+    const into=(start,end,from,to)=>end-start>to-from?0:start<from?from-start:end>to?to-end:0
+    const dy=into(box.top,box.bottom,area.top+gap,area.bottom-gap)
+    const beside=bar.height>bar.width&&box.top+dy<bar.bottom+gap&&box.bottom+dy>bar.top-gap
+    // Selecting a box then adds its connection handle on the right.
+    const handle=target.matches('g.node')&&!target.querySelector('.az-edit-port')?22*scale:0
+    x+=into(box.left,box.right+handle,beside?bar.right+gap:area.left+gap,area.right-gap)
+    y+=dy
+    transform()
+  }
+}
 function sourceTab(outline){
   $('#tree').hidden=!outline
   $('#codeTab').setAttribute('aria-pressed',String(!outline))
@@ -896,7 +922,7 @@ setInterval(syncLibrary,5000)
 const studio=setupStudio({
   rendered:()=>rendered,
   hasStory(){try{return !!rendered&&readStory(source()).length>0}catch{return false}},
-  exportDiagram,connectAssistant,explorer,editor,visual,intelligence,source,notify,load,api,iconize,schedule,storySlides,locate,focusItem,conflicted:()=>conflict,
+  exportDiagram,connectAssistant,explorer,editor,visual,intelligence,source,notify,load,api,iconize,schedule,storySlides,locate,focusItem,holdStill,conflicted:()=>conflict,
   revision:()=>revision,flush,refreshLibrary:refresh,current:()=>name,options(n,button){
     closeMenus()
     target=n

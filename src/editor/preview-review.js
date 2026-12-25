@@ -1,4 +1,4 @@
-import {$,add,button,link,icon} from './studio-controls.js'
+import {$,add,button,link,icon,statusIcon} from './studio-controls.js'
 import {isAzWeave,stem} from '../core/formats.mjs'
 import {since} from '../core/azweave.mjs'
 import {overdue,trackedBy} from '../core/records.mjs'
@@ -175,7 +175,7 @@ export function setupReviewPreview(app){
         }
         if(r.decision){
           const d=data.model.decisions?.find(d=>d.id===r.decision)
-          if(d)link(card,d.title,'Linked decision · '+d.status,()=>openView('decisions',d.id),'CheckCircle2')
+          if(d)link(card,d.title,'Linked decision · '+d.status,()=>openView('decisions',d.id),statusIcon(d.status))
           else add(card,'p','error','Missing decision '+r.decision)
         }else if(r.status==='answered')edit('Promote to decision',()=>forms.record(data,'decision',{question:r}),'CheckCircle2')
       }else{

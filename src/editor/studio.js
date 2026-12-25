@@ -135,11 +135,16 @@ export function setupStudio(app){
     if(!popup.open)popup.showModal()
     return content
   }
-  function showPanel(visible){
+  function selectedElement(){
+    const item=inspector?.selected
+    if(!item||!svg||svg.d2.sequence)return
+    return item.src?item.group:[...drawing.querySelectorAll('g[data-id]')].find(g=>g.dataset.id===item.id)
+  }
+  function showPanel(visible,target=selectedElement()){
     const panel=$('#inspector'),toggle=$('#modebar [data-action=inspector]')
     const opening=visible&&panel.hidden
     const returnFocus=!visible&&panel.contains(document.activeElement)
-    panel.hidden=!visible
+    app.holdStill(()=>{panel.hidden=!visible},target)
     toggle.setAttribute('aria-pressed',String(visible))
     if(opening&&narrow.matches)panel.querySelector('[data-action=inspector]').focus()
     if(returnFocus)toggle.focus()
@@ -241,7 +246,7 @@ export function setupStudio(app){
   }
   function inspect(el){
     inspector.inspect(el)
-    showPanel(true)
+    showPanel(true,el)
   }
   // Opening the inspector resizes the canvas. Keep the hit target in place
   // for the second click when the inspector starts collapsed.
@@ -291,7 +296,7 @@ export function setupStudio(app){
     }else if(el.d2Shape.group&&!e.altKey){
       e.stopPropagation()
       inspect(el)
-    }else if(!narrow.matches)showPanel(true)
+    }else if(!narrow.matches)showPanel(true,el)
   },true)
   function insertService(original,id,declaration){
     if(!svg||!visual.canEdit())return append(original,declaration)

@@ -1,4 +1,4 @@
-import {append} from './d2-source.mjs'
+import {append,eolOf} from './d2-source.mjs'
 import {references,refLine} from './references.mjs'
 import {simplePath} from './group-source.mjs'
 
@@ -16,7 +16,10 @@ export function canvasState(code){
 }
 export function setCanvasState(code,d2,{sizes,locks}){
   // Remove the whole line so repeated edits don't leave blank lines behind.
-  const clean=code.replace(/^(?:#|%%) @canvas \{[^\n]*\}[ \t]*(?:\r?\n|$)/m,'').trimEnd()+'\n'
+  const removed=code.replace(/^(?:#|%%) @canvas \{[^\n]*\}[ \t]*(?:\r?\n|$)/m,'')
+  // Nothing to write and nothing to remove: leave the source as it is.
+  if(!sizes.size&&!locks.size&&removed===code)return code
+  const clean=removed.trimEnd()+eolOf(code)
   if(!sizes.size&&!locks.size)return clean
   return append(clean,`${d2?'#':'%%'} @canvas `+JSON.stringify({sizes:Object.fromEntries(sizes),locks:[...locks]}))
 }

@@ -6,6 +6,7 @@ import {fieldsFor,since} from '../core/azweave.mjs'
 import {reviewJourneys} from './studio-journeys.js'
 import {reviewObjectives} from './studio-objectives.js'
 import {reviewIntent} from './studio-intent.js'
+import {titles} from './studio-inspector.js'
 import {setField} from '../core/azweave-edit.mjs'
 import {upsertRecord} from '../core/azweave-records.mjs'
 import {endpoints} from '../core/traceability.mjs'
@@ -147,7 +148,7 @@ export function setupReview(app){
   function editGoals(model){
     const before=source(),panel=dialog('Workload requirements')
     add(panel,'p','','Enter values only, such as 3s for latency. Record scope and test conditions in a proposed decision or question so they travel with the design.')
-    const edits=fieldsFor(model.version).goals.map(field=>[field,input(panel,field,model.requirements[field])])
+    const edits=fieldsFor(model.version).goals.map(field=>[field,input(panel,titles[field]||field,model.requirements[field])])
     const error=add(panel,'p','error')
     button(panel,'Save requirements',()=>{
       try{
@@ -186,7 +187,7 @@ export function setupReview(app){
     const box=add(top,'div','surface')
     add(box,'h3','','Workload targets')
     const fields=Object.entries(model.requirements)
-    for(const [field,value] of fields)add(box,'p','',`${field}: ${value}`)
+    for(const [field,value] of fields)add(box,'p','',`${titles[field]||field}: ${value}`)
     if(!fields.length)add(box,'p','','No targets declared in the source.')
     button(box,'Edit targets',()=>editGoals(model),'Pencil','textButton')
     if(since(model.version,'0.5'))link(box,'Latency objectives',quantity(model.objectives?.length||0,'scoped target'),()=>openView('objectives'),'ListChecks')

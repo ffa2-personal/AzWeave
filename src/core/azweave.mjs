@@ -23,6 +23,10 @@ const intentRecords={assets:['classification','retention'],assumptions:['owner',
 const current={...interactions,edgeFields:[...interactions.edgeFields,...intentFields]}
 const versions=['0.1','0.2','0.3','0.4','0.5','0.6','0.7']
 export const latestAzWeaveVersion=versions.at(-1)
+// A comment is a version header, well formed or not, only when "azweave" is
+// followed by nothing, a separator or a number. Prose that merely starts with
+// the product name ("# AzWeave export of ...") stays an ordinary comment.
+export const versionHeader=/^#\s*azweave\s*(?:$|[:=]|v?\d)/i
 export const blankAzWeave=`# azweave: ${latestAzWeaveVersion}\n`
 export const interactionValues=['request','event','batch']
 export const deliveryValues=['at-most-once','at-least-once','exactly-once']
@@ -109,7 +113,7 @@ function parse(text){
       comments.push([i,end])
       if(!arrayDepth&&stack.length===1&&!root.length){
         const header=text.slice(i,end).trimEnd()
-        if(/^#\s*azweave\b/i.test(header)){
+        if(versionHeader.test(header)){
           version=header.match(/^#\s*azweave:\s*(\S+)$/i)?.[1]
           if(!versions.includes(version))
             fail(i,`Unsupported AzWeave version or malformed header. Use # azweave: ${versions.slice(0,-1).join(', ')} or ${versions.at(-1)}.`)

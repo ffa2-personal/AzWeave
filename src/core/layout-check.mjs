@@ -68,13 +68,15 @@ function elements(svg){
 
 // Without a font to measure with, add up the width of each character in D2's
 // Source Sans Pro, with a 0.8 em ascent and 1.15 em between baselines. Titles
-// of leaf shapes are bold.
+// of leaf shapes are bold. D2 marks text in its fixed-width font (style.font:
+// mono) with text-mono, text-mono-bold or text-mono-italic.
 function textBox(el,id){
   const size=+/font-size:\s*([\d.]+)px/.exec(el.style||'')?.[1]||16
   const anchor=/text-anchor:\s*(\w+)/.exec(el.style||'')?.[1]||'start'
   const lines=el.lines?.length?el.lines:['']
   const heavy=/(^|\s)text-bold(\s|$)/.test(el.class||'')
-  const width=Math.max(...lines.map(s=>textWidth(s,size,heavy)))
+  const fixed=/(^|\s)text-mono(-\w+)?(\s|$)/.test(el.class||'')
+  const width=Math.max(...lines.map(s=>textWidth(s,size,heavy,fixed)))
   const x=+el.x-(anchor==='middle'?width/2:anchor==='end'?width:0)
   return {id,x,y:+el.y-size*.8,width,height:size*(1+(lines.length-1)*1.15)}
 }

@@ -43,7 +43,8 @@ function positionsIn(text){
     (!start||text[start-1]==='\n')&&text.startsWith('# @azweave ',start))
   if(!entries.length)return {data:{version:1,positions:{}}}
   const [start,end]=entries[0]
-  const data=JSON.parse(text.slice(start+11,end))
+  let data
+  try{data=JSON.parse(text.slice(start+11,end))}catch{}
   if(entries.length!==1||data?.version!==1||!data.positions||typeof data.positions!=='object'||Array.isArray(data.positions))
     throw Error('Check the manual positions in Code before changing a block.')
   return {start,end,data}

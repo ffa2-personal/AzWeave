@@ -994,7 +994,8 @@ test('inline policy packs: MCP checks, conflicts, exclusions, summary, approval 
   assert.deepEqual([ci.designDigest,ci.readiness,ci.impact.requirements],[record.designDigest,evaluated.readiness,[]])
   const ordered=report=>report.results.map(({basis,id,outcome})=>[basis,id,outcome])
   assert.deepEqual(ordered(ci),ordered(evaluated.report))
-  const contract=await call('build_contract',{...args,baseline:record,state:'approved',asOf:evaluatedAt})
+  // build_contract takes .azweave text only, so it has no format argument.
+  const contract=await call('build_contract',{text,spec,policies:args.policies,baseline:record,state:'approved',asOf:evaluatedAt})
   const handoff=verifyContract(contract)
   assert.equal(handoff.manifest.designDigest,evaluated.report.designDigest)
   assert.deepEqual(handoff.spec.policyBindings,spec.policyBindings)
@@ -2044,8 +2045,8 @@ test('baselines are prepared and verified read-only and approved only in a write
   const unchecked={...linked,requirements:linked.requirements.map(record=>record.id==='sql-private'?{...record,verification:'model'}:record)}
   assert.deepEqual(found(await read('prepare_baseline',{name,evaluatedAt,submit:true,spec:unchecked})),[['check-required','sql-private']])
   const stray={results:[{id:'sql-path',requirement:'sql-private',outcome:'satisfied',gating:true}],diagnostics:[]}
-  const ignored=await read('prepare_baseline',{text:text.replace('private-endpoint','public'),evaluatedAt,submit:true,spec:checking,checks:stray})
-  assert.deepEqual([found(ignored),ignored.report.results[0].outcome],[[['check-violated','sql-path']],'violated'])
+  assert.match(await refused(viewer,'prepare_baseline',{text:text.replace('private-endpoint','public'),evaluatedAt,submit:true,spec:checking,checks:stray}),
+    /Unknown argument "checks" \(accepted: name, text, format, spec, policies, evidence, previous, evaluatedAt, submit\)/)
   assert.ok(![...readable,...writable].some(tool=>ids.includes(tool.name)&&Object.hasOwn(tool.inputSchema.properties,'checks')))
   // 4. Approval needs the reviewer, the time and the acceptances, and is not offered to a read-only session.
   const acceptances=candidate.requirements.acceptance,reviewed={name,spec,evaluatedAt,candidateDigest:candidate.candidateDigest,reviewer:'A. Reviewer',approvedAt,acceptances}
@@ -2430,6 +2431,49 @@ test('read-only sessions list and return reference architecture starters without
   const {guide}=await call('get_agent_guide')
   assert.match(guide,/list_reference_architectures[\s\S]+get_reference_architecture/)
   assert.deepEqual(fs.readdirSync(dir),[])
+})
+
+test('a tool call with an argument the tool does not define is refused, naming it and the accepted ones',async t=>{
+  const {dir,connect}=library(t),client=await connect(),reader=await connect('--read-only')
+  const name='Order interactions.azweave',path=join(dir,name),other='Orders API (App Service).azweave'
+  for(const file of [name,other])fs.copyFileSync(join(examples,file),join(dir,file))
+  const before=fs.readFileSync(path,'utf8')
+  const refused=async(tool,args,pattern,session=client)=>{
+    const result=await session.callTool({name:tool,arguments:args})
+    assert.equal(result.isError,true,tool)
+    assert.match(result.content[0].text,pattern)
+  }
+  const {structuredContent:{revision}}=await client.callTool({name:'inspect_diagram',arguments:{name}})
+  const edit={name,revision,edge:{operation:'check-stock'},interaction:'event',delivery:'at-least-once'}
+  // Arguments once listed in the tool table by mistake, and an invented one.
+  await refused('set_interaction',{...edit,reads:'order',principal:'api',bogus:1},
+    /Unknown arguments "reads", "principal", "bogus" \(accepted: name, revision, edge, interaction, delivery\)/)
+  await refused('set_interaction',{...edit,edge:{operation:'check-stock',bogus:1}},/Unknown argument "bogus" \(accepted: operation\) at edge/)
+  await refused('set_interaction',{...edit,edge:{src:'orders',dst:'stock',operation:'check-stock'}},
+    /Unknown argument "operation" \(accepted: src, dst, index\) at edge/)
+  await refused('set_story',{name,revision,scenes:[{title:'One',speaker:'me'}]},/Unknown argument "speaker" \(accepted: title, caption, [^)]+\) at scenes\[0\]/)
+  await refused('create_diagram',{name:'New.d2',text:'a -> b',overwrite:true},/Unknown argument "overwrite" \(accepted: name, text, workshopFrom\)/)
+  assert.equal(fs.readFileSync(path,'utf8'),before)
+  assert.deepEqual(fs.readdirSync(dir).sort(),[name,other].sort())
+  // Read-only tools follow the same rule, in the fixed parts of their arguments.
+  const side={name:other}
+  for(const session of [client,reader]){
+    await refused('compare_alternatives',{a:{...side,policies:['not json at all']},b:side},
+      /Unknown argument "policies" \(accepted: name, text, format, spec\) at a/,session)
+    await refused('get_agent_guide',{topic:'layout'},/Unknown argument "topic" \(this takes no arguments\)/,session)
+    await refused('validate_d2',{text:'a -> b',expectedEdges:[{src:'a',dst:'b',label:'x'}]},/Unknown argument "label" \(accepted: src, dst\) at expectedEdges\[0\]/,session)
+    // A companion is free-form content: its keys are not arguments.
+    const loose=await session.callTool({name:'compare_alternatives',arguments:{a:{...side,spec:{anything:1}},b:side}})
+    assert.doesNotMatch(loose.content[0].text,/Unknown argument/)
+    const {tools}=await session.listTools()
+    for(const tool of tools)assert.equal(tool.inputSchema.additionalProperties,false,tool.name)
+    const compare=tools.find(tool=>tool.name==='compare_alternatives').inputSchema.properties
+    assert.equal(compare.a.additionalProperties,false)
+    assert.match(compare.a.description,/^Alternative A/)
+  }
+  assert.ok(!(await reader.listTools()).tools.some(tool=>['set_interaction','set_story','create_diagram'].includes(tool.name)))
+  const saved=await client.callTool({name:'set_interaction',arguments:edit})
+  assert.ok(!saved.isError,saved.content[0].text)
 })
 
 describe('MCP server',{concurrency:Math.max(1,Math.min(8,availableParallelism()-1))},()=>{

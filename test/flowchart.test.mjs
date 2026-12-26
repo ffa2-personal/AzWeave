@@ -105,3 +105,23 @@ test('Role changes and pinned additions survive edits without changing unrelated
   const g=await graph(stale)
   assert.throws(()=>planFlow(stale,g,{op:'direction',value:'down'}),/role for submit/)
 })
+test('Visual edits work on CRLF source and keep its line endings',async()=>{
+  const crlf=mortgageFlow.replaceAll('\n','\r\n'),bareLf=/(?<!\r)\n/
+  const actions=[
+    {op:'update',id:'submit',kind:'Document',label:'Send form'},
+    {op:'delete',id:'request'},
+    {op:'direction',value:'right'},
+    {op:'edge',id:'(complete -> review)[0]',src:'complete',dst:'review',label:'Approved'},
+    {op:'split',id:'(review -> finish)[0]',kind:'Process',label:'Sign'},
+    {op:'unlink',id:'(request -> submit)[0]'},
+    {op:'add',kind:'Process',label:'Archive',src:'review',point:[40,40]}
+  ]
+  for(const action of actions){
+    const code=await edit(crlf,action)
+    assert.doesNotMatch(code,bareLf,action.op)
+    assert.equal(code.replaceAll('\r\n','\n'),await edit(mortgageFlow,action),action.op)
+  }
+  const plain=await edit('a: A\r\nb: B\r\na -> b\r\n',{op:'add',kind:'End',label:'Done',src:'b'})
+  assert.doesNotMatch(plain,bareLf)
+  assert.match(plain,/^# @flowchart \{[^\r\n]*\}\r\na: A\r\n/)
+})

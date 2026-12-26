@@ -158,3 +158,40 @@ test('the width of a label agrees with the size D2 gives it',async()=>{
     await d2.dispose?.()
   }
 })
+
+test('a label in the fixed-width font is measured at that font\'s width, as D2 sizes it',async()=>{
+  const labels=['illicit little lilies','Azure Application Gateway','WWW iii 123 é','MMMMMMMMMM','iiiiiiiiii','Aplicação de pedidos']
+  const styles=['style.font: mono','style.font: mono; style.bold: false; style.italic: true','style.font: mono; style.font-size: 24']
+  const d2=new D2()
+  try{
+    const {diagram,renderOptions}=await d2.compile(labels.map((label,i)=>styles.map((style,j)=>`leaf${i}_${j}: ${JSON.stringify(label)} {${style}}`).join('\n')+
+      `\ngroup${i}: ${JSON.stringify(label)} {style.font: mono; inner${i}: x}`).join('\n'))
+    const titled=diagram.shapes.filter(s=>/^(leaf|group)\d+(_\d)?$/.test(s.id))
+    assert.equal(titled.length,labels.length*(styles.length+1))
+    for(const s of titled){
+      assert.equal(s.fontFamily,'mono')
+      // Every character has one width. D2 leaves the space beside the first and
+      // last letters out, so it can be up to a quarter of an em narrower; the slant of italic adds up to 2.
+      const over=textWidth(s.label,s.fontSize,s.bold,true)-s.labelWidth
+      assert.ok(over>=-2&&over<=s.fontSize/4,`${s.id} ${s.label}: ${s.labelWidth+over} against ${s.labelWidth}`)
+    }
+    // The check reads the font from the drawing: a group title is at least as wide as D2 made it.
+    const svg=await d2.render(diagram,renderOptions)
+    assert.match(svg,/class="text-mono-bold /)
+    assert.match(svg,/class="text-mono-italic /)
+    const {labels:found}=drawingGeometry({svg,shapes:diagram.shapes.map(s=>({...s,group:/^group\d+$/.test(s.id)})),edges:[]})
+    for(const s of titled.filter(s=>/^group/.test(s.id))){
+      const over=found.find(l=>l.id===s.id).width-s.labelWidth
+      assert.ok(over>=-1&&over<=s.fontSize/4,`${s.id} ${s.label}: drawn ${s.labelWidth+over} against ${s.labelWidth}`)
+    }
+  }finally{
+    await d2.dispose?.()
+  }
+  // A title beside its shape, with a line passing 60 units from the middle of the title:
+  // 21 letters end 50 from the middle in the usual font and 101 in the fixed-width one.
+  const shapes=[shape('a',0,80),shape('b',360,80),shape('t',180,170)],edges=[{id:'ab',src:'a',dst:'b',label:''}]
+  const titled=font=>layoutIssues({svg:drawing(group('ab','<path d="M 40 100 L 260 100 L 260 220" class="connection"/>'),
+    group('t',`<text x="200" y="150" class="${font} fill-N1" style="text-anchor:middle;font-size:16px">illicit little lilies</text>`)),shapes,edges})
+  assert.deepEqual(titled('text-bold').issues,[])
+  for(const font of ['text-mono','text-mono-bold','text-mono-italic'])assert.deepEqual(summary(titled(font)),[['label-crossed','t','ab','direction']],font)
+})

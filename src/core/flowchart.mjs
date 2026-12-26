@@ -1,5 +1,5 @@
 import {validateLanes,editLanes} from './swimlanes.mjs'
-import {append,pins,pin,unique} from './d2-source.mjs'
+import {append,pins,pin,unique,eolOf,metadataJson} from './d2-source.mjs'
 
 export const kinds={Start:'oval',Process:'rectangle',Decision:'diamond',Document:'document',End:'oval'}
 const header=/^# @flowchart (.*)$/m
@@ -9,14 +9,18 @@ export const mortgageFlow=blankFlow.replace('"roles":{}','"roles":{"begin":"Star
   'request: "Request documents" {shape: document}\nreview: "Review"\nfinish: "End" {shape: oval}\n'+
   'begin -> submit\nsubmit -> complete\ncomplete -> review: "Yes"\ncomplete -> request: "No"\nrequest -> submit\nreview -> finish\n'
 
-export function flowLanes(text){
+function flowMeta(text){
   const match=text.match(header)
-  return match?validateLanes(JSON.parse(match[1]).lanes??[]):[]
+  return match&&metadataJson(text,match.index,match[1],'@flowchart')
+}
+export function flowLanes(text){
+  const data=flowMeta(text)
+  return data?validateLanes(data.lanes??[]):[]
 }
 export function flowRoles(text){
-  const match=text.match(header)
-  if(!match)return null
-  const {version,roles,lanes=[],...unknown}=JSON.parse(match[1])
+  const data=flowMeta(text)
+  if(!data)return null
+  const {version,roles,lanes=[],...unknown}=data
   if(version!==1||Object.keys(unknown).length||!roles||Array.isArray(roles)||typeof roles!=='object'||
     Object.values(roles).some(v=>v!=='Start'&&v!=='End')||text.match(/^# @flowchart /gm).length!==1)
     throw Error('Check the flowchart metadata in Code.')
@@ -85,7 +89,7 @@ export function planFlow(text,{nodes,edges,fragments},action){
   const edits=[],extra=[]
   function patch(part,value){
     if(!part||text.slice(0,part.start).split('\n').at(-1).trim()||
-      !/^[ \t]*(?:#.*)?$/.test(text.slice(part.end).split('\n')[0]))unsupported()
+      !/^[ \t]*(?:#.*)?$/.test(text.slice(part.end).split(/\r?\n/)[0]))unsupported()
     edits.push({...part,value})
   }
   function node(id){
@@ -190,7 +194,7 @@ export function planFlow(text,{nodes,edges,fragments},action){
     code=pin(code,positions)
   }
   const meta='# @flowchart '+JSON.stringify({version:1,roles:Object.fromEntries(roles),...(lanes.length&&{lanes})})
-  code=header.test(code)?code.replace(header,()=>meta):meta+'\n'+code
+  code=header.test(code)?code.replace(header,()=>meta):meta+eolOf(text)+code
   return {code,select,verify({shapes,edges:actual,sequence}){
     const match=shapes.every(n=>{
       const old=expected.get(n.id)

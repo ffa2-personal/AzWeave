@@ -1,8 +1,10 @@
+import {eolOf,metadataJson} from './d2-source.mjs'
+
 const marker=/^(?:#|%%) @story ([^\r\n]*)\r?$/m
 export function readStory(code){
   const match=code.match(marker)
   if(!match)return []
-  const scenes=JSON.parse(match[1])
+  const scenes=metadataJson(code,match.index,match[1],'@story')
   if(!Array.isArray(scenes)||scenes.some(s=>!s||!['all','only','focus','reveal'].includes(s.mode)||
     (s.view!==undefined&&(typeof s.view!=='string'||!/^view-\d+$/.test(s.view)||s.board||s.mode!=='all'))||
     !Array.isArray(s.ids)||!s.ids.every(id=>typeof id==='string')||
@@ -22,8 +24,8 @@ export function withoutPresenterNotes(code){
 }
 export function writeStory(code,d2,scenes){
   const line=scenes.length?(d2?'#':'%%')+' @story '+JSON.stringify(scenes):''
-  if(marker.test(code))return code.replace(marker,()=>line)
-  return line?code+(code.endsWith('\n')?'':'\n')+line+'\n':code
+  if(marker.test(code))return code.replace(marker,old=>line+(old.endsWith('\r')?'\r':''))
+  return line?code+(code.endsWith('\n')?'':eolOf(code))+line+eolOf(code):code
 }
 export function sceneIds(scenes,index,all){
   const scene=scenes[index]

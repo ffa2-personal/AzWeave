@@ -50,7 +50,8 @@ main,section{display:flex;flex-direction:column;min-width:0;flex:1}
 #ideaList .guidanceNote{margin:8px 0;padding:4px 12px;border-left:3px solid #84c5d8;background:var(--soft)}
 #ideaList .guidanceNote a{display:block;margin:6px 0;font-size:12px}
 #refs b{color:var(--accent);font-weight:600}
-@media(max-width:1220px){#status:not(.busy) span{display:none}}
+/* Out of sight on a narrow window, still read by a screen reader and shown as the tooltip. */
+@media(max-width:1220px){#status{position:relative}#status:not(.busy) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 #library{width:min(780px,94vw);padding:0;overflow:auto}
 #azPacks{display:flex;flex-wrap:wrap;gap:3px;margin:0 21px}
 #azPacks button{font-size:12px;padding:7px 10px;color:#545c70}
@@ -108,7 +109,7 @@ article{flex:1;min-height:0;display:flex}
 #story.playing #sceneFrame:not(.active) .stageZoom:not(:focus-within){opacity:0;pointer-events:none}
 @media(prefers-reduced-motion:reduce){.stageZoom{transition:none}}
 #scenePrompt{background:#fff6dd;padding:10px 16px;border-radius:8px;text-align:left}
-#sceneProgress{font-size:13px;color:#42617a;margin:0 8px}
+#sceneProgress{font-size:13px;color:#42617a;margin:0 8px;white-space:nowrap}
 #story.playing{width:100vw;height:100dvh;border:none;border-radius:0}
 #story.playing :is(#storyTop,#sceneEditor){display:none}
 @media(max-width:760px){#story:not(.playing) #storyBody{flex-direction:column}#sceneEditor{width:100%;height:42%}#stage{min-height:0}.sceneRow{flex-wrap:wrap}#sceneList{flex:1}}
@@ -205,6 +206,7 @@ pre:not([hidden])+#zoom{display:none}
 .menu{position:fixed;z-index:5;padding:5px;min-width:150px}
 .menu button{width:100%;justify-content:start;padding:10px}
 #delete,form p{color:#be334f}
+form p.note{color:inherit}
 #proposal.panel{width:min(720px,94vw);max-height:88vh;overflow:auto;padding:22px}
 #proposal textarea{display:block;width:100%;margin-top:14px;min-height:70px;padding:10px}
 #proposal :is(pre,[data-report],[role=status]){white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;margin:12px 0}
@@ -370,5 +372,5 @@ output{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background
 output button{display:inline-block;margin-left:10px;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
 output button:hover{color:white!important;background:none!important}
 output:not([hidden]):has(button){width:max-content;white-space:nowrap}
-@media(max-width:1050px){#source{width:46%}#status:not(.busy) span{display:none}}
+@media(max-width:1050px){#source{width:46%}#status:not(.busy) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 @media(max-width:760px){article{flex-direction:column}#source{width:100%!important;height:42%;border-bottom:1px solid var(--line)}#split,footer,#status{display:none}#import,#export{padding:0 8px;font-size:12px}.bar{height:38px}#layoutBadge{max-width:86px;font-size:10px;padding:2px 6px}#groups{max-width:34%}}

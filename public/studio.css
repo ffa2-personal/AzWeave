@@ -352,6 +352,7 @@ body.studio{
   body.studio{--rail:92px;--bar:54px;--panel:261px}
   .studio .storyBadge{display:none}
   .segments .lucide,.legend{display:none}
+  .studio #go-review{position:relative}
   .studio #questionCount{position:absolute;top:1px;right:10px;font-size:9px;padding:0 3px;line-height:15px;min-width:15px}
   #modebar [data-command=fit]{display:none}
   #floatBar{top:12px}

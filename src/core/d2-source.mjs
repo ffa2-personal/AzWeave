@@ -3,22 +3,32 @@ export const layoutOf=text=>text.match(/^# @layout (tala|elk|dagre)\s*$/m)?.[1]|
 // .azweave drawings use the clear connector router unless the source opts out;
 // .d2 drawings keep the layout engine's routes unless the source opts in.
 export const routingOf=(text,semantic=false)=>text.match(/^# @routing (clear|engine)[ \t]*\r?$/m)?.[1]||(semantic?'clear':'engine')
+// Edits keep the line ending the file already uses.
+export const eolOf=text=>text.includes('\r\n')?'\r\n':'\n'
 export function setRouting(text,value,semantic=false){
   const code=text.replace(/^# @routing (clear|engine)[ \t]*\r?\n?/m,'')
-  return value===(semantic?'clear':'engine')?code:`# @routing ${value}\n`+code
+  return value===(semantic?'clear':'engine')?code:`# @routing ${value}`+eolOf(text)+code
 }
-const manual=/^# @azweave (\{[^\r\n]*\})[ \t]*\r?$/m
+// Metadata comments hold one JSON object or array. Name the line and the
+// comment when it cannot be read, so nothing is dropped or replaced unseen.
+export function metadataJson(text,index,raw,name){
+  let data
+  try{data=JSON.parse(raw)}catch{}
+  if(!data||typeof data!=='object')throw Error(`Line ${text.slice(0,index).split('\n').length}: Check the ${name} JSON in Code.`)
+  return data
+}
+const manual=/^# @azweave (\{[^\r\n]*)$/m
 export function pins(text){
   const line=text.match(manual)
   if(!line)return {}
-  const data=JSON.parse(line[1])
+  const data=metadataJson(text,line.index,line[1],'@azweave')
   return Object.fromEntries(Object.entries(data.positions||{}).filter(([,p])=>
     Array.isArray(p)&&p.length===2&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<1e6)))
 }
 export function unpin(text){
   return text.replace(/^# @azweave \{[^\r\n]*\}[ \t]*(?:\r?\n|$)/m,'')
 }
-export const append=(text,line)=>text+(text.endsWith('\n')?'':'\n')+line+'\n'
+export const append=(text,line)=>text+(text.endsWith('\n')?'':eolOf(text))+line+eolOf(text)
 export function pin(text,positions){
   return append(unpin(text),'# @azweave '+JSON.stringify({version:1,positions}))
 }

@@ -71,7 +71,7 @@ export async function checkBlank(browser,base,dir){
     await page.setViewportSize({width:1440,height:900})
     await empty.getByText('Define requirements').click()
     await page.getByRole('button',{name:'Edit targets'}).click()
-    await page.getByLabel('availability',{exact:true}).fill('99.9%')
+    await page.getByLabel('Availability',{exact:true}).fill('99.9%')
     await page.getByRole('button',{name:'Save requirements'}).click()
     await ready()
     assert.equal(compileAzWeave(read()).model.requirements.availability,'99.9%')

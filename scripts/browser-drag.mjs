@@ -2381,7 +2381,7 @@ west: { apps: Apps { c } }`
   await page.getByRole('button',{name:'Improve connectors'}).waitFor()
   await page.locator('#geometryDetails summary').first().click()
   await page.keyboard.press('Escape')
-  await openFlow('Fallback.d2','# @layout dagre\n# @routing clear\n# @ports {"(p -> b)[0]":["left","auto"]}\np: { shape: person }\np -> b\nsteps: { later: { b -> c } }')
+  await openFlow('Fallback.d2','# @layout dagre\n# @routing clear\n# @ports {"(p -> b)[0]":["left","auto"]}\np: { shape: parallelogram }\np -> b\nsteps: { later: { b -> c } }')
   await openChecks()
   await page.getByRole('button',{name:'No free attachment point: (p -> b)[0]'}).click()
   assert.equal(await page.locator('#exploreCanvas .located path.connection').count(),1)

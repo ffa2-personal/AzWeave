@@ -24,14 +24,11 @@ body.studio{--rail:0px;--bar:68px;--subbar:55px;--panel:clamp(320px,26vw,416px);
 .studio #modebar .front{display:flex;gap:8px}
 .studio #modebar .front button{font-size:13px;padding:6px 12px}
 .studio #modebar .segments{border-radius:10px}
-.studio #modebar .segments button[data-mode=code]{order:1}
 .studio #modebar .segments button{min-height:29px;font-size:13px}
 .studio #canvas{background-color:#f7faff}
 .studio #floatBar{top:50%;left:18px;transform:translateY(-50%);flex-direction:column;max-height:calc(100% - 58px);z-index:1;overflow:auto;gap:3px;padding:5px}
 .studio #floatBar button{width:39px;height:38px;justify-content:center;padding:7px;border-radius:8px}
 .studio #floatBar .lucide{width:19px;height:19px;flex:none}
-.studio #floatBar [aria-label=Flowchart]{order:8}
-.studio #floatBar #undo,.studio #floatBar #redo{order:10}
 .studio #floatBar [aria-label=Markdown]{color:var(--accent)}
 .studio #zoom{bottom:16px;right:18px;left:auto;padding:5px}
 .studio #canvas .connectionHint{top:12px;bottom:auto;max-width:75%}

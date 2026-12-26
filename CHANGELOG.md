@@ -26,6 +26,18 @@
 - [Boards open as pages in **Views**](docs/STUDIO_UI.md#opening-boards), with zoom and pan. Links such as `link: layers.details` open the board from the drawing and no longer cause a warning.
 - [Zoom and pan a scene in Present](docs/STUDIO_UI.md#zooming-while-presenting) with the mouse, trackpad or keyboard.
 - A shape with a link that Studio can't open, such as a link to a missing board or a file, can be selected and moved. Studio and MCP warn about these links.
+- In a flowchart, **Delete** on a step now lists the connections that go with it and waits for **Delete step**, with **Cancel** in focus, as the panel button does.
+- **Ctrl+C** copies text you selected on the page, such as an ID in the inspector. It used to copy the selected shape to the canvas clipboard.
+- Flowchart visual edits work on files with Windows line endings and keep them. Renaming a node, changing routing and resizing or locking shapes keep them on the metadata lines too, and **Load version on disk** no longer rewrites such a file.
+- A damaged `# @azweave`, `# @story` or `# @flowchart` comment reports its line and which comment to check in Code, not a raw JSON error.
+- A first-line comment such as `# AzWeave export of the Contoso design` is no longer mistaken for a version header.
+- Comparing designs reports a connection written `b <- a` once, as `a → b`. It was listed twice, once in the wrong direction.
+- A person shape takes connectors on its left and right outline as well as its top and bottom, so its lines are routed even when the label under it blocks the bottom edge.
+- `check_layout` measures labels in the fixed-width font (`style.font: mono`) at their real width, so a line across the end of such a label is reported.
+- MCP tools refuse an argument they do not define and name the accepted ones. They used to ignore it and report success. Reconnect MCP clients to pick up the stricter schemas.
+- MCP over HTTP checks the token before reading a request, accepts requests up to 32 MiB so a full-size diagram can be saved, and answers bad or oversized requests with a short JSON error, not an error page.
+- On Windows, a save retries when another program briefly has the file open. If the file stays busy, Studio and MCP say to try again and no longer show a raw `EPERM` error.
+- Studio fixes: **Focus on subgraph** zooms to the group you chose; Quick find no longer lists every item when you type part of “undefined”; notes in the file dialog are no longer in error red; workload targets show names such as “Recovery time”; Tab follows the on-screen order of Canvas, Split, Code and of the canvas tools; on a narrow window the Review count stays on its tab and the save status is kept as a tooltip and for screen readers; exporting Mermaid without warnings shows no empty message.
 
 - Select a service and press **Delete** to [remove it with its connections](docs/STUDIO_UI.md#removing-a-service) in one undoable step. MCP offers the same `component` edit. Services that a question, decision, journey, scenario or step depends on stay until you change that link.
 - **Delete** also [removes a selected connection](docs/STUDIO_UI.md#removing-a-connection) and keeps both services. MCP offers the same `connection` edit. Pressing it on a group now explains what to do.

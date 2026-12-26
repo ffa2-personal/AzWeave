@@ -6,7 +6,7 @@ import {runD2,disposeD2} from '../src/core/d2-engine.mjs'
 import {labelBox,rerouted,routeConnectors,routingInput} from '../src/core/connector-router.mjs'
 import {routingOf,setRouting} from '../src/core/d2-source.mjs'
 import {drawingGeometry,layoutIssues} from '../src/core/layout-check.mjs'
-import {collisions,isConflict} from '../src/core/collisions.mjs'
+import {collisions,isConflict,pathPoints} from '../src/core/collisions.mjs'
 import {preview} from '../src/server/preview.mjs'
 
 // Synthetic architectures only, kept as D2 text so the runner does not count them as tests.
@@ -236,6 +236,14 @@ test('the title place the router assumes is where D2 draws it, for every label p
       assert.ok(Math.abs(at.x+at.width/2-x)<=1&&Math.abs(at.y+ +size-y)<=1,`${s.id} ${s.labelPosition}: expected ${at.x+at.width/2},${at.y+ +size}, drawn ${x},${y}`)
     }
   }finally{await d2.dispose()}
+})
+
+test('a title in the fixed-width font is kept clear as wide as the check measures it',()=>{
+  const title={id:'t',label:'illicit little lilies',pos:{x:100,y:100},width:60,height:60,labelHeight:21,labelPosition:'OUTSIDE_BOTTOM_CENTER',fontSize:16,bold:true}
+  // D2 sizes this title 200 wide in its fixed-width font and 110 in the usual one; 21 characters at 9.6 are 201.6.
+  const usual=labelBox({...title,labelWidth:110}),fixed=labelBox({...title,labelWidth:200,fontFamily:'mono'})
+  assert.deepEqual([usual.x,usual.width],[75,110])
+  assert.ok(Math.abs(fixed.width-201.6)<1e-9&&Math.abs(fixed.x+fixed.width/2-130)<1e-9,`${fixed.x} ${fixed.width}`)
 })
 
 test('a line that runs beside a group border keeps a visible gap when there is room',()=>{
@@ -772,11 +780,11 @@ test('reverse searches stop and account for work even with a tiny allocation',()
 })
 
 test('a connector the router leaves keeps the sides its ports line fixes, and Dagre draws it',async()=>{
-  const body='p: { shape: person }\np -> b\nb -> c\n',ports='# @ports {"(p -> b)[0]":["left","auto"]}\n',id='(p -> b)[0]'
+  const body='p: { shape: parallelogram }\np -> b\nb -> c\n',ports='# @ports {"(p -> b)[0]":["left","auto"]}\n',id='(p -> b)[0]'
   for(const layout of ['elk','dagre']){
     const head='# @layout '+layout+'\n'
     const routed=await runD2({text:head+'# @routing clear\n'+ports+body}),engine=await runD2({text:head+ports+body}),free=await runD2({text:head+body})
-    // A person has no straight left side, so the router leaves this line.
+    // A parallelogram has no straight left side, so the router leaves this line.
     assert.deepEqual([routed.routing.unrouted,routed.routing.reasons[id]],[[id],{reason:'places',box:'p',shape:true}])
     assert.deepEqual(pathOf(routed,id),pathOf(engine,id))
     assert.notDeepEqual(pathOf(routed,id),pathOf(free,id))
@@ -787,20 +795,54 @@ test('a connector the router leaves keeps the sides its ports line fixes, and Da
     assert.deepEqual(moved.routing.unrouted,[id])
     assert.deepEqual(pathOf(moved,id),pathOf(await runD2({text:head+ports+body+pinned}),id))
   }
-  // A person takes lines along its straight bottom edge.
+  // A person takes lines along its straight bottom edge, and on its outline at either side.
   const down=await runD2({text:'# @layout elk\n# @routing clear\nuser: { shape: person }\nuser -> a\nuser -> b\nuser -> c\nuser -> d\n'})
   assert.deepEqual(down.routing.unrouted,[])
   const user=down.routing.boxes.find(b=>b.id==='user')
-  assert.equal(down.routing.edges.filter(e=>e.route[0].y===user.y+user.height).length,4)
+  assert.deepEqual(down.routing.edges.map(({route:[p]})=>p.y===user.y+user.height?'bottom':p.x<user.x+user.width/2?'left':'right'),['left','bottom','bottom','right'])
   const story=await runD2({text:'# @layout dagre\n# @routing clear\n'+ports+body+'steps: { next: { c -> d } }'})
   const step=story.boards[0]
   assert.deepEqual(step.unrouted,[id])
   const first=pathOf({...story,svg:step.svg},id)[0]
-  assert.ok(first[0].x>first[1].x&&first[0].y===first[1].y,'the step still leaves the person on the left')
+  assert.ok(first[0].x>first[1].x&&first[0].y===first[1].y,'the step still leaves the shape on the left')
   const limited=await runD2({text:'# @layout dagre\n# @routing clear\n'+ports+body,routingBudget:0})
   assert.deepEqual([limited.routing.work,limited.routing.spent,limited.routing.reasons[id].reason],[0,true,'budget'])
   const [start,end]=pathOf(limited,id)[0]
   assert.ok(start.x>end.x&&start.y===end.y)
+})
+
+test('a person takes lines on its outline at either side, so the title under it does not leave it one place',async()=>{
+  const inside=(p,ring)=>ring.reduce((odd,a,i)=>{
+    const b=ring[(i+1)%ring.length]
+    return (a.y>p.y)!==(b.y>p.y)&&p.x<a.x+(p.y-a.y)*(b.x-a.x)/(b.y-a.y)?!odd:odd
+  },false)
+  const off=(p,a,b)=>{
+    const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1)))
+    return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)
+  }
+  for(const direction of ['right','down'])for(const layout of ['elk','dagre'])for(const size of ['',' width: 60; height: 150;',' width: 220; height: 90;']){
+    const text=`# azweave: 0.2\n# @layout ${layout}\ndirection: ${direction}\nusers: Customer {shape: person;${size}}\nusers -> a\nusers -> b\nusers -> c\n`
+    const routed=await runD2({text,sourceFormat:'azweave'}),where=`${direction} ${layout}${size}`
+    assert.deepEqual(routed.routing.unrouted,[],where)
+    assert.deepEqual(layoutIssues(routed,text).issues,[],where)
+    // The figure as D2 drew it. A line ends on it and nowhere runs inside it.
+    const d=new RegExp(`<g class="${Buffer.from('users').toString('base64')}[^>]*><g class="shape"[^>]*><path d="([^"]+)"`).exec(routed.svg)[1]
+    const ring=pathPoints(d.replace(/\s*Z\s*$/,''))
+    for(const {id,route} of routed.routing.edges){
+      const from=route[0]
+      assert.ok(Math.min(...ring.map((a,i)=>off(from,a,ring[(i+1)%ring.length])))<=1.5,`${where}: ${id} starts off the figure at ${from.x},${from.y}`)
+      for(const [p,q] of parts(route)){
+        const length=Math.hypot(q.x-p.x,q.y-p.y)
+        for(let at=p===from?2:0;at<=length;at+=2){
+          const point={x:p.x+(q.x-p.x)*at/length,y:p.y+(q.y-p.y)*at/length}
+          assert.ok(!inside(point,ring),`${where}: ${id} runs through the figure at ${point.x},${point.y}`)
+        }
+      }
+    }
+    // The title sits under the figure, so few places on the bottom edge are free.
+    const users=routed.routing.boxes.find(b=>b.id==='users')
+    assert.ok(routed.routing.walls.some(w=>w.id==='users'&&w.y>=users.y+users.height),where)
+  }
 })
 
 test('a plain .d2 file on Dagre with moved boxes or fixed sides is drawn, not refused',async()=>{

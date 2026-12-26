@@ -193,7 +193,7 @@ export async function checkStudio(browser,base,dir){
     await go('requirements')
     await page.waitForSelector('[data-requirement=sql-private] [data-check=satisfied]')
     await click('.workSummary .textButton:visible >> nth=0')
-    await page.getByLabel('latency',{exact:true}).fill('150ms')
+    await page.getByLabel('Latency',{exact:true}).fill('150ms')
     await click('#studioDialog .primary')
     await page.waitForSelector('.workSummary .surface')
     await saved()

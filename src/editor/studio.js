@@ -50,7 +50,7 @@ export function setupStudio(app){
   const legend=add(canvas,'div','legend')
   const hint=add(canvas,'div','connectionHint')
   hint.hidden=true
-  $('#floatBar').append($('#undo'),$('#redo'))
+  $('#floatBar').append(...all('#floatBar [aria-label=Flowchart]'),$('#undo'),$('#redo'))
   hint.setAttribute('role','status')
   const editStory=button($('#storyTop'),'Edit story',()=>{
     const show=story.classList.toggle('editingStory')
@@ -169,7 +169,7 @@ export function setupStudio(app){
       $('#copy').before($('#undo'),$('#redo'))
       $('#source footer').before($('#notice'),$('#syntaxError'))
     }else{
-      $('#floatBar').append($('#undo'),$('#redo'))
+      $('#floatBar').append(...all('#floatBar [aria-label=Flowchart]'),$('#undo'),$('#redo'))
       $('#visualBar').before($('#notice'))
       $('#zoom').before($('#syntaxError'))
     }
@@ -413,12 +413,12 @@ export function setupStudio(app){
       const match=text=>text.toLowerCase().includes(search.value.toLowerCase().trim())
       if(!toolsOnly&&!switching&&svg){
         for(const n of svg.d2.nodes.values()){
-          if(!match(n.label+' '+n.id+' '+n.icon))continue
+          if(!match(n.label+' '+n.id+' '+(n.icon||'')))continue
           row(n.label||n.id,n.id,()=>app.locate({node:n.id}),'Box')
         }
-        for(const q of svg.d2.model?.questions||[])if(match(q.text+' '+q.owner))
+        for(const q of svg.d2.model?.questions||[])if(match(q.text+' '+(q.owner||'')))
           row(q.text,'Review · '+q.status,()=>openView('questions',q.id),'CircleHelp')
-        for(const d of svg.d2.model?.decisions||[])if(match(d.title+' '+d.owner))
+        for(const d of svg.d2.model?.decisions||[])if(match(d.title+' '+(d.owner||'')))
           row(d.title,'Decision · '+(d.status||'Recorded'),()=>openView('decisions',d.id),'ClipboardCheck')
         for(const edge of svg.d2.edges)if(match([edge.label,edge.id,edge.operation].join(' ')))
           row(edge.label||edge.id,[connectionLabel(edge),edge.operation].filter(Boolean).join(' · '),()=>app.locate({edge:edge.id,operation:edge.operation}),'MoveRight')
@@ -433,7 +433,7 @@ export function setupStudio(app){
       if(!switching){
         for(const [key,{name,terms,ic}] of shell.commands){
           if((toolsOnly&&key==='directory')||!shell.available(key))continue
-          if(match(name+' '+terms))row(name,toolsOnly&&terms?terms:'Studio',()=>shell.run(key),ic)
+          if(match(name+' '+(terms||'')))row(name,toolsOnly&&terms?terms:'Studio',()=>shell.run(key),ic)
         }
       }
       if(toolsOnly){

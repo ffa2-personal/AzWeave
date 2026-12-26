@@ -1,4 +1,4 @@
-import {compileAzWeave,latestAzWeaveVersion,parseAzWeave} from './azweave.mjs'
+import {compileAzWeave,latestAzWeaveVersion,parseAzWeave,versionHeader} from './azweave.mjs'
 import {inspectArchitecture} from './inspect.mjs'
 import {routingOf,isD2Name} from './d2-source.mjs'
 import {isAzWeave} from './formats.mjs'
@@ -29,7 +29,7 @@ export async function previewWorkshopCopy(text){
   // Markdown headings and code samples may contain header-like text.
   try{
     const {comments}=parseAzWeave(text)
-    if(comments.some(([start,end])=>/^#\s*azweave\b/i.test(text.slice(start,end))))
+    if(comments.some(([start,end])=>versionHeader.test(text.slice(start,end).trimEnd())))
       blockers.push('This D2 already contains an AzWeave header. Review the source before copying.')
   }catch(e){blockers.push('Could not read the source as AzWeave. '+e.message)}
   const reserved=before.nodes.filter(id=>/^(questions|decisions|requirements)(\.|$)/.test(id))

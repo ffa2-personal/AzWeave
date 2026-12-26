@@ -6,6 +6,8 @@ Preserve the existing format when editing. Choose D2 for a diagram alone or `.az
 
 The primary user is a Microsoft Azure Solution Engineer in vendor presales. Help them explain an Azure recommendation, distinguish assumptions from agreements, and leave the customer or partner with clear next steps. Keep implementation planning optional.
 
+Use only the arguments a tool defines. A call with any other argument fails and does nothing: the error names the argument and lists the accepted ones, including inside fixed objects such as `edge`, `edit`, `item` and story scenes. Correct the call from that list; never assume an extra argument was applied. Inline content such as a `spec` or a policy pack is read by its own rules.
+
 Studio and MCP edit the same library. Wait for **Saved locally** before checking the result with MCP. If the revision changed, read and preview again. Review replies, Workshop replies and story edits may still be drafts in the browser. Only the saved source establishes what was recorded.
 
 ## Research dependencies before design

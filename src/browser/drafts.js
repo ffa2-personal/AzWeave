@@ -1,5 +1,5 @@
 const seen='draftNotice'
-const message='Your diagrams stay in this browser. Anyone using this browser profile can open them. Clearing site data removes them, and the browser may remove them if space runs low or you don’t visit for a while. Download a copy to keep one.'
+const message='AzWeave turns a customer conversation into a reviewable Azure recommendation. It is an independent project, not a Microsoft product. Your diagrams stay in this browser. Anyone using this browser profile can open them. Clearing site data removes them, and the browser may remove them if space runs low or you don’t visit for a while. Download a copy to keep one.'
 const problems={
   blocked:'This browser is blocking storage.',
   full:'Browser storage is full.',

@@ -86,7 +86,7 @@ export async function checkStudio(browser){
     assert.equal(await status(),'Saved in this browser')
     assert.equal(await stored(page,'Orders platform.azweave'),fs.readFileSync('examples/Orders platform.azweave','utf8'))
     const notice=$('#draftNotice')
-    await notice.filter({hasText:'Your diagrams stay in this browser. Anyone using this browser profile can open them. Clearing site data removes them, and the browser may remove them if space runs low or you don’t visit for a while. Download a copy to keep one.'}).waitFor()
+    await notice.filter({hasText:'AzWeave turns a customer conversation into a reviewable Azure recommendation. It is an independent project, not a Microsoft product. Your diagrams stay in this browser. Anyone using this browser profile can open them. Clearing site data removes them, and the browser may remove them if space runs low or you don’t visit for a while. Download a copy to keep one.'}).waitFor()
     await notice.getByRole('button',{name:'Got it'}).click()
     assert.equal(await notice.count(),0)
 

@@ -8,7 +8,19 @@ const root=fileURLToPath(new URL('../',import.meta.url))
 const read=path=>fs.readFileSync(join(root,path),'utf8')
 const sha=data=>createHash('sha256').update(data).digest('hex').slice(0,16)
 // Only these leave public/. index.html is rewritten below.
-const copied=['logo.svg','inter.woff2','mono.woff2']
+const copied=['logo.svg','preview.png','inter.woff2','mono.woff2']
+// What search results and link previews show for the hosted site.
+const message='Turn a customer conversation into a reviewable Azure recommendation'
+const title=`AzWeave · ${message}`
+const description=`${message}. No sign-in, and diagrams stay in your browser. An independent open-source project, not a Microsoft product.`
+const about=[`<title>${title}</title>`,
+  `<meta name="description" content="${description}">`,
+  '<meta property="og:type" content="website">',
+  '<meta property="og:url" content="https://azweave.com/">',
+  `<meta property="og:title" content="${title}">`,
+  `<meta property="og:description" content="${description}">`,
+  '<meta property="og:image" content="https://azweave.com/preview.png">',
+  '<meta name="twitter:card" content="summary_large_image">'].join('\n')
 const wording=[
   ['<span>Saved locally</span>','<span>Saved in this browser</span>'],
   ['Diagrams saved in your local workspace.','Diagrams saved in this browser.'],
@@ -74,6 +86,7 @@ export async function buildWeb(out){
   if(!setup)throw Error('Expected the assistant setup dialog in public/index.html.')
   html=html.replace(setup,'')
   for(const [from,to] of wording)html=replaceOnce(html,from,to)
+  html=replaceOnce(html,'<title>AzWeave · Architecture studio</title>',about)
   html=replaceOnce(html,'src="app.js"',`src="/${appName}"`)
   // A new page never pairs with styles cached from the version before it.
   html=html.replace(/href="([\w-]+\.css)"/g,(_,name)=>{

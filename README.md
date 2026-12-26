@@ -1,8 +1,12 @@
 # <img src="public/logo.svg" width="40" alt=""> AzWeave
 
-**Architecture as code. Woven together.**
+**Turn a customer conversation into a reviewable Azure recommendation.**
 
-**AzWeave is built first and foremost for Microsoft Azure Solution Engineers in vendor presales.** Use Studio to turn a customer conversation into a reviewable Azure recommendation. Draw it yourself or revise an AI draft, explain the trade-offs, and distinguish assumptions and open questions from agreements. A customer or partner can take the design forward.
+Studio runs locally and needs no account. AzWeave is an independent open-source project, not a Microsoft product.
+
+**[Try it in your browser at azweave.com](https://azweave.com)**, with no sign-in. Diagrams stay in your browser.
+
+**AzWeave is built first and foremost for Microsoft Azure Solution Engineers in vendor presales.** Use Studio to draft the recommendation. Draw it yourself or revise an AI draft, explain the trade-offs, and distinguish assumptions and open questions from agreements. A customer or partner can take the design forward.
 
 A successful presales conversation can end with a proposal. A consulting engagement, approved baseline, implementation specification or deployment is optional.
 
@@ -10,7 +14,7 @@ A successful presales conversation can end with a proposal. A consulting engagem
 
 Try the [guided Orders workshop](docs/WORKSHOP.md#guided-orders-workshop) to preview a design from requirements, check identity prerequisites, capture decisions and export a Markdown summary.
 
-AzWeave runs locally. Its Model Context Protocol (MCP) server lets a connected agent draft and check designs. Studio lets you edit and present them in your browser. Use plain D2 for drawings or the [AzWeave language preview](docs/AZWEAVE.md) for requirements, decisions and open questions. Import and export Mermaid for interoperability.
+Its local Model Context Protocol (MCP) server lets a connected agent draft and check designs. Studio lets you edit and present them in your browser. Use plain D2 for drawings or the [AzWeave language preview](docs/AZWEAVE.md) for requirements, decisions and open questions. Import and export Mermaid for interoperability.
 
 **New to architecture?** Imagine telling an architect, “I want solar panels and enough battery power to keep the house running for a day.” A blueprint shows where the battery goes. The plan also needs to record how long it must last. AzWeave lets you keep both kinds of information together for a technology project. [See how AzWeave works in plain English →](docs/HOW_IT_WORKS.md)
 

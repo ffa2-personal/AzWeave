@@ -16,6 +16,7 @@
 - Mermaid import accepts nodes named `fill`, `stroke`, `font` and other D2 style words, and Gantt schedules that contain `|`. Both failed to convert before.
 - A link to a shape that is not in the diagram is left out of a Mermaid import or export, with a warning. It used to become a link for the whole diagram.
 - A question you cancelled or undid in **Add question** is no longer added when you press **Enter** in another dialog, such as Quick find.
+- `check_layout` no longer reports a connection as running through the label of the shape it ends at when the label fits its box. It now measures a label by the width of its letters, so it also finds lines over wide labels that it missed before.
 - `check_layout` checks one layer, scenario or step when given its `board` key. It reports board text that would be too small to read in Present, and so does **Views → Check layout** in Studio.
 - `render_diagram` returns a PNG with `output: "png"`, so assistants that can't view SVG can check a drawing. It works offline and leaves out the SVG unless `includeSvg` is true. Warnings name blank icons and characters the fonts lack.
 - MCP results are shorter. `azweave_reference` lists topics and returns one at a time or searches them, and `inspect_visual` cuts long labels unless `fullLabels` is true. The full guide is still available as a resource.

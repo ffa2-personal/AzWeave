@@ -1,7 +1,9 @@
 import test,{after} from 'node:test'
 import assert from 'node:assert/strict'
 import {runD2,disposeD2} from '../src/core/d2-engine.mjs'
+import {D2} from '@d2lang/d2'
 import {drawingGeometry,layoutIssues,portableSvg} from '../src/core/layout-check.mjs'
+import {textWidth} from '../src/core/text-width.mjs'
 
 after(disposeD2)
 const example=direction=>`# @layout elk
@@ -126,4 +128,33 @@ test('portable SVG inlines bundled icons, drops external images and caps the lon
   assert.deepEqual(image.warnings,['Offline icon unavailable: https://example.com/a.png','Offline icon unavailable: azure:no-such-icon'])
   const small=portableSvg(svg)
   assert.ok(small.width<=1600&&small.width===Math.round(+/viewBox="0 0 (\d+)/.exec(svg)[1]))
+})
+
+test('a label is measured by its letters, not by how many there are',async()=>{
+  // Many narrow letters: the title fits its box, so the lines that end there do not cross it.
+  for(const label of ['Microsoft Entra ID (identity & access)','Storage account: static website, lifecycle rules, firewall','illicit little lilies illicitly'])
+    for(const direction of ['right','down'])
+      assert.deepEqual((await check(`direction: ${direction}\nb: Client\nc: Data\nb -> a\na: ${JSON.stringify(label)}\na -> c`)).issues,[],`${label}, ${direction}`)
+  // A title beside its shape, with a line passing 60 units from the middle of the title.
+  const shapes=[shape('a',0,80),shape('b',360,80),shape('t',180,170)],edges=[{id:'ab',src:'a',dst:'b',label:''}]
+  const titled=label=>layoutIssues({svg:drawing(group('ab','<path d="M 40 100 L 260 100 L 260 220" class="connection"/>'),
+    group('t',`<text x="200" y="150" class="text-bold" style="text-anchor:middle;font-size:16px">${label}</text>`)),shapes,edges})
+  // Ten narrow letters end 22 units from the middle; ten wide ones reach 65.
+  assert.deepEqual(titled('iiiiiiiiii').issues,[])
+  assert.deepEqual(summary(titled('WWWWWWWWWW')),[['label-crossed','t','ab','direction']])
+})
+
+test('the width of a label agrees with the size D2 gives it',async()=>{
+  const labels=['Microsoft Entra ID (identity & access)','Storage account: static website, lifecycle rules, firewall','illicit little lilies illicitly',
+    'WAF + DDoS: HTTPS 443 / TCP 1433','Aplicação de pedidos','API Management (internal, zone-redundant) instance with developer portal','Web app']
+  const d2=new D2()
+  try{
+    const {diagram}=await d2.compile(labels.map((label,i)=>`leaf${i}: ${JSON.stringify(label)}\ngroup${i}: ${JSON.stringify(label)} {inner${i}: x}`).join('\n'))
+    for(const [i,label] of labels.entries())for(const s of [`leaf${i}`,`group${i}`].map(id=>diagram.shapes.find(s=>s.id===id))){
+      const width=textWidth(label,s.fontSize,s.bold)
+      assert.ok(Math.abs(width-s.labelWidth)<=Math.max(2,s.labelWidth*.02),`${s.id} ${label}: ${width} against ${s.labelWidth}`)
+    }
+  }finally{
+    await d2.dispose?.()
+  }
 })

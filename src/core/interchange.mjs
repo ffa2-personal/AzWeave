@@ -1,5 +1,6 @@
 import flowchart from '@mermaid-js/diagram-flowchart'
 import {blockInventory} from './content-blocks.mjs'
+import {blockLiteral} from './block-literal.mjs'
 import {runD2} from './d2-engine.mjs'
 import {references,refLine,reference} from './references.mjs'
 import {parseSequence,timeline,verifySequence} from './sequence.mjs'
@@ -8,7 +9,7 @@ import {hierarchy} from './visibility.mjs'
 import {readStory,writeStory} from './story-source.mjs'
 
 const quote=s=>JSON.stringify(String(s)).replaceAll('${','\\${')
-const keywords=/^(?:_|shape|label|icon|style|link|direction|class|classes|layers|steps|scenarios|tooltip|vars|near|width|height|top|left|constraint|grid-.*|animated|source-arrowhead|target-arrowhead|end|graph|flowchart|subgraph|click|default|style|classDef|participant|actor|null|true|false)$/i
+const keywords=/^(?:_|shape|label|icon|style|link|direction|class|classes|layers|steps|scenarios|tooltip|vars|near|width|height|top|left|constraint|grid-.*|animated|opacity|stroke|fill|font|bold|italic|underline|shadow|multiple|filled|source-arrowhead|target-arrowhead|end|graph|flowchart|subgraph|click|default|style|classDef|participant|actor|null|true|false)$/i
 function identifiers(){
   const used=new Set()
   return raw=>{
@@ -173,10 +174,10 @@ export async function convertMermaid(input){
   else if(/^architecture-beta\b/.test(body))result=architecture(body,warnings)
   else if(/^gantt\b/.test(body)){
     warnings.add('Gantt schedule imported as an editable text block, not a timeline.')
-    result={ids:new Map(),lines:['schedule: |text',...body.split('\n').slice(1).map(s=>'  '+s.replace(/^\s*\|\s*$/,'｜')),'|']}
+    result={ids:new Map(),lines:['schedule: '+blockLiteral('text',body.split('\n').slice(1).join('\n'))]}
   }else throw Error('Expected a Mermaid flowchart, graph, architecture-beta, sequenceDiagram or Gantt schedule.')
   const {ids,lines}=result
-  for(const ref of references(text))lines.push(refLine({...ref,node:ids.get(ref.node)},true))
+  lines.push(...linkLines(text,ids,warnings,true))
   let code=lines.join('\n')+'\n'
   const scenes=readStory(text)
   if(scenes.length)code=writeStory(code,true,scenes.map(s=>({...s,ids:s.ids.map(id=>ids.get(id)||id)})))
@@ -196,6 +197,16 @@ export async function convertMermaid(input){
   return {text:code,warnings:[...warnings],idMap:Object.fromEntries(ids)}
 }
 
+// A link to a shape that is not in the diagram is left out. Dropping only its
+// target would turn it into a link for the whole diagram.
+function linkLines(text,ids,warnings,d2){
+  const lines=[]
+  for(const ref of references(text)){
+    if(!ref.node||ids.has(ref.node))lines.push(refLine({...ref,node:ids.get(ref.node)},d2))
+    else warnings.add(`The link "${ref.title}" points to a shape that is not in the diagram, so it was left out.`)
+  }
+  return lines
+}
 const escape=s=>s.replace(/\s+/g,' ').replace(/["<>|#;&`]/g,c=>`#${c.charCodeAt(0)};`)
 export async function exportMermaid(text){
   const {shapes:nodes,edges,direction,sequence,boards}=await runD2({text,check:true})
@@ -267,7 +278,7 @@ export async function exportMermaid(text){
     if(sequence)lines.push(`  ${a}->>${b}: ${label}`)
     else lines.push(`  ${a} ${from&&to?'<-->':from||to?'-->':'---'}${label?`|"${label}"|`:''} ${b}`)
   }
-  for(const ref of references(text))lines.push(refLine({...ref,node:ids.get(ref.node)}))
+  lines.push(...linkLines(text,ids,warnings))
   if(boards.length||/^# @story/m.test(text))warnings.add('Only the base diagram is exported. Boards, scenes and presenter notes are omitted.')
   warnings.add('Mermaid uses automatic layout and simplified styling.')
   const output=lines.join('\n')+'\n'

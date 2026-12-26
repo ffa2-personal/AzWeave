@@ -17,9 +17,10 @@ const releases=[
 
 // A snapshot borrows today's node_modules, so every package it was locked to
 // must be unchanged. A package added since at the top level is never loaded by
-// it. A nested one could replace a version an existing package uses.
+// it. A nested one could replace a version an existing package uses. AzWeave's
+// own version changes with each release and is not a dependency.
 export function sameDependencies(before,now){
-  const {'':root,...packages}=before,{'':current,...installed}=now
+  const {'':{version:_,...root},...packages}=before,{'':{version:__,...current},...installed}=now
   const added=Object.keys(installed).filter(path=>!packages[path]&&/^node_modules\/(?:@[^/]+\/)?[^/]+$/.test(path))
   for(const path of added)delete installed[path]
   const names=new Set(added.map(path=>path.slice('node_modules/'.length)))

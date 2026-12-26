@@ -722,7 +722,7 @@ Assistants use the MCP tools [`prepare_baseline`, `verify_baseline` and `approve
 3. Under **Deliver → Contract**, enter the UTC export time or choose **Use current export time**. Select **Preview draft contract** for exploration or **Preview approved contract** for handoff. An approved preview requires the reviewed inputs and current mandatory evidence at export. Changing the export time clears the preview.
 4. Check owner names, decision rationale, unresolved items and the contents of each file. Select **Download contract** to keep the [complete JSON package](MCP.md#export-an-implementation-contract). Share the full **Contract SHA-256** from the preview over a trusted channel so recipients can verify the package. AzWeave keeps no copy.
 
-The brief covers the base diagram. The package excludes raw source, comments, story notes, reference metadata and raw evidence. Text containing recognizable local paths or links is withheld; remove such paths from identifiers before export. Review free text for sensitive information. Hashes detect changes but cannot verify who approved a design or whether it was deployed.
+The brief covers the base diagram. The package excludes raw source, comments, story notes, reference metadata and raw evidence. Text containing recognizable local paths or links is withheld; remove such paths from identifiers before export. An API route is kept when it follows an HTTP method, such as `GET /orders/{id}`, or is a single segment, such as `/health`. Review free text for sensitive information. Hashes detect changes but cannot verify who approved a design or whether it was deployed.
 
 ### GitHub Spec Kit
 

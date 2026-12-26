@@ -47,12 +47,17 @@ function replay(baseline,inputs,asOf){
 // source metadata entirely, and withhold free text containing links or local
 // paths (including UNC, drive, POSIX and file URLs). Never rewrite a target.
 const privateText=/(?:[a-z]:[\\/]|\\\\|(?:^|[\s("'`=:[<])[/\\]\S|\b(?:https?|file|mailto|data):|]\s*\(|<\s*(?:img|a|script)\b)/i
+// An API route is part of the design, not a local path. Set aside a route
+// written after an HTTP method (GET /orders/{id}) and a single segment
+// (/health) before looking for paths. A backslash, a second leading slash, a
+// drive letter, a file extension or a second segment without a method stays private.
+const route=/\b(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\s+\/(?!\/)[\w.~!$&'()*+,;=:@%{}\/-]*(?:\?[\w.~!$&'()*+,;=:@%{}\/?-]*)?|(?<=^|[\s("'`[<])\/[\w~{}-]+(?![\w~\/\\{}-]|\.\w)/g
 function publicData(value,key=''){
   if(Array.isArray(value))return value.map(item=>publicData(item,key))
   if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value)
     .filter(([name])=>!['source','sourceRef','notes','link','url'].includes(name))
     .map(([name,item])=>[name,publicData(item,name)]))
-  if(typeof value==='string'&&privateText.test(value)){
+  if(typeof value==='string'&&privateText.test(value.replace(route,' '))){
     // A valid rate can contain a space before the slash, e.g. "500 /s".
     if(key==='throughput'&&!validateField(key,value))return value
     if(['id','node','src','dst','parent'].includes(key))throw Error('Remove paths or links from diagram IDs before export.')

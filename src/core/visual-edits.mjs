@@ -4,6 +4,7 @@ import {withExplanations} from './explanation-svg.mjs'
 import {visibleGraph} from './visibility.mjs'
 import {blockInventory,planBlock} from './content-blocks.mjs'
 import {planRemoval,planConnectionRemoval} from './component-edits.mjs'
+import {planSize} from './sizing.mjs'
 import {runD2} from './d2-engine.mjs'
 import {layoutIssues} from './layout-check.mjs'
 import {readDesign,planEntity,verifyDesign,addRelationship,removeRelationship} from './designers.mjs'
@@ -282,6 +283,7 @@ function plan(text,before,edit){
     case 'content':case 'explanation':
       if(/^# @flowchart /m.test(text))throw Error('Use a simple diagram or architecture for standalone content edits.')
       return planBlock(text,before,edit)
+    case 'size':return planSize(text,before,edit)
     case 'component':
       if(/^# @flowchart /m.test(text))throw Error('Remove flowchart steps in Code.')
       return planRemoval(text,before,action)
@@ -301,9 +303,15 @@ function plan(text,before,edit){
 export async function previewVisual({text,format,revision},edit){
   const boards=edit.kind==='board'
   const before=await compile(text,format,boards)
-  const {code,verify,warnings=[],...details}=plan(text,before,edit)
-  const after=await compile(code,format,boards)
-  verify?.(after)
+  const {code:planned,verify,adjust,warnings=[],...details}=plan(text,before,edit)
+  let code=planned,after=await compile(code,format,boards)
+  const adjusted=adjust?.(after)
+  if(adjusted){
+    code=adjusted
+    after=await compile(code,format,boards)
+  }
+  const checked=verify?.(after)
+  if(edit.kind==='size')details.size=checked.size
   if(['style','grid','view','board'].includes(edit.kind)){
     // Grid order can change source order of service declarations.
     const signature=({shapes,edges})=>layoutSignature({shapes,edges})

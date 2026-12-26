@@ -157,6 +157,12 @@ for(const format of ['azweave','d2'])test('visual MCP previews and revisioned ed
   assert.deepEqual((await inspect()).blocks,[])
   assert.deepEqual((await inspect()).edges,original.edges)
   seed('app: Client\nstore: Data\ncache: Cache\napp -> store: Read\napp -> cache\n')
+  const grow={kind:'size',id:'cache',action:{op:'set',width:240,height:130}}
+  assert.deepEqual((await apply(grow)).size,{width:240,height:130})
+  const grown=(await inspect()).shapes.find(s=>s.id==='cache')
+  assert.deepEqual([grown.width,grown.height],[240,130])
+  await apply({kind:'size',id:'cache',action:{op:'set',width:5}},true)
+  await apply({kind:'size',id:'cache',action:{op:'reset'}})
   const drop={kind:'component',action:{op:'remove',ids:['cache']}}
   const dropped=await apply(drop)
   assert.deepEqual(dropped.removed,['cache'])

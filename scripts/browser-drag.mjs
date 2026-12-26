@@ -46,6 +46,7 @@ import {checkEditing} from './browser-editing.mjs'
 import {checkInspector,checkBoardText} from './browser-inspector.mjs'
 import {checkLinks} from './browser-links.mjs'
 import {checkPages} from './browser-pages.mjs'
+import {checkResize} from './browser-resize.mjs'
 import {checkEveryday} from './browser-everyday.mjs'
 
 const root=new URL('../',import.meta.url)
@@ -99,6 +100,7 @@ try{
   await checkBoardText(browser,base,dir)
   await checkLinks(browser,base,dir)
   await checkPages(browser,base,dir)
+  await checkResize(browser,base,dir)
   await checkJourneys(browser,base,dir)
   await checkDocumentation(browser,base,dir)
   await checkObjectives(browser,base,dir)

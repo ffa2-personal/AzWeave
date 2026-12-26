@@ -46,6 +46,12 @@ export const visualEdit=z.discriminatedUnion('kind',[
   object({kind:z.literal('component'),action:action('remove',{ids:ids.min(1).max(500)
     .refine(v=>new Set(v).size===v.length,'List each component once.')})
     .describe('Remove components by exact shape ID together with their connections. Groups, locked components and components that questions, decisions, journeys, scenarios or steps depend on are refused.')}),
+  object({kind:z.literal('size'),id,action:z.discriminatedUnion('op',[
+    action('set',{width:index.min(1).max(10000).optional(),height:index.min(1).max(10000).optional(),
+      position:z.tuple([z.number().min(-999999).max(999999),z.number().min(-999999).max(999999)]).optional()
+        .describe('New top-left corner [x,y] of a component. Omit to keep its place.')}),
+    action('reset',{})
+  ]).describe('Resize one component or group by exact shape ID, in diagram units. reset returns to automatic sizing. Pins every position so nothing else moves. Refuses locked components and sizes too small for the label, icon or members.')}),
   object({kind:z.literal('connection'),action:action('remove',{ids:ids.min(1).max(500)
     .refine(v=>new Set(v).size===v.length,'List each connection once.')})
     .describe('Remove connections by exact edge ID, including the index. Both components stay. Later parallel connections move up one index, so read edgeIds in the result. Connections that questions, decisions, journeys, scenarios or steps depend on are refused.')}),

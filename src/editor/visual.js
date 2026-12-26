@@ -7,6 +7,7 @@ import {setupPalette} from '../core/azure.js'
 import {serviceProperty} from '../intelligence/services.mjs'
 import {setPorts} from '../core/routing.mjs'
 import {setupGroups,groupAt} from './groups.js'
+import {setupResize} from './resize.js'
 import {arrange,snapDrag} from './canvas-tools.js'
 import {canvasState,setCanvasState,copyNodes,pasteNodes} from '../core/canvas-source.mjs'
 
@@ -196,6 +197,7 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
   function clearDecorations(){
     if(!svg)return
     svg.querySelectorAll('.az-edit-port').forEach(el=>el.remove())
+    resize.clear()
     svg.querySelectorAll('.connect-target').forEach(el=>el.classList.remove('connect-target'))
     svg.querySelectorAll('g.node.selected').forEach(el=>el.classList.remove('selected'))
   }
@@ -296,6 +298,11 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
       selected=id||null
       replace(code,true,moves)
     }
+  })
+  const resize=setupResize({
+    api,notify,format,toSvg,source,view:()=>svg,current:()=>!!svg?.isConnected&&source()===renderedCode,locks:()=>locks,
+    blocked:()=>inLanes()||!canEdit(),busy:()=>!!(drag||link),setDrag:value=>drag=value,
+    commit:code=>{holdViewport();replace(code,true)}
   })
   const closePalette=setupPalette(getCanvas(),(item,event)=>{
     if(!editMode||source()!==renderedCode)return notify('Wait for the preview to finish.')
@@ -517,7 +524,7 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
 
   function onPointerDown(e){
     if(!editMode||e.button!==0||!svg||drag||link)return
-    if(e.target.closest('a')||e.target.closest('.az-edit-port'))return
+    if(e.target.closest('a')||e.target.closest('.az-edit-port,.az-resize'))return
     const g=e.target.closest('g.node[data-id]')
     if(!g||!svg.contains(g))return
     getCanvas().focus({preventScroll:true})
@@ -614,5 +621,6 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
       const point=toSvg(x,y)
       return [Math.round(point.x-offset[0]),Math.round(point.y-offset[1])]
     },
+    resize,get single(){return selection.size<2},
     get active(){return editMode},get busy(){return !!(drag||link)}}
 }

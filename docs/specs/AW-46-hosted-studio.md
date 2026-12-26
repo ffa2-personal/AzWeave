@@ -177,7 +177,7 @@ The browser host and its storage are in [src/browser](../../src/browser/). [buil
 
 Hosted Studio and paired MCP clients use the same validation, preview and revision checks as the local edition, in both source formats. Read-only sessions expose no write tools. The platform exceptions are:
 
-- [AW-47](AW-47-studio-links.md) opens a copy of a design from an assistant, one way.
+- [AW-47](AW-47-studio-links.md) opens a copy of a design from an assistant, and lets the assistant check and save the copy you return.
 - The online pilot has no live assistant connection or local folder. Studio hides both commands. To use an assistant, download the source and open it in the local edition.
 - Firefox and Safari have standard editing without connected folders or live MCP, because browser support for local access varies.
 - Release 2 plugins work on submitted copies and have no access to a local library.

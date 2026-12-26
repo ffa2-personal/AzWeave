@@ -188,11 +188,16 @@ test('a title is kept clear wherever the layout engine puts it',()=>{
   const title={label:'Title here',labelWidth:80,labelHeight:31,fontSize:24,type:'rectangle'}
   const group=at=>({...title,id:'g',pos:{x:300,y:100},width:300,height:300,labelPosition:at})
   // 5 units inside the named corner, flush outside it, or astride the border.
-  const expected={INSIDE_TOP_CENTER:[390,105],INSIDE_TOP_RIGHT:[495,105],INSIDE_TOP_LEFT:[285,105],INSIDE_BOTTOM_CENTER:[390,364],
-    INSIDE_MIDDLE_RIGHT:[495,234.5],OUTSIDE_TOP_CENTER:[390,64],OUTSIDE_TOP_LEFT:[275,64],OUTSIDE_TOP_RIGHT:[495,64],
-    OUTSIDE_BOTTOM_LEFT:[285,405],OUTSIDE_LEFT_TOP:[195,105],OUTSIDE_RIGHT_BOTTOM:[585,364],OUTSIDE_RIGHT_MIDDLE:[585,234.5],
-    BORDER_TOP_RIGHT:[495,84.5],BORDER_BOTTOM_CENTER:[390,384.5],BORDER_LEFT_MIDDLE:[240,234.5],BORDER_RIGHT_TOP:[540,105]}
-  for(const [at,[x,y]] of Object.entries(expected))assert.deepEqual(labelBox(group(at)),{id:'g',x,y,width:120,height:31},at)
+  const expected={INSIDE_TOP_CENTER:[410,105],INSIDE_TOP_RIGHT:[515,105],INSIDE_TOP_LEFT:[305,105],INSIDE_BOTTOM_CENTER:[410,364],
+    INSIDE_MIDDLE_RIGHT:[515,234.5],OUTSIDE_TOP_CENTER:[410,64],OUTSIDE_TOP_LEFT:[295,64],OUTSIDE_TOP_RIGHT:[515,64],
+    OUTSIDE_BOTTOM_LEFT:[305,405],OUTSIDE_LEFT_TOP:[215,105],OUTSIDE_RIGHT_BOTTOM:[605,364],OUTSIDE_RIGHT_MIDDLE:[605,234.5],
+    BORDER_TOP_RIGHT:[515,84.5],BORDER_BOTTOM_CENTER:[410,384.5],BORDER_LEFT_MIDDLE:[260,234.5],BORDER_RIGHT_TOP:[560,105]}
+  // The check adds up the letters of this title to 94.944 units, more than
+  // the 80 measured, so the box widens about the same centre.
+  const wide=94.944,shift=(wide-80)/2
+  for(const [at,[x,y]] of Object.entries(expected))assert.deepEqual(labelBox(group(at)),{id:'g',x:x-shift,y,width:wide,height:31},at)
+  // A measured width that is the wider of the two is kept as it is.
+  assert.deepEqual(labelBox({...group('INSIDE_TOP_CENTER'),labelWidth:120}),{id:'g',x:390,y:105,width:120,height:31})
   assert.equal(new Set(nears.map(positionOf)).size,33)
   const leaf=(id,x,y,extra)=>({id,pos:{x,y},width:80,height:60,type:'rectangle',label:id,labelWidth:20,labelHeight:21,labelPosition:'INSIDE_MIDDLE_CENTER',...extra})
   for(const at of nears.map(positionOf)){

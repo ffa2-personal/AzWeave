@@ -5,6 +5,7 @@
 // layout units.
 
 import {route as plain} from './routing.mjs'
+import {textWidth} from './text-width.mjs'
 
 class Heap{
   constructor(){this.keys=[];this.values=[];this.key=0}
@@ -860,10 +861,9 @@ export function labelBox(s){
     lx=pick(third,outside&&second==='TOP'?x-5:x+5,x+s.width/2-w/2,r-5-w)
     ly=pick(second,outside?y-5-h:border?y-h/2:y+5,y+s.height/2-h/2,outside?b+5:border?b-h/2:b-5-h)
   }
-  // The checker has no font metrics and estimates half an em per character
+  // The checker has no font to measure with and adds up character widths
   // about the same centre; cover whichever is wider.
-  const long=Math.max(...s.label.split('\n').map(line=>line.length))
-  const width=Math.max(w,long*(s.fontSize||16)*.5)
+  const width=Math.max(w,...s.label.split('\n').map(line=>textWidth(line,s.fontSize||16,s.bold)))
   return {id:s.id,x:lx-(width-w)/2,y:ly,width,height:h}
 }
 const straightSided=new Set(['rectangle','square','class','sql_table','sql-table','code','text','image','hierarchy','sequence_diagram'])

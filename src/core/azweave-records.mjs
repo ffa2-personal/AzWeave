@@ -1,4 +1,4 @@
-import {compileAzWeave,journeyIssue,operationId,fieldsFor,parseAzWeave,recordMaps,readScalar,readBlock,targetService,since,validateField} from './azweave.mjs'
+import {compileAzWeave,journeyIssue,operationId,fieldsFor,parseAzWeave,versionHeader,recordMaps,readScalar,readBlock,targetService,since,validateField} from './azweave.mjs'
 import {splice,setInMap,removeEntry,preamble,valueEdit} from './azweave-edit.mjs'
 
 // Source-preserving edits to the top-level decisions and questions maps of
@@ -53,7 +53,7 @@ function upgrade(text,eol,{maps,edges,requirements}){
   for(const {entry} of edges)check(entry,entry.key,'edgeFields')
   for(const entry of requirements)check(entry,entry.key,'goals')
   const first=root[0]?.start??Infinity
-  const header=comments.findLast(([from,to])=>from<first&&/^#\s*azweave\b/i.test(text.slice(from,to)))
+  const header=comments.findLast(([from,to])=>from<first&&versionHeader.test(text.slice(from,to).trimEnd()))
   if(!header)return '# azweave: 0.2'+eol+text
   const [from,to]=header
   return splice(text,from,to,text.slice(from,to).replace(/^(#\s*azweave:\s*)\S+/i,(_,start)=>start+'0.2'))

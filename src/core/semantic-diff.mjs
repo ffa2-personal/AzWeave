@@ -4,7 +4,7 @@ import {serviceFields,boundaryFields,fieldsFor,latestAzWeaveVersion} from './azw
 import {targetLabel} from './records.mjs'
 import {catalogEntry} from '../intelligence/services.mjs'
 import {parseSpec} from './architecture-spec.mjs'
-import {trace,impact,operationEdges} from './traceability.mjs'
+import {trace,impact,operationEdges,endpoints} from './traceability.mjs'
 import {intentChanges} from './intent-impact.mjs'
 import {resolvePolicies,policySections} from '../intelligence/policy-packs.mjs'
 
@@ -49,14 +49,16 @@ async function design({text,format}={},side){
 }
 
 // Named calls keep their identity when reordered or written in reverse.
-// Number only the remaining anonymous calls within each pair.
+// Number only the remaining anonymous calls within each pair. Every item
+// arrives in flow order, so `b <- a` is the connection a -> b.
 function numbered(items,arrow){
   const seen=new Map()
   return items.map(item=>{
     if(item.operation)return {...item,arrow:'->',key:'operation:'+item.operation}
-    const pair=`${item.src} ${arrow(item)} ${item.dst}`,index=seen.get(pair)??0
+    const way=arrow(item)==='<-'?'->':arrow(item)
+    const pair=`${item.src} ${way} ${item.dst}`,index=seen.get(pair)??0
     seen.set(pair,index+1)
-    return {...item,arrow:arrow(item),index,key:index?`${pair} #${index+1}`:pair}
+    return {...item,arrow:way,index,key:index?`${pair} #${index+1}`:pair}
   })
 }
 // Requirements are a key-value map today. Accept a list of records as well.
@@ -80,7 +82,10 @@ function normalize({shapes,edges,model={}},rename=id=>id){
     ...(item.principal&&{principal:rename(item.principal),scope:rename(item.scope)})})
   const drawn=edges.map(edge=>{
     const call=named.get(edge)
-    return call?{...ends(call),label:edge.label}:ends(edge)
+    if(call)return {...ends(call),label:edge.label}
+    // A drawn `b <- a` runs a → b; the model has already turned it round.
+    const [src,dst]=endpoints(edge)
+    return ends(src===edge.src?edge:{...edge,src,dst,srcArrow:edge.dstArrow,dstArrow:edge.srcArrow})
   })
   const pick=(item,fields)=>Object.fromEntries([['id',rename(item.id)],...fields.filter(f=>item[f]!=null).map(f=>[f,item[f]])])
   const records=(items=[])=>new Map(items.map(({line,...item})=>[item.id,{...item,...(item.on&&{on:on(item.on)})}]))
@@ -183,8 +188,7 @@ export async function compareDesigns(before,after){
     else touched.set(key,{target,lines:[text]})
     return text
   }
-  // A drawn `b <- a` runs a → b; the model has already turned it round.
-  const between=({src,dst,arrow,operation},drawn)=>({edge:drawn&&arrow==='<-'?{src:dst,dst:src}:{src,dst,...(operation&&{operation})}})
+  const between=({src,dst,operation})=>({edge:{src,dst,...(operation&&{operation})}})
 
   const summary=[]
   if(a.journeys.size||b.journeys.size){
@@ -247,12 +251,12 @@ export async function compareDesigns(before,after){
   for(const e of changes.edges.added){
     const fields=edgeFields.filter(f=>b.connections.get(e.id)?.[f]!=null).map(f=>`${f}: ${b.connections.get(e.id)[f]}`)
     linked.add(e.id)
-    summary.push(mark(between(e,true),`Added connection ${flow(e)}${fields.length?` (${fields.join(', ')})`:''}`))
+    summary.push(mark(between(e),`Added connection ${flow(e)}${fields.length?` (${fields.join(', ')})`:''}`))
   }
   for(const c of changes.connections.added)if(!linked.has(c.id))summary.push(mark(between(c),`Added connection ${flow(c)}`))
   for(const e of changes.edges.removed){
     linked.add(e.id)
-    summary.push(mark(between(e,true),`Removed connection ${flow(e)}`))
+    summary.push(mark(between(e),`Removed connection ${flow(e)}`))
   }
   for(const c of changes.connections.removed)if(!linked.has(c.id))summary.push(mark(between(c),`Removed connection ${flow(c)}`))
 

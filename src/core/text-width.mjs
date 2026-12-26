@@ -12,7 +12,10 @@ const bold=[
   594,684,613,556,556,663,559,814,569,528,542,342,341,344,528,500,550,528,572,469,573,517,342,536,
   570,277,280,547,286,856,572,556,572,573,398,444,383,569,525,778,514,523,461,344,264,345,528]
 // An accented letter is as wide as its base. Any other character counts as half an em.
-export function textWidth(line,size=16,heavy=false){
+// fixed: D2's Source Code Pro (style.font: mono), where every character is 0.6 em
+// in any weight. D2 sizes such a label within a quarter of an em of that.
+export function textWidth(line,size=16,heavy=false,fixed=false){
+  if(fixed)return [...line.normalize('NFC')].length*.6*size
   const table=heavy?bold:regular
   let total=0
   for(const char of line)total+=table[char.normalize('NFD').charCodeAt(0)-32]??500

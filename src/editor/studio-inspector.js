@@ -14,7 +14,7 @@ import {pageTitle} from './explorer.js'
 import {catalogEntry} from '../intelligence/services.mjs'
 import {$,add,icon,button,link,tool,section,input,nodeNames,connectionLabel,statusIcon} from './studio-controls.js'
 
-const titles={environment:'Environment',region:'Region',identity:'Identity',owner:'Owner',sku:'SKU',tier:'Tier',
+export const titles={environment:'Environment',region:'Region',identity:'Identity',owner:'Owner',sku:'SKU',tier:'Tier',
   redundancy:'Redundancy',boundary:'Boundary','address-space':'Address space',protocol:'Protocol',connectivity:'Network',
   authentication:'Auth',data:'Data',encryption:'Encryption',operation:'Operation ID',service:'Service',availability:'Availability',
   'recovery-time':'Recovery time','recovery-point':'Recovery point','data-residency':'Data residency',

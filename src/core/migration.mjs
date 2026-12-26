@@ -1,4 +1,4 @@
-import {parseAzWeave,modelSignature,latestAzWeaveVersion} from './azweave.mjs'
+import {parseAzWeave,versionHeader,modelSignature,latestAzWeaveVersion} from './azweave.mjs'
 import {inspectArchitecture} from './inspect.mjs'
 import {compareDesigns} from './semantic-diff.mjs'
 
@@ -7,7 +7,7 @@ import {compareDesigns} from './semantic-diff.mjs'
 export async function previewMigration({text,spec,policies}){
   const {version:from,root,comments}=parseAzWeave(text)
   const to=latestAzWeaveVersion
-  const headers=comments.filter(([start,end])=>start<(root[0]?.start??Infinity)&&/^#\s*azweave\b/i.test(text.slice(start,end)))
+  const headers=comments.filter(([start,end])=>start<(root[0]?.start??Infinity)&&versionHeader.test(text.slice(start,end).trimEnd()))
   if(headers.length>1)throw Error('Keep a single AzWeave version header before upgrading.')
   const [start,end]=headers[0]??[0,0]
   const header=text.slice(start,end)

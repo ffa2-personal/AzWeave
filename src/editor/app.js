@@ -169,7 +169,7 @@ function savedMessage(){
   return intelligence.companionDraft()?'Diagram saved · Check JSON download':words.saved
 }
 function status(text){
-  $('#status span').textContent=text||savedMessage()
+  $('#status').title=$('#status span').textContent=text||savedMessage()
   $('#status').classList.toggle('busy',!!text)
 }
 const conflictDialog=$('#conflictDialog')
@@ -226,7 +226,8 @@ $('#conflictLoad').onclick=async()=>{
     conflict=false
     conflictDialog.close()
     revision=doc.revision
-    saved=doc.text
+    // The editor holds LF text, so a CRLF file is not rewritten just for being loaded.
+    saved=doc.text.replace(/\r\n?/g,'\n')
     moves.length=0
     // One undoable transaction, so Undo brings the user's edits back.
     editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:doc.text},annotations:isolateHistory.of('full')})
@@ -440,7 +441,8 @@ function outline(svg){
       if(shape)item.row.style.setProperty('--swatch',getComputedStyle(shape).fill)
     }
   }
-  const byDepth=groups.sort((a,b)=>b.element.dataset.id.length-a.element.dataset.id.length)
+  // A copy: the select's option values index groups in their original order.
+  const byDepth=[...groups].sort((a,b)=>b.element.dataset.id.length-a.element.dataset.id.length)
   for(const item of items){
     item.parent=byDepth.find(g=>item.element.dataset.id.startsWith(g.element.dataset.id+'.'))
     const branch=item.parent?.row.lastChild||tree
@@ -702,11 +704,13 @@ function promptFor(action,n='',text,message=''){
   diagramFormat.value='azweave'
   firstActor.value=''
   firstActor.hidden=firstActor.disabled=true
-  dialog.querySelector('h2').textContent=action+' diagram'+(deleting?'?':'')
+  dialog.querySelector('h2').textContent=copying?'Save a copy':action+' diagram'+(deleting?'?':'')
   input.hidden=input.disabled=deleting
   input.value=stem(n)
   $('form p').textContent=deleting?`Permanently delete “${n}” and any attached documentation ${words.removal}?`:
     action==='Duplicate'?'The copy includes diagram source only. Attached documentation stays with the original.':message
+  // Guidance reads as a note; the delete warning and errors keep the alert colour.
+  $('form p').classList.toggle('note',!deleting)
   const submit=$('form .primary')
   submit.textContent=action
   $('form').onsubmit=async function submitDiagram(e){
@@ -765,7 +769,7 @@ function promptFor(action,n='',text,message=''){
       dialog.close()
       await refresh(text===undefined && name?name:next,switching)
       if(creating&&starter.value==='blankAzWeave'&&name===next)studio.design(true)
-    }catch(e){$('form p').textContent=e.message}
+    }catch(e){$('form p').classList.remove('note');$('form p').textContent=e.message}
     finally{submit.disabled=false}
   }
   dialog.showModal()
@@ -866,7 +870,7 @@ async function exportDiagram(format){
     if(projection?.sequence&&!confirm(result.warnings.join('\n')+'\nExport a Mermaid copy?'))return
     if(semantic)result.warnings.unshift('Mermaid omits the AzWeave semantic model.')
     blob=new Blob([result.text],{type:'text/plain'})
-    notify(result.warnings.join(' '))
+    if(result.warnings.length)notify(result.warnings.join(' '))
   }
   if(format==='html'){
     if(projection?.nodes.size&&!projection.sequence){

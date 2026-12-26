@@ -334,7 +334,10 @@ export function setupFlowchart({editor,source,current,api,notify,visual,showPane
       if(!graph||!roles)return false
       if(ids.length>1){notify('Delete one flowchart step at a time.');return true}
       if(!enabled)open(true)
-      apply({op:'delete',id:ids[0]})
+      // The keyboard asks first, as the panel's Delete button does.
+      const n=graph.nodes.get(ids[0])
+      if(n&&!n.group)remove(n)
+      else apply({op:'delete',id:ids[0]})
       return true
     },
     invalidate(reset){

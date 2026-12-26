@@ -70,11 +70,24 @@ function moveTargets(path,moves,expected){
   if(moved)return encodeDocumentation(moved)
 }
 const temporary=()=>join(dir,randomUUID()+'.tmp')
+// Windows refuses to replace a file, or to create the lock folder, while
+// another program such as a reader or a virus scanner has it open. That passes
+// in milliseconds, so wait briefly, then report the file as busy like a lock.
+const pause=new Int32Array(new SharedArrayBuffer(4))
+function patiently(operation){
+  for(let wait=10;;wait*=2){
+    try{return operation()}catch(e){
+      if(process.platform!=='win32'||!['EPERM','EACCES','EBUSY'].includes(e.code))throw e
+      if(wait>80)fail('The file is in use by another program. Retry the operation.',423)
+      Atomics.wait(pause,0,0,wait)
+    }
+  }
+}
 function replaceFile(path,data){
   const tmp=temporary()
   try{
     fs.writeFileSync(tmp,data,{flag:'wx',mode:nativeName(path)?0o666:0o600})
-    fs.renameSync(tmp,path)
+    patiently(()=>fs.renameSync(tmp,path))
   }finally{fs.rmSync(tmp,{force:true})}
 }
 // Move the companion first under the same writer lock. If the diagram
@@ -170,7 +183,7 @@ function library(action,{name,text,revision,to,documentationRevision,items,nodeM
 const lock=join(dir,'.azweave-write.lock'),owner=join(lock,'owner')
 const busy=()=>fail('Another writer is active. Retry the operation.',423)
 function acquire(){
-  try{fs.mkdirSync(lock)}catch(e){
+  try{patiently(()=>fs.mkdirSync(lock))}catch(e){
     if(e.code!=='EEXIST')throw e
     if(!abandoned())busy()
     // Move a crashed writer's lock aside. Only one process can rename it.

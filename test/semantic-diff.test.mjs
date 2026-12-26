@@ -120,3 +120,19 @@ test('a story edit is one line, an empty side is an empty design and a broken si
   assert.deepEqual(empty.summary.slice(0,2),['Recovery point added: 15m','Recovery time added: 1h'])
   await assert.rejects(compareDesigns({text:'a -> b'},{text:'a: {'}),/Could not compile the after design/)
 })
+
+test('a connection written in reverse is one connection in its flow direction',async()=>{
+  const base='# azweave: 0.3\na: A\nb: B\n'
+  const {summary,changes}=await compare(base,base+'b <- a: {protocol: https}\n')
+  assert.deepEqual(summary,['Added connection a → b (protocol: https)'])
+  assert.deepEqual(changes.edges.added.map(e=>[e.id,e.src,e.dst]),[['a -> b','a','b']])
+  assert.deepEqual(changes.connections.added.map(c=>c.id),['a -> b'])
+  const removed=await compare(base+'b <- a: {protocol: https}\n',base)
+  assert.deepEqual(removed.summary,['Removed connection a → b'])
+  const rewritten=await compare(base+'a -> b: {protocol: https}\n',base+'b <- a: {protocol: https}\n')
+  assert.deepEqual(rewritten.summary,[])
+  const field=await compare(base+'b <- a: {protocol: https}\n',base+'b <- a: {protocol: amqp}\n')
+  assert.deepEqual(field.summary,['a → b: protocol https → amqp'])
+  const d2=await compare('a: A\nb: B\n','a: A\nb: B\nb <- a: Reads\n','d2')
+  assert.deepEqual(d2.summary,['Added connection a → b'])
+})

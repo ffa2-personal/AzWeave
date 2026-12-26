@@ -70,6 +70,22 @@ const after=(list,value)=>{
   }
   return lo
 }
+// The left half of the figure D2 0.4.0 draws for a person, from its base up to
+// the top of the head, as three curves in a box 68.3 wide and 77.4 high; the
+// right half mirrors it. How far in from the box's side the figure is at y.
+const personEdge=[[0,76.3,0,63.1,7.5,51.2,19.3,45.5],[19.3,45.5,12.8,40.9,8.9,33.4,8.9,25.2],[8.9,25.2,8.9,11.3,20.2,0,34.1,0]]
+function personSink(y){
+  const c=personEdge.find(c=>y>=c[7])
+  if(!c||y>=c[1])return 0
+  const at=(t,k)=>(1-t)**3*c[k]+3*(1-t)**2*t*c[k+2]+3*(1-t)*t*t*c[k+4]+t**3*c[k+6]
+  let low=0,high=1
+  for(let i=0;i<24;i++){
+    const t=(low+high)/2
+    if(at(t,1)>y)low=t
+    else high=t
+  }
+  return at(low,0)
+}
 const sideOf=(b,p)=>p.x===b.x?'left':p.x===b.x+b.width?'right':p.y===b.y?'top':p.y===b.y+b.height?'bottom':null
 
 // Keep the more important of two tracks that would sit closer than gap, then
@@ -390,7 +406,8 @@ export function routeConnectors({boxes,walls=[],edges,ports=new Map()},{only,inh
         if(list[t]!==v)continue
         // D2 does not trim a given route, so the line stops on the outline itself.
         const lean=(v-centre)/(size/2),deep=(flat?b.height:b.width)/2
-        const sink=b.outline==='ellipse'?Math.round(deep*(1-Math.sqrt(1-lean*lean))*10)/10:b.outline==='diamond'?Math.round(deep*Math.abs(lean)*10)/10:0
+        const sink=b.outline==='ellipse'?Math.round(deep*(1-Math.sqrt(1-lean*lean))*10)/10:b.outline==='diamond'?Math.round(deep*Math.abs(lean)*10)/10:
+          b.outline==='person'&&!flat?Math.round(personSink((v-b.y)/b.height*77.4)*b.width/68.3*10)/10:0
         const rim=edge-Math.sign(DX[out0]+DY[out0])*sink
         const point=flat?{x:v,y:rim}:{x:rim,y:v}
         const node=flat?k*nx+t:t*nx+k,end=flat?{x:v,y:across[k]}:{x:across[k],y:v}
@@ -863,14 +880,16 @@ export function labelBox(s){
   }
   // The checker has no font to measure with and adds up character widths
   // about the same centre; cover whichever is wider.
-  const width=Math.max(w,...s.label.split('\n').map(line=>textWidth(line,s.fontSize||16,s.bold)))
+  const width=Math.max(w,...s.label.split('\n').map(line=>textWidth(line,s.fontSize||16,s.bold,s.fontFamily==='mono')))
   return {id:s.id,x:lx-(width-w)/2,y:ly,width,height:h}
 }
 const straightSided=new Set(['rectangle','square','class','sql_table','sql-table','code','text','image','hierarchy','sequence_diagram'])
 // D2 does not trim a given route, so a line may end only where the box's side
 // is the drawn outline: anywhere along it ('all'), at its middle ('mid') or
 // nowhere ('none'), or along its middle half ('inner'). Sides not named take lines anywhere. Seen by drawing each
-// shape with D2 0.4.0. A shape in neither list takes lines at mid-side.
+// shape with D2 0.4.0. A shape in neither list takes lines at mid-side. A person's
+// title sits under it and can close its bottom edge, so its left and right take
+// lines too ('curve'), each ending on the figure where the outline is at that height.
 const sidesOf={
   page:{top:'mid',right:'mid'},
   document:{bottom:'mid'},
@@ -881,12 +900,12 @@ const sidesOf={
   step:{top:'mid',bottom:'mid',left:'none',right:'mid'},
   callout:{left:'none',right:'none',bottom:'none'},
   'stored-data':{top:'mid',bottom:'mid',left:'mid',right:'none'},
-  person:{top:'mid',left:'none',right:'none'},
+  person:{top:'mid',left:'curve',right:'curve'},
   'c4-person':{top:'mid',left:'none',right:'none'},
   hexagon:{top:'inner',bottom:'inner',left:'mid',right:'mid'}
 }
 // Outlines whose edge is known exactly, so lines may end off the middle too.
-const outlines={oval:'ellipse',circle:'ellipse',diamond:'diamond'}
+const outlines={oval:'ellipse',circle:'ellipse',diamond:'diamond',person:'person'}
 
 // Router input for one D2 board. Shapes drawn by another shape (a sequence
 // diagram's actors, a table's rows) are left to D2 along with their lines.

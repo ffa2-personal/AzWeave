@@ -32,6 +32,22 @@ export async function checkEditing(browser,base,dir){
     await open(plain,'b')
     const original=disk(plain)
 
+    // Tab follows the order on screen, and on a narrow window the Review count stays on its tab.
+    const layout=()=>page.evaluate(()=>{
+      const box=e=>e.getBoundingClientRect()
+      const order=sel=>{
+        const dom=[...document.querySelectorAll(sel)].filter(e=>e.getClientRects().length)
+        const seen=[...dom].sort((x,y)=>box(x).top-box(y).top||box(x).left-box(y).left)
+        return dom.every((e,i)=>e===seen[i])
+      }
+      const badge=document.querySelector('#questionCount')
+      if(!badge.textContent)badge.dataset.probe=badge.textContent='3'
+      const b=box(badge),t=box(document.querySelector('#go-review'))
+      const inside=b.left>=t.left-1&&b.right<=t.right+1&&b.top>=t.top-1&&b.bottom<=t.bottom+1
+      if(badge.dataset.probe){badge.textContent='';delete badge.dataset.probe}
+      return {views:order('#modebar .segments button'),tools:order('#floatBar button'),inside,status:document.querySelector('#status').title}
+    })
+
     // Delete removes the service with its connections, moves nothing else and is one Undo.
     await node('b').click()
     const before=await center('a')
@@ -103,13 +119,54 @@ export async function checkEditing(browser,base,dir){
     await node('work').click()
     await page.locator('#canvas').focus()
     await page.keyboard.press('Delete')
+    // The key asks first, with Cancel in focus, as the panel's Delete button does.
+    const sure=page.locator('.flowForm').getByRole('button',{name:'Delete step'})
+    await sure.waitFor()
+    assert.equal(await page.evaluate(()=>document.activeElement.textContent.trim()),'Cancel')
+    assert.equal(await node('work').count(),1)
+    assert.match(disk(flow),/work/)
+    await page.keyboard.press('Enter')
+    await sure.waitFor({state:'detached'})
+    assert.match(disk(flow),/work/,'Cancel keeps the step')
+    await node('work').click()
+    await page.locator('#canvas').focus()
+    await page.keyboard.press('Delete')
+    await sure.click()
     await node('work').waitFor({state:'detached'})
     await settled(flow,t=>!/work/.test(t)&&/begin/.test(t),'the step is deleted')
 
     // A service with an open question explains why it stays.
     await open(name,'platform.api')
     const text=disk(name)
+    assert.deepEqual(await layout(),{views:true,tools:true,inside:true,status:'Saved locally'})
+    await page.setViewportSize({width:900,height:900})
+    assert.deepEqual(await layout(),{views:true,tools:true,inside:true,status:'Saved locally'})
+    await page.setViewportSize({width:1440,height:900})
+    // Quick find searches what an item has, not the word for a missing field.
+    await page.keyboard.press('Control+k')
+    const search=page.locator('#studioDialog input[type=search]')
+    await search.fill('api')
+    await page.locator('#studioDialog .results > *').first().waitFor()
+    await search.fill('undef')
+    await page.waitForFunction(()=>document.querySelector('#studioDialog .results').textContent==='No matches')
+    // The first Escape clears the search box, the second closes Quick find.
+    await page.keyboard.press('Escape')
+    if(await page.locator('#studioDialog[open]').count())await page.keyboard.press('Escape')
+    await page.locator('#studioDialog[open]').waitFor({state:'detached'})
     await node('platform.api').click()
+    // Copy with text selected in the inspector copies that text, not the service.
+    const taken=await page.evaluate(()=>new Promise(done=>{
+      const range=document.createRange()
+      range.selectNodeContents(document.querySelector('#inspectorBody'))
+      getSelection().removeAllRanges()
+      getSelection().addRange(range)
+      document.addEventListener('keydown',e=>done(e.defaultPrevented),{once:true})
+      document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'c',ctrlKey:true,bubbles:true,cancelable:true}))
+    }))
+    assert.equal(taken,false,'the browser copies the selected text')
+    await page.evaluate(()=>getSelection().removeAllRanges())
+    await page.keyboard.press('Control+c')
+    await notice('Copied 1 to the canvas clipboard')
     await page.keyboard.press('Delete')
     await notice('is linked to question')
     assert.equal(await node('platform.api').count(),1)

@@ -118,6 +118,8 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     if(e.ctrlKey||e.metaKey){
       const action={c:'copy',v:'paste',d:'duplicate'}[e.key.toLowerCase()]
       if(!action||e.shiftKey||(action==='paste'?!clipboard:!selection.size))return
+      // Text selected on the page, such as an ID in the inspector, is what Copy means.
+      if(action==='copy'&&!getSelection().isCollapsed)return
       e.preventDefault()
       if(!e.repeat)nodeAction(action)
       return

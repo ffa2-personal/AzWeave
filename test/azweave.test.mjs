@@ -774,3 +774,25 @@ app -> net: {protocol: {bad: map}}`)
   assert.throws(()=>compileAzWeave('# azweave: 2.0'),/0\.1/)
   assert.throws(()=>compileAzWeave('x: {service: azure.app-services'),/Close this map/)
 })
+
+test('a leading comment that only mentions AzWeave is not a version header',async t=>{
+  t.after(disposeD2)
+  const {readViews}=await import('../src/core/named-views.mjs')
+  const {upsertRecord}=await import('../src/core/azweave-records.mjs')
+  const {previewMigration}=await import('../src/core/migration.mjs')
+  const views='# @views [{"id":"view-1","name":"All","preset":"full","include":[],"exclude":[],"collapsed":[]}]'
+  assert.equal(readViews('# AzWeave export of the Contoso design\napi: API\n'+views+'\n')[0].name,'All')
+  for(const comment of ['# AzWeave model for Contoso','# AzWeave export of the Contoso design','# azweave-generated','# AzWeave, version 0.1 of the design']){
+    const source=comment+'\napi: API {service: azure.app-service}\n'
+    const {model,text}=compileAzWeave(source)
+    assert.equal(model.version,'0.1',comment)
+    assert.equal(text.split('\n')[0],comment)
+    // A first record and a migration add a real header and leave the comment alone.
+    const recorded=upsertRecord(source,{kind:'question',id:'net',label:'Private?',fields:{status:'open'}}).text
+    assert.equal(compileAzWeave(recorded).model.version,'0.2',comment)
+    assert.ok(recorded.includes(comment+'\n'),comment)
+    const migrated=(await previewMigration({text:source})).text
+    assert.ok(migrated.startsWith('# azweave: ')&&migrated.includes(comment+'\n'),comment)
+  }
+  assert.equal(compileAzWeave('# Contoso\n# azweave: 0.3\napi: API').model.version,'0.3')
+})

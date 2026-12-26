@@ -7,7 +7,7 @@ import {guidance} from '../intelligence/guidance.mjs'
 import {resourceCount,searchResources} from '../intelligence/azure-resources.mjs'
 import {byStatus,overdue,targetLabel} from '../core/records.mjs'
 import {upsertRecord} from '../core/azweave-records.mjs'
-import {answerQuestion} from '../core/workshop.mjs'
+import {answerQuestion,reopenQuestion} from '../core/workshop.mjs'
 import {parseSpec,maxSpecSource} from '../core/architecture-spec.mjs'
 import {trace,coverageText,describe} from '../core/traceability.mjs'
 import {verificationSummary,checksText,fitnessScope} from '../intelligence/fitness.mjs'
@@ -122,7 +122,7 @@ export function setupIntelligence({editor,api,source,notify,conflicted,cards,cur
     el.value=value
     return el
   }
-  function resolve(box,q){
+  function resolve(box,q,decisions){
     const set=(fields,token,text=original)=>{
       const next=upsertRecord(text,{kind:'question',id:q.id,fields}).text
       drafts.delete(q.id)
@@ -161,7 +161,20 @@ export function setupIntelligence({editor,api,source,notify,conflicted,cards,cur
       })
       return
     }
-    action(box,'Reopen question',token=>set({status:'open'},token))
+    action(box,'Reopen question',async token=>{
+      const {text,decision}=reopenQuestion(original,q,decisions)
+      // The answer leaves the record and stays in the form to revise.
+      if(q.answer)drafts.set(q.id,{text:q.text,value:q.answer})
+      else drafts.delete(q.id)
+      const before=source()
+      await edit(text,token,'questions')
+      const after=source()
+      if(!decision||after===before)return
+      notify('Question reopened. Its decision is back to proposed.',{label:'Undo',run(){
+        if(source()!==after||!dialog.open)return notify('The design changed. Edit the question and its decision instead.')
+        step(undo)
+      }})
+    })
   }
   function showCatalog(){
     list.replaceChildren()
@@ -262,7 +275,7 @@ export function setupIntelligence({editor,api,source,notify,conflicted,cards,cur
           late.title='The due date has passed on this device.'
         }
         if(q.answer)add(box,'p',q.answer)
-        resolve(box,q)
+        resolve(box,q,model.decisions)
       }
     }
     if(!questions.length)card('No questions recorded','Use Track question on a Review finding, or add them in Code to a # azweave: 0.2 file: questions: { sql-network: "Will the API reach SQL privately?" {on: db} }')

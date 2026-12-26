@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {disposeD2} from '../src/core/d2-engine.mjs'
 import {designSummary} from '../src/core/summary.mjs'
 import {inspect} from '../src/core/inspect.mjs'
-import {outcome,editOutcome,editFields,edgeSelection,answerQuestion,decisionDraft} from '../src/core/workshop.mjs'
+import {outcome,editOutcome,editFields,edgeSelection,answerQuestion,reopenQuestion,decisionDraft} from '../src/core/workshop.mjs'
 import {compileAzWeave} from '../src/core/azweave.mjs'
 
 after(disposeD2)
@@ -43,6 +43,28 @@ test('an answer alone never claims agreement',()=>{
   const model=compileAzWeave(answerQuestion(text,q,'Ask the owner')).model
   assert.equal(model.questions[0].status,'answered')
   assert.equal(model.decisions?.length??0,0)
+})
+test('a reopened question is undecided again',()=>{
+  const text=source+'questions: {access: "Who grants access?" {status: open}}\n'
+  const read=text=>compileAzWeave(text).model
+  const decided=answerQuestion(text,read(text).questions[0],'The platform team\nAfter a weekly review',true)
+  const reopen=text=>reopenQuestion(text,read(text).questions[0],read(text).decisions)
+  const reopened=reopen(decided)
+  // The agreement goes back to proposed and stays linked; the old answer leaves the record.
+  assert.equal(reopened.decision,'access')
+  assert.deepEqual(read(reopened.text).questions.map(({line,...q})=>q),[{id:'access',text:'Who grants access?',status:'open',decision:'access'}])
+  assert.deepEqual(read(reopened.text).decisions.map(d=>[d.id,d.status,d.rationale]),[['access','proposed','The platform team\nAfter a weekly review']])
+  assert.deepEqual(compileAzWeave(reopened.text).warnings,[])
+  // A decision that was never agreed, or no longer is, stays as it is.
+  for(const status of ['proposed','rejected','superseded']){
+    const result=reopen(decided.replace('status: agreed','status: '+status))
+    assert.equal(result.decision,undefined)
+    assert.deepEqual(read(result.text).decisions.map(d=>d.status),[status])
+    assert.equal(read(result.text).questions[0].status,'open')
+  }
+  // Without a decision only the question changes.
+  const dropped=text.replace('status: open','status: dropped')
+  assert.deepEqual(reopen(dropped),{text,decision:undefined})
 })
 test('a decision title gives the question and what was agreed',()=>{
   const text=source+'questions: {access: "Who grants access?" {status: open}}\n'

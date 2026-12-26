@@ -188,6 +188,22 @@ export async function checkStudio(browser,base,dir){
     assert.equal(decision.status,'agreed')
     assert.equal(decision.title,model().questions[0].text+' Use a private endpoint.')
     assert.deepEqual(decision.on,model().questions[0].on)
+    // Reopening withdraws the agreement and keeps the answer in the form to revise.
+    const settled=read()
+    const until=async fn=>{for(let i=0;i<80;i++){if(fn())return;await page.waitForTimeout(100)}throw Error('The saved file did not match '+fn)}
+    await click('[data-review-tab=questions]')
+    await click('.reviewRow[data-key="private-access"]')
+    await page.getByRole('button',{name:'Reopen question'}).click()
+    await page.waitForSelector('[data-question=private-access] textarea')
+    await until(()=>model().questions[0].status==='open')
+    const {status,answer,decision:link}=model().questions[0]
+    assert.deepEqual([status,answer,link],['open',undefined,'private-access'])
+    assert.equal(model().decisions.find(d=>d.id===link).status,'proposed')
+    assert.equal(await loc('[data-question=private-access] textarea').inputValue(),'Use a private endpoint.')
+    assert.equal(await loc('[data-question=private-access] button:has-text("Record decision")').count(),0)
+    await loc('output:has-text("Its decision is back to proposed.") button:has-text("Undo")').click()
+    await page.waitForSelector('[data-question=private-access] button:has-text("Reopen question")')
+    await until(()=>read()===settled)
     await click('[data-review-tab=decisions]')
     await page.waitForSelector('[data-decision=sql-auth]',{state:'attached'})
     await go('requirements')

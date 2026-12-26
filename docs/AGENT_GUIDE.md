@@ -114,7 +114,7 @@ questions: {
 ```
 
 - Ask one answerable question per record and point `on` at the affected node or connection. Copy the `id` of the `review_design` finding that raised it into `rule`. Add `owner` and `due` only when the user names them. A new `record_question` with `rule` and `on` defaults to the declared service or caller owner. Confirm the assignment before saving.
-- Leave `status` out while the question is open. When the user answers, set `status: answered`, record their words in `answer` and, if the answer became a decision, add that decision and reference it with `decision: <id>`. Use `status: dropped` for a question that no longer applies; keep the record.
+- Leave `status` out while the question is open. When the user answers, set `status: answered`, record their words in `answer` and, if the answer became a decision, add that decision and reference it with `decision: <id>`. Use `status: dropped` for a question that no longer applies; keep the record. Set an answered or dropped question back to `status: open` only when the user reopens it: `record_question` then removes its answer and returns a linked agreed decision to `proposed`. The result has `reopened: true` and names that decision in `proposed`; tell the user the agreement was withdrawn.
 - Before a workshop, read `model.questions` from `compile_azweave` or the model resource and list the `open` ones with their owners. Resolve `unknown-decision`, `answer-without-status` and `missing_question_target` warnings before saving.
 
 ### Turn review findings into records

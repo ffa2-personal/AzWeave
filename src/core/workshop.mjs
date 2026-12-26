@@ -66,3 +66,11 @@ export function answerQuestion(text,q,value,decide=false){
   }
   return upsertRecord(text,{kind:'question',id:q.id,fields}).text
 }
+// A reopened question is undecided again. Its answer leaves the record, and an
+// agreement it led to goes back to proposed and stays linked. Returns the new
+// text and the ID of that decision, if there was one.
+export function reopenQuestion(text,q,decisions=[]){
+  const decision=decisions.find(d=>d.id===q.decision&&d.status==='agreed')?.id
+  if(decision)text=upsertRecord(text,{kind:'decision',id:decision,fields:{status:'proposed'}}).text
+  return {text:upsertRecord(text,{kind:'question',id:q.id,fields:{status:'open',answer:null}}).text,decision}
+}

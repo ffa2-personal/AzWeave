@@ -255,6 +255,7 @@ export function setupStudio(app){
     if(value==='connect')hint.textContent='Select the starting service · Esc to stop'
     if(value==='select'&&inspector.selected&&!inspector.selected.src&&!inspector.selected.group&&!visual.selected)
       visual.select(inspector.selected.id)
+    else if(value==='select')inspector.handles()
   }
   function inspect(el){
     inspector.inspect(el)
@@ -280,7 +281,7 @@ export function setupStudio(app){
     if(edge){clearTimeout(revealEdge);e.preventDefault();inspector.editConnection(edge)}
   })
   drawing.addEventListener('pointerdown',e=>{
-    if(!svg||e.button||e.target.closest('a,.az-edit-port')||toolMode==='pan')return
+    if(!svg||e.button||e.target.closest('a,.az-edit-port,.az-resize')||toolMode==='pan')return
     if(inspector.finishInput(e.target)){
       e.stopPropagation()
       return

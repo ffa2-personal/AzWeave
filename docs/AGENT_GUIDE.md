@@ -261,6 +261,8 @@ To rename an arrow, read the exact `edges[].id` from `inspect_visual`. Preview a
 
 To remove services, preview a `component` edit with exact shape IDs from `inspect_visual`. Tell the user which `removedConnections` go and which views or scenes in `affected` change. If the edit is refused because a question, decision or journey refers to the component, ask what should happen to that record. Never delete or relink it just to make the removal pass.
 
+To resize a component or group, preview a `size` edit with its exact shape ID. Use it when the user asks, or when `check_layout` suggests `resize`. It pins every position, so an automatic layout stops rearranging the drawing. Tell the user before the first resize of an unpinned design. If the size is refused, use the smallest size in the message or shorten the label.
+
 To remove an arrow and keep both services, preview a `connection` edit with the exact `edges[].id`, including the index. Read `edgeIds` in the result before another edit, because later parallel connections move up one index. The same refusals apply: ask about the linked question, decision or journey first.
 
 For public standalone notes and code, inspect `blocks` and `explanations` in `inspect_visual`. Use the `content` edit to create, resize or remove a block, and `set_node_label` to revise its content. Use the `explanation` edit only for a dotted association. Keep existing arrows and use ordinary connections for runtime behavior. Record private information in attached documentation.

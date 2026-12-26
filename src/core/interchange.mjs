@@ -26,9 +26,9 @@ const shapes={circle:'circle',doublecircle:'circle',stadium:'oval',diamond:'diam
 // The Mermaid parser turns its #quot; and #35; codes into HTML entities, while
 // sequence text arrives as written. One pass reads both, so nothing is decoded twice.
 const entities={quot:'"',amp:'&',lt:'<',gt:'>',apos:"'",nbsp:'\u00a0'}
-const decode=s=>s.replace(/<br\s*\/?>/gi,'\n').replace(/&(?:#(\d{1,7})|#[xX]([\da-fA-F]{1,6})|([a-zA-Z]+));|#(?:quot|(\d{1,6}));/g,(all,decimal,hex,name,raw)=>{
+const decode=s=>s.replace(/<br\s*\/?>/gi,'\n').replace(/&(?:#(\d{1,7})|#[xX]([\da-fA-F]{1,6})|([a-zA-Z]+));|#(?:([a-zA-Z]+)|(\d{1,6}));/g,(all,decimal,hex,entity,plain,raw)=>{
+  const name=entity||plain
   if(name)return Object.hasOwn(entities,name)?entities[name]:all
-  if(all==='#quot;')return '"'
   const code=hex?parseInt(hex,16):+(decimal??raw)
   return code<=0x10ffff?String.fromCodePoint(code):all
 })
@@ -173,8 +173,10 @@ export async function convertMermaid(input){
   else if(/^sequenceDiagram\b/i.test(body))result=sequence(body,warnings)
   else if(/^architecture-beta\b/.test(body))result=architecture(body,warnings)
   else if(/^gantt\b/.test(body)){
+    const schedule=body.split('\n').slice(1).join('\n')
+    if(!schedule.trim())throw Error('The Gantt schedule is empty. Add its title or tasks below the gantt line.')
     warnings.add('Gantt schedule imported as an editable text block, not a timeline.')
-    result={ids:new Map(),lines:['schedule: '+blockLiteral('text',body.split('\n').slice(1).join('\n'))]}
+    result={ids:new Map(),lines:['schedule: '+blockLiteral('text',schedule)]}
   }else throw Error('Expected a Mermaid flowchart, graph, architecture-beta, sequenceDiagram or Gantt schedule.')
   const {ids,lines}=result
   lines.push(...linkLines(text,ids,warnings,true))

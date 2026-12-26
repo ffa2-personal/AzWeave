@@ -77,6 +77,28 @@ test('a link to a shape that is not in the diagram is left out with a warning',a
   assert.match(exported.warnings.join(' '),left)
   assert.doesNotMatch((await convertMermaid('flowchart LR\n  a[A]\n'+refs('%%').split('\n').slice(1).join('\n'))).warnings.join(' '),/left out/)
 })
+test('named entity codes import as characters in sequence text',async()=>{
+  const {text}=await convertMermaid(`sequenceDiagram
+  participant A as R#amp;D #lt;core#gt;
+  participant B as Bob#apos;s
+  alt total #gt; 5
+    A->>B: 1 #lt; 2 #amp;lt; 3#nbsp;kg #hearts;
+  else total #lt; 5
+    B-->>A: done
+  end
+`)
+  const d=await inspect(text)
+  assert.equal(d.shapes.find(s=>s.id==='A').label,'R&D <core>')
+  assert.equal(d.shapes.find(s=>s.id==='B').label,"Bob's")
+  // One pass only: #amp;lt; is the text "&lt;", not "<". Unknown names stay as written.
+  assert.ok(d.edges.some(e=>e.label==='1 < 2 &lt; 3\u00a0kg #hearts;'),JSON.stringify(d.edges.map(e=>e.label)))
+  assert.match(text,/Alternative · total > 5"/)
+  assert.match(text,/Alternative · total < 5"/)
+})
+test('an empty Gantt schedule is refused with a clear message',async()=>{
+  for(const source of ['gantt','gantt\n\n   \n','%% note\ngantt\n','```mermaid\ngantt\n```'])
+    await assert.rejects(convertMermaid(source),{message:'The Gantt schedule is empty. Add its title or tasks below the gantt line.'},source)
+})
 test('unsupported and malformed Mermaid input does not create a partial diagram',async()=>{
   await assert.rejects(convertMermaid('pie\n "Success": 50'),/Expected/)
   await assert.rejects(convertMermaid('flowchart TD\n A -->'),/Mermaid line/)

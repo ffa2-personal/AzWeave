@@ -157,6 +157,12 @@ for(const format of ['azweave','d2'])test('visual MCP previews and revisioned ed
   assert.deepEqual((await inspect()).blocks,[])
   assert.deepEqual((await inspect()).edges,original.edges)
   seed('app: Client\nstore: Data\ncache: Cache\napp -> store: Read\napp -> cache\n')
+  const grow={kind:'size',id:'cache',action:{op:'set',width:240,height:130}}
+  assert.deepEqual((await apply(grow)).size,{width:240,height:130})
+  const grown=(await inspect()).shapes.find(s=>s.id==='cache')
+  assert.deepEqual([grown.width,grown.height],[240,130])
+  await apply({kind:'size',id:'cache',action:{op:'set',width:5}},true)
+  await apply({kind:'size',id:'cache',action:{op:'reset'}})
   const drop={kind:'component',action:{op:'remove',ids:['cache']}}
   const dropped=await apply(drop)
   assert.deepEqual(dropped.removed,['cache'])
@@ -1642,9 +1648,9 @@ test('assistants can tell the user where a design was saved',async t=>{
 })
 test('links Studio cannot open are reported by every tool that checks a drawing',async t=>{
   const {dir,connect}=library(t),client=await connect('--read-only')
-  const text='api: "Orders API" {link: layers.details}\ndb: "Orders DB"\napi -> db\nlayers: {\n  details: { note: "More detail" }\n}\n'
+  const text='api: "Orders API" {link: ./notes.pdf}\ndb: "Orders DB" {link: layers.details}\napi -> db\nlayers: {\n  details: { note: "More detail" }\n}\n'
   fs.writeFileSync(join(dir,'Links.d2'),text)
-  const message=/"layers\.details" on Orders API does not work in Studio\. Only http and https links work\./
+  const message=/"\.\/notes\.pdf" on Orders API does not work in Studio\. Only links to boards and http or https addresses work\./
   const call=async(name,args)=>{
     const result=await client.callTool({name,arguments:args})
     assert.ok(!result.isError,result.content[0].text)
@@ -1656,7 +1662,7 @@ test('links Studio cannot open are reported by every tool that checks a drawing'
   }
   assert.match((await call('render_diagram',{text})).warnings.join(' '),message)
   assert.match((await call('check_layout',{text})).notes.join(' '),message)
-  assert.match((await call('d2_reference',{topic:'icons'})).markdown,/Only http and https links work/)
+  assert.match((await call('d2_reference',{topic:'icons'})).markdown,/Studio opens links to boards and http or https addresses/)
   assert.match((await call('d2_reference',{topic:'boards'})).markdown,/Scenarios & steps/)
 })
 

@@ -1,5 +1,6 @@
 import createDOMPurify from 'dompurify'
 import {webLink} from '../core/references.mjs'
+import {linkedPage} from '../core/links.mjs'
 import {escapeId} from '../core/svg-xml.mjs'
 
 const safeId=/^[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*$/
@@ -34,8 +35,12 @@ export function buildDrawing(result,icon){
   if(root?.localName!=='svg'||root.namespaceURI!==svgNamespace||root.nextElementSibling)throw Error('Invalid D2 SVG output.')
   for(const image of root.querySelectorAll('image:not([href])'))image.remove()
   for(const image of root.querySelectorAll('image[aria-label]'))image.setAttribute('role','img')
+  // Links to boards become a property, so exported images never carry them.
+  const pages=result.boardKeys||result.boards?.map(b=>b.key)||[]
   for(const link of root.querySelectorAll('a')){
-    const url=webLink(link.getAttribute('href')||link.getAttribute('xlink:href'))
+    const address=link.getAttribute('href')||link.getAttribute('xlink:href'),url=webLink(address)
+    const page=!url&&pages.length&&linkedPage(address,pages)
+    if(page)for(const el of link.children)el.boardLink=page
     link.removeAttribute('xlink:href')
     if(url){
       link.setAttribute('href',url)
@@ -45,7 +50,7 @@ export function buildDrawing(result,icon){
   }
   const svg=document.adoptNode(root)
   const groups=new Map([...svg.querySelectorAll('g[class]')].map(g=>[g.classList[0],g]))
-  const nodes=new Map()
+  const nodes=new Map(),boardLinks=new Map()
   for(const shape of result.shapes){
     const g=groups.get(encode(shape.id))
     if(!g)continue
@@ -61,9 +66,12 @@ export function buildDrawing(result,icon){
       shape.viewTitle=first.map(t=>t.textContent).join('').trim()||shape.id
     }
     g.d2Shape=shape
+    if(g.boardLink)boardLinks.set(shape.id,g.boardLink)
     nodes.set(shape.id,shape)
   }
   svg.d2={nodes,edges:result.edges.map(e=>({...e,group:groups.get(encode(e.id))})),world:svg.querySelector('.d2-svg')||svg}
+  for(const {id,group} of svg.d2.edges)for(const el of group?.children||[])if(el.boardLink)boardLinks.set(id,el.boardLink)
+  svg.d2.boardLinks=boardLinks
   svg.d2.routing=result.routing
   svg.d2.placedLabels=new Set(result.placedLabels)
   return svg

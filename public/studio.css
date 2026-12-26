@@ -536,3 +536,34 @@ body.studio{
 .studio #ideaList>[data-warning]{background:#fff8e6;border-color:#e5c26b}
 .studio #ideaList [data-differences] ul{margin:6px 0 0;padding-left:20px;line-height:1.65}
 @media(max-width:700px){.studio #ideaList>.alternativePair{grid-template-columns:minmax(0,1fr)}.studio .alternativeFrame{height:180px}}
+/* A board in Views is one read-only page. Outline tools need the base drawing. */
+#pageNote{display:none;color:var(--muted);font-size:12px;white-space:nowrap}
+#boardPage{flex:none;max-width:240px}
+#pageBack{flex:none;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#explorer.boardPage #pageNote{display:inline}
+.studio #explorer.boardPage :is(#perspective,#manageViews,#exploreSide,.legend,[aria-label="Toggle outline"]){display:none}
+#exploreCanvas.panning,#exploreCanvas.panning *{cursor:grabbing!important}
+#exploreCanvas svg{user-select:none}
+.boardLink{cursor:pointer;pointer-events:all}
+.boardLink:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+@media(max-width:760px){#boardPage,#pageBack{flex:1 1 0;min-width:0;max-width:none;padding-inline:4px}#explorer.boardPage #pageNote{display:none}}
+.studio #drawing .resize-handle{fill:white;stroke:#2d70ef;stroke-width:1.7;cursor:nwse-resize;pointer-events:all}
+.studio #drawing .resize-handle:is([data-corner=ne],[data-corner=sw]){cursor:nesw-resize}
+.studio #drawing .resize-handle:hover{fill:#2d70ef}
+.studio #drawing .resize-outline{fill:#2d70ef14;stroke:#2d70ef;stroke-width:1.5;stroke-dasharray:5 4;pointer-events:none}
+.studio #drawing .resize-size{fill:#205edc;font:600 13px Inter,Arial,sans-serif;text-anchor:middle;pointer-events:none;stroke:white;stroke-width:4;stroke-linejoin:round;paint-order:stroke}
+.studio .sizeFields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.studio .sizeFields label.studioField{margin:0;min-width:0}
+.studio .sizeFields input{width:100%;min-width:0}
+.studio .sizeActions{display:flex;align-items:center;gap:8px;margin-top:8px}
+.studio #editor .cm-panels{background:#f7f9fd;color:var(--ink);border-color:#dae1ec}
+.studio #editor .cm-panel.cm-search{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 44px 8px 12px;font-size:12px}
+.studio #editor .cm-search br{content:'';flex-basis:100%;height:0}
+.studio #editor .cm-search :is(input.cm-textfield,button,label){margin:0;font:510 12px/1.5 Inter,system-ui,sans-serif}
+.studio #editor .cm-search input.cm-textfield{flex:0 1 240px;min-width:120px;min-height:32px;padding:5px 9px;background:white;border:1px solid #8b99ad;border-radius:7px}
+.studio #editor .cm-search .cm-button{min-height:32px;padding:5px 10px;background:white;border:1px solid #dae1ec;border-radius:7px}
+.studio #editor .cm-search .cm-button:hover{background:#eef3fb}
+.studio #editor .cm-search label{display:flex;align-items:center;gap:5px;width:auto;height:auto;padding:0;border:none;background:none;box-shadow:none;color:#46566d}
+.studio #editor .cm-search label input{width:auto;margin:0}
+.studio #editor .cm-search button[name=close]{top:8px;right:8px;width:32px;height:32px;padding:0;font-size:18px}
+.studio #drawing svg:has(.az-dragging) .az-resize{display:none}

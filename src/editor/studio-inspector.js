@@ -4,10 +4,13 @@ import {journeysForOperation} from './studio-journeys.js'
 import {isolateHistory} from '@codemirror/commands'
 import {setField} from '../core/azweave-edit.mjs'
 import {fieldsFor,interactionValues,deliveryValues,since,intentFields} from '../core/azweave.mjs'
+import {sizeSet,largestSize} from '../core/sizing.mjs'
+import {fitTitle} from '../core/title-fit.mjs'
 import {endpoints} from '../core/traceability.mjs'
 import {edgeSelection} from '../core/workshop.mjs'
 import {joins} from '../core/records.mjs'
 import {d2Icon} from '../core/azure.js'
+import {pageTitle} from './explorer.js'
 import {catalogEntry} from '../intelligence/services.mjs'
 import {$,add,icon,button,link,tool,section,input,nodeNames,connectionLabel,statusIcon} from './studio-controls.js'
 
@@ -30,28 +33,6 @@ function serviceName(service){
   return services[service?.catalogId]||catalogEntry(service?.catalogId)?.title||service?.service
 }
 
-// Fit a title by estimated width: the fewest evenly filled lines that keep the
-// type close to full size, otherwise the best split at a smaller size. The
-// estimate also works for drawings outside the page.
-export function fitTitle(label,width,maxLines=2,perChar=8){
-  const words=label.split(/\s+/).filter(Boolean)
-  const longest=lines=>Math.max(...lines.map(s=>s.length))
-  function split(list,count){
-    let best=[list.join(' ')]
-    if(count>1)for(let i=1;i<list.length;i++){
-      const lines=[list.slice(0,i).join(' '),...split(list.slice(i),count-1)]
-      if(longest(lines)<longest(best))best=lines
-    }
-    return best
-  }
-  let fit
-  for(let count=1;count<=Math.min(maxLines,words.length);count++){
-    const lines=split(words,count),size=Math.min(1,width/(longest(lines)*perChar))
-    if(!fit||size>fit.size)fit={lines,size}
-    if(size>=(count===1?1:.85))break
-  }
-  return fit?.size>=.7?fit:null
-}
 // Restyle only the standard rectangular icon cards. Preserve authored colors,
 // geometry, links, non-rectangular shapes, multi-line labels and routing.
 export function styleCards(svg){
@@ -117,7 +98,7 @@ export function styleCards(svg){
   }
 }
 
-export function setupInspector({source,api,current,editor,visual,openView,ask,dialog,showPanel,mode,locate,documentation,contentTools,reviewContext}){
+export function setupInspector({source,api,current,editor,visual,openView,openBoard,ask,dialog,showPanel,mode,locate,documentation,contentTools,reviewContext}){
   const body=$('#inspectorBody')
   let svg,code,selected,pendingFocus,tab='properties',declared,name
   function commit(next){
@@ -238,7 +219,55 @@ export function setupInspector({source,api,current,editor,visual,openView,ask,di
     svg.querySelector('.inspected')?.classList.remove('inspected')
     if(entity?.src)entity.group?.classList.add('inspected')
     else if(entity?.group)[...svg.querySelectorAll('.cluster')].find(g=>g.dataset.id===entity.id)?.classList.add('inspected')
+    handles()
     draw()
+  }
+  function handles(){
+    if(!svg)return
+    visual.resize.show(visual.active&&visual.single?selected:null)
+  }
+  function sizeFields(n){
+    if(!visual.resize.allowed(n))return
+    const piece=section(body,'Size'),locked=visual.resize.locked(n.id)
+    const row=add(piece,'div','sizeFields'),initial=[Math.round(n.width),Math.round(n.height)]
+    const fields=['Width','Height'].map((title,i)=>{
+      const el=input(row,title,initial[i])
+      Object.assign(el,{type:'number',min:1,max:largestSize,step:1,required:true,disabled:locked})
+      el.dataset.size=title.toLowerCase()
+      el.onkeydown=e=>{
+        if(e.key==='Enter'){e.preventDefault();save()}
+        if(e.key==='Escape'){el.value=initial[i];error.textContent=''}
+      }
+      return el
+    })
+    const error=add(piece,'small','error')
+    error.setAttribute('role','alert')
+    let busy=false
+    async function run(action){
+      if(busy)return
+      busy=true
+      error.textContent=''
+      try{await visual.resize.apply(n.id,action)}
+      catch(e){if(piece.isConnected)error.textContent=e.message}
+      finally{busy=false}
+    }
+    function save(){
+      if(fields.some(el=>!el.validity.valid))return void(error.textContent=`Enter whole numbers from 1 to ${largestSize}.`)
+      const [width,height]=fields.map(el=>el.valueAsNumber)
+      if(width===initial[0]&&height===initial[1])return
+      run({op:'set',...(width!==initial[0]&&{width}),...(height!==initial[1]&&{height})})
+    }
+    let set=false
+    try{set=sizeSet(code,n)}catch{/* The compiler accepted it. Leave Reset off. */}
+    const actions=add(piece,'div','sizeActions')
+    const change=button(actions,'Apply size',save,null,'outline')
+    const reset=button(actions,'Reset size',()=>run({op:'reset'}),'Undo2','textButton')
+    change.dataset.size='apply'
+    reset.dataset.size='reset'
+    change.disabled=locked
+    reset.disabled=locked||!set
+    add(piece,'p','',locked?'Unlock the position in Actions to resize it.':
+      n.group?'The group always has room for its members.':'Drag a corner on the canvas, or enter a size here.')
   }
   function draw(){
     body.replaceChildren()
@@ -297,6 +326,8 @@ export function setupInspector({source,api,current,editor,visual,openView,ask,di
     if(edge&&n.operation)journeysForOperation(body,model,n.operation,locate)
     const piece=section(body,block?'Content':edge?'Connection':'Configuration')
     documentation.indicator(piece,n)
+    const board=svg.d2.boardLinks.get(n.id)
+    if(board)link(piece,'Open board',pageTitle(svg.d2,board),()=>openBoard(board),'ArrowRight')
     if(block){
       contentTools.controls(piece,n,block,()=>editLabel(n,{dialog,api,source,current,commit}))
     }else if(edge){
@@ -334,6 +365,7 @@ export function setupInspector({source,api,current,editor,visual,openView,ask,di
       }
     }
     if(!edge)contentTools?.incoming(piece,n.id,choose)
+    if(!edge)sizeFields(n)
     const work=section(body,'Related work')
     if(model){
       const relevant=({on})=>{
@@ -378,8 +410,9 @@ export function setupInspector({source,api,current,editor,visual,openView,ask,di
     },
     reset(clear){
       // An updated preview replaces the entire inspector, including the focused select.
-      const field=body.querySelector('select[data-field]:focus')
-      pendingFocus=!clear&&field&&{id:selected?.id,key:field.dataset.field}
+      const field=body.querySelector('select[data-field]:focus,[data-size]:focus')
+      pendingFocus=!clear&&field&&{id:selected?.id,selector:field.dataset.size?
+        `[data-size="${field.dataset.size}"]`:`select[data-field="${field.dataset.field}"]`}
       svg=null
       if(clear)selected=null
       body.inert=true
@@ -395,9 +428,10 @@ export function setupInspector({source,api,current,editor,visual,openView,ask,di
       if(initial&&!initial.group&&!initial.src&&visual.active&&!visual.selected)visual.select(initial.id)
       else select(initial)
       if(pendingFocus&&pendingFocus.id===selected?.id&&document.activeElement===document.body)
-        body.querySelector(`select[data-field="${pendingFocus.key}"]`)?.focus()
+        [pendingFocus.selector,'[data-size=width]'].map(s=>body.querySelector(s)).find(el=>el&&!el.disabled)?.focus()
       pendingFocus=null
     },
+    handles,
     node(id){if(svg)select(svg.d2.nodes.get(id))},
     editConnection,
     edge(id,reveal){if(svg)choose(svg.d2.edges.find(e=>e.id===id),reveal)},

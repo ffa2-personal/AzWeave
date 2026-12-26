@@ -54,6 +54,7 @@ Follow the [roadmap](../ROADMAP.md) for wave exit tests. The Wave 2A visual edit
 | 4 | [AW-14](AW-14-pricing-export.md) | Pricing worksheet | P2 | M | AW-08 | Prepare a rough estimate with explicit assumptions. |
 | 5 | [AW-33](AW-33-distribution.md) | Installation and upgrades | P2 | M | AW-21 | Verify local setup, upgrades and rollback. |
 | Hosted | [AW-46](AW-46-hosted-studio.md) | Hosted Studio without sign-in | To be confirmed | XL | Phase 1 feasibility | Open the complete Studio from a link and keep diagrams on the device. |
+| Editing | [AW-48](AW-48-component-size.md) | Resize components and groups | To be confirmed | S | None | Drag a corner, enter a size, reset it, and make the same change through MCP. |
 | Hosted | [AW-47](AW-47-studio-links.md) | Standalone MCP server with Studio links | To be confirmed | M | AW-46 online pilot | Install one package, ask for a design and open it at azweave.com. |
 
 AW-31 covers versioned conformance fixtures and the Studio and MCP upgrade preview. Studio on `main` supports separate D2 Workshop copies through Enable Workshop, the shared API and MCP. Grammar and deprecation rules remain open. AW-11 builds on Studio’s existing semantic comparison. AW-28 can use normalized fixtures while AW-13 is in development.

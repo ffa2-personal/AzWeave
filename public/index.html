@@ -216,6 +216,9 @@
 <dialog id="explorer" aria-labelledby="exploreTitle">
   <div class="panelHead">
     <h2 id="exploreTitle">Explore</h2>
+    <select id="boardPage" aria-label="Page" title="Base drawing, layers, scenarios and steps" hidden></select>
+    <button id="pageBack" hidden>← <span></span></button>
+    <span id="pageNote">Read-only</span>
     <select id="perspective" aria-label="Architecture view">
       <option value="full">Full</option><option value="executive">Executive</option>
       <option value="logical">Logical</option><option value="network">Network</option>
@@ -293,7 +296,7 @@
     <div id="stage">
       <div id="sceneHeading" aria-live="polite"></div>
       <div id="sceneDetail"></div>
-      <img id="sceneImage" alt="Architecture preview">
+      <div id="sceneFrame"><img id="sceneImage" alt="Architecture preview"></div>
       <div id="scenePrompt" hidden></div>
       <div class="sceneRow" id="sceneControls">
         <button id="scenePrev" class="outline">← Back</button>

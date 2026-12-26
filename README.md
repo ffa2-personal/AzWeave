@@ -194,7 +194,7 @@ In **Views → Save view**, give a selection a name or choose a visibility rule 
 
 In **Design → More design tools → Scenarios & steps**, create a scenario to compare alternatives. Steps build on one another in order. Layers start empty. Choose a component or add one, optionally connect it, and use **Preview changes → Save board**. A service icon here is a visual proposal and leaves the base service model unchanged.
 
-In **Present → Edit story**, choose a saved view or board under **Diagram view**. Save the story before exporting a presentation. See the [Studio guide](docs/STUDIO_UI.md) for editing limits and keyboard checks.
+In **Present → Edit story**, choose a saved view or board under **Diagram view**. Save the story before exporting a presentation. To read a board without a story, choose it from the page list in **Views**. See the [Studio guide](docs/STUDIO_UI.md) for editing limits and keyboard checks.
 
 ## Keyboard and display options
 
@@ -248,7 +248,7 @@ Studio opens editable diagrams in **Design → Canvas**. Choose **…** for the 
 - **Actions**: select nodes and use **Copy**, **Paste** or **Duplicate** (`Ctrl/Cmd+C`, `V` or `D`). The canvas clipboard lasts for this tab until reload and works between diagrams of the same format. Copies are added at canvas level with fresh IDs, attached references and simple connections between selected nodes. Use Code for complex edge syntax or inherited styles.
 - **Nudge**: click a node and press an arrow key to move the selection one diagram unit, or hold Shift for ten units.
 - **Lock position**: select one or more nodes and choose **Actions → Lock position**. A gold outline indicates a lock in Edit mode. Unlock before moving the selection, changing group membership or resetting the layout. Position locks and group sizes are saved in `# @canvas` comments.
-- **Resize a group**: Alt-click its title and enter a minimum width or height in diagram units. The group expands to contain its members. Clear either field to size that dimension automatically.
+- **Resize**: select a component or group and drag a corner, or enter a width and height under **Size** in the inspector. **Reset size** returns to automatic sizing. See [Resizing](docs/STUDIO_UI.md#resizing-a-component-or-group).
 - **Icon palette** (blocks button): search or filter the offline Microsoft catalog, then drag a tile onto the canvas. Click a tile to add it near the center instead. Close the palette to return to Code.
 - **Multi-select**: Shift-click (or Ctrl/Cmd-click) to toggle individual nodes. Shift-drag from empty space to add everything in a selection box. Drag any selected node to move them together. Undo restores the entire move. Click empty space or press Escape to clear.
 - **Groups**: Alt-click a group title or border, or open **Groups** on the editing toolbar. Rename it, change the background, or choose **+ New group** and check the nodes to include. Select another group or **Canvas · No group**, check the nodes to move, then **Apply**. D2 uses dotted IDs for members, so moving a node can change its ID. Use Code for complex or quoted keys.

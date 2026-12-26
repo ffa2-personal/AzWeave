@@ -1,4 +1,5 @@
 import {setupStage} from './preview-stage.js'
+import {setupPanZoom} from './pan-zoom.js'
 import {readStory,writeStory,sceneIds} from '../core/story-source.mjs'
 import {isolateHistory} from '@codemirror/commands'
 import {readViews,namedDrawing} from '../core/named-views.mjs'
@@ -96,6 +97,7 @@ export function setupStory(editor,{source,rendered,notify,project}){
   const title=$('#sceneTitle'),caption=$('#sceneCaption'),notes=$('#sceneNotes'),flow=$('#sceneFlow'),mode=$('#sceneMode')
   const questions=$('#sceneQuestions')
   let scenes,index,model,selection,original,enteredFullscreen=false
+  const camera=setupPanZoom($('#sceneFrame'),$('#sceneImage'))
   const playing=()=>dialog.classList.contains('playing')
   let openedScenes,stage,hooks,lastFile,lastIndex=0
   const dirty=()=>JSON.stringify(scenes)!==openedScenes
@@ -155,6 +157,7 @@ export function setupStory(editor,{source,rendered,notify,project}){
   function show(i){
     index=Math.max(0,Math.min(i,scenes.length-1))
     lastIndex=index
+    camera.fit()
     if(playing()){
       $('#scenePrompt').hidden=true
       $('#sceneShowNotes').setAttribute('aria-expanded','false')
@@ -284,6 +287,7 @@ export function setupStory(editor,{source,rendered,notify,project}){
         document.documentElement.requestFullscreen().then(()=>enteredFullscreen=true).catch(()=>{})
     }else{
       dialog.show()
+      camera.fit()
       $('#storyPlay').focus()
       if(enteredFullscreen&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})
       enteredFullscreen=false
@@ -304,6 +308,7 @@ export function setupStory(editor,{source,rendered,notify,project}){
       if(!playing())$('#storySave').click()
       return
     }
+    if(camera.key(e))return
     if(!playing()){
       if(!e.target.closest('input,textarea,select')){
         if(e.key==='Escape')$('#storyClose').click()

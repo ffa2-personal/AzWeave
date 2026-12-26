@@ -130,3 +130,19 @@ test('AW-08 contract and Spec Kit redact links and paths, including malformed ra
   await assert.rejects(buildContract({source:privateSource.replace('500 /s','500 /s/PRIVATE_RATE'),companion},draft),
     {message:'Invalid companion. Correct broken-goal-ref before export.'})
 })
+
+test('contract and Spec Kit keep API routes and still withhold local paths',async()=>{
+  const kept=['GET /orders/{id}?page=2','Edge (v2 /orders).','Calling GET /orders returns 200 within 200ms','POST /orders/{id}/items is idempotent; /health stays up.']
+  const routes=source.replace('api -> db: Read',`api -> db: ${JSON.stringify(kept[0])}`).replace('Platform',JSON.stringify(kept[1]))
+  const requirements=companion.requirements.map((item,i)=>i?item:{...item,acceptance:kept[2],statement:kept[3]})
+  const contract=await buildContract({source:routes,companion:{...companion,requirements}},draft)
+  const text=JSON.stringify([contract,prepareSpecKitContext(contract)])
+  assert.doesNotMatch(text,/\[withheld\]/)
+  for(const route of kept)assert.ok(text.includes(route),route)
+  for(const path of ['GET //PRIVATE_SHARE/x','GET /a then /home/PRIVATE_HOME','see /PRIVATE_DIR/notes','open /PRIVATE_FILE.txt',
+    'run \\PRIVATE_ROOT','D:/PRIVATE_DRIVE','get /PRIVATE_LOWER/x','GET /ok\\PRIVATE_BACK','GET /a https://example.invalid/PRIVATE_URL']){
+    const hidden=await buildContract({source:source.replace('Platform',JSON.stringify(path)),companion},draft)
+    assert.doesNotMatch(JSON.stringify(hidden),/PRIVATE_/,path)
+    assert.equal(verifyContract(hidden).model.boundaries[0].owner,'[withheld]',path)
+  }
+})

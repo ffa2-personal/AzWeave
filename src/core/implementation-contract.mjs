@@ -46,13 +46,21 @@ function replay(baseline,inputs,asOf){
 // Model and companion records came through their own closed parsers. Exclude
 // source metadata entirely, and withhold free text containing links or local
 // paths (including UNC, drive, POSIX and file URLs). Never rewrite a target.
-const privateText=/(?:[a-z]:[\\/]|\\\\|(?:^|[\s("'`=:[<])[/\\]\S|\b(?:https?|file|mailto|data):|]\s*\(|<\s*(?:img|a|script)\b)/i
+const linkOrDrive=/(?:[a-z]:[\\/]|\\\\|\b(?:https?|file|mailto|data):|]\s*\(|<\s*(?:img|a|script)\b)/i
+const localPath=/(?:^|[\s("'`=:[<])[/\\]\S/
+// An API route is part of the design, not a local path. Only the local path
+// check skips routes: one written after an HTTP method (GET /orders/{id}) or a
+// single segment (/health). A route must end at a space, the end of the text or
+// closing punctuation, so nothing attached to it is kept unchecked. The
+// lookahead with \1 matches a route whole, never a shorter part of it.
+const route=/(?:\b(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\s+(?=((?:\/(?:[\w.~%{}$@+-]|:(?=\w))+)+\/?(?:\?(?:[\w.~%{}$@+&=-]|[,:](?=\w))*)?))\1|(?<=^|[\s("'`[<])\/[\w~{}-]+)(?=[)\]>"'`*.,;:!?]*(?:\s|$))/g
+const privateText=text=>linkOrDrive.test(text)||localPath.test(text.replace(route,' '))
 function publicData(value,key=''){
   if(Array.isArray(value))return value.map(item=>publicData(item,key))
   if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value)
     .filter(([name])=>!['source','sourceRef','notes','link','url'].includes(name))
     .map(([name,item])=>[name,publicData(item,name)]))
-  if(typeof value==='string'&&privateText.test(value)){
+  if(typeof value==='string'&&privateText(value)){
     // A valid rate can contain a space before the slash, e.g. "500 /s".
     if(key==='throughput'&&!validateField(key,value))return value
     if(['id','node','src','dst','parent'].includes(key))throw Error('Remove paths or links from diagram IDs before export.')

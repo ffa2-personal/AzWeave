@@ -21,6 +21,33 @@ test('flowchart migration preserves nested membership, arrows, icons and referen
   assert.equal(round.shapes.filter(n=>n.icon).length,6)
   assert.equal(round.edges.find(e=>e.src==='ai').label,'queries')
 })
+test('Mermaid entity codes import as characters and survive a round trip',async()=>{
+  const {text}=await convertMermaid('flowchart LR\n  a["He said #quot;hi#quot; and #35;1"] -->|"#lt;ok#gt; #amp; #9829;"| b[AT&T; x]\n')
+  const d=await inspect(text)
+  assert.equal(d.shapes.find(s=>s.id==='a').label,'He said "hi" and #1')
+  assert.equal(d.shapes.find(s=>s.id==='b').label,'AT&T; x')
+  assert.equal(d.edges[0].label,'<ok> & ♥')
+  const label='Say "hi" #1 <b> & co; 100% | x &quot;'
+  const mmd=await exportMermaid(`a: ${JSON.stringify(label)}\nb: B\na -> b: ${JSON.stringify(label)}\n`)
+  const round=await inspect((await convertMermaid(mmd.text)).text)
+  assert.equal(round.shapes.find(s=>s.id==='a').label,label)
+  assert.equal(round.edges[0].label,label)
+  const sequence=await convertMermaid('sequenceDiagram\n  participant A as Alice #quot;A#quot;\n  participant B as Bob\n  A->>B: Pay #35;1 &amp; go\n')
+  assert.match(sequence.text,/"Alice \\"A\\""/)
+  assert.match(sequence.text,/"Pay #1 & go"/)
+})
+test('Mermaid export keeps shapes whose quoted ID contains a dot',async()=>{
+  const source='"api.contoso.com": Public API\ndb: DB\n"10.0.0.0/16": VNet {\n  vm: VM\n  "a.b": AB\n}\n"api.contoso.com" -> "10.0.0.0/16".vm: Calls\n"10.0.0.0/16"."a.b" -> db\n'
+  const {text}=await exportMermaid(source)
+  for(const label of ['Public API','DB','VNet','VM','AB'])assert.ok(text.includes(`"${label}"`),label+' is exported')
+  assert.match(text,/ {2}subgraph \w+\["VNet"\]\n {4}\w+\["VM"\]\n {4}\w+\["AB"\]\n {2}end\n/)
+  assert.match(text,/-->\|"Calls"\|/)
+  const round=await inspect((await convertMermaid(text)).text)
+  assert.equal(round.shapes.length,5)
+  assert.equal(round.edges.length,2)
+  const group=round.shapes.find(s=>s.label==='VNet').id
+  assert.deepEqual(round.shapes.filter(s=>s.id.startsWith(group+'.')).map(s=>s.label).sort(),['AB','VM'])
+})
 test('unsupported and malformed Mermaid input does not create a partial diagram',async()=>{
   await assert.rejects(convertMermaid('pie\n "Success": 50'),/Expected/)
   await assert.rejects(convertMermaid('flowchart TD\n A -->'),/Mermaid line/)

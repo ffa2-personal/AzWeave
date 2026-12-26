@@ -6,6 +6,8 @@
 
 - A web build of Studio runs the whole editor in the browser and saves diagrams there, with no login or server. Build it with `npm run build:web` and test it with `npm run test:hosted`. The pilot runs at [azweave.com](https://azweave.com) on [Azure Static Web Apps](docs/HOSTING.md). It has no assistant connection or local folder.
 
+- [Resize a component or group](docs/STUDIO_UI.md#resizing-a-component-or-group) by dragging a corner or entering its width and height. **Reset size** returns to automatic sizing. MCP offers the same `size` edit.
+- Press **Ctrl+F** in the code editor to [search the whole file](docs/STUDIO_UI.md#searching-the-code).
 - Give your assistant a file you edited and downloaded from the hosted Studio, and it can [show what changed and save it](docs/MCP.md#open-a-design-in-studio). If the original also changed, nothing is overwritten.
 - `open_in_studio` can include attached notes and snippets when you ask for them. Studio shows how many before you add the design.
 - Shapes can be selected and moved in Firefox.

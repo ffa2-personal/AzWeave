@@ -34,6 +34,20 @@ In **Present**, pinch or hold **Ctrl** and scroll to zoom at the pointer, then d
 
 An exported HTML presentation contains no scripts, so it can't zoom at the pointer. Select **Actual size** and scroll, or use the browser's own zoom. **Actual size** stays on when you change slide.
 
+## Resizing a component or group
+
+Select a component and drag one of its corners, or enter **Width** and **Height** under **Size** in the inspector and press **Enter**. **Reset size** returns to automatic sizing. One Undo reverses a resize.
+
+- Other components stay where they are, and connections reroute. Like a move, a resize fixes the positions in the drawing.
+- A component keeps room for its label and icon. The inspector gives the smallest size when a value is too small.
+- A group starts at its first member, so it has one handle, at the bottom right. It always has room for its members.
+- Circles and squares keep equal sides. Text, notes and code blocks have a width only, under **Content**.
+- Unlock a locked component first. Swimlanes set their own sizes.
+
+## Searching the code
+
+Press **Ctrl+F** (**Cmd+F** on a Mac) in the code editor to search the whole file. **Enter** finds the next match and **Shift+Enter** the previous one. **Escape** closes the search and returns to the code. You can also replace text, and Undo reverses it.
+
 ## Removing a service
 
 Select one or more services and press **Delete** (or **Backspace**), or choose **Delete** under **Actions** in **More design tools**. Studio removes their connections too, keeps everything else in place and says what changed. One **Undo** restores all of it. Saved views and scenes drop the removed service. Attached documentation is kept and marked as missing its node, so you can point it at another service.

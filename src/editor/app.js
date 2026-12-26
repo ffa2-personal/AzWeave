@@ -3,6 +3,7 @@ import {undoNodeMove,nodeMove,composeMoves} from './documentation-moves.js'
 import {createIcons,Plus,Search,FolderOpen,ArrowUpRight,PanelLeft,Pencil,CircleCheck,Upload,Download,ChevronDown,CodeXml,Undo2,Redo2,Copy,Eye,Maximize,Minus,Scan,FileCode,Ellipsis} from 'lucide'
 import {EditorView,lineNumbers,keymap,Decoration} from '@codemirror/view'
 import {EditorState} from '@codemirror/state'
+import {search,searchKeymap} from '@codemirror/search'
 import {foldService,foldGutter,foldKeymap} from '@codemirror/language'
 import {Blocks,X,Sparkles} from 'lucide'
 import {setupIntelligence} from './intelligence.js'
@@ -111,10 +112,12 @@ function historyButtons(state){
   $('#undo').disabled=!undoDepth(state)
   $('#redo').disabled=!redoDepth(state)
 }
+const searchWords={next:'Next',previous:'Previous',all:'Select all','match case':'Match case',regexp:'Regular expression','by word':'Whole word',
+  replace:'Replace','replace all':'Replace all',close:'Close search','Go to line':'Go to line',go:'Go'}
 function state(doc){
   return EditorState.create({doc,extensions:[history(),undoNodeMove,lineNumbers(),highlight,EditorView.lineWrapping,
     EditorView.contentAttributes.of({'aria-label':'Diagram source','aria-description':'Press Escape then Tab to leave the editor.',tabindex:'0'}),
-    groups,foldGutter(),keymap.of([indentWithTab,...defaultKeymap,...historyKeymap,...foldKeymap]),
+    groups,foldGutter(),search({top:true}),EditorState.phrases.of(searchWords),keymap.of([...searchKeymap,indentWithTab,...defaultKeymap,...historyKeymap,...foldKeymap]),
     // Chromium can split one multiline insertText into several DOM mutations
     // across CodeMirror's viewport gap. Apply the original input as one edit.
     EditorView.domEventHandlers({beforeinput(event,view){

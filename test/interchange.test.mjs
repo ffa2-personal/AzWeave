@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {convertMermaid,exportMermaid} from '../src/core/interchange.mjs'
 import {inspect} from '../src/core/inspect.mjs'
+import {references} from '../src/core/references.mjs'
 import {disposeD2} from '../src/core/d2-engine.mjs'
 
 test.after(disposeD2)
@@ -47,6 +48,34 @@ test('Mermaid export keeps shapes whose quoted ID contains a dot',async()=>{
   assert.equal(round.edges.length,2)
   const group=round.shapes.find(s=>s.label==='VNet').id
   assert.deepEqual(round.shapes.filter(s=>s.id.startsWith(group+'.')).map(s=>s.label).sort(),['AB','VM'])
+})
+test('Mermaid nodes named like D2 style keywords import under a safe ID',async()=>{
+  for(const id of ['fill','Stroke','opacity','font','bold','italic','underline','shadow','multiple','filled']){
+    const {text,idMap}=await convertMermaid(`flowchart LR\n  ${id}[Some ${id}] --> other[Other]\n`)
+    assert.equal(idMap[id],'n_'+id)
+    const d=await inspect(text)
+    assert.equal(d.shapes.find(s=>s.id==='n_'+id).label,'Some '+id)
+    assert.equal(d.edges.length,1)
+  }
+})
+test('a Gantt schedule with pipes imports as one text block',async()=>{
+  const lines=['  title Plan | Q1','  section A','  Task a || b :a1, 2024-01-01, 30d','  |']
+  const {text,warnings}=await convertMermaid('gantt\n'+lines.join('\n')+'\n')
+  assert.match(warnings.join(' '),/Gantt schedule imported as an editable text block/)
+  assert.ok(text.startsWith('schedule: |||text\n'+lines.map(line=>'  '+line).join('\n')+'\n|||\n'),text)
+  assert.deepEqual((await inspect(text)).shapes.map(s=>s.id),['schedule'])
+  assert.deepEqual((await inspect((await convertMermaid('gantt\n  title Plan\n')).text)).shapes.map(s=>s.id),['schedule'])
+})
+test('a link to a shape that is not in the diagram is left out with a warning',async()=>{
+  const refs=mark=>['{"title":"Gone","url":"https://x.test/","node":"zzz"}','{"title":"Kept","url":"https://y.test/","node":"a"}','{"title":"Whole","url":"https://z.test/"}'].map(json=>mark+' @ref '+json).join('\n')+'\n'
+  const kept=[['Kept','a'],['Whole',undefined]],left=/The link "Gone" points to a shape that is not in the diagram, so it was left out\./
+  const imported=await convertMermaid('flowchart LR\n  a[A] --> b[B]\n'+refs('%%'))
+  assert.deepEqual(references(imported.text).map(r=>[r.title,r.node]),kept)
+  assert.match(imported.warnings.join(' '),left)
+  const exported=await exportMermaid('a: A\nb: B\na -> b\n'+refs('#'))
+  assert.deepEqual(references(exported.text).map(r=>[r.title,r.node]),kept)
+  assert.match(exported.warnings.join(' '),left)
+  assert.doesNotMatch((await convertMermaid('flowchart LR\n  a[A]\n'+refs('%%').split('\n').slice(1).join('\n'))).warnings.join(' '),/left out/)
 })
 test('unsupported and malformed Mermaid input does not create a partial diagram',async()=>{
   await assert.rejects(convertMermaid('pie\n "Success": 50'),/Expected/)

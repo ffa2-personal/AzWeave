@@ -117,7 +117,7 @@ export function openStore({name:database='azweave',seed={},written}={}){
   }
   const list=()=>transaction('readonly',async records=>(await records.names()).sort((a,b)=>a.localeCompare(b)))
 
-  async function create(records,{name,text,workshopFrom}){
+  async function create(records,{name,text,workshopFrom,documentation,origin}){
     if(workshopFrom){
       if(!isD2Name(workshopFrom.name)||!isAzWeave(name))fail('Workshop needs a D2 original and a new .azweave file.')
       if(sha256((await find(records,workshopFrom.name)).text)!==workshopFrom.revision)
@@ -125,7 +125,8 @@ export function openStore({name:database='azweave',seed={},written}={}){
     }
     if(await records.has(key(name)))
       workshopFrom?fail('Name already in use. Choose another name for the copy.',409):fail('Name already in use.')
-    await records.put({name,text,updated:Date.now()},key(name))
+    // `origin` is the saved version a design from a link was copied from.
+    await records.put({name,text,updated:Date.now(),...(documentation?.length&&{documentation:encodeDocumentation(documentation)}),...(origin&&{origin})},key(name))
     return {text,revision:sha256(text)}
   }
   async function change(records,action,{name,text,revision,to,documentationRevision,items,nodeMoves}){
@@ -170,8 +171,8 @@ export function openStore({name:database='azweave',seed={},written}={}){
     if(!['read','readDocumentation','create','save','saveDocumentation','rename','delete'].includes(action))fail('Unknown action.')
     checkName(data.name)
     if(action==='read')return transaction('readonly',async records=>{
-      const {text}=await find(records,data.name)
-      return {text,revision:sha256(text)}
+      const {text,origin}=await find(records,data.name)
+      return {text,revision:sha256(text),...(origin&&{origin})}
     })
     if(!nativeName(data.name))fail('Mermaid originals are read-only. Convert to a new .d2 file.')
     if(action==='readDocumentation')return transaction('readonly',async records=>{

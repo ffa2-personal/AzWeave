@@ -217,7 +217,8 @@ export function setupStudioShell(app){
     meet.title=d2?'Create a separate AzWeave copy for Workshop':$('#startWorkshop').title||'Start workshop'
     $('#startWorkshop').hidden=d2
     sequence.hidden=!graph?.sequence
-    insert.hidden=views.hidden=!!graph?.sequence
+    insert.hidden=!!graph?.sequence
+    views.hidden=!!graph?.sequence&&!graph.boards.size
     insert.disabled=!!graph?.sequence||/^# @flowchart /m.test(app.source())
     if(!graph||page!=='design')contentTools.hide()
     if(doc.dataset.page==='home')return

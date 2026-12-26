@@ -16,9 +16,15 @@ A single `# @views` comment holds stable view IDs, selected component IDs, prese
 
 Both Explore image exports and story projections rebuild a graph of the included items. Select **View** for just the visible SVG or PNG. Source and offline diagram exports still include the full model. MCP `inspect_diagram` exposes view IDs and warnings, and `set_story` accepts a scene's `view` ID.
 
+## Boards as pages
+
+Views lists the base drawing and every board when a design has boards. A board opens as a read-only page, and `link: layers.name` opens it from the drawing. Saved views, search and folding apply to the base drawing only. MCP reaches the same boards with the `board` key of `render_diagram` and `check_layout`, and both report links to missing boards through the shared check.
+
+Zooming in Present and following links are ways of looking at a drawing, so they have no MCP tool. An exported presentation has no scripts and offers **Actual size** instead of zoom at the pointer.
+
 ## Files
 
-[Core](../../src/core/named-views.mjs), [Explore editor](../../src/editor/named-views.js), [story playback](../../src/editor/story.js), [browser walkthrough](../../scripts/browser-views.mjs). Follow the [shared implementation and test rules](README.md#rules-for-every-spec).
+[Core](../../src/core/named-views.mjs), [Explore editor](../../src/editor/named-views.js), [story playback](../../src/editor/story.js), [view walkthrough](../../scripts/browser-views.mjs), [board walkthrough](../../scripts/browser-pages.mjs). Follow the [shared implementation and test rules](README.md#rules-for-every-spec).
 
 ## Studio and MCP parity
 

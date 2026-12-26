@@ -1,13 +1,15 @@
 import flowchart from '@mermaid-js/diagram-flowchart'
 import {blockInventory} from './content-blocks.mjs'
+import {blockLiteral} from './block-literal.mjs'
 import {runD2} from './d2-engine.mjs'
 import {references,refLine,reference} from './references.mjs'
 import {parseSequence,timeline,verifySequence} from './sequence.mjs'
 import {pin} from './d2-source.mjs'
+import {hierarchy} from './visibility.mjs'
 import {readStory,writeStory} from './story-source.mjs'
 
 const quote=s=>JSON.stringify(String(s)).replaceAll('${','\\${')
-const keywords=/^(?:_|shape|label|icon|style|link|direction|class|classes|layers|steps|scenarios|tooltip|vars|near|width|height|top|left|constraint|grid-.*|animated|source-arrowhead|target-arrowhead|end|graph|flowchart|subgraph|click|default|style|classDef|participant|actor|null|true|false)$/i
+const keywords=/^(?:_|shape|label|icon|style|link|direction|class|classes|layers|steps|scenarios|tooltip|vars|near|width|height|top|left|constraint|grid-.*|animated|opacity|stroke|fill|font|bold|italic|underline|shadow|multiple|filled|source-arrowhead|target-arrowhead|end|graph|flowchart|subgraph|click|default|style|classDef|participant|actor|null|true|false)$/i
 function identifiers(){
   const used=new Set()
   return raw=>{
@@ -21,7 +23,15 @@ function identifiers(){
 }
 const directions={LR:'right',RL:'left',TB:'down',TD:'down',BT:'up'}
 const shapes={circle:'circle',doublecircle:'circle',stadium:'oval',diamond:'diamond',cylinder:'cylinder',hexagon:'hexagon',square:'rectangle',round:'rectangle',rect:'rectangle'}
-const decode=s=>s.replace(/<br\s*\/?>/gi,'\n').replace(/#(quot|\d{1,6});/g,(_,v)=>v==='quot'?'"':String.fromCodePoint(+v))
+// The Mermaid parser turns its #quot; and #35; codes into HTML entities, while
+// sequence text arrives as written. One pass reads both, so nothing is decoded twice.
+const entities={quot:'"',amp:'&',lt:'<',gt:'>',apos:"'",nbsp:'\u00a0'}
+const decode=s=>s.replace(/<br\s*\/?>/gi,'\n').replace(/&(?:#(\d{1,7})|#[xX]([\da-fA-F]{1,6})|([a-zA-Z]+));|#(?:([a-zA-Z]+)|(\d{1,6}));/g,(all,decimal,hex,entity,plain,raw)=>{
+  const name=entity||plain
+  if(name)return Object.hasOwn(entities,name)?entities[name]:all
+  const code=hex?parseInt(hex,16):+(decimal??raw)
+  return code<=0x10ffff?String.fromCodePoint(code):all
+})
 function flow(text,warnings){
   const {model:m,diagnostics}=flowchart.parse(text,{config:{}})
   for(const d of diagnostics){
@@ -163,11 +173,13 @@ export async function convertMermaid(input){
   else if(/^sequenceDiagram\b/i.test(body))result=sequence(body,warnings)
   else if(/^architecture-beta\b/.test(body))result=architecture(body,warnings)
   else if(/^gantt\b/.test(body)){
+    const schedule=body.split('\n').slice(1).join('\n')
+    if(!schedule.trim())throw Error('The Gantt schedule is empty. Add its title or tasks below the gantt line.')
     warnings.add('Gantt schedule imported as an editable text block, not a timeline.')
-    result={ids:new Map(),lines:['schedule: |text',...body.split('\n').slice(1).map(s=>'  '+s.replace(/^\s*\|\s*$/,'｜')),'|']}
+    result={ids:new Map(),lines:['schedule: '+blockLiteral('text',schedule)]}
   }else throw Error('Expected a Mermaid flowchart, graph, architecture-beta, sequenceDiagram or Gantt schedule.')
   const {ids,lines}=result
-  for(const ref of references(text))lines.push(refLine({...ref,node:ids.get(ref.node)},true))
+  lines.push(...linkLines(text,ids,warnings,true))
   let code=lines.join('\n')+'\n'
   const scenes=readStory(text)
   if(scenes.length)code=writeStory(code,true,scenes.map(s=>({...s,ids:s.ids.map(id=>ids.get(id)||id)})))
@@ -187,6 +199,16 @@ export async function convertMermaid(input){
   return {text:code,warnings:[...warnings],idMap:Object.fromEntries(ids)}
 }
 
+// A link to a shape that is not in the diagram is left out. Dropping only its
+// target would turn it into a link for the whole diagram.
+function linkLines(text,ids,warnings,d2){
+  const lines=[]
+  for(const ref of references(text)){
+    if(!ref.node||ids.has(ref.node))lines.push(refLine({...ref,node:ids.get(ref.node)},d2))
+    else warnings.add(`The link "${ref.title}" points to a shape that is not in the diagram, so it was left out.`)
+  }
+  return lines
+}
 const escape=s=>s.replace(/\s+/g,' ').replace(/["<>|#;&`]/g,c=>`#${c.charCodeAt(0)};`)
 export async function exportMermaid(text){
   const {shapes:nodes,edges,direction,sequence,boards}=await runD2({text,check:true})
@@ -195,7 +217,9 @@ export async function exportMermaid(text){
     warnings.add('Mermaid omits explanatory links. Keep the original source to preserve them.')
   if(/^# @flowchart /m.test(text))warnings.add('Mermaid omits explicit Start and End roles and swimlane ownership. Keep the D2 file to preserve them.')
   const lines=[sequence?'sequenceDiagram':`flowchart ${{right:'LR',left:'RL',up:'BT',down:'TD'}[direction]||'TD'}`]
-  const parent=n=>n.id.includes('.')?n.id.slice(0,n.id.lastIndexOf('.')):''
+  // A dot inside a quoted ID is not a path. Only a real group is a parent.
+  const parents=hierarchy(new Map(nodes.map(n=>[n.id,n])))
+  const parent=n=>parents.get(n.id).at(-1)||''
   const emit=(group='',indent='  ')=>{
     for(const n of nodes.filter(n=>parent(n)===group)){
       const id=ids.get(n.id),label=escape(n.label||n.id)
@@ -256,7 +280,7 @@ export async function exportMermaid(text){
     if(sequence)lines.push(`  ${a}->>${b}: ${label}`)
     else lines.push(`  ${a} ${from&&to?'<-->':from||to?'-->':'---'}${label?`|"${label}"|`:''} ${b}`)
   }
-  for(const ref of references(text))lines.push(refLine({...ref,node:ids.get(ref.node)}))
+  lines.push(...linkLines(text,ids,warnings))
   if(boards.length||/^# @story/m.test(text))warnings.add('Only the base diagram is exported. Boards, scenes and presenter notes are omitted.')
   warnings.add('Mermaid uses automatic layout and simplified styling.')
   const output=lines.join('\n')+'\n'

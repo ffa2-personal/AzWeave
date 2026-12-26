@@ -11,6 +11,12 @@
 - Give your assistant a file you edited and downloaded from the hosted Studio, and it can [show what changed and save it](docs/MCP.md#open-a-design-in-studio). If the original also changed, nothing is overwritten.
 - `open_in_studio` can include attached notes and snippets when you ask for them. Studio shows how many before you add the design.
 - Shapes can be selected and moved in Firefox.
+- The implementation contract and Spec Kit files keep API routes such as `GET /orders/{id}` and `/health`. Text with a route was replaced by `[withheld]` before, including accepted criteria. Local paths and links are still withheld.
+- Mermaid import reads entity codes such as `#quot;` and `#35;` as the characters they stand for, so labels with quotation marks and other special characters survive an export and re-import.
+- Mermaid sequence diagrams also read named codes such as `#lt;` and `#amp;`, and importing an empty Gantt schedule says that it is empty.
+- Mermaid export keeps shapes and groups whose quoted ID contains a dot, such as `"api.contoso.com"`. They were left out before.
+- Mermaid import accepts nodes named `fill`, `stroke`, `font` and other D2 style words, and Gantt schedules that contain `|`. Both failed to convert before.
+- A link to a shape that is not in the diagram is left out of a Mermaid import or export, with a warning. It used to become a link for the whole diagram.
 - A question you cancelled or undid in **Add question** is no longer added when you press **Enter** in another dialog, such as Quick find.
 - `check_layout` no longer reports a connection as running through the label of the shape it ends at when the label fits its box. It now measures a label by the width of its letters, so it also finds lines over wide labels that it missed before.
 - `check_layout` checks one layer, scenario or step when given its `board` key. It reports board text that would be too small to read in Present, and so does **Views → Check layout** in Studio.

@@ -180,7 +180,9 @@ export function setupStudio(app){
   function page(next){
     active=next
     body.dataset.page=next
-    document.title=`${next[0].toUpperCase()+next.slice(1)} · ${current()?stem(current())+' · ':''}AzWeave`
+    // The hosted site keeps its descriptive title for a first visitor, which is what a search engine sees.
+    document.title=body.dataset.siteTitle&&!localStorage.getItem('draftNotice')?body.dataset.siteTitle:
+      `${next[0].toUpperCase()+next.slice(1)} · ${current()?stem(current())+' · ':''}AzWeave`
     $('#designArea').inert=next!=='design'||ideas.open
     if(next==='design')editor.requestMeasure()
     if(next==='home')list(names,current())

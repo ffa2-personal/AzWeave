@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import {join} from 'node:path'
 import {serve} from './serve.mjs'
 
-const types={html:'text/html; charset=utf-8',js:'text/javascript',css:'text/css',svg:'image/svg+xml',woff2:'font/woff2',txt:'text/plain'}
+const types={html:'text/html; charset=utf-8',js:'text/javascript',css:'text/css',svg:'image/svg+xml',woff2:'font/woff2',txt:'text/plain',png:'image/png',xml:'application/xml'}
 // Reads the web build that will be deployed, the way Static Web Apps serves it.
 export function siteFiles(dir){
   const files=new Map()
@@ -87,6 +87,8 @@ export async function checkStudio(browser){
     assert.equal(await stored(page,'Orders platform.azweave'),fs.readFileSync('examples/Orders platform.azweave','utf8'))
     const notice=$('#draftNotice')
     await notice.filter({hasText:'AzWeave turns a customer conversation into a reviewable Azure recommendation. It is an independent project, not a Microsoft product. Your diagrams stay in this browser. Anyone using this browser profile can open them. Clearing site data removes them, and the browser may remove them if space runs low or you don’t visit for a while. Download a copy to keep one.'}).waitFor()
+    // A search engine renders the page as a first visitor, so the title must still describe the site.
+    assert.equal(await page.title(),'AzWeave · Turn a customer conversation into a reviewable Azure recommendation')
     await notice.getByRole('button',{name:'Got it'}).click()
     assert.equal(await notice.count(),0)
 

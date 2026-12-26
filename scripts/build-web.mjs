@@ -11,16 +11,31 @@ const sha=data=>createHash('sha256').update(data).digest('hex').slice(0,16)
 const copied=['logo.svg','preview.png','inter.woff2','mono.woff2']
 // What search results and link previews show for the hosted site.
 const message='Turn a customer conversation into a reviewable Azure recommendation'
+const site='https://azweave.com/',repository='https://github.com/ffa2-personal/AzWeave'
 const title=`AzWeave · ${message}`
 const description=`${message}. No sign-in, and diagrams stay in your browser. An independent open-source project, not a Microsoft product.`
+const structured={'@context':'https://schema.org','@type':'SoftwareApplication',name:'AzWeave',url:site,description,
+  applicationCategory:'DeveloperApplication',operatingSystem:'Web, Windows, macOS, Linux',
+  offers:{'@type':'Offer',price:'0',priceCurrency:'USD'},license:'https://opensource.org/license/mit',
+  image:`${site}preview.png`,sameAs:[repository]}
+// For readers that don't run JavaScript; the app itself has no other prose.
+const prose=`<noscript><style>main{display:none}</style><div style="max-width:640px;margin:48px auto;padding:0 20px">
+<h1>AzWeave: turn a customer conversation into a reviewable Azure recommendation</h1>
+<p>An architecture studio for Microsoft Azure Solution Engineers in presales. Draw an Azure or Microsoft Fabric design, explain the trade-offs, keep open questions apart from agreements and present it to a customer.</p>
+<p>AzWeave is an independent open-source project, not a Microsoft product. This studio needs JavaScript. <a href="${repository}">Read about it and get the source on GitHub</a>.</p>
+</div></noscript>`
 const about=[`<title>${title}</title>`,
   `<meta name="description" content="${description}">`,
   '<meta property="og:type" content="website">',
-  '<meta property="og:url" content="https://azweave.com/">',
+  `<meta property="og:url" content="${site}">`,
   `<meta property="og:title" content="${title}">`,
   `<meta property="og:description" content="${description}">`,
-  '<meta property="og:image" content="https://azweave.com/preview.png">',
-  '<meta name="twitter:card" content="summary_large_image">'].join('\n')
+  `<meta property="og:image" content="${site}preview.png">`,
+  '<meta name="twitter:card" content="summary_large_image">',
+  '<meta property="og:site_name" content="AzWeave">',
+  `<meta property="og:image:alt" content="${message}, above the AzWeave editor">`,
+  `<link rel="canonical" href="${site}">`,
+  `<script type="application/ld+json">${JSON.stringify(structured)}</script>`].join('\n')
 const wording=[
   ['<span>Saved locally</span>','<span>Saved in this browser</span>'],
   ['Diagrams saved in your local workspace.','Diagrams saved in this browser.'],
@@ -79,6 +94,8 @@ export async function buildWeb(out){
   fs.writeFileSync(join(out,viewerName),viewer)
   for(const name of copied)fs.copyFileSync(join(root,'public',name),join(out,name))
   fs.copyFileSync(join(root,'web/staticwebapp.config.json'),join(out,'staticwebapp.config.json'))
+  fs.writeFileSync(join(out,'robots.txt'),`User-agent: *\nAllow: /\nSitemap: ${site}sitemap.xml\n`)
+  fs.writeFileSync(join(out,'sitemap.xml'),`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${site}</loc></url></urlset>\n`)
   fs.writeFileSync(join(out,'licenses.txt'),licenses([engine.metafile,app.metafile]))
 
   let html=read('public/index.html')
@@ -87,6 +104,7 @@ export async function buildWeb(out){
   html=html.replace(setup,'')
   for(const [from,to] of wording)html=replaceOnce(html,from,to)
   html=replaceOnce(html,'<title>AzWeave · Architecture studio</title>',about)
+  html=replaceOnce(html,'<body class="studio">',`<body class="studio" data-site-title="${title}">\n${prose}`)
   html=replaceOnce(html,'src="app.js"',`src="/${appName}"`)
   // A new page never pairs with styles cached from the version before it.
   html=html.replace(/href="([\w-]+\.css)"/g,(_,name)=>{

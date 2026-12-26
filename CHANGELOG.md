@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- A link to [azweave.com](https://azweave.com) now has a title, description and preview image, and the first visit says what AzWeave is for.
+- A link to [azweave.com](https://azweave.com) now has a title, description and preview image, and the first visit says what AzWeave is for. Search engines get a `robots.txt`, a sitemap, a canonical address and structured data.
 
 - Assistants can open a design in the hosted Studio with `open_in_studio`. Studio asks before it keeps a copy, and the design is not sent to a server. A [standalone MCP server](docs/MCP.md#connect-without-a-clone) needs no clone or build and is available as a preview.
 

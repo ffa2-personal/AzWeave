@@ -4,6 +4,7 @@ import {readableWindow} from './legibility.mjs'
 import {d2Icon} from './azure.js'
 import {blankIcon} from './blank-icon.mjs'
 import {escapeId,decodeXml as decode} from './svg-xml.mjs'
+import {textWidth} from './text-width.mjs'
 
 // Node has no DOM, so read geometry from the SVG text D2 just rendered.
 // Everything stays in the nested <svg>'s viewBox units, which are the same
@@ -65,13 +66,15 @@ function elements(svg){
   return groups
 }
 
-// Without font metrics, estimate from D2's Source Sans Pro: about half an em
-// per character, a 0.8 em ascent and 1.15 em between baselines.
+// Without a font to measure with, add up the width of each character in D2's
+// Source Sans Pro, with a 0.8 em ascent and 1.15 em between baselines. Titles
+// of leaf shapes are bold.
 function textBox(el,id){
   const size=+/font-size:\s*([\d.]+)px/.exec(el.style||'')?.[1]||16
   const anchor=/text-anchor:\s*(\w+)/.exec(el.style||'')?.[1]||'start'
   const lines=el.lines?.length?el.lines:['']
-  const width=Math.max(...lines.map(s=>s.length))*size*.5
+  const heavy=/(^|\s)text-bold(\s|$)/.test(el.class||'')
+  const width=Math.max(...lines.map(s=>textWidth(s,size,heavy)))
   const x=+el.x-(anchor==='middle'?width/2:anchor==='end'?width:0)
   return {id,x,y:+el.y-size*.8,width,height:size*(1+(lines.length-1)*1.15)}
 }

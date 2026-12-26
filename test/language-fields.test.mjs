@@ -132,15 +132,20 @@ test('AW-08 contract and Spec Kit redact links and paths, including malformed ra
 })
 
 test('contract and Spec Kit keep API routes and still withhold local paths',async()=>{
-  const kept=['GET /orders/{id}?page=2','Edge (v2 /orders).','Calling GET /orders returns 200 within 200ms','POST /orders/{id}/items is idempotent; /health stays up.']
+  const kept=['GET /orders/{id}?page=2','Edge (v2 /orders).','Calling GET /orders returns 200 within 200ms','POST /orders/{id}/items is idempotent; /health stays up.',
+    'PATCH /v1/users/:id, then (GET /v1/orders). Is /ready up?','POST /v1/jobs/{id}:cancel?force=true&api-version=2026-01-01']
   const routes=source.replace('api -> db: Read',`api -> db: ${JSON.stringify(kept[0])}`).replace('Platform',JSON.stringify(kept[1]))
-  const requirements=companion.requirements.map((item,i)=>i?item:{...item,acceptance:kept[2],statement:kept[3]})
+  const requirements=companion.requirements.map((item,i)=>i>1?item:{...item,acceptance:kept[2+2*i],statement:kept[3+2*i]})
   const contract=await buildContract({source:routes,companion:{...companion,requirements}},draft)
   const text=JSON.stringify([contract,prepareSpecKitContext(contract)])
   assert.doesNotMatch(text,/\[withheld\]/)
   for(const route of kept)assert.ok(text.includes(route),route)
   for(const path of ['GET //PRIVATE_SHARE/x','GET /a then /home/PRIVATE_HOME','see /PRIVATE_DIR/notes','open /PRIVATE_FILE.txt',
-    'run \\PRIVATE_ROOT','D:/PRIVATE_DRIVE','get /PRIVATE_LOWER/x','GET /ok\\PRIVATE_BACK','GET /a https://example.invalid/PRIVATE_URL']){
+    'run \\PRIVATE_ROOT','D:/PRIVATE_DRIVE','get /PRIVATE_LOWER/x','GET /ok\\PRIVATE_BACK','GET /a https://example.invalid/PRIVATE_URL',
+    'GET /c:/PRIVATE_DRIVE/x','GET /a?next=https://example.invalid/PRIVATE_URL','GET /a,https://example.invalid/PRIVATE_URL',
+    'GET /a(https://example.invalid/PRIVATE_URL)','GET /a;mailto:PRIVATE_NAME@example.invalid','GET /a=file:///PRIVATE_FILE',
+    'GET /a//PRIVATE_SHARE/x','GET /a,/home/PRIVATE_HOME','GET /a:/home/PRIVATE_HOME','GET /a=/home/PRIVATE_HOME','GET /a)/home/PRIVATE_HOME',
+    'GET /a?next=/home/PRIVATE_HOME','/a,/home/PRIVATE_HOME','(/a)/home/PRIVATE_HOME','/PRIVATE_NAME@example']){
     const hidden=await buildContract({source:source.replace('Platform',JSON.stringify(path)),companion},draft)
     assert.doesNotMatch(JSON.stringify(hidden),/PRIVATE_/,path)
     assert.equal(verifyContract(hidden).model.boundaries[0].owner,'[withheld]',path)

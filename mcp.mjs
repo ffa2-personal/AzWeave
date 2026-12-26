@@ -21,6 +21,7 @@ import {setField,semanticFields} from './src/core/azweave-edit.mjs'
 import {editIntent,describeIntent} from './src/core/intent.mjs'
 import {describeJourneys} from './src/core/journeys.mjs'
 import {upsertRecord,editJourney,editObjective} from './src/core/azweave-records.mjs'
+import {reopenQuestion} from './src/core/workshop.mjs'
 import {sourceFormat,isAzWeave,nativeName} from './src/core/formats.mjs'
 import {convertMermaid,exportMermaid} from './src/core/interchange.mjs'
 import {writeStory} from './src/core/story-source.mjs'
@@ -742,15 +743,20 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
   const record=(kind,label)=>async({name,revision,id,[label]:value,...fields})=>{
     if(sourceFormat(name)!=='azweave')throw Error('Decision and question records require an .azweave file.')
     const doc=api('read',{name})
-    const result=upsertRecord(doc.text,{kind,id,base:fields.rule,label:value,fields})
-    return {...await write('save',{name,revision,text:result.text}),id:result.id,upgraded:result.upgraded}
+    // A settled question set back to open is reopened, as in Studio.
+    const {questions,decisions}=kind==='question'&&fields.status==='open'?compileAzWeave(doc.text).model:{}
+    const settled=questions?.find(q=>q.id===id&&q.status!=='open')
+    const reopened=settled&&reopenQuestion(doc.text,settled,decisions)
+    const result=upsertRecord(reopened?.text??doc.text,{kind,id,base:fields.rule,label:value,fields})
+    return {...await write('save',{name,revision,text:result.text}),id:result.id,upgraded:result.upgraded,
+      ...reopened&&{reopened:true,proposed:reopened.decision}}
   }
   const line=z.string().trim().min(1).max(500),prose=z.string().trim().min(1).max(4000).optional()
   const day=z.string().regex(/^\d{4}-\d\d-\d\d$/,'Use YYYY-MM-DD.').optional()
   const recordId=z.string().regex(/^[a-z0-9-]+$/,'Use lowercase letters, digits and hyphens.').max(80).optional()
   const shared={on:line.optional().describe('One dotted node ID such as db, one connection as "api -> db", or "operation:write-order" in 0.3. Omit for the whole diagram.'),
     rule:line.optional().describe('Guidance ID that raised it, e.g. the id of a review_design finding.')}
-  tool('record_question','Add or update one open question in an .azweave file without resending it, e.g. from a review_design finding: copy the finding id to rule and use "operation:<id>" for a named finding, otherwise its node or "src -> dst" pair to on. New targeted review questions default to the service or caller owner when declared. Omit id to create a question; pass an existing id to update it, such as status answered with the answer, or decision once a decision settles it. Omitted fields are unchanged. Edits only the affected lines; a 0.1 file is upgraded to # azweave: 0.2 and upgraded is true. Use the revision from read_diagram or inspect_diagram.',
+  tool('record_question','Add or update one open question in an .azweave file without resending it, e.g. from a review_design finding: copy the finding id to rule and use "operation:<id>" for a named finding, otherwise its node or "src -> dst" pair to on. New targeted review questions default to the service or caller owner when declared. Omit id to create a question; pass an existing id to update it, such as status answered with the answer, or decision once a decision settles it. Omitted fields are unchanged, except that setting an answered or dropped question back to open removes its answer and returns a linked agreed decision to proposed; the result then has reopened and proposed. Edits only the affected lines; a 0.1 file is upgraded to # azweave: 0.2 and upgraded is true. Use the revision from read_diagram or inspect_diagram.',
     {name,revision,id:recordId.describe('Existing question to update, or the ID for a new one. Omit to derive one from rule or text.'),
       text:line.describe('The question, one answerable sentence.'),...shared,owner:line.optional().describe('Who must answer. Only when stated.'),due:day,
       status:z.enum(['open','answered','dropped']).optional().describe('Defaults to open.'),answer:prose.describe('The answer in the user\'s words; set status answered with it.'),

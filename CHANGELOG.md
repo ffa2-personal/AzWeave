@@ -13,6 +13,7 @@
 - Shapes can be selected and moved in Firefox.
 - Mermaid import reads entity codes such as `#quot;` and `#35;` as the characters they stand for, so labels with quotation marks and other special characters survive an export and re-import.
 - Mermaid export keeps shapes and groups whose quoted ID contains a dot, such as `"api.contoso.com"`. They were left out before.
+- **Reopen question** no longer leaves the decision it led to marked as agreed. The decision returns to `proposed` and stays linked, the old answer leaves the file and stays in the form to revise, and **Undo** restores both. `record_question` with `status: open` does the same and reports it.
 - Mermaid import accepts nodes named `fill`, `stroke`, `font` and other D2 style words, and Gantt schedules that contain `|`. Both failed to convert before.
 - A link to a shape that is not in the diagram is left out of a Mermaid import or export, with a warning. It used to become a link for the whole diagram.
 - A question you cancelled or undid in **Add question** is no longer added when you press **Enter** in another dialog, such as Quick find.

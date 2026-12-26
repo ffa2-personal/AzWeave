@@ -1912,6 +1912,18 @@ api:`)
   for(const [tool,args] of [['record_question',{text:'Why?'}],['record_decision',{title:'Keep it',status:'agreed'}]])
     assert.equal(await refused(tool,{name:plain,revision:d2.revision,...args}),'Decision and question records require an .azweave file.')
   assert.equal(fs.readFileSync(join(dir,plain),'utf8'),'a -> b')
+  // Reopening a settled question withdraws the agreement it led to, as Reopen question does in Studio.
+  const reopened=await call('record_question',{name,revision:loose.revision,id:asked.id,text:finding.question,status:'open'})
+  assert.deepEqual([reopened.id,reopened.reopened,reopened.proposed,reopened.warnings.map(w=>w.code)],['managed-sql',true,'managed-sql',['unknown-rule','missing_question_target']])
+  const after=(await call('inspect_diagram',{name})).model
+  assert.deepEqual(after.questions.filter(q=>q.id==='managed-sql').map(({line,...q})=>q),[{id:'managed-sql',text:finding.question,status:'open',on:{src:'api',dst:'db'},
+    rule:'managed-sql',decision:'managed-sql'}])
+  assert.deepEqual(after.decisions.map(d=>[d.id,d.status,d.rationale]),[['managed-sql','proposed','Removes stored database passwords.']])
+  assert.deepEqual(await tracked(),[['managed-sql',{kind:'decision',id:'managed-sql',status:'proposed'}]])
+  // An open question stays as it is, and so does a decision nobody agreed.
+  const again=await call('record_question',{name,revision:reopened.revision,id:asked.id,text:finding.question,status:'open',owner:'Data team'})
+  assert.deepEqual([again.reopened,again.proposed],[undefined,undefined])
+  assert.equal((await call('inspect_diagram',{name})).model.decisions[0].status,'proposed')
 })
 
 test('read-only clients get a design summary by name or draft text without writes',async t=>{

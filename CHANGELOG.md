@@ -11,6 +11,7 @@
 - Give your assistant a file you edited and downloaded from the hosted Studio, and it can [show what changed and save it](docs/MCP.md#open-a-design-in-studio). If the original also changed, nothing is overwritten.
 - `open_in_studio` can include attached notes and snippets when you ask for them. Studio shows how many before you add the design.
 - Shapes can be selected and moved in Firefox.
+- A question you cancelled or undid in **Add question** is no longer added when you press **Enter** in another dialog, such as Quick find.
 - `check_layout` checks one layer, scenario or step when given its `board` key. It reports board text that would be too small to read in Present, and so does **Views → Check layout** in Studio.
 - `render_diagram` returns a PNG with `output: "png"`, so assistants that can't view SVG can check a drawing. It works offline and leaves out the SVG unless `includeSvg` is true. Warnings name blank icons and characters the fonts lack.
 - MCP results are shorter. `azweave_reference` lists topics and returns one at a time or searches them, and `inspect_visual` cuts long labels unless `fullLabels` is true. The full guide is still available as a resource.

@@ -135,8 +135,10 @@ export function setupStudio(app){
   }
   function dialog(title){
     popup.querySelector('h2').textContent=title
-    const content=popup.querySelector('.dialogContents')
-    content.replaceChildren()
+    // Each dialog gets a new body, so listeners a previous dialog put on it,
+    // such as submit on Enter, never act on fields that are no longer shown.
+    const old=popup.querySelector('.dialogContents'),content=old.cloneNode(false)
+    old.replaceWith(content)
     if(!popup.open)popup.showModal()
     return content
   }

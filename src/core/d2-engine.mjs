@@ -2,7 +2,7 @@ import {replaceNodeLabel,verifyLabel} from './node-label.mjs'
 import {layoutLanes,renderLanes} from './swimlanes.mjs'
 import {D2} from '@d2lang/d2'
 import {canvasState,d2Fragments} from './canvas-source.mjs'
-import {layoutOf,pins,routingOf} from './d2-source.mjs'
+import {isSequence,layoutOf,pins,routingOf} from './d2-source.mjs'
 import {route,readPorts} from './routing.mjs'
 import {fileBudget} from './connector-router.mjs'
 import {routeBoard,boardInventory} from './board.mjs'
@@ -154,7 +154,7 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
         if(paths.srcMember||paths.dstMember)memberPaths.set(i,paths)
       }
     }
-    const sequence=graph.root.attributes?.shape?.value?.startsWith('sequence')
+    const sequence=isSequence(graph.root.attributes)
     if(semantic){
       for(const {id} of [...compiled.model.services,...compiled.model.boundaries]){
         if(!nodes.has(id))extra.warnings.push({code:'unmatched-node',id,
@@ -269,7 +269,7 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
             boards.push({key:JSON.stringify(keys),title:keys.filter((_,i)=>i%2).join(' / '),
             ...(boardDetails?{nodes:child.shapes.map(({id,label})=>({id,label})),links:child.connections.map(e=>e.id),
               ...(boardDetails==='inventory'?{...boardInventory(child),direction:root?.root?.attributes?.direction?.value||'down',
-                sequence:!!root?.root?.attributes?.shape?.value?.startsWith('sequence')}:{})}:{}),
+                sequence:isSequence(root?.root?.attributes)}:{})}:{}),
               kind:kind.slice(0,-1),svg,...(small?{small}:{}),...routed?.report})
           }
           await collect(child,keys,own,routed,links,root||{})

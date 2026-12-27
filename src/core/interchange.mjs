@@ -4,12 +4,12 @@ import {blockLiteral} from './block-literal.mjs'
 import {runD2} from './d2-engine.mjs'
 import {references,refLine,reference} from './references.mjs'
 import {parseSequence,timeline,verifySequence} from './sequence.mjs'
-import {pin} from './d2-source.mjs'
+import {pin,sequenceHeader} from './d2-source.mjs'
 import {hierarchy} from './visibility.mjs'
 import {readStory,writeStory} from './story-source.mjs'
 
 const quote=s=>JSON.stringify(String(s)).replaceAll('${','\\${')
-const keywords=/^(?:_|shape|label|icon|style|link|direction|class|classes|layers|steps|scenarios|tooltip|vars|near|width|height|top|left|constraint|grid-.*|animated|opacity|stroke|fill|font|bold|italic|underline|shadow|multiple|filled|source-arrowhead|target-arrowhead|end|graph|flowchart|subgraph|click|default|style|classDef|participant|actor|null|true|false)$/i
+const keywords=/^(?:_|shape|layout|label|icon|style|link|direction|class|classes|layers|steps|scenarios|tooltip|vars|near|width|height|top|left|constraint|grid-.*|animated|opacity|stroke|fill|font|bold|italic|underline|shadow|multiple|filled|source-arrowhead|target-arrowhead|end|graph|flowchart|subgraph|click|default|style|classDef|participant|actor|null|true|false)$/i
 function identifiers(){
   const used=new Set()
   return raw=>{
@@ -132,7 +132,7 @@ function sequence(text,warnings){
     }else throw Error('Unsupported sequence statement: '+line.slice(0,90))
   }
   if(!ids.size)throw Error('No sequence participants found.')
-  return {ids,lines:['shape: sequence-diagram',...[...ids].map(([id,k])=>`${k}: ${quote(labels.get(id)||id)}`),...messages]}
+  return {ids,lines:[sequenceHeader,...[...ids].map(([id,k])=>`${k}: ${quote(labels.get(id)||id)}`),...messages]}
 }
 
 function architecture(text,warnings){
@@ -236,7 +236,7 @@ export async function exportMermaid(text){
         if(/^[\w-]+:[\w-]+$/.test(n.icon))lines.push(`%% @icon ${id} ${n.icon}`)
         warnings.add('Icons use portable text labels and local icon comments.')
       }
-      if(n.language||n.type==='sql_table')warnings.add('Rich text, tables and code become plain labels.')
+      if(n.language||/^sql[_-]table$/.test(n.type))warnings.add('Rich text, tables and code become plain labels.')
     }
   }
   let ordered

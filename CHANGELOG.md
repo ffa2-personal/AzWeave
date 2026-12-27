@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New sequence diagrams are declared with `layout: sequence`, the form D2 keeps in 1.0. This covers Studio, the templates and snippets, Mermaid import and the D2 guide. Files written with `shape: sequence-diagram` or `shape: sequence_diagram` still open and are not rewritten. A diagram that already uses `layout: sequence` is now recognised as a sequence, also as a board or inside a larger diagram. AzWeave versions before this one cannot open a `layout: sequence` file.
+
 - A TALA diagram that includes a person is arranged once, not twice, so it appears in about half the time. The drawing is unchanged.
 
 - Diagrams are drawn with D2 0.12.1 (`@d2lang/d2` 0.5.1). TALA layouts are faster: 1.5 to 2.6 times on small examples and about 4 times on a 44-shape example, which went from 47 to 12 seconds. Run `npm ci` after updating. Stored TALA layouts are made again once. Sequence diagrams have D2's new look, with numbered messages and rounded participants, and a tooltip can be opened from the keyboard. D2 now reserves the word `layout`: a diagram with a shape keyed `layout` no longer compiles until the key is quoted (`"layout"`) or renamed.

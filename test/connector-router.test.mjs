@@ -478,9 +478,9 @@ layers: { detail: { x -> y: inner; y -> z; x -> z: skip } }
   }
   assert.match(layoutIssues(routed,text).notes.join(' '),/Only the base board is checked/)
   // A sequence diagram, as a board or a shape, stays D2's to draw.
-  const sequence='# @routing clear\nshape: sequence_diagram\na -> b: hi\n'
+  const sequence='# @routing clear\nlayout: sequence\na -> b: hi\n'
   assert.equal((await runD2({text:sequence})).svg,(await runD2({text:sequence.replace('# @routing clear\n','')})).svg)
-  const mixed='# @layout elk\nq -> s\ns: { shape: sequence_diagram; x -> y: msg }\n'
+  const mixed='# @layout elk\nq -> s\ns: { layout: sequence; x -> y: msg }\n'
   assert.deepEqual((await runD2({text:'# @routing clear\n'+mixed})).routing.unrouted,[])
 })
 
@@ -587,8 +587,8 @@ test('lines D2 draws on one shaft are still measured',async()=>{
 })
 
 test('a connector to a table or class is left to D2, which alone knows the row it ends on',async()=>{
-  const text='# @layout elk\ndirection: right\nusers: { shape: sql_table; id: int; name: string; tenant: int }\n'+
-    'orders: { shape: sql_table; id: int; total: int; user_id: int }\nkind: { shape: class; +name: string }\n'+
+  const text='# @layout elk\ndirection: right\nusers: { shape: sql-table; id: int; name: string; tenant: int }\n'+
+    'orders: { shape: sql-table; id: int; total: int; user_id: int }\nkind: { shape: class; +name: string }\n'+
     'orders.user_id -> users.id\nx -> users.tenant\nx -> kind\nx -> y: plain\n'
   const engine=await runD2({text}),routed=await runD2({text:'# @routing clear\n'+text})
   const left=['(orders -> users)[0]','(x -> users)[0]','(x -> kind)[0]']
@@ -690,7 +690,7 @@ a -> b
 scenarios: { later: { c: Gamma; b -> c } }
 layers: {
   detail: { a: One; b: Two; a -> b; hub: { shape: cloud }; hub -> t1; hub -> t2; hub -> t3; hub -> t4; hub -> t5; hub -> t6 }
-  talk: { shape: sequence_diagram; p -> q: hi }
+  talk: { layout: sequence; p -> q: hi }
 }
 `
   const ports='# @ports {"(a -> b)[0]":["bottom","top"]}\n',head='# @layout elk\n# @routing clear\n'

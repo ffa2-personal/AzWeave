@@ -1,3 +1,5 @@
+import {sequenceHeader,sequenceLine} from './d2-source.mjs'
+
 // A root sequence has an ordered list of declarations and an ordered timeline.
 // Keep the actual source lines with each occurrence, including inline comments.
 // An alternative is a contiguous run of edge groups with a shared numeric key.
@@ -16,8 +18,8 @@ const requireText=s=>{
 }
 const unsupported=()=>{throw Error('Use Code for custom groups, special IDs or custom sequence syntax. The original source is intact.')}
 const dashed=' {style.stroke-dash: 4}'
-export const blankSequence=name=>'shape: sequence-diagram\nactor1: '+quote(requireText(name))+'\n'
-export const loginSuccess='shape: sequence-diagram\nUser: "User"\nApp: "App"\nServer: "Server"\n'+
+export const blankSequence=name=>sequenceHeader+'\nactor1: '+quote(requireText(name))+'\n'
+export const loginSuccess=sequenceHeader+'\nUser: "User"\nApp: "App"\nServer: "Server"\n'+
   'User -> App: "Sign in"\nApp -> Server: "Verify credentials"\n'+
   'Server -> App: "Session created"'+dashed+'\nApp -> User: "Show dashboard"'+dashed+'\n'
 export const loginSequence=loginSuccess.split('Server -> App:')[0]+
@@ -39,7 +41,7 @@ export function parseSequence(text){
   for(const raw of lines){
     if(/^\s*(?:#|$)/.test(raw)){pre.push(raw);continue}
     if(!header){
-      if(!/^\s*shape:\s*sequence[-_]diagram\s*(?:#.*)?$/.test(raw))unsupported()
+      if(!sequenceLine.test(raw))unsupported()
       header=record(raw)
       continue
     }

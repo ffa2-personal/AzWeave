@@ -13,7 +13,7 @@ export function diagnostic(message){
     [/unknown shape|invalid shape/i,'shapes','Use a native shape such as cylinder for a database or person for a user.'],
     [/style keyword|style property|stroke|fill/i,'styles','Use style.fill, style.stroke and style.font-color. Quote hex values.'],
     [/block string|block delimiter|unterminated block/i,'rich','Check opening and closing pipe counts. Use ||md for tables containing pipes.'],
-    [/sequence|edge-group/i,'sequence','Use shape: sequence-diagram and shape: edge-group for phases.'],
+    [/sequence|edge-group/i,'sequence','Use layout: sequence and shape: edge-group for phases.'],
     [/index.*edge|edge index|connection/i,'connections','Check edge direction, declaration scope and zero-based index.'],
     [/maps must be terminated|unexpected.*\}/i,'basics','Balance map braces. Check the preceding line for an unfinished string or map.'],
     [/reserved|quote|escape/i,'naming','Use safe keys and quoted display labels.'],

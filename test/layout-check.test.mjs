@@ -114,7 +114,7 @@ test('pinned layouts suggest releasing the positions, and other formats are hand
   const engine=await check(semantic.replace('# @layout elk','# @layout elk\n# @routing engine'),'azweave')
   assert.deepEqual(summary(engine),[['label-crossed','cloud','(user -> cloud.web)[0]','direction']])
   assert.equal(engine.routing,undefined)
-  assert.deepEqual(await check('shape: sequence_diagram\na -> b: hi'),{issues:[],total:0,crossings:[],crossingTotal:0,notes:['Sequence diagrams are not checked.']})
+  assert.deepEqual(await check('layout: sequence\na -> b: hi'),{issues:[],total:0,crossings:[],crossingTotal:0,notes:['Sequence diagrams are not checked.']})
 })
 
 test('portable SVG inlines bundled icons, drops external images and caps the long side',async()=>{

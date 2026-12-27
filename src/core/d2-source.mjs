@@ -4,6 +4,12 @@ export const layoutOf=text=>text.match(/^# @layout (tala|elk|dagre)\s*$/m)?.[1]|
 // .d2 drawings keep the layout engine's routes unless the source opts in.
 export const routingOf=(text,semantic=false)=>text.match(/^# @routing (clear|engine)[ \t]*\r?$/m)?.[1]||(semantic?'clear':'engine')
 // Edits keep the line ending the file already uses.
+// A sequence is declared with `layout: sequence`. D2 removes the earlier
+// `shape: sequence-diagram` and `shape: sequence_diagram` in 1.0; both still open.
+export const sequenceHeader='layout: sequence'
+export const sequenceLine=/^\s*(?:layout:\s*sequence|shape:\s*sequence[-_]diagram)\s*(?:#.*)?$/
+// `attributes` are those of a compiled graph's root, or of one of its objects.
+export const isSequence=attributes=>attributes?.layout?.value==='sequence'||!!attributes?.shape?.value?.startsWith('sequence')
 export const eolOf=text=>text.includes('\r\n')?'\r\n':'\n'
 export function setRouting(text,value,semantic=false){
   const code=text.replace(/^# @routing (clear|engine)[ \t]*\r?\n?/m,'')
@@ -121,7 +127,7 @@ steps: {
   app -> data: TLS
 }`,
   'Sequence':`$id: Request {
-  shape: sequence-diagram
+  layout: sequence
   client -> api: Request
   api -> db: Query
   db -> api: Results

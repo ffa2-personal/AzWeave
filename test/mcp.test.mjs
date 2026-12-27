@@ -1591,7 +1591,7 @@ ${lines}
     client -> azure.api: HTTPS
   }
   flow: {
-    shape: sequence-diagram
+    layout: sequence
     p -> q: hello
   }
 }
@@ -2210,7 +2210,7 @@ a -> b: |md
     const markup=await client.callTool({name:tool,arguments:{text:rich,format:flags.length?'d2':'azweave'}})
     assert.ok(!markup.isError,markup.content[0].text)
     assert.deepEqual(markup.content[1].resource.text.match(/PasswordSecret|LocalSecret|InternalNote/g),null)
-    for(const args of [{},{text,name},{name:'../Orders.d2'},{text:'# @layout elk\nshape: sequence-diagram\na -> b'}])
+    for(const args of [{},{text,name},{name:'../Orders.d2'},{text:'# @layout elk\nlayout: sequence\na -> b'}])
       assert.equal((await client.callTool({name:tool,arguments:args})).isError,true)
     assert.deepEqual(fs.readdirSync(dir),files)
     assert.equal(fs.readFileSync(join(dir,name),'utf8'),text)

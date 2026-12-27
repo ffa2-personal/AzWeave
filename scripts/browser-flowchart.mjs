@@ -88,7 +88,7 @@ export async function checkFlowchart(browser,base,dir){
   async function formatBoundaries(){
     const originals=new Map([
       ['Ordinary.d2','a: Input {shape: oval}\nb: Ready {shape: diamond}\na -> b\n'],
-      ['Messages.d2','shape: sequence-diagram\na -> b: Log in\n'],
+      ['Messages.d2','layout: sequence\na -> b: Log in\n'],
       ['Earlier.azweave','# azweave: 0.1\na -> b\n'],
       ['Intake.mmd','flowchart LR\nA[Submit] --> B{Ready?}\nB --> C[Review]\n']
     ])

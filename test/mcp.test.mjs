@@ -580,6 +580,27 @@ test('Studio and MCP node labels round-trip both source formats without changing
   }
 })
 
+test('general proposals prioritize unanswered choices without writing or defaulting to Orders',async t=>{
+  const {connect,dir}=library(t),client=await connect('--read-only')
+  const spec={schemaVersion:1,requirements:[],links:[]}
+  const choices=['low','high','medium','high'].map((priority,i)=>({priority,question:'Q'+i,impact:'Impact '+i}))
+  choices[1].answer='Confirmed'
+  const ask=proposal=>client.callTool({name:'propose_design',arguments:{spec,proposal}})
+  const before=fs.readdirSync(dir)
+  const r=await ask({choices,assumptions:['Private audience']})
+  assert.equal(r.isError,undefined,r.content[0].text)
+  const p=r.structuredContent
+  assert.equal(p.text,undefined)
+  assert.equal(p.coverage,'unknown')
+  assert.deepEqual(p.questions.map(q=>q.question),['Q3','Q2'])
+  assert.deepEqual(p.assumptions,['Private audience'])
+  const quick=(await ask({choices,mode:'quick'})).structuredContent
+  assert.deepEqual(quick.questions,[])
+  assert.equal(quick.unresolved.length,3)
+  assert.equal((await ask({map:{nodes:['a'],edges:[{src:'a',dst:'b'}]}})).isError,true)
+  assert.deepEqual(fs.readdirSync(dir),before)
+})
+
 test('read-only Orders proposal and review use the same dependency evidence without creating files',async t=>{
   const {connect,dir}=library(t),client=await connect('--read-only')
   const spec=fs.readFileSync(join(import.meta.dirname,'../examples/Orders API.spec.json'),'utf8')
@@ -720,7 +741,7 @@ test('compile_azweave returns decision and question records and reports stale ta
   assert.doesNotMatch(compiled.d2,/decisions:|questions:|sql-auth|rationale|passwords|private/)
   const stale=await call('compile_azweave',{text:text.replace('on: db','on: database')})
   assert.deepEqual(stale.warnings.map(w=>[w.code,w.id]),[['missing_decision_target','sql-network']])
-  assert.equal(stale.expectationsMet,true)
+  assert.equal(stale.coverage,'unknown')
   const formatted=await call('format_d2',{text:text.replace('status: agreed','\n\n    status:   agreed'),format:'azweave'})
   assert.match(formatted.text,/^ {4}status: agreed$/m)
   assert.deepEqual((await call('review_design',{text,format:'azweave'})).model,compiled.model)
@@ -1214,7 +1235,7 @@ test('evidence is inline content evaluated as of a supplied time, in both sessio
   }
   assert.match(writable.find(tool=>tool.name==='approve_baseline').description,/with the same evidence bundle the user supplied[\s\S]+Never write or alter evidence to clear a blocker\. Writes nothing to the library/)
   for(const session of [viewer,editor]){
-    const {guide}=(await session.callTool({name:'get_agent_guide',arguments:{}})).structuredContent
+    const {guide}=(await session.callTool({name:'get_agent_guide',arguments:{topic:'all'}})).structuredContent
     assert.match(guide,/verification: observation[\s\S]+asOf[\s\S]+user-supplied[\s\S]+[Nn]ever (?:invent|write) a measurement/)
     for(const file of ['architecture-evidence-v1','architecture-report-v1','architecture-contract-v1']){
       const published=JSON.parse(fs.readFileSync(join(import.meta.dirname,'..','schemas',file+'.schema.json'),'utf8'))
@@ -1258,7 +1279,7 @@ test('compare_implementation verifies inline inputs in both modes, with no libra
     assert.deepEqual(tool.inputSchema.required,['contract','snapshot','baselineDigest','environment','asOf','maxAgeMs'])
     assert.equal((await session.listResources()).resources.find(r=>r.uri===schema.$id).mimeType,'application/schema+json')
     assert.deepEqual(JSON.parse((await session.readResource({uri:schema.$id})).contents[0].text),schema)
-    assert.match((await call(session,'get_agent_guide',{})).guide,/compare_implementation/)
+    assert.match((await call(session,'get_agent_guide',{topic:'all'})).guide,/compare_implementation/)
     assert.deepEqual(await call(session,name,{...args,contract:JSON.stringify(contract),snapshot:fixture('observed.json')}),observed)
     const declared=await call(session,name,{...args,expectedDigest:undefined,snapshot:fixture('iac.json')})
     assert.ok(declared.items.every(item=>item.sourceKind==='iac'&&item.status==='matched'))
@@ -1499,7 +1520,18 @@ test('local assistant can edit a diagram without overwriting concurrent changes'
     assert.match(plan,/Do not draft D2 or write files/)
     const design=(await session.getPrompt({name:'design_architecture',arguments:args})).messages[0].content.text
     assert.match(design,/architecture_guidance[\s\S]+unverified assumptions[\s\S]+validate_d2[\s\S]+review_design/)
-    if(session===viewer)assert.doesNotMatch(design,/Save a new/)
+    assert.match(design,/at most two unanswered questions.*wait for answers/)
+    assert.match(design,/Never infer agreement.*revisit affected choices/)
+    const quick=(await session.getPrompt({name:'design_architecture',arguments:{...args,format:'azweave',mode:'quick'}})).messages[0].content.text
+    assert.match(quick,/Proceed without questions.*Disclose defaults/)
+    assert.doesNotMatch(quick,/wait for answers/)
+    for(const response of [design,quick]){
+      assert.match(response,/refresh the independent map.*before rechecking/)
+      assert.match(response,/evaluate_architecture.*mandatory violations.*canCreate/)
+      assert.match(response,/independent dependency map.*coverage as unknown.*Omit proposal only for the Orders pilot/)
+      assert.match(response,/review_design.*surface blockers.*remaining count.*next question for the customer/)
+      if(session===viewer)assert.doesNotMatch(response,/Save a new/)
+    }
   }
   const guidance=await viewer.callTool({name:'architecture_guidance',arguments:{query:'private dns'}})
   assert.ok(guidance.structuredContent.items.some(r=>r.sources.some(s=>s.url.includes('/private-endpoint-dns'))))
@@ -2002,7 +2034,7 @@ test('baselines are prepared and verified read-only and approved only in a write
   assert.doesNotMatch(viewer.getInstructions(),/approve_baseline/)
   assert.match(editor.getInstructions(),/Call approve_baseline only when the user explicitly asks for an approval and names the reviewer\./)
   // 4. No prompt approves or tells the assistant to: approval is only ever the user's instruction.
-  const samples={brief:'Private API with Azure SQL',format:'azweave',topic:'containers',text:'a -> b',audience:'CIO'}
+  const samples={mode:'guided',brief:'Private API with Azure SQL',format:'azweave',topic:'containers',text:'a -> b',audience:'CIO'}
   for(const session of [viewer,editor]){
     const {prompts}=await session.listPrompts()
     assert.ok(prompts.length>=7)
@@ -2010,7 +2042,7 @@ test('baselines are prepared and verified read-only and approved only in a write
       const {messages}=await session.getPrompt({name:prompt.name,arguments:Object.fromEntries((prompt.arguments??[]).map(argument=>[argument.name,samples[argument.name]??name]))})
       assert.doesNotMatch([prompt.name,prompt.description,...messages.map(message=>message.content.text)].join('\n'),/approv|_baseline/i,prompt.name)
     }
-    const {guide}=(await session.callTool({name:'get_agent_guide',arguments:{}})).structuredContent
+    const {guide}=(await session.callTool({name:'get_agent_guide',arguments:{topic:'all'}})).structuredContent
     assert.match(guide,/prepare_baseline[\s\S]+verify_baseline[\s\S]+approve_baseline[\s\S]+[Nn]ever approve/)
   }
   const call=session=>async(tool,args)=>{
@@ -2362,7 +2394,7 @@ test('read-only clients compare a saved design with a draft without writing',asy
   assert.deepEqual([unread.impact,unread.diagnostics.map(d=>[d.side,d.code]),unread.summary],[null,[['before','invalid-json'],['after','invalid-json']],compared.summary])
   for(const args of [{before:{name,text},after:{name}},{before:{},after:{name}},{before:{name:'Missing.d2'},after:{name}},{before:{name},after:{text:'a: {'}},{before:{text:'a -> b',spec},after:{text:'a -> b'}}])
     assert.equal((await call(args)).isError,true)
-  assert.match((await viewer.callTool({name:'get_agent_guide',arguments:{}})).structuredContent.guide,/compare_designs/)
+  assert.match((await viewer.callTool({name:'get_agent_guide',arguments:{topic:'all'}})).structuredContent.guide,/compare_designs/)
   assert.deepEqual(fs.readdirSync(dir),[name])
   assert.equal(fs.readFileSync(join(dir,name),'utf8'),text)
 })
@@ -2398,7 +2430,7 @@ test('read-only clients compare two alternatives and each input error names its 
     assert.equal(refused.isError,true)
     assert.match(refused.content[0].text,new RegExp(`Alternative ${side}: `))
   }
-  assert.match((await viewer.callTool({name:'get_agent_guide',arguments:{}})).structuredContent.guide,/compare_alternatives/)
+  assert.match((await viewer.callTool({name:'get_agent_guide',arguments:{topic:'all'}})).structuredContent.guide,/compare_alternatives/)
   assert.deepEqual(fs.readdirSync(dir).sort(),[...names].sort())
   names.forEach((name,i)=>assert.equal(fs.readFileSync(join(dir,name),'utf8'),texts[i]))
 })
@@ -2440,7 +2472,7 @@ test('read-only sessions list and return reference architecture starters without
   const reviewed=await call('review_design',{text})
   assert.deepEqual(reviewed.warnings,[])
   assert.ok(reviewed.findings.length)
-  const {guide}=await call('get_agent_guide')
+  const {guide}=await call('get_agent_guide',{topic:'all'})
   assert.match(guide,/list_reference_architectures[\s\S]+get_reference_architecture/)
   assert.deepEqual(fs.readdirSync(dir),[])
 })
@@ -2464,7 +2496,7 @@ test('a tool call with an argument the tool does not define is refused, naming i
   await refused('set_interaction',{...edit,edge:{src:'orders',dst:'stock',operation:'check-stock'}},
     /Unknown argument "operation" \(accepted: src, dst, index\) at edge/)
   await refused('set_story',{name,revision,scenes:[{title:'One',speaker:'me'}]},/Unknown argument "speaker" \(accepted: title, caption, [^)]+\) at scenes\[0\]/)
-  await refused('create_diagram',{name:'New.d2',text:'a -> b',overwrite:true},/Unknown argument "overwrite" \(accepted: name, text, workshopFrom\)/)
+  await refused('create_diagram',{name:'New.d2',text:'a -> b',overwrite:true},/Unknown argument "overwrite" \(accepted: name, text, expectedNodes, expectedEdges, workshopFrom\)/)
   assert.equal(fs.readFileSync(path,'utf8'),before)
   assert.deepEqual(fs.readdirSync(dir).sort(),[name,other].sort())
   // Read-only tools follow the same rule, in the fixed parts of their arguments.
@@ -2472,7 +2504,8 @@ test('a tool call with an argument the tool does not define is refused, naming i
   for(const session of [client,reader]){
     await refused('compare_alternatives',{a:{...side,policies:['not json at all']},b:side},
       /Unknown argument "policies" \(accepted: name, text, format, spec\) at a/,session)
-    await refused('get_agent_guide',{topic:'layout'},/Unknown argument "topic" \(this takes no arguments\)/,session)
+    await refused('get_agent_guide',{section:'layout'},/Unknown argument "section" \(accepted: topic, query\)/,session)
+    await refused('list_diagrams',{topic:'layout'},/Unknown argument "topic" \(this takes no arguments\)/,session)
     await refused('validate_d2',{text:'a -> b',expectedEdges:[{src:'a',dst:'b',label:'x'}]},/Unknown argument "label" \(accepted: src, dst\) at expectedEdges\[0\]/,session)
     // A companion is free-form content: its keys are not arguments.
     const loose=await session.callTool({name:'compare_alternatives',arguments:{a:{...side,spec:{anything:1}},b:side}})

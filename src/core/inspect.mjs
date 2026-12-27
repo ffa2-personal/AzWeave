@@ -12,6 +12,15 @@ export const inspect=(text,options)=>inspectSource(text,options,false)
 // For callers that consume the graph and diagnostics, never its coordinates.
 export const inspectArchitecture=(text,options)=>inspectSource(text,options,true)
 
+// A draft checked against nothing has not passed. Connections must be listed,
+// even as an empty list, because components alone don't say who calls whom.
+export function withCoverage({expectationsMet,...result},{expectedNodes,expectedEdges}){
+  const supplied=!!(expectedNodes?.length||expectedEdges?.length)
+  const coverage=supplied&&!expectationsMet?'missing':supplied&&expectedEdges?'matched':'unknown'
+  return {...result,expectationsMet:supplied?expectationsMet:null,coverage,
+    ...(coverage==='unknown'&&{coverageNote:'Topology is unchecked. Supply expectedNodes and expectedEdges from a dependency map prepared independently of this draft, or tell the user that coverage is unknown.'})}
+}
+
 async function inspectSource(text,{expectedNodes=[],expectedEdges=[],format='d2',includeD2=false}={},architecture){
   if(!text.trim()||/^\s*```/.test(text))throw Error('Provide raw D2 without Markdown fences.')
   const start=text.trim().replace(/^---\r?\n[\s\S]*?\r?\n---\s*/,'').replace(/^(?:%%[^\n]*\n\s*)*/,'')

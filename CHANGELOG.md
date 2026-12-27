@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- `get_agent_guide` now returns a short workflow by default. Ask for one section with `topic`, search with `query`, or use `topic: "all"` for the full guide. It no longer lists D2 topics; use `d2_reference` for those.
+
+- `review_design` accepts `detail: "summary"` for a short result that keeps every open item, conflict and warning, and `finding` for the evidence behind one of them. The default result still has every field.
+
+- Review shows what to ask the customer first, why it matters and how many items remain. Studio's Findings and MCP's `review_design` use the same order, and keep agreed and proposed decisions apart. All findings remain available.
+
+- `create_diagram` and `update_diagram` accept `expectedNodes` and `expectedEdges`. They refuse to save a design that lacks a required component or connection and report `coverage`.
+
+- `compile_azweave` and `validate_d2` report `coverage` as `matched`, `missing` or `unknown`. Without a dependency map `expectationsMet` is now `null`; it used to be `true`. `inspect_diagram` always returns `null` because it takes no map.
+- When a new customer answer changes a saved design, assistants are asked to show the change with `compare_designs` before saving.
+
+- `update_diagram` tells the assistant to repeat its checks when components, connections or services change. The startup instructions now cover quick sketches, open review findings and what counts as agreed.
+
+- Studio returns now refuse to replace a different filename even if both originals had identical content. Comparison remains available.
+
+- Review a candidate against an independent dependency map through the optional `proposal` argument of `propose_design`. Existing Orders calls remain supported.
+
+- The MCP `design_architecture` prompt asks assistants to clarify consequential choices, explain assumptions and surface unresolved review findings. Use `mode: "quick"` for a sketch without an interview.
+
 - Assistants can open a design in the hosted Studio with `open_in_studio`. Studio asks before it keeps a copy, and the design is not sent to a server. A [standalone MCP server](docs/MCP.md#connect-without-a-clone) needs no clone or build and is available as a preview.
 
 - A web build of Studio runs the whole editor in the browser and saves diagrams there, with no login or server. Build it with `npm run build:web` and test it with `npm run test:hosted`. The pilot runs at [azweave.com](https://azweave.com) on [Azure Static Web Apps](docs/HOSTING.md). It has no assistant connection or local folder.

@@ -6,6 +6,7 @@ import {geographyOf,residencyCode} from './regions.mjs'
 import {durationSeconds,validateField,since} from '../core/azweave.mjs'
 import {trackedBy} from '../core/records.mjs'
 import {dependencyReport} from './dependencies.mjs'
+import {prioritize} from './priorities.mjs'
 
 function evaluate(nodes,flows,sequence){
   const findings=[],paths=[]
@@ -173,5 +174,5 @@ export async function review(text,options={}){
       suggestions.push({...rule,src:id,dst,target,evidence:`${id} uses ${service.title}.`,create:!targets.length,d2:`${declaration}${id} -> ${dst}: "${label}"`})
     }
   }
-  return {nodes,flows,suggestions,findings,warnings,boards,model,dependencies,scope:'Base diagram only. Questions describe design decisions to verify, not deployment failures.'}
+  return {priorities:prioritize(findings,model),nodes,flows,suggestions,findings,warnings,boards,model,dependencies,scope:'Base diagram only. Questions describe design decisions to verify, not deployment failures.'}
 }

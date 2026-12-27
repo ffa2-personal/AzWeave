@@ -2,9 +2,23 @@
 
 **Wave 1 is on `main` for the Orders pilot.** Start with a brief, propose a design, show which dependencies need confirmation and capture the customer’s decisions. A delivery engineer should be able to trace an approved decision back to the requirement and forward to an implementation check.
 
-**[Wave 2A visual editing](#wave-2a--visual-editing) is on `main` through AW-45.** [MCP visual edits](MCP.md#visual-editing) cover all seven features. [Studio and MCP parity](specs/README.md#rules-for-every-spec) is required for future work. Try the database and class designers, advanced sequences, shared styles, grid layouts, saved views and scenarios. The [Studio interface guide](STUDIO_UI.md) describes keyboard access, responsive layouts and validation.
+**[Wave 2A visual editing](#wave-2a--visual-editing) is on `main` through AW-45.** [MCP visual edits](MCP.md#visual-editing) cover all seven features. For future work, [choose Studio, MCP or both](specs/README.md#choosing-studio-mcp-or-both) based on the task. Try the database and class designers, advanced sequences, shared styles, grid layouts, saved views and scenarios. The [Studio interface guide](STUDIO_UI.md) describes keyboard access, responsive layouts and validation.
 
-Use the [engineering backlog](specs/README.md#planned-work) for priorities, dependencies and acceptance tests. The [language roadmap](LANGUAGE_ROADMAP.md) tracks syntax and compatibility separately. Waves describe delivery order. P0 identifies the core customer workflow, P1 extends it and P2 improves adoption or estimation. A later P0 can depend on earlier work.
+Use the [engineering backlog](specs/README.md#planned-work) for priorities, dependencies and acceptance tests. The [language roadmap](LANGUAGE_ROADMAP.md) tracks syntax and compatibility separately. Wave numbers group related work. The current priority takes precedence. P0 identifies the core customer workflow, P1 extends it and P2 improves adoption or estimation. A later P0 can depend on earlier work.
+
+## Current priority — MCP for Azure Solution Engineers
+
+See the [AW-50 agent handoff](specs/AW-50-status.md) for current evidence and the next evaluation.
+
+[AW-50](specs/AW-50-guided-mcp.md) (Wave 2C) comes first, ahead of Wave 2B. An SE preparing for a customer meeting should be able to explain what the customer asked for, what the assistant recommends, why it matters and what still needs an answer.
+
+1. Reproduce the three-tier web request in an MCP client. Record what the SE actually sees and measure context use on the same run. Use the same proposal workflow for an analytics brief to verify it works across workloads.
+2. Guide the conversation. Ask only questions that change the recommendation, explain defaults and keep a quick sketch available.
+3. Review the proposal. Surface blockers and the next customer question, then verify that a saved change carries through to Studio.
+
+Pause feature expansion while validating the current workflow with the [capability review scenarios](specs/AW-50-capability-review.md#decision-test). Use observed failures to decide what to change. Keep responses concise throughout. Defer new drawing and modeling features, the standalone health dashboard and the [CLI proposal](specs/AW-49-cli.md). Use existing Studio features for inspection, revision and presentation.
+
+**Exit test.** Give an MCP assistant a web front end, API and SQL brief. A quick sketch proceeds without interruption and discloses assumptions. Guided design asks only questions that affect the design. The assistant surfaces outstanding review items even when layout passes. Open the saved design in Studio and verify its recorded questions and decisions. The SE can explain the recommendation and revise it without recording an assumption as an agreement. See the [meeting rehearsal](specs/AW-50-guided-mcp.md#meeting-rehearsal).
 
 ## Next preview
 
@@ -120,14 +134,14 @@ Finish [AW-31 language compatibility and migration](specs/AW-31-compatibility.md
 
 ## Hosted edition
 
-**In progress. The online pilot runs at a temporary Azure address.** [AW-46](specs/AW-46-hosted-studio.md) lets anyone open the complete Studio from a link, without signing in. Diagrams stay in the browser or a folder the user chooses. Local assistants can connect through an optional MCP connector.
+**The online pilot runs at [azweave.com](https://azweave.com).** [AW-46](specs/AW-46-hosted-studio.md) lets anyone open the complete Studio from a link, without signing in. Pilot diagrams stay in the browser. The standalone MCP preview opens an editable copy through a link. Live connector pairing remains planned.
 
 1. **Prove it first.** Check browser rendering and connector pairing before starting the migration.
 2. **Open designs from an assistant.** [AW-47](specs/AW-47-studio-links.md) adds a standalone MCP server that opens a design in Studio through a link.
 3. **Release 1.** Complete Studio in the browser, with local saving, offline use and live edits from local assistants. An online pilot comes earlier.
 4. **Release 2.** ChatGPT and Claude plugins that open an independent editable copy in Studio.
 
-The local edition stays supported. The order relative to Waves 2B–5 is still open.
+The local edition stays supported. Further hosted work follows the current MCP priority.
 
 **Exit test.** Open a link in a clean browser, prepare a recommendation, close the tab, reopen it offline and export a customer package. Network traffic contains no diagram content.
 

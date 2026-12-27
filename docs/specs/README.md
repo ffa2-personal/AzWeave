@@ -4,9 +4,11 @@ Start with the [planned work](#planned-work) and the [roadmap](../ROADMAP.md). S
 
 ## Spec-driven Architecture
 
-The [SDA track and worked example](SDA.md) connect customer requirements to decisions, checks, reviewed baselines and engineering handoff. Every SDA feature ships in the editor and over MCP together.
+The [SDA track and worked example](SDA.md) connect customer requirements to decisions, checks, reviewed baselines and engineering handoff. Apply the [interface decision](#choosing-studio-mcp-or-both) to each SDA task. Shared evaluations must agree on the same inputs.
 
 ## Status
+
+**Active work · [AW-50 agent handoff](AW-50-status.md)**. Start here for the local checkpoint, decisions, remaining risks, reproducible checks and next client rehearsal.
 
 Update this table when a spec starts or lands. Claim a spec by setting **In progress** with the branch name before starting, so parallel agents don't overlap.
 
@@ -24,9 +26,9 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 | Connector routing | VIS-02: diagnostics, detours on straight spans and caption adjustments. VIS-04: clear connector router, on by default for `.azweave` and opt-in for `.d2` with `# @routing clear`; crossings reported separately from conflicts | — | Decide the `.d2` default after a release of use. Very large or dense boards can exhaust the routing budget; the remaining lines keep the engine route and are listed. Fully curved routes are out of scope |
 | Service catalog | AW-15a, AW-15b, AW-16 waves A, B and C (81 profiles, 55 resource mappings); shared resource types need an explicit catalog ID | — | Gaps: Private DNS zone, Fabric Activator, Site Recovery and managed Prometheus lack distinct icons; catalog titles come from icon files. Unverified `kind` values: `FormRecognizer`, `ContentSafety`, Machine Learning `Default` |
 | [Language](../LANGUAGE_ROADMAP.md) | AW-01, AW-02 decisions, AW-03 questions, AW-04 review loop, AW-08 model fields and performance goals. LANG-01 named operations (0.3), LANG-02 ordered journeys (0.4), [LANG-03 scoped latency objectives](../AZWEAVE.md#scoped-latency-objectives) (0.5) and [LANG-04 interaction and delivery](../AZWEAVE.md#interaction-and-delivery) (0.6). [LANG-05 through LANG-08](../AZWEAVE.md#design-intent) add lineage, permissions, failure scenarios and dated assumptions (0.7) in Studio and MCP. AW-31 includes versioned fixtures and upgrade previews. | — | Validate the 0.7 preview in a workshop. Review external companion links separately after a rename. |
-| Studio | Design, Views, Review, Workshop, Present and Deliver on `main`. Requirements are in Review. See [unreleased changes](../../CHANGELOG.md#unreleased). | — | [Studio UI checks](../STUDIO_UI.md) and AW-32 visual quality |
-| Review | AW-07 requirement checks, AW-05 design summary, AW-06 semantic diff and [AW-11](AW-11-alternatives.md) alternatives in Studio and MCP | — | AW-24 |
-| MCP and plugin | AW-09 customer meeting prompts, AW-17, AW-18, AW-19 `render_diagram` (SVG and PNG) and `check_layout`, AW-20 five reference architecture starters, [AW-21 local plugin and skills](AW-21-plugin-and-skills.md) | — | — |
+| Studio | Design, Views, Review, Workshop, Present and Deliver on `main`. Requirements are in Review. See [unreleased changes](../../CHANGELOG.md#unreleased). | — | [Studio UI checks](../STUDIO_UI.md) for AW-50 handoff |
+| Review | AW-07 requirement checks, AW-05 design summary, AW-06 semantic diff and [AW-11](AW-11-alternatives.md) alternatives in Studio and MCP | — | AW-50 review using existing checks. AW-24 later. |
+| MCP and plugin | AW-09 customer meeting prompts, AW-17, AW-18, AW-19 `render_diagram` (SVG and PNG) and `check_layout`, AW-20 five reference architecture starters, [AW-21 local plugin and skills](AW-21-plugin-and-skills.md) | AW-50 workflow validation on `feature/aw-50-mcp-baseline`. [First live rehearsal](AW-50-se-rehearsal.md#live-assistant-rehearsal) done | AW-50 startup and description budgets, then a Codex rerun |
 | Spec-driven Architecture | [SDA-01](SDA-01-requirements.md) companion, [SDA-02](SDA-02-traceability.md) traceability, [SDA-03](SDA-03-baselines.md) baselines, [SDA-04](SDA-04-fitness-functions.md) checks, [SDA-05](SDA-05-evidence.md) recovery-time evidence, [SDA-06](SDA-06-policy-packs.md) policies, [SDA-07](SDA-07-cli-ci.md) CLI, [SDA-08](SDA-08-implementation-contract.md) contracts, [SDA-09](SDA-09-spec-kit.md) Spec Kit and [SDA-10](SDA-10-architecture-drift.md) offline comparison. [Automated handoff tests](../../test/reference-handoff.test.mjs) cover the AW-20 Fabric and Foundry starters. | — | Pilot the handoff with a delivery engineer. ARM import depends on AW-13. Only the base diagram is evaluated. `evaluatorVersion` stays 1 until a release has produced baselines |
 
 Sprint 2 was integrated on `integration/sprint-2` from `main` at `0ea15e7`.
@@ -36,10 +38,11 @@ Use the planned work table below for the next waves.
 
 ## Planned work
 
-Follow the [roadmap](../ROADMAP.md) for wave exit tests. The Wave 2A visual editors are on `main` through AW-45. Architecture decisions follow in Wave 2B. When starting a spec, add the branch to **In progress** in the status table. On completion move the row to the implemented index and record any remaining limitations above.
+Follow the [roadmap](../ROADMAP.md) for wave exit tests. The Wave 2A visual editors are on `main` through AW-45. AW-50 is in progress, ahead of Wave 2B. Defer new drawing and modeling work and AW-49 while validating the MCP meeting workflow. When starting a spec, add the branch to **In progress** in the status table. On completion move the row to the implemented index and record any remaining limitations above.
 
 | Wave | ID | Spec | Priority | Size | Depends on | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2C (active) | [AW-50](AW-50-guided-mcp.md) | Guided architecture and MCP context budgets | P0 | L | AW-34, AW-35, AW-47 for hosted handoff | Guide an SE from a brief to a recommendation with explicit assumptions and prioritized questions. |
 | Preview–5 | [AW-31](AW-31-compatibility.md) | Language compatibility and migration | P1 | L | AW-01, AW-06, AW-18 | Detect changes in meaning and preview safe upgrades. |
 | 2B | [AW-24](AW-24-health.md) | Architecture health dashboard | P0 | M | SDA-07, AW-04 | Find review blockers and the next action in Studio. |
 | 2B | [AW-26](AW-26-what-if.md) | What-if analysis | P1 | M | AW-11, AW-17, AW-35, SDA-07 | Preview the consequences of one proposed edit. |
@@ -56,6 +59,7 @@ Follow the [roadmap](../ROADMAP.md) for wave exit tests. The Wave 2A visual edit
 | Hosted | [AW-46](AW-46-hosted-studio.md) | Hosted Studio without sign-in | To be confirmed | XL | Phase 1 feasibility | Open the complete Studio from a link and keep diagrams on the device. |
 | Editing | [AW-48](AW-48-component-size.md) | Resize components and groups | To be confirmed | S | None | Drag a corner, enter a size, reset it, and make the same change through MCP. |
 | Hosted | [AW-47](AW-47-studio-links.md) | Standalone MCP server with Studio links | To be confirmed | M | AW-46 online pilot | Install one package, ask for a design and open it at azweave.com. |
+| Deferred | [AW-49](AW-49-cli.md) | Command line for terminal assistants | To be confirmed | M | AW-47 | Run every MCP tool as a command, with a short index instead of up-front tool descriptions. |
 
 AW-31 covers versioned conformance fixtures and the Studio and MCP upgrade preview. Studio on `main` supports separate D2 Workshop copies through Enable Workshop, the shared API and MCP. Grammar and deprecation rules remain open. AW-11 builds on Studio’s existing semantic comparison. AW-28 can use normalized fixtures while AW-13 is in development.
 
@@ -176,9 +180,30 @@ Follow [AGENTS.md](../../AGENTS.md). In particular:
 5. **Guidance content**: every new rule cites a Microsoft source in `src/intelligence/guidance-sources.mjs`. Phrase rules as questions, not verdicts. Run `npm run check:guidance` when adding URLs.
 6. **Tests**: use `node:test` with synthetic fixtures and an isolated `AZWEAVE_DIR`. Never use `Diagrams/` as a fixture.
 7. **Shared evaluation**. Reuse SDA readiness and versioned inputs. Keep Studio and MCP results consistent. Treat external companions as user-supplied data and make any proposed changes explicit. No diagram, manifest or evidence content may trigger automatic file or network reads.
-8. Studio and MCP parity is part of the definition of done. Specify equivalent outcomes, share core validation and preserve both source formats. For edits, provide read-only inspection and preview plus revision-checked writes. Verify both directions with MCP integration tests and a Studio browser walkthrough, and update both guides. Document any platform-specific exception and its rationale in the spec.
+8. [Choose Studio, MCP or both](#choosing-studio-mcp-or-both) for each user task. Record the decision and its acceptance tests in the spec.
 9. **Done when:** `npm run build` and `npm test` pass. Editor changes must also pass `npm run test:browser`. Add a `CHANGELOG.md` entry.
+
+## Choosing Studio, MCP or both
+
+Start with the task the Solution Engineer needs to complete. Use the smallest change that lets them finish it. An existing tool, control or handoff may already be enough.
+
+| When the SE needs to... | Start with | Check for success |
+| --- | --- | --- |
+| Clarify an incomplete brief, research prerequisites, compare trade-offs or explain a recommendation | MCP | The SE sees consequential assumptions, missing evidence and the next useful question. |
+| Inspect or directly edit a design, navigate a meeting or select what to present | Studio | The SE can complete the task manually, without an assistant or re-entering the brief. |
+| Validate a design, preserve references or apply a decision consistently | Shared core | Identical inputs and scope yield the same findings, IDs and decision status wherever used. |
+| Start in one interface and continue in the other | Existing handoff first | The recipient can continue from the intended revision without retyping context or exposing private notes. |
+
+Add a second entry point only when a concrete task needs it. Identify who would be blocked, what they would have to redo or which important error they could miss. A customer question may need recording in either interface. Presentation zoom belongs in Studio. Assistant tool discovery belongs in MCP. Sharing validation alone does not require another form or tool.
+
+For new or revised specs record **Interface and handoff** in a few lines.
+
+- **Task and decision**. Who acts, what they need, which existing path works, and why Studio, MCP, both or core alone is appropriate.
+- **State and safety**. Identify what persists, what stays private or transient, and how the recipient continues. Preserve source format, IDs, links, layout and the distinction between assumptions, proposals and agreements. Keep read-only sessions free of writes. Assistant edits need inspection, preview and revision checks. Approval always requires explicit authorization.
+- **Proof**. State a visible outcome and failure case. Test core rules with isolated fixtures, MCP behavior with integration tests and Studio behavior in the browser as applicable. For changes to shared state or handoff, verify every supported direction across Studio and MCP, including stale revisions for writes and both directions for editable round trips. Cover both formats where supported. Update the affected guides and both sides of a changed handoff.
+
+Existing capabilities and tests remain supported. A decision to retire a workflow or change a public contract needs its own compatibility review.
 
 ## Spec template
 
-Each spec has the same sections: **Why**, **Scope**, **Design**, **Files**, **Studio and MCP parity** (user action, equivalent tool, shared checks and round-trip tests), **Acceptance**, **Out of scope**. Acceptance items are written as test cases. Implement them as tests before marking the spec done.
+Each spec has the same sections: **Why**, **Scope**, **Design**, **Files**, [**Interface and handoff**](#choosing-studio-mcp-or-both), **Acceptance**, **Out of scope**. Acceptance items are written as test cases. Implement them as tests before marking the spec done.

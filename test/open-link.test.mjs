@@ -90,6 +90,10 @@ test('a copy returns through a comparison and never overwrites newer edits',asyn
   const {revision}=(await call({name,includeLink:true})).structuredContent
   const edited=source.replace('Orders API','Checkout API')+'cache: Cache\napi -> cache: Look up\n',copy=stampCopy(edited,{name,revision})
 
+  const noteOnly=await compare({text:stampCopy(source+'# internal draft note\n',{name,revision})})
+  assert.equal(noteOnly.canSave,true)
+  assert.ok(noteOnly.warnings.some(w=>w.message.includes('outside the summary')))
+  assert.doesNotMatch(JSON.stringify(noteOnly),/internal draft note/)
   const found=await compare({text:copy})
   assert.deepEqual([found.state,found.canSave,found.revision],['studio-changed',true,revision])
   assert.deepEqual(found.overview.components,{added:['cache'],removed:[],changed:['api'],renamed:[]})
@@ -120,6 +124,28 @@ test('a copy returns through a comparison and never overwrites newer edits',asyn
   assert.equal(fs.readFileSync(path,'utf8'),'# azweave: 0.4\r\napi: "Orders API"\r\n')
   assert.deepEqual(saved.structuredContent.unresolvedDocumentation.map(item=>item.id),['checks'])
 })
+test('a returned copy cannot replace a different file with an identical revision',async t=>{
+  const {client,dir}=await start(t)
+  for(const ext of ['d2','azweave']){
+    const original='First.'+ext,name='Second.'+ext
+    const input=ext==='d2'?'api -> db\n':source
+    for(const file of [original,name])fs.writeFileSync(join(dir,file),input)
+    const call=async(id,args)=>client.callTool({name:id,arguments:args})
+    const {revision}=(await call('read_diagram',{name:original})).structuredContent
+    assert.equal((await call('read_diagram',{name})).structuredContent.revision,revision)
+    const text=stampCopy(input+'cache: Cache\n',{name:original,revision})
+    const args={name,text,openedRevision:revision}
+    const comparison=(await call('compare_studio_copy',args)).structuredContent
+    assert.equal(comparison.canSave,false)
+    assert.match(comparison.message,/First.*Second/)
+    const save=await call('save_studio_copy',{...args,revision})
+    assert.equal(save.isError,true)
+    assert.match(save.content[0].text,/First.*Second/)
+    for(const file of [original,name])assert.equal(fs.readFileSync(join(dir,file),'utf8'),input)
+    assert.equal((await call('compare_studio_copy',{name:original,text})).structuredContent.canSave,true)
+  }
+})
+
 test('read-only sessions compare a copy but cannot save it',async t=>{
   const {client}=await start(t,['--read-only']),names=(await client.listTools()).tools.map(({name})=>name)
   assert.deepEqual([names.includes('compare_studio_copy'),names.includes('save_studio_copy')],[true,false])

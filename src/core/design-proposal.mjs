@@ -1,3 +1,4 @@
+import {z} from 'zod'
 import {parseSpec} from './architecture-spec.mjs'
 import {inspect} from './inspect.mjs'
 import {runD2} from './d2-engine.mjs'
@@ -15,7 +16,58 @@ const map={nodes:{api:'azure.app-service',db:'azure.sql-database'},
   edges:[{src:'api',dst:'db',index:0,purpose:'Insert an order before acknowledging it',classification:'required for this pilot'}]}
 const seed='# azweave: 0.2\n# @layout elk\ndirection: right\napi: "Orders API" {service: azure.app-service}\ndb: "Orders database" {service: azure.sql-database}\napi -> db: "Insert order" {protocol: TDS}\n'
 
-export async function designProposal({spec,text,clarifications=[],retainClarifications=[],goals={}}){
+
+const label=z.string().trim().min(1).max(1024)
+export const proposalInput=z.strictObject({
+  map:z.strictObject({
+    nodes:z.array(label).min(1).max(500),
+    edges:z.array(z.strictObject({src:label,dst:label})).max(1000)
+  }).optional(),
+  assumptions:z.array(label).max(100).optional(),
+  choices:z.array(z.strictObject({
+    question:label,impact:label,priority:z.enum(['high','medium','low']),answer:label.optional()
+  })).max(100).optional(),
+  mode:z.enum(['guided','quick']).optional()
+})
+
+export async function designProposal(args){
+  if(args.proposal===undefined)return ordersProposal(args)
+  const {spec,text,proposal,...extra}=args
+  if(Object.keys(extra).length)throw Error('Use only spec, proposal and optional text for a general review.')
+  const {map,assumptions=[],choices=[],mode='guided'}=proposalInput.parse(proposal)
+  if(map){
+    const ids=new Set(map.nodes)
+    if(ids.size!==map.nodes.length)throw Error('Supply each expected node ID once.')
+    if(map.edges.some(e=>!ids.has(e.src)||!ids.has(e.dst)))throw Error('Include both endpoints in map.nodes.')
+    if(new Set(map.edges.map(e=>JSON.stringify(e))).size!==map.edges.length)
+      throw Error('Supply each required connection once. Parallel connection counts are not supported.')
+  }
+  const rank={high:0,medium:1,low:2}
+  const unresolved=choices.filter(c=>!c.answer).sort((a,b)=>rank[a.priority]-rank[b.priority])
+  const questions=mode==='quick'?[]:unresolved.slice(0,2)
+  const parsed=parseSpec(spec,text===undefined?undefined:compileAzWeave(text).model)
+  const deferred=new Set(['broken-goal-ref','unknown-question'])
+  const invalid=parsed.diagnostics.filter(d=>text!==undefined||!deferred.has(d.code))
+  if(invalid.length)throw Error(invalid.map(d=>d.pointer+' '+d.message).join('\n'))
+  const companion=typeof spec==='string'?JSON.parse(spec.replace(/^\uFEFF/,'')):structuredClone(spec)
+  const gaps=[]
+  if(!map)gaps.push('No independent dependency map. Topology coverage is unknown.')
+  const context={assumptions,choices,questions,unresolved,mode,map:map??null,gaps,
+    limits:['Topology checks required IDs and connections only. Identity, network access and deployment remain unverified.']}
+  if(text===undefined){
+    gaps.push('Supply a candidate to check topology and requirement links.')
+    return {...context,coverage:'unknown',canCreate:false,companion,requirements:parsed.requirements,
+      errors:[],checks:null}
+  }
+  const options={format:'azweave',expectedNodes:map?.nodes??[],expectedEdges:map?.edges??[]}
+  const result=await checkCandidate({text,companion,options,errors:[]})
+  const coverage=!map||result.boards?'unknown':result.warnings.some(w=>
+    ['missing_expected_node','missing_expected_edge'].includes(w.code))?'missing':'matched'
+  const {boards,...report}=result
+  return {...context,...report,coverage,canCreate:report.canCreate&&coverage==='matched'}
+}
+
+async function ordersProposal({spec,text,clarifications=[],retainClarifications=[],goals={}}){
   let draft=text??seed
   if(text===undefined)for(const [field,value] of Object.entries(goals))
     draft=setField(draft,{field,value}).text
@@ -66,9 +118,15 @@ export async function designProposal({spec,text,clarifications=[],retainClarific
       retained.push({id:item.id,text:label})
     }
   }
+  const {boards,...result}=await checkCandidate({text,companion,options,errors,orders:true})
+  return {...result,map,assumptions,clarifications,retained,source:sources.appSql}
+}
+
+async function checkCandidate({text,companion,options,errors,orders=false}){
   const {shapes,edges,model,boards,warnings}=await inspect(text,options)
-  if(model.version!=='0.2'||boards.length)errors.push('Use a base-view AzWeave v0.2 draft without boards.')
-  for(const [id,service] of Object.entries(map.nodes))
+  if(orders&&(model.version!=='0.2'||boards.length))errors.push('Use a base-view AzWeave v0.2 draft without boards.')
+  if(!orders&&boards.length)errors.push('Only base designs without boards are supported.')
+  if(orders)for(const [id,service] of Object.entries(map.nodes))
     if(!model.services.some(s=>s.id===id&&s.catalogId===service))errors.push('Expected '+service+' at '+id)
   for(const w of warnings)if(/^(missing_|unmatched-|unsupported-scope)/.test(w.code))errors.push(w.id+' · '+w.message)
   const {findings,dependencies}=await review(text,options)
@@ -84,6 +142,6 @@ export async function designProposal({spec,text,clarifications=[],retainClarific
       rationale:row.traced?'Review '+targets.join(', ')+' against '+(r.acceptance||r.statement):
         'Which design choice will address '+row.id+'?'}
   })
-  return {text,companion,map,assumptions,clarifications,retained,source:sources.appSql,requirements,checks,findings,dependencies,
+  return {text,companion,boards:boards.length,requirements,checks,findings,dependencies,
     issues,warnings,shapeIds:shapes.map(s=>s.id),edgeIds:edges.map(e=>e.id),errors:[...new Set(errors)],canCreate:!errors.length}
 }

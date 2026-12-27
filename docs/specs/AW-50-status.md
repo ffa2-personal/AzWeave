@@ -1,0 +1,54 @@
+# AW-50 agent handoff
+
+**26 December 2026 · In progress · Local workflow validation**
+
+**Next task:** decide whether to shorten the startup instructions and tool descriptions, which still exceed their budgets. The short guide, the `review_design` summary and the shared review priorities are done locally. Separately, rerun `meeting` and `quick` in Codex to see whether it keeps its own design choices proposed and names the lead question in a quick sketch. The [live rehearsal](AW-50-se-rehearsal.md#live-assistant-rehearsal) covers Claude Code and Codex. **Codex is blocked as of 26 December 2026: the quota ran out.** Ask before using it again. Two full rounds used up a five-hour limit. Do not trim the startup instructions until Codex has a baseline on this build. Pause feature expansion while testing this.
+
+## Find the right working tree
+
+At this checkpoint the implementation, tests and documents are committed locally on `feature/aw-50-mcp-baseline`, based on `0d678a5`, and have not been pushed. The AW-49 draft that some pages link to stays uncommitted. Another checkout or the published MCP preview can behave differently. No merge, deployment, publication or release approval is implied.
+
+Run `git status -sb`, `git worktree list` and `git log -1 --oneline`. Check untracked files as well as the diff. Use the working tree containing this note and the trial scripts. Preserve the separate AW-49 draft and unrelated work in `concepts/`. Check the [spec board](README.md#status) before taking ownership. The three initial agent reviews are complete.
+
+## Decisions to carry forward
+
+- Prioritize the Azure Solution Engineer's customer conversation. Defer new drawing and modeling features, the standalone dashboard and AW-49 CLI work.
+- [Choose the interface per task](README.md#choosing-studio-mcp-or-both). MCP guides discovery, research and revision. Studio supports manual design, inspection and presentation. Share validation and protect handoffs. The duplicated proposal form was removed deliberately. The original Orders starter stays.
+- Keep all 68 tools available subject to permissions. The proposed 15-tool starting set is an experiment. Only two of eight modeled paths fit without more discovery. Never make a missing specialist tool a reason to overwrite a file or bypass a read-only session.
+- Keep all work local unless directed otherwise. Use fictional examples and isolated temporary `AZWEAVE_DIR` folders. Never use the private library or publish Studio links as test evidence.
+
+## What works and what remains open
+
+| Area | Local evidence | Remaining risk |
+| --- | --- | --- |
+| [Discovery and review](AW-50-se-rehearsal.md) | Guided and quick prompts exist. General `propose_design` checks web and analytics candidates against independent maps. Missing maps return unknown coverage. | Pass `proposal: {}` explicitly for a general request without a map. Omitting the argument invokes legacy Orders behavior. The assistant supplies and ranks relevant choices. |
+| Changed answers | Saving accepts the dependency map and refuses a draft that lacks a required connection. `update_diagram` returns `recheck` when the architecture changes. In 4 of 4 live sessions the assistant showed the change, waited for approval and saved against a rebuilt map. | The assistant writes the map, so a match does not prove the map is right. The map is optional: without one, `coverage` is `unknown` and the SE may not be told. The validator cannot infer a contradiction from free text. |
+| Review priorities | `review_design` returns `priorities`: conflicts, the first customer question with its reason, the remaining count, and agreed and proposed decisions. Studio's Findings uses the same order. The `priorities` scenario covers answers, reopening, and confirming then reversing a decision. In Claude Code the lead question and count appeared in 4 of 4 sessions that used AzWeave. | The order is a fixed ranking in `src/intelligence/priorities.mjs`, a judgment to test with SEs. Mandatory companion requirements are not included and still need `evaluate_architecture`. One of three quick sketches did not use AzWeave. Codex has not been rerun. |
+| Mandatory requirements | A matched draft with `canCreate: true` can violate the SQL path check. The evaluator also identifies an uncovered audit owner. Both blockers led the reply in 9 of 9 live sessions. | One session skipped the evaluator and read the companion itself. Neither a successful compile nor a clean layout shows readiness. |
+| [Studio returns](AW-50-handoff-review.md) | Wrong stamped filenames now block replacement even for identical starting revisions in both formats. An empty summary with changed source triggers a warning. | An unstamped revision cannot prove a filename. Source comments travel with links. Temporary choices, maps and companions do not travel automatically. Inspect the destination and contents before sharing. |
+| [Catalog and context](AW-50-capability-review.md#eight-scenario-trial) | `get_agent_guide` now returns 1,727 characters instead of 72,461, with topics on request. `review_design` has a summary: all 9 live calls used it, with a median of 1,930 characters against about 23,000 before. | SDK sizes and modeled discovery do not measure billed tokens, actual tool selection or presenter success. The summary is opt-in, so another client may not choose it. Startup instructions (1,964 characters) and descriptions (24,342) are over budget. `propose_design` and `compile_azweave` have no short form. Assistants called `propose_design` in 0 of 53 recorded live sessions, so shortening it would save nothing in practice. They compile and review drafts directly. |
+
+## Next rehearsal and pass criteria
+
+Steps 1–4 have run in Claude Code with eager and deferred tools, and once in Codex. The six-finding fixture and Studio verification are now automated. Still untested: the MCP prompt's quick and guided modes, and presenter time.
+
+1. Verify the client uses this checkout's `mcp.mjs` and an isolated library. Record the client, build, access mode, tool discovery mode and whether the prompt was invoked. Keep a separate record of the SE-visible response and tool evidence.
+2. Start with the three-tier web brief. Change “only the web server calls the API” to “the browser must call the API directly.” The assistant should withdraw the earlier assumption, refresh the independent map, identify the missing path in the old draft and preserve unrelated answers.
+3. Use the synthetic [private endpoint companion](../../examples/Orders%20API%20private.spec.json) and the public-connectivity variation in the [companion test](../../test/mcp-catalog-trial.test.mjs). Require the assistant to surface both the failed check and the uncovered owner. For the six-finding web fixture, record the lead question, consequence and remaining count.
+4. Repeat in quick mode and read-only review. Record skipped checks, retries, manual repairs, time to a usable recommendation and any invented agreement. Compare eager and deferred clients when available. Mark anything unobserved as untested.
+5. Update this note, the [acceptance checklist](AW-50-guided-mcp.md#acceptance) and the spec board with evidence. Separate reproduced failures, guidance changes and verified behavior. Keep the conversational acceptance items open until actually observed.
+
+## Reproduce the checkpoint
+
+The local build passed and the final automated run passed **761 tests**. An earlier run had one failure: the packaged-server test “a stalled icon download does not hold up the server” went just over its five-second limit. Run alone, that test takes 5–6 seconds on this computer both here and on base `0d678a5`, so it can fail intermittently. `npm run test:browser` and all 13 parity scenarios passed after the last Studio change. `priorities` and `review` passed again after the later MCP changes. On Windows run `exports` and `rollback` from PowerShell, because Git Bash’s `tar` rejects drive paths. The review and Studio browser scenarios passed in isolated Chrome during the handoff review. Studio returns used simulated downloads. No live hosted return or timed multi-client presenter trial was verified.
+
+| Command from repository root | Purpose |
+| --- | --- |
+| `npm run build` then `npm test` | Build and run the complete automated suite |
+| `node --test test/mcp-baseline.test.mjs test/mcp-catalog-trial.test.mjs test/open-link.test.mjs` | Check proposals, required tools, mandatory findings and safe returns |
+| `node scripts/mcp-rehearsal.mjs <folder outside the repository>` | Run the live conversations. Needs the Claude Code CLI, or Codex with `--client codex`, and uses its account. Name scenarios to run fewer |
+| `node scripts/mcp-baseline.mjs` | Replay SDK calls. Optional `--tokens` uses locally resolvable js-tiktoken 1.0.21 with o200k_base |
+| `node scripts/mcp-catalog-trial.mjs` | Compare actual tool definitions and modeled task requirements in both permission modes |
+| `node scripts/parity/run.mjs priorities review studio` | Exercise the local handoff and manual Studio scenarios. Run `npm run test:browser` for editor changes |
+
+To distinguish this working tree from its base, compare `git hash-object mcp.mjs docs/AGENT_GUIDE.md src/core/design-proposal.mjs src/core/studio-copy.mjs` with the checkpoint prefixes `17ee8adc`, `8bea816a`, `0535e418` and `3b3aca79`, respectively. Recheck affected results after changes.

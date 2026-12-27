@@ -1,0 +1,61 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {mkdtempSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {Client} from '@modelcontextprotocol/sdk/client/index.js'
+import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js'
+
+const format='azweave'
+const web=`# azweave: 0.2
+direction: right
+web: Front end {service: azure.app-service}
+api: API {service: azure.app-service; identity: system-assigned}
+db: Database {service: azure.sql-database}
+web -> api: Request {authentication: entra-id; protocol: HTTPS}
+api -> db: Query {authentication: managed-identity; protocol: TDS}
+`
+async function open(t){
+  const dir=mkdtempSync(join(tmpdir(),'azweave-summary-')),client=new Client({name:'summary',version:'1'})
+  t.after(async()=>{await client.close();rmSync(dir,{recursive:true,force:true})})
+  await client.connect(new StdioClientTransport({command:process.execPath,args:['mcp.mjs','--read-only'],env:{...process.env,AZWEAVE_DIR:dir}}))
+  return {client,call:async(name,args)=>{
+    const r=await client.callTool({name,arguments:args});assert.ok(!r.isError,r.content[0].text);return r.structuredContent
+  }}
+}
+
+test('a summary keeps every open item, a valid layout does not hide them, and it says what was not checked',async t=>{
+  const {call}=await open(t),args={text:web,format}
+  const [full,brief,layout]=[await call('review_design',args),await call('review_design',{...args,detail:'summary'}),await call('check_layout',args)]
+  assert.equal(layout.issues.length,0)
+  assert.equal(full.findings.length,6)
+  assert.deepEqual(brief.items.map(i=>i.rule).sort(),full.findings.map(f=>f.id).sort())
+  assert.deepEqual([brief.ask,brief.remaining],[full.priorities.ask,5])
+  for(const item of brief.items)assert.match(item.question,/\?/)
+  assert.match(brief.notChecked.join(' '),/check_layout[\s\S]*evaluate_architecture/)
+  assert.match(brief.more,/detail.*full/)
+  assert.ok(JSON.stringify(brief).length<=2600,JSON.stringify(brief).length+' characters')
+  assert.ok(JSON.stringify(brief).length*5<JSON.stringify(full).length)
+})
+
+test('conflicts, compile warnings and services outside the dependency rules survive in the summary',async t=>{
+  const {call}=await open(t)
+  const text=web.replace('protocol: TDS','protocol: TDS; data: restricted; connectivity: public')+'api -> missing.queue: Send\nqueue: Queue {service: azure.service-bus}\n'
+  const full=await call('review_design',{text,format}),brief=await call('review_design',{text,format,detail:'summary'})
+  assert.deepEqual(brief.conflicts.map(c=>c.rule),['sensitive-public'])
+  assert.deepEqual(brief.warnings,full.warnings)
+  assert.deepEqual(brief.outsideDependencyRules,full.dependencies.unsupported)
+})
+
+test('one finding returns its evidence and sources, and full detail is unchanged by default',async t=>{
+  const {client,call}=await open(t),args={text:web,format}
+  const full=await call('review_design',args),one=await call('review_design',{...args,finding:'restore'})
+  assert.deepEqual(one.findings,full.findings.filter(f=>f.id==='restore'))
+  assert.ok(one.findings[0].sources.length&&one.findings[0].evidence)
+  assert.equal(one.nodes,undefined)
+  assert.deepEqual(await call('review_design',{...args,detail:'full'}),full)
+  for(const key of ['nodes','flows','suggestions','findings','warnings','model','dependencies'])assert.ok(key in full,key)
+  const none=await client.callTool({name:'review_design',arguments:{...args,finding:'nope'}})
+  assert.equal(none.isError,true)
+  assert.match(none.content[0].text,/restore/)
+})

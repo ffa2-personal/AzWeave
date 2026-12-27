@@ -217,6 +217,25 @@ export function setupReviewPreview(app){
       edit('Record decision',()=>forms.record(data,'decision',{finding:f}),'CheckCircle2')
     }
   }
+  const matches=(p,f)=>p.rule===f.id&&p.operation===f.operation&&p.ids.join()===f.ids.join()
+  function first(info,{priorities,findings,model}){
+    if(!priorities||scope)return
+    const {ask,remaining,conflicts}=priorities
+    if(!ask&&!conflicts.length)return
+    const box=add(info,'section','reviewFirst')
+    box.setAttribute('aria-label','What to raise first')
+    for(const c of conflicts)if(c.rule!==ask?.rule)add(box,'p','reviewConflict','Conflict in the design · '+c.title)
+    if(ask){
+      add(box,'small','','Ask the customer first')
+      add(box,'strong','',ask.question)
+      add(box,'p','',ask.why)
+      const finding=findings.find(f=>matches(ask,f))
+      const recorded=ask.record&&model.questions.find(q=>q.id===ask.record)
+      button(box,recorded?'Open question':'Open finding',()=>recorded?openView('questions',ask.record):
+        openView(finding.pillar==='Dependencies'?'dependencies':'review',keyOf(finding)),'ArrowRight','outline')
+    }
+    if(remaining)add(box,'p','reviewMore',counts(remaining,'more item')+' to confirm')
+  }
   function rows(view,data,id){
     const {model,findings=[],dependencies}=data
     const items=[]
@@ -254,6 +273,17 @@ export function setupReviewPreview(app){
       add(empty,'b','',scope?'Nothing linked here':({questions:'No questions yet',decisions:'No decisions yet',dependencies:'No matching dependency rules',review:'No matching findings'})[view]||'No items')
       add(empty,'p','',scope?'Show all items to review the rest of the design.':view==='dependencies'?'The current rules cover only selected service pairs.':view==='questions'?'Add a question or track one from Findings.':view==='decisions'?'Record a proposal or start from an answered question.':'Review the design with the team before handoff.')
       return
+    }
+    // Use the order MCP reports. Tracked and settled findings follow.
+    if(view==='review'&&data.priorities){
+      const place=item=>{
+        if(!item.finding)return -1
+        const at=data.priorities.items.findIndex(p=>matches(p,item.finding))
+        return at<0?Infinity:at
+      }
+      items.sort((a,b)=>{const x=place(a),y=place(b);return x===y?0:x-y})
+      // Detail cards keep the same order as their rows.
+      for(const {card} of items)list.append(card)
     }
     body.classList.add('masterDetail')
     index.classList.add('reviewRows')
@@ -374,6 +404,7 @@ export function setupReviewPreview(app){
     }
     if(view==='review'){
       description.textContent='Local checks on the base diagram. Verify findings with the team.'
+      first(info,data)
       const services=new Map(data.nodes.filter(n=>n.service?.learn).map(n=>[n.service.learn,n.service]))
       if(services.size){
         const details=add(info,'details','reviewCoverage')

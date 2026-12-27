@@ -26,8 +26,15 @@ export async function compareCopy(saved,source,openedRevision){
   const state=lines(text)===lines(saved.text)?'identical':!opened?'unknown':opened===saved.revision?'studio-changed':
     [plain,text].some(version=>sha256(version)===opened)?'saved-changed':'both-changed'
   const {summary,changes,storyChanged,warnings}=await compareDesigns(saved,{text,format:saved.format})
-  if(origin&&origin.name!==saved.name)warnings.push({side:'after',message:`This copy was opened from ${origin.name}. Check that ${saved.name} is the design to compare.`})
-  return {text,result:{name:saved.name,state,canSave:state==='studio-changed',message:states[state],revision:saved.revision,
+  // Revisions identify content. Two independently named designs can share one.
+  const mismatch=origin&&origin.name!==saved.name
+  const message=mismatch
+    ? `This copy was opened from ${origin.name}. It cannot replace ${saved.name}. Compare it with the original or keep it as a new design.`
+    : states[state]
+  if(state!=='identical'&&!summary.length)
+    warnings.push({side:'after',message:'Source changed outside the summary. Review the source differences locally before saving, including comments and layout.'})
+  if(mismatch)warnings.push({side:'after',message})
+  return {text,result:{name:saved.name,state,canSave:!mismatch&&state==='studio-changed',message,revision:saved.revision,
     overview:overview(changes),summary,storyChanged,warnings,
-    ...(state!=='identical'&&{note:'Boards, layout and styling can also differ and are not listed. Documentation attached in Studio is not part of the file.'})}}
+    ...(state!=='identical'&&{note:'Comments, boards, layout and styling can also differ and are not listed. Documentation attached in Studio is not part of the file.'})}}
 }

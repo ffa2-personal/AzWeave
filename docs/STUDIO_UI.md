@@ -8,6 +8,8 @@
 
 - Choose the diagram name to switch files. Use the Studio menu for Settings, Requirements and Home. **Ctrl+K** finds tools by name.
 - Keep the same tab open for undo and redo. Finish dialog edits and save story edits before leaving. Press Escape in a block width field to cancel a pending width.
+- Findings opens with **Ask the customer first**: the question, why it matters and how many items remain. The list follows the same order as `priorities` in MCP's `review_design`. Settled items move to the end. Run `node scripts/parity/run.mjs priorities` to check it.
+- When continuing an MCP sketch, use Review to check outstanding findings and proposed choices with the customer. A clean layout does not resolve open questions. The temporary dependency map, proposed assumptions and interview answers stay in the conversation unless explicitly recorded in the design.
 - Review and Workshop keep unsubmitted answers for the current session. Save the answer before changing diagrams or reloading. Saving an answer alone does not record an agreement.
 - If an assistant changes the source while you edit, **Decide later** keeps your edits local. Use **Ctrl+S** to reopen the choices. On a Mac, use **Cmd** in place of **Ctrl**. Check **Saved locally** before closing the tab.
 - **Diagram saved · Requirements unsaved** means your edits to the companion are still in this tab. Choose **Review → Requirements → Download companion**. Check the latest JSON in your downloads before leaving. After reopening, choose **Select companion file** and select that copy.

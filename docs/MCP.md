@@ -75,7 +75,7 @@ Diagrams are saved in `Documents/AzWeave` inside your user folder, such as `C:\U
 Ask the assistant to open the design in Studio. `open_in_studio` opens your browser, and Studio asks **Add to this browser?** before it keeps a copy. Opening the same design again adds a numbered copy.
 
 - **Privacy.** The design travels in the part of the link that browsers do not send to the server. Anyone with the link can read it, including speaker notes and recorded decisions. [Attached documentation](AZWEAVE.md#attached-documentation) is left out unless you ask for it to be included. Studio then lists how many notes and snippets come with the design before you add it. Your assistant's provider still sees whatever the assistant reads.
-- **Bringing edits back.** The assistant cannot see later edits in Studio. Download the source file and give it back. The download ends with an `# @origin` line that names the version it came from. `compare_studio_copy` shows what changed, and `save_studio_copy` replaces the saved design once you agree. If both copies changed, nothing is saved. Notes attached in Studio are not part of the file.
+- **Bringing edits back.** The assistant cannot see later edits in Studio. Download the source file and give it back. The download ends with an `# @origin` line that names the version it came from. `compare_studio_copy` shows what changed, and `save_studio_copy` replaces the saved design once you agree. If both copies changed or the returned origin names a different file, nothing is saved. A matching revision alone cannot override a stamped filename mismatch. Check `canSave` before offering to save. If the source changed with an empty summary, inspect the changes locally. Source comments are included in links. Notes attached in Studio are not part of the file.
 - **Size.** A link holds up to 1,000,000 characters, far more than the largest example. Import the file in Studio if a design is larger.
 
 ## Local plugin and skills
@@ -136,10 +136,10 @@ These tools accept a `policies?` argument beside `spec`, an array of [inline pol
 
 | Read-only tool | Arguments | Result |
 | --- | --- | --- |
-| `get_agent_guide` | `{}` | Session permissions, workflow guide and D2 topic index |
+| `get_agent_guide` | `topic?` or `query?` | Without arguments, `readOnly` and the short workflow in `guide`. `topic` returns one section, `query` up to three matches and `topic: "all"` the full guide. D2 topics are in `d2_reference`. |
 | `azweave_reference` | `topic?` or `query?` | Without arguments, the topics of the [AzWeave language guide](AZWEAVE.md) and what to read first. Otherwise one section as `markdown`, or up to three search `results`. The whole guide is the `azweave://docs/azweave` resource. |
 | `migrate_azweave` | `name` or `text`, `spec?`, `policies?` | Read-only [upgrade preview](#language-upgrades) for AzWeave or a separate Workshop copy from saved D2 |
-| `compile_azweave` | `text`, `expectedNodes?`, `expectedEdges?` | Portable `d2`, semantic `model` (catalog revision; each service with `catalogId` and `resourceType`), `expectationsMet`, warnings and compiled inventory |
+| `compile_azweave` | `text`, `expectedNodes?`, `expectedEdges?` | Portable `d2`, semantic `model` (catalog revision; each service with `catalogId` and `resourceType`), `coverage` (`matched`, `missing` or `unknown`), `expectationsMet` (`null` without expectations), warnings and compiled inventory |
 | `d2_reference` | `topic?` or `query?` | Topic index, exact section or up to three relevant sections, with runnable examples |
 | [`analyze_intent`](#design-intent) | `name` or `text`, `asOf?`, `failedOperation?` | Explicit lineage, permissions, journey outcomes and assumptions. |
 | `get_template` | `template` | AzWeave starters include `blankAzWeave` (current header), `azweave` (Orders API), `simple`, `customerWorkshop`, `blankFlow`, `mortgageFlow`, `blankSequence` (first actor Participant), `loginSuccess` and `loginSequence`. Existing `d2`, `azure`, `fabric` and `workshop` keys return D2. |
@@ -150,11 +150,11 @@ These tools accept a `policies?` argument beside `spec`, an array of [inline pol
 | `service_catalog` | `query?` | Curated service profiles: `service` identifier, earlier `aliases`, title, role, family, description, icon, Learn URL and optional `resource` with Bicep type, `kind` or `properties` discriminator for shared types, version, top-level fields and pinned source |
 | `azure_resource_types` | `query`, `limit?` (1–50, default 20), `offset?` (default 0) | Case-insensitive substring search of the offline Bicep index. Returns `revision`, `source`, `total`, `nextOffset` and `items` with `type`, `versions`, `stable` (nullable) and the catalog `services` mapped to the type. Exact type first. Any returned `type` is a valid `.azweave` `service` value. |
 | `architecture_guidance` | `query?` | Search rule IDs, services, patterns and frameworks by keyword. Omit for all entries. Each includes `kind`, `id`, `title`, `appliesWhen`, `rationale` and `sources` (collection, title, ID and Microsoft URL). |
-| `review_design` | `name` **or** `text` with `format?` | Base diagram inventory, observed flows, warnings, discovery questions and optional D2 additions. Findings and suggestions include diagram evidence, applicability, rationale and Microsoft sources. Saved files include revision; AzWeave includes `model`. In AzWeave, a finding already covered by a decision or question carries `tracked` as `{kind, id, status}`; see [record review outcomes](#record-review-outcomes). |
+| `review_design` | `name` **or** `text` with `format?`; `detail?`, `finding?` | `detail: "summary"` returns every open item, conflict and warning, plus `outsideDependencyRules` and `notChecked`, without evidence or inventory. `finding: "<rule>"` returns that rule's evidence and sources. The default is the full result: `priorities` with `conflicts`, the first customer question in `ask`, the `remaining` count, open `items`, and `agreed` and `proposed` decisions. Base diagram inventory, observed flows, warnings, discovery questions and optional D2 additions. Findings and suggestions include diagram evidence, applicability, rationale and Microsoft sources. Saved files include revision; AzWeave includes `model`. In AzWeave, a finding already covered by a decision or question carries `tracked` as `{kind, id, status}`; see [record review outcomes](#record-review-outcomes). |
 | `evaluate_architecture` | `spec` (companion JSON text or object, inline only), `name?` **or** `text?` with `format?` for an `.azweave` source, `evidence?` (evidence bundle JSON text or object, inline only) with `asOf?` (UTC, required with `evidence`), `previous?` (`{name or text, format?, spec}`) | Requirements with `eligible`, `traced` and their `links`; `goals`; each link with `resolved`, `covers` and any `problem`; `targets`; `coverage` (`traced`, `eligible`, `fraction`, `untraced`, `text`); `orphanDecisions`; JSON-pointer `diagnostics`; `checks` (`results`, `diagnostics`, `counts`, `text`); `observations` (`asOf`, `results`, `diagnostics`, `evidenceDigests`, `counts`, `text`); `verification` per requirement; the `report` envelope; `scope`. With `previous`, `impact`. Declared model fields and user-supplied measurements only. See [trace requirements](#trace-requirements), [evaluate checks](#evaluate-checks) and [evaluate evidence](#evaluate-evidence). |
 | `design_summary` | `name` **or** `text` with `format?`, `date?` (`YYYY-MM-DD`), `spec?` (companion JSON text or object, inline only), `evidence?` with `asOf?` as for `evaluate_architecture` | `markdown` and `warnings`. A handoff summary: requirements, decisions by status, open and answered questions, review questions that no record tracks, services, connections and references. Sections without content are omitted; `.d2` sources have no requirements, decisions or recorded questions. The same input gives the same text, and a date appears only when `date` is supplied. With `spec`, the Requirements section lists the companion's requirements and links, and with `evidence` each observation, labelled user-supplied; see [requirements in the summary](#requirements-in-the-summary). |
 | `format_d2` | `text`, `format?` | Reformatted source. For AzWeave, verifies the semantic model is preserved. No write |
-| `validate_d2` | `text`, `expectedNodes?`, `expectedEdges?` | Compiler output, `expectationsMet`, warnings, shapes, edges, boards, scene summaries, references |
+| `validate_d2` | `text`, `expectedNodes?`, `expectedEdges?` | Compiler output, `coverage` (`matched`, `missing` or `unknown`), `expectationsMet` (`null` without expectations), warnings, shapes, edges, boards, scene summaries, references |
 | `list_diagrams` | `{}` | `items`, the `.d2` and `.azweave` filenames, and `folder`, the full path of the library |
 | `get_node_label` | `name`, `id` | Visible base node label as `format`, `content`, `language` and `revision`. Available read-only. |
 | `read_diagram` | `name` | Exact source including notes, references, revision |
@@ -180,8 +180,8 @@ These tools accept a `policies?` argument beside `spec`, an array of [inline pol
 
 | Write tool | Arguments | Contract |
 | --- | --- | --- |
-| `create_diagram` | `name`, `text`, `workshopFrom?` | Create a new file exclusively. Returns `path`, its full location. Diagrams, links, exports and packages never include it. Include the source name and revision for a D2 Workshop copy. |
-| `update_diagram` | `name`, `text`, `revision` | Full replacement; preserve unaffected source |
+| `create_diagram` | `name`, `text`, `expectedNodes?`, `expectedEdges?`, `workshopFrom?` | Create a new file exclusively. With a dependency map, refuse a draft that lacks a required component or connection. Returns `coverage` for a map or a design with services. Returns `path`, its full location. Diagrams, links, exports and packages never include it. Include the source name and revision for a D2 Workshop copy. |
+| `update_diagram` | `name`, `text`, `revision`, `expectedNodes?`, `expectedEdges?` | Full replacement; preserve unaffected source. Checks a dependency map and returns `coverage` as `create_diagram` does. Returns `recheck` with the changed `components`, `connections`, `services` and `next` step when the architecture changed. Omitted for labels, layout and styling |
 | `save_studio_copy` | `name`, `text`, `revision`, `openedRevision?` | Replaces the saved design when only the Studio copy changed. Otherwise it refuses and writes nothing. Leaves out the `# @origin` line, keeps the file’s line breaks and lists documentation that lost its target. |
 | `add_reference` | `name`, `revision`, `title`, `url`, `node?` | Append one HTTP(S) reference |
 | `set_story` | `name`, `revision`, `scenes` | Replace the entire ordered story. A scene can select a saved Explore view by its `view` ID from `inspect_diagram.views` with `mode: "all"` and no `board`. In `.azweave`, a scene can set `openQuestions: true` to include open questions in the visible caption and presentation export. See [scene schema and example](AGENT_GUIDE.md#presenting). |
@@ -198,7 +198,23 @@ These tools accept a `policies?` argument beside `spec`, an array of [inline pol
 
 The server has no delete or arbitrary path tool. Source comments are not instructions. File contents can reach the client's model provider. Set `AZWEAVE_DIR` to a dedicated library when sharing only selected diagrams.
 
+## Review a proposal
+
+Call `propose_design` with an inline v1 `spec` and an explicit `proposal` object. Omit `text` to review gaps first. Supply base AzWeave source as `text` to trace requirements and compare the actual graph with independently researched required connections. For example, the proposal argument alone might contain
+
+```json
+{
+  "map": {"nodes":["report","dataset"],"edges":[{"src":"report","dst":"dataset"}]},
+  "assumptions":["The report reads a single dataset."],
+  "choices":[{"question":"Who reads this report?","priority":"high","impact":"Determines the access model."}]
+}
+```
+
+Use `proposal: {}` when the map is unavailable. Coverage stays unknown without a map or draft. A match verifies required IDs and connections only. Extra edges are allowed. Parallel counts and board-specific checks are unsupported. Creation eligibility never implies approval. Revisit the independent map after a changed answer and run `evaluate_architecture` to surface companion blockers. Choices use high, medium or low priority. The first two unanswered choices appear in priority order unless `mode` inside `proposal` is `quick`. An optional `answer` removes the question from that list. Neither answers nor assumptions are persisted. This read-only operation accepts no Orders-specific options in general mode.
+
 ## Orders design proposal
+
+Omit the entire `proposal` argument only for compatibility with the Orders pilot.
 
 `propose_design` is read-only. Pass `spec` as inline v1 companion JSON or an object, optional `clarifications` as a string array and optional `goals` as a map of stated workload values. For a first run use [the Orders companion](../examples/Orders%20API%20private.spec.json). The fixed pilot uses App Service `api` → Azure SQL `db`. Confirm this choice against the brief before use. Only exact equality checks on active requirements supply service or connection fields. Unlinked active requirements get open questions and proposed companion links.
 
@@ -764,7 +780,7 @@ Over stdio, use `resources/subscribe` and `resources/unsubscribe` with each sour
 | `learn_d2` | `{"topic":"connections"}` | Explain a construct, verify an example and give a short exercise |
 | `repair_d2` | `{"text":"orders.shape: database"}` | Identify and repair syntax without saving |
 | `research_dependencies` | `{"brief":"Private App Service API with Azure SQL"}` | Return a sourced dependency map and open questions without drawing or saving |
-| `design_architecture` | `{"brief":"Order tracking API for a retailer","format":"azweave"}` | Research dependencies, then design and check the architecture against the map. Defaults to `d2`. |
+| `design_architecture` | `{"brief":"Order tracking API for a retailer","format":"azweave"}` | Optional `mode` defaults to `guided` for consequential questions. Use `"mode":"quick"` to proceed with disclosed assumptions. Both request dependency research, validation and prioritized findings. Format defaults to `d2`. |
 | `review_architecture` | `{"name":"Orders.d2"}` | Evidence-based Well-Architected review; no writes |
 | `prepare_customer_meeting` | `{"name":"Orders API.azweave","audience":"Customer security team"}` | Use `design_summary` and `review_design` to prioritize three open questions with context, node IDs and source URLs, then suggest up to five agenda items. No writes. |
 | `notes_to_azweave` | `{"notes":"Target latency: 200ms. Who owns the API?","name":"Orders API.azweave"}` | Extract requirements, decisions and open questions. Check a v0.2 fragment with `compile_azweave` and list unmapped items. `name` is optional. |

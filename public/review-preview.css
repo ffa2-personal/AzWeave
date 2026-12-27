@@ -33,6 +33,10 @@
 .reviewNotice [data-readiness] b{font-size:14px}
 .reviewScope{background:#eaf3ff;color:#114fae;font-weight:580}
 .reviewScope button{margin-left:auto}
+.reviewFirst{display:grid;gap:6px;justify-items:start;background:#eaf3ff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0;color:#17324f}
+.reviewFirst p{margin:0;max-width:75ch}
+.reviewFirst strong{font-size:15px}
+.reviewFirst .reviewConflict{color:#8a2414;font-weight:580}
 .reviewCoverage summary,.reviewEvidence summary{font-weight:570;cursor:pointer;color:#385576}
 .reviewCoverage p,.reviewEvidence p{color:var(--muted)}
 .reviewDraft{margin:0;color:#765011;background:#fff8e9;border-color:#f3ddb6}

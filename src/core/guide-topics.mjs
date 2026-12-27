@@ -1,6 +1,14 @@
 const terms=s=>s.toLowerCase().match(/[\w-]+/g)||[]
 const common=['with','the','and','how','to','in','d2','azweave','for']
 
+// Headings are the topics, so a new section needs no list to update.
+export function guideChapters(guide){
+  return guide.replaceAll('\r\n','\n').split(/^(?=##+ )/m).map(chunk=>{
+    const title=chunk.match(/^#+ (.+)/)[1]
+    return {topic:chunk.startsWith('# ')?'overview':title.toLowerCase().replace(/[^a-z\d]+/g,'-').replace(/^-|-$/g,''),title,markdown:chunk.trim()}
+  })
+}
+
 // Topic lookup and ranked search over the chapters of an offline guide.
 export function guideTopics(chapters,usage){
   const index=chapters.map(({topic,title})=>({topic,title}))

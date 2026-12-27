@@ -386,7 +386,7 @@ Only offer to apply notes in a write session with a named `.azweave` file. Wait 
 
 1. Identify the customer outcome, audience, data sources, latency and identity boundary. Ask only for blockers. Label assumptions rather than inventing requirements, regions, prices, SLAs or compliance.
 2. Start with a single readable path from the user or source to the outcome. Group by responsibility or trust boundary. Label arrows with what crosses the boundary. Include identity, governance and recovery only where relevant to the brief.
-3. Use stable lowercase ASCII keys (`sales_api`) and quoted human labels (`"Sales API"`). Use full dotted IDs outside containers. Avoid reserved keys like `shape`, `icon`, `style`, `label`, `direction`, `classes`, `layers`, `steps` and `scenarios`. Never infer membership from screen position.
+3. Use stable lowercase ASCII keys (`sales_api`) and quoted human labels (`"Sales API"`). Use full dotted IDs outside containers. Avoid reserved keys like `shape`, `icon`, `style`, `label`, `direction`, `layout`, `classes`, `layers`, `steps` and `scenarios`. Never infer membership from screen position.
 4. Use `search_icons` rather than inventing slugs. Copy `icon` exactly. Prefer returned Learn links; they are catalog suggestions, not live verification. Do not invent a link when `learn` is absent.
 5. Prefer automatic layout for a new diagram. Check the returned shapes, connections and warnings, then run `check_layout`. A successful compile proves syntax and geometry, not legibility, Azure feasibility or customer readiness. Flag architecture assumptions and any visual review still needed.
 

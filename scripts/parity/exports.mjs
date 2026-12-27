@@ -171,9 +171,10 @@ export default async function exports({browser,origin,dir,env,base}){
     for(const format of ['d2','azweave']){
       const doc=await seed(call,dir,format)
       let classic
+      // Downloads are compared byte for byte, so both interfaces draw with today's packages.
       await historical(base,dir,lastClassic,async previous=>{
         classic=await downloads(browser,previous,doc,false,base)
-      })
+      },{today:true})
       const modern=await downloads(browser,origin,doc,true,base)
       // Phase 11C qualifies workload targets. Require that exact wording and
       // compare every other character of the original summary unchanged.

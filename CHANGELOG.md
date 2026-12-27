@@ -4,6 +4,8 @@
 
 - A TALA diagram that includes a person is arranged once, not twice, so it appears in about half the time. The drawing is unchanged.
 
+- Diagrams are drawn with D2 0.12.1 (`@d2lang/d2` 0.5.1). TALA layouts are faster: 1.5 to 2.6 times on small examples and about 4 times on a 44-shape example, which went from 47 to 12 seconds. Run `npm ci` after updating. Stored TALA layouts are made again once. Sequence diagrams have D2's new look, with numbered messages and rounded participants, and a tooltip can be opened from the keyboard. D2 now reserves the word `layout`: a diagram with a shape keyed `layout` no longer compiles until the key is quoted (`"layout"`) or renamed.
+
 - A TALA layout that finishes while Studio draws the temporary ELK preview is now shown at once. Studio used to show ELK with "TALA is still arranging" first, then redraw. If a newer change stopped the layout, Studio now says it was interrupted and no longer restarts it.
 
 - **Connect assistant** sets up GitHub Copilot in VS Code and the terminal together. It uses `copilot mcp add` when Copilot CLI is installed, and **Manual setup** gives the entry for `~/.copilot/mcp-config.json`. An existing `azweave` entry is kept. If Studio added AzWeave to VS Code before, [remove the old entry](docs/MCP.md#connect).

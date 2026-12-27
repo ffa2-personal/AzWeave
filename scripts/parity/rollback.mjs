@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {copyFileSync,mkdirSync,mkdtempSync,readFileSync,symlinkSync,unlinkSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {copyFileSync,mkdirSync,mkdtempSync,readFileSync,rmSync,symlinkSync,unlinkSync} from 'node:fs'
+import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {startServer} from './fixture.mjs'
 import {openDiagram,privateNote,seed,topology,withMcp} from './documents.mjs'
@@ -15,8 +17,8 @@ const releases=[
   ['2100343ea02d2265862a141b96e077d047d254af',true]   // shared engine before dual UI
 ]
 
-// A snapshot borrows today's node_modules, so every package it was locked to
-// must be unchanged. A package added since at the top level is never loaded by
+// A snapshot can borrow today's node_modules while every package it was locked
+// to is unchanged. A package added since at the top level is never loaded by
 // it. A nested one could replace a version an existing package uses. AzWeave's
 // own version changes with each release and is not a dependency.
 export function sameDependencies(before,now){
@@ -29,18 +31,38 @@ export function sameDependencies(before,now){
     'Historical dependency versions differ. Build that snapshot with its own locked dependencies.')
 }
 
-export async function historical(base,dir,revision,run){
+// After an upgrade a snapshot runs on the packages it was locked to, as a
+// rollback would install them. Snapshots with the same lock share one install.
+// `today` keeps today's packages, to compare two interfaces on one renderer.
+const installs=new Map()
+function packagesFor(cwd,today){
+  if(today)return resolve('node_modules')
+  const lock=readFileSync(join(cwd,'package-lock.json'))
+  try{
+    sameDependencies(JSON.parse(lock).packages,JSON.parse(readFileSync('package-lock.json','utf8')).packages)
+    return resolve('node_modules')
+  }catch{}
+  const key=createHash('sha256').update(lock).digest('hex')
+  if(!installs.has(key)){
+    const home=mkdtempSync(join(tmpdir(),'azweave-parity-packages-'))
+    process.on('exit',()=>rmSync(home,{recursive:true,force:true}))
+    for(const file of ['package.json','package-lock.json'])copyFileSync(join(cwd,file),join(home,file))
+    execFileSync('npm',['ci','--ignore-scripts','--no-audit','--no-fund'],{cwd:home,stdio:'inherit',shell:true})
+    installs.set(key,join(home,'node_modules'))
+  }
+  return installs.get(key)
+}
+
+export async function historical(base,dir,revision,run,{today=false}={}){
   const cwd=mkdtempSync(join(base,revision.slice(0,7)+'-')),archive=cwd+'.tar'
   execFileSync('git',['archive','--format=tar','--output='+archive,revision,
     'src','public','docs','examples','knowledge','schemas','scripts','bin','server.mjs','mcp.mjs','package.json','package-lock.json'])
   execFileSync('tar',['-xf',archive,'-C',cwd])
-  const lock=path=>JSON.parse(readFileSync(path,'utf8')).packages
-  sameDependencies(lock(join(cwd,'package-lock.json')),lock('package-lock.json'))
   mkdirSync(join(cwd,'generated'))
   for(const file of ['azure.json','microsoft.json'])
     copyFileSync(join('generated',file),join(cwd,'generated',file))
   const deps=join(cwd,'node_modules')
-  symlinkSync(resolve('node_modules'),deps,process.platform==='win32'?'junction':'dir')
+  symlinkSync(packagesFor(cwd,today),deps,process.platform==='win32'?'junction':'dir')
   try{
     execFileSync(process.execPath,['scripts/build.mjs'],{cwd,env:{...process.env,AZWEAVE_DIR:dir},stdio:'inherit'})
     const server=await startServer(cwd,dir)

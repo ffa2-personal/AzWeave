@@ -158,6 +158,8 @@ export async function checkStudioContinuity(browser,base,dir){
     const block=$('#drawing [data-id="markdown_block"] .md-native')
     await block.filter({hasText:'Customer scope'}).waitFor()
     await ready()
+    // Views and the outline name a Markdown block by its first visible line.
+    assert.equal(await page.evaluate(()=>document.querySelector('#drawing > svg').d2.nodes.get('markdown_block').viewTitle),'Customer scope')
     const width=$('#inspectorBody input[aria-label=Width]')
     await width.fill('345')
     assert.equal(await width.inputValue(),'345')

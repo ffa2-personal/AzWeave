@@ -8,6 +8,10 @@ const encode=id=>btoa(String.fromCharCode(...new TextEncoder().encode(escapeId(i
 const svgNamespace='http://www.w3.org/2000/svg'
 const embeddedImage=/^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,/i
 
+// The text elements of a drawn Markdown label. D2 0.5 styles the runs of a line
+// as <tspan> inside one <text>. D2 0.4 gave each run a <text> of its own.
+export const markdownText=g=>[...g.querySelectorAll('text')].filter(t=>t.matches('.md-text')||t.querySelector('.md-text'))
+
 // The editor supplies its icon catalog; the viewer has only the artwork used
 // by this particular graph. Both sanitize before adopting any SVG into HTML.
 export function buildDrawing(result,icon){
@@ -60,8 +64,8 @@ export function buildDrawing(result,icon){
     if(shape.group)g.querySelector('text')?.classList.add('cluster-label')
     // A view's outline uses visible text rather than the Markdown source.
     if(shape.language==='markdown'){
-      // Inline emphasis and links split one line across several SVG text runs.
-      const runs=[...g.querySelectorAll('text.md-text')]
+      // Inline emphasis and links can split one line across several SVG text runs.
+      const runs=markdownText(g)
       const first=runs.filter(t=>t.getAttribute('y')===runs[0].getAttribute('y'))
       shape.viewTitle=first.map(t=>t.textContent).join('').trim()||shape.id
     }

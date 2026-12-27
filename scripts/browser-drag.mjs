@@ -1481,7 +1481,7 @@ async function checkWorkspace(){
   assert.deepEqual(await geometry('#drawing'),initialRoutes)
   // A slow TALA layout: ELK shows first, and TALA replaces it once it is ready
   // and no dialog is open. The source is never touched.
-  const slow='# @layout tala\nslow -> layout: Arranged later'
+  const slow='# @layout tala\nslow -> later: Arranged later'
   let releaseTala
   await page.route('**/api/d2',async route=>{
     const body=route.request().postDataJSON()

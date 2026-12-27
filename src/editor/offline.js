@@ -3,6 +3,7 @@ import worker from '@d2lang/d2/worker' with {type:'text'}
 import {resolveView} from '../core/visibility.mjs'
 import {routeBoard,boardInventory} from '../core/board.mjs'
 import {fileBudget} from '../core/connector-router.mjs'
+import {sizePeople} from '../core/person-size.mjs'
 import {webLink} from '../core/references.mjs'
 import {buildDrawing} from './drawing.js'
 import {setupExplorer} from './explorer.js'
@@ -15,7 +16,7 @@ async function project(text,byKey,clear){
   // Chromium blocks D2's default blob module worker on an opaque file://
   // origin. The package's standalone worker can run directly from data:.
   engine??=new D2({workerURL:'data:text/javascript;charset=utf-8,'+encodeURIComponent(worker)})
-  const {diagram,renderOptions}=await engine.compile(text,{layout:'elk',pad:32})
+  const {diagram,renderOptions}=await sizePeople(engine,text,{layout:'elk',pad:32},await engine.compile(text,{layout:'elk',pad:32}))
   const groups=new Set()
   for(const key of byKey.keys()){
     const dot=key.lastIndexOf('.')

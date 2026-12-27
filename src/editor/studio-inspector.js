@@ -33,8 +33,9 @@ function serviceName(service){
   return services[service?.catalogId]||catalogEntry(service?.catalogId)?.title||service?.service
 }
 
-// Restyle only the standard rectangular icon cards. Preserve authored colors,
-// geometry, links, non-rectangular shapes, multi-line labels and routing.
+// Restyle only the standard rectangular icon cards and the people beside them.
+// Preserve authored colors, geometry, links, other shapes, multi-line labels
+// and routing.
 export function styleCards(svg){
   const {model,nodes}=svg.d2
   if(!model||svg.d2.sequence)return
@@ -89,6 +90,16 @@ export function styleCards(svg){
     g.classList.add('serviceCard')
   }
   if(!svg.querySelector('.serviceCard'))return
+  for(const g of svg.querySelectorAll('g.node')){
+    if(nodes.get(g.dataset.id)?.type!=='person')continue
+    const figure=g.querySelector(':scope > .shape > path.fill-B3.stroke-B1'),text=g.querySelector(':scope > text')
+    if(figure&&!figure.style.strokeDasharray&&figure.style.strokeWidth==='1.5'){
+      figure.style.cssText='fill:#dfeafb;stroke:#6f93c8;stroke-width:1.5;stroke-linejoin:round'
+      g.classList.add('personFigure')
+    }
+    if(text?.matches('.text-bold.fill-N1')&&!text.children.length&&text.style.fontSize==='16px'&&text.style.textAnchor==='middle')
+      text.style.cssText='fill:#1a2c45;text-anchor:middle;font:635 14px Inter,Arial,sans-serif;letter-spacing:-.32px'
+  }
   for(const line of svg.querySelectorAll('path.connection.stroke-B1'))line.style.stroke='#758ba8'
   for(const arrow of svg.querySelectorAll('marker polygon.connection.fill-B1'))arrow.style.fill='#758ba8'
   for(const caption of svg.querySelectorAll('.edge-label-wash+text.fill-N2')){

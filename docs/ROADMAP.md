@@ -22,7 +22,16 @@ Pause feature expansion while validating the current workflow with the [capabili
 
 ### Customer change review
 
-Run the [AW-50 benchmark](specs/AW-50-benchmark.md) before expanding the workflow. [AW-51](specs/AW-51-review.md) proposes a shared semantic review for a changed customer answer, mandatory checks, portable customer context and optional delivery mappings. Trial Azure MCP upstream before adding a dependency. Benchmark Studio against Eraser and evaluate HVE Core, Intent Architect, SpecsGraph and Spec Kit governance against the same revision pair. These are planned evaluations. The local workshop remains independent of external services.
+A Solution Engineer can leave a meeting with a convincing diagram that still reflects yesterday's answer. In the [AW-50 controls](specs/AW-50-benchmark.md#reproduce-the-controls), the old diagram matched the old map in all three cases. Changing the statement alone did not invalidate either. This is a way to reproduce a failure, not a comparison with other products.
+
+| Order | Task and owner | Decision required to move on |
+| --- | --- | --- |
+| Active · AW-50 | A facilitator and an SE run the [web change](specs/AW-50-benchmark.md#web) in a real client. Capture the answer visible to the SE separately from tool output. | Record whether the SE caught the obsolete caller, the first useful question, preparation time and any manual repair in the [handoff](specs/AW-50-status.md). Apply the AW-50 exit test above. |
+| Proposed · AW-51A | A core contributor [replays the failure](specs/AW-51-review.md#aw-51a) and checks map freshness, forbidden paths and mandatory constraints separately. | A correct drawing can still be flagged for review. No change to existing save permissions. |
+| Proposed · AW-51B and C | Follow [one customer change](specs/AW-51-review.md#worked-example) through linked decisions and into customer and delivery views. | The recipient can identify what changed and why. Unrelated agreements survive and private context stays private. |
+| Evaluation only | Try [Azure MCP](specs/AW-51-review.md#aw-51d) for discovery, [Eraser](specs/AW-51-review.md#aw-51e) for Studio usability and [delivery tools](specs/AW-51-review.md#aw-51g) for handoff. | Record a reproducible gap or a reason to keep the existing workflow. A trial does not authorize a runtime dependency. |
+
+Use the [board](specs/README.md#planned-work) to claim one task. AW-51 defines how changes affect existing findings. AW-24 owns the dashboard, AW-26 the what-if editor, AW-30 lifecycle and approvals, and AW-25 packaging. Keep those features in their existing waves. A successful customer proposal can end before any engineering handoff.
 
 ## Next preview
 

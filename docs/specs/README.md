@@ -43,7 +43,13 @@ Follow the [roadmap](../ROADMAP.md) for wave exit tests. The Wave 2A visual edit
 | Wave | ID | Spec | Priority | Size | Depends on | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2C (active) | [AW-50](AW-50-guided-mcp.md) | Guided architecture and MCP context budgets | P0 | L | AW-34, AW-35, AW-47 for hosted handoff | Guide an SE from a brief to a recommendation with explicit assumptions and prioritized questions. |
-| After 2C | [AW-51](AW-51-review.md) | Customer change review | P0 | L | AW-50 | Recheck maps and mandatory constraints, preserve intent across views, then trial optional integrations. |
+| After 2C | [AW-51A](AW-51-review.md#aw-51a) | Check a changed answer | P0 | M | AW-50 | Detect stale maps and obsolete paths. Surface mandatory findings even on a matching draft. |
+| After 2C | [AW-51B](AW-51-review.md#aw-51b) | Trace the impact | P0 | M | AW-51A | Explain which linked decisions, owners and tests to revisit. Preserve unrelated decisions. |
+| After 2C | [AW-51C](AW-51-review.md#aw-51c) | Compare views | P0 | M | AW-51B | Show one revision consistently without exposing private content. |
+| Trial | [AW-51D](AW-51-review.md#aw-51d) | Azure MCP discovery | P0 | S | AW-50 web control | Measure whether an optional adviser reduces repeated questions. No integration build. |
+| Trial | [AW-51E](AW-51-review.md#aw-51e) | Studio usability | P1 | S | AW-50 | Record where an SE loses context and propose the smallest fix. |
+| After 2C | [AW-51F](AW-51-review.md#aw-51f) | Evidence gaps | P1 | M | AW-51B | Test one additional comparison at a time with freshness and provenance. |
+| Trial | [AW-51G](AW-51-review.md#aw-51g) | Delivery interoperability | P1 | S per receiver | Two reviewed exports | Record which IDs, decisions and checks survive in each receiver. |
 | Preview–5 | [AW-31](AW-31-compatibility.md) | Language compatibility and migration | P1 | L | AW-01, AW-06, AW-18 | Detect changes in meaning and preview safe upgrades. |
 | 2B | [AW-24](AW-24-health.md) | Architecture health dashboard | P0 | M | SDA-07, AW-04 | Find review blockers and the next action in Studio. |
 | 2B | [AW-26](AW-26-what-if.md) | What-if analysis | P1 | M | AW-11, AW-17, AW-35, SDA-07 | Preview the consequences of one proposed edit. |
@@ -208,3 +214,17 @@ Existing capabilities and tests remain supported. A decision to retire a workflo
 ## Spec template
 
 Each spec has the same sections: **Why**, **Scope**, **Design**, **Files**, [**Interface and handoff**](#choosing-studio-mcp-or-both), **Acceptance**, **Out of scope**. Acceptance items are written as test cases. Implement them as tests before marking the spec done.
+
+### Handoff for a contributor starting without the original discussion
+
+Keep the roadmap short. Name the user, the decision they need to make, the observed failure, the current priority and the evidence that unlocks the next task. Link to a stable task heading on this board or in its spec. Give each independently verifiable change its own ID.
+
+In the spec, make the following questions answerable from the checkout alone.
+
+- **Why and scope.** What can the user do now? Give one concrete before and after example. Distinguish an observation on a named revision from a hypothesis or proposed behavior.
+- **Design and files.** Where does the data enter, which existing function owns the rule and which tests already cover it? Identify inputs, outputs, error states, persistence and adjacent specs to avoid duplicating.
+- **Interface and handoff.** State who acts next, what they can see, what stays private, and which decisions require human confirmation. Include one example of the expected user-visible result.
+- **Acceptance and boundaries.** Give a command or reproducible walkthrough with a positive case, a failure case and an invariant. State the stopping point. For research, specify the artifact, the comparison and what would justify implementation. Leave unavailable trials unscored.
+- **On handoff.** Record branch, commit, commands, actual results, remaining unknowns and one next action in the linked status note. Update the board in the same change. Never describe a planned result as measured.
+
+For an example, see the [AW-51 worked change](AW-51-review.md#worked-example).

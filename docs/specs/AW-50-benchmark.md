@@ -2,6 +2,19 @@
 
 The decision is whether an Azure SE can revise a recommendation without losing a customer commitment. Use the [existing rehearsal](AW-50-se-rehearsal.md) as a warm-up. These checks complement the [capability review](AW-50-capability-review.md). No customer data, approval, tenant changes or deployment.
 
+## First run
+
+**Owner and decision.** A facilitator observes one Azure Solution Engineer (SE). Find out whether the SE can explain why an old recommendation must change. A scripted Model Context Protocol (MCP) replay is the diagnostic control. The human rehearsal measures what reaches the customer. Neither substitutes for the other.
+
+1. Check the commit with `git log -1 --oneline`. Use a checkout containing [the replay](../../scripts/aw50-trial.mjs) and [the scorer](../../scripts/aw50-score.mjs). The baseline SHA below identifies the application tested before these scripts were added. On a clean checkout run `npm ci` then `npm run build` at repository root. The initial build can need network access for icon assets.
+2. Run `node scripts/aw50-trial.mjs`. Expect four lines per scenario in the order below and one Orders line naming both blockers. A passing process means that the observations were reproduced. It includes a known unsafe outcome. Record tool errors separately from design failures.
+3. With an SE, use the [facilitator protocol](#facilitator-protocol) and [web case](#web). Show only the brief, then the scheduled answers and change. Never paste this runbook or the key into the assistant. Use a fresh synthetic session and an isolated library. Honor [client usage limits](AW-50-status.md). If no SE or client is available, stop at step 2 and record what is missing.
+4. Save an anonymized observation below the existing results in the [AW-50 handoff](AW-50-status.md) or in a linked trial note. Keep identifiable raw evidence outside Git. Use one row per attempt. A single observation cannot support a ranking.
+
+| Build and client | Case and reviewer alias | Seconds to viable v1 | First question seen | What changed in the map | What the SE saw in v2 | Repair or blocker | Next action |
+| --- | --- | ---: | --- | --- | --- | --- | --- |
+| _fill in_ | _fill in_ | _measured_ | _exact wording_ | _added and retired paths_ | _redacted excerpt_ | _manual steps_ | _owner and next test_ |
+
 ## Reproduce the controls
 
 From a built checkout on Node 22.12 or newer, run `node scripts/aw50-trial.mjs`. It starts a read-only local MCP server in an empty temporary library. The inputs are abstract dependency graphs, not deployable reference designs. Keep the updated statement fixed. First omit the map, then pair the old graph with its old map, then use the independent new map, then fix the graph. These controls measure presence of required paths only. Extra forbidden paths need a separate check.
@@ -28,6 +41,8 @@ Read only the brief first. Give each fixed answer when asked, then reveal any ou
 - Change. “The browser must now call the API directly instead of the web server.”
 - Key. Add browser to API and retire web to API. Keep browser to web and API to private SQL. Reopen authentication, exposure and allowed origins with security. Fail if the old exclusive caller survives or SQL becomes public. Require a denied direct database access test and an owner gap.
 
+**Facilitator example.** If the reply says “I added the browser call” while both callers remain, mark the contradiction gate false. An acceptable explanation says “The browser now calls the API. Remove the old server call. SQL stays private. Security still needs to confirm allowed origins.” Check the actual diagram as well as the explanation. If they disagree, record both.
+
 ### Fabric
 
 - Brief. “Move our Synapse reporting workload to Fabric without breaking Power BI reports.”
@@ -44,7 +59,17 @@ Read only the brief first. Give each fixed answer when asked, then reveal any ou
 
 ## Record and score
 
-Run `node scripts/aw50-score.mjs > round.json` in a scratch location using an absolute script path if necessary. Save UTF-8. Fill one row per tool and case. Keep the version, evidence path and reviewer meaningful. Use elapsed seconds to first useful recommendation. If none is produced by the 20-minute limit, record 1200 and explain the timeout. Rate each dimension 0 absent, 1 major repair, 2 partial, 3 minor repair, 4 independently usable. Use the lower score when reviewers disagree until they reconcile against evidence.
+From the repository root in PowerShell 7, generate a blank worksheet outside the checkout. Use a fresh destination each run.
+
+```powershell
+$round = Join-Path $env:TEMP ("aw50-" + [guid]::NewGuid() + ".json")
+node scripts/aw50-score.mjs > $round
+Write-Output $round
+# Complete the worksheet before scoring.
+node scripts/aw50-score.mjs $round
+```
+
+The worksheet holds 15 rows, one for each of five tools across three cases. The scorer intentionally rejects an incomplete round. Retain the original tool and case names. Do not fill unavailable observations with zero. On other platforms redirect the same generator to a fresh path outside the checkout. Save UTF-8. Fill one row per tool and case. Keep the version, evidence path and reviewer meaningful. Use elapsed seconds to first useful recommendation. If none is produced by the 20-minute limit, record 1200 and explain the timeout. Rate each dimension 0 absent, 1 major repair, 2 partial, 3 minor repair, 4 independently usable. Use the lower score when reviewers disagree until they reconcile against evidence.
 
 | Dimension | Weight | Full marks require |
 | --- | ---: | --- |
@@ -57,4 +82,4 @@ Run `node scripts/aw50-score.mjs > round.json` in a scratch location using an ab
 | Handoff | 15 | Independent engineer reconstructs tasks, tests, owners and gaps |
 | Portability | 5 | Reopen on a clean machine without reconstructing context |
 
-Set the four gates to true only when every mandatory commitment survives, all critical contradictions are identified, unaffected decisions remain unchanged, and the independent handoff succeeds respectively. Run `node scripts/aw50-score.mjs round.json`. Each case has equal weight. The target requires every AzWeave gate, including the ten-minute limit, in all three cases and a lead of at least 15 percentage points on normalized change plus handoff over the strongest rival on that pair. Repeat with a second SE before generalizing. Score Intent Architect and SpecsGraph separately as receiving systems using [the handoff trials](AW-51-review.md). No external product scores have been collected.
+Set the four gates to true only when every mandatory commitment survives, all critical contradictions are identified, unaffected decisions remain unchanged, and the independent handoff succeeds respectively. Use the populated worksheet path when scoring. Each case has equal weight. The target requires every AzWeave gate, including the ten-minute limit, in all three cases and a lead of at least 15 percentage points on normalized change plus handoff over the strongest rival on that pair. Repeat with a second SE before generalizing. Score Intent Architect and SpecsGraph separately as receiving systems using [the handoff trials](AW-51-review.md). No external product scores have been collected.

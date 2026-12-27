@@ -271,7 +271,7 @@ If automatic setup is unavailable, expand **Manual setup** and merge the generat
 | --- | --- |
 | Claude Desktop | Settings → Developer → Edit Config (`claude_desktop_config.json`) |
 | Claude Code | Project `.mcp.json` |
-| GitHub Copilot in VS Code | `.vscode/mcp.json` or user MCP configuration; start the server from the MCP servers list |
+| GitHub Copilot in VS Code | `.vscode/mcp.json`, an older format. For new setups in VS Code or the terminal, use [`copilot mcp add`](docs/MCP.md#connect) instead |
 | Codex | `~/.codex/config.toml` |
 | Other stdio clients | Command `node`, arguments `["/absolute/path/to/mcp.mjs","--read-only"]` |
 

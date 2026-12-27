@@ -27,13 +27,31 @@ The editor need not be open for stdio. The client starts the process; don't past
 }
 ```
 
-Replace both paths. In VS Code use `servers` instead of `mcpServers`, with `"type": "stdio"` in the `azweave` entry. For ChatGPT web or Microsoft 365 Copilot see [authenticated Streamable HTTP](../README.md#optional-streamable-http). A cloud client cannot connect directly to your machine's loopback address. Never expose the editor as an MCP endpoint.
+Replace both paths. For GitHub Copilot in VS Code or the terminal, register the same local server with [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers):
+
+```powershell
+copilot mcp add azweave --env AZWEAVE_DIR=C:/Projects/AzWeave/Diagrams '--' node C:/Projects/AzWeave/mcp.mjs --read-only
+```
+
+Both read `~/.copilot/mcp-config.json`. In VS Code start a new chat session with the **Copilot** harness and check **Chat: Open Customizations → MCP Servers**. The VS Code option in **Connect assistant** still uses `code --add-mcp`, which writes the editor's older `servers` format. [VS Code recommends the Copilot file](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration) for new setups and plans to remove the Local harness, which reads the older format, in February 2027.
+
+For ChatGPT web or Microsoft 365 Copilot see [authenticated Streamable HTTP](../README.md#optional-streamable-http). A cloud client cannot connect directly to your machine's loopback address. Never expose the editor as an MCP endpoint.
 
 ## Connect without a clone
 
 **Preview.** These commands install [release 1.1.0-preview.4](https://github.com/ffa2-personal/AzWeave/releases/tag/mcp-v1.1.0-preview.4).
 
 Use this to draft with an assistant and edit at [azweave.com](https://azweave.com). You need [Node.js](https://nodejs.org/en/download) 22.12 or later. Nothing needs building. For the full Studio on your computer, use [Connect](#connect) instead.
+
+**GitHub Copilot in VS Code or the terminal**
+
+Install [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers) and run this in PowerShell. On macOS or Linux leave out `cmd /c`.
+
+```powershell
+copilot mcp add azweave '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.3/azweave-mcp-1.1.0-preview.3.tgz
+```
+
+Copilot CLI and the Copilot harness in VS Code [read the same file](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration), `~/.copilot/mcp-config.json`. Start a new session in either one. In VS Code check **Chat: Open Customizations → MCP Servers**.
 
 **Claude Code on Windows**
 
@@ -53,7 +71,7 @@ claude mcp add azweave --scope user -- npx -y --allow-remote=root https://github
 codex mcp add azweave -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.4/azweave-mcp-1.1.0-preview.4.tgz
 ```
 
-**Claude Desktop.** Add this to `claude_desktop_config.json`, then quit and restart. On macOS use `"command": "npx"` and remove `"/c", "npx"` from `args`. In VS Code use `servers` instead of `mcpServers` and add `"type": "stdio"`.
+**Claude Desktop.** Add this to `claude_desktop_config.json`, then quit and restart. On macOS use `"command": "npx"` and remove `"/c", "npx"` from `args`.
 
 ```json
 {

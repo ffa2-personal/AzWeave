@@ -263,7 +263,7 @@ Studio opens editable diagrams in **Design → Canvas**. Choose **…** for the 
 
 For Claude Code, choose **Connect assistant → Claude Code → Install plugin** to add the local MCP server, design and workshop skills, and four commands. Start a new session and try `/azweave:review Orders API.azweave` with the sample library. See [plugin setup and client variants](docs/MCP.md#local-plugin-and-skills) for VS Code and Codex. MCP clients with prompt support can also prepare a meeting, turn notes into a checked draft or [list unresolved decisions](docs/AGENT_GUIDE.md#se-workflows).
 
-Click **Settings → Connect assistant**, choose your client and select **Add to…**. AzWeave detects supported local installations of VS Code, Codex, Claude Code and Claude Desktop. Start read-only or check **Allow diagram editing** before adding. Follow the restart instructions, then **Copy prompt** to try the D2 tools. **Test local MCP** verifies the server independently. Local clients launch the server themselves; no hosted URL or running editor is required.
+Click **Settings → Connect assistant**, choose your client and select **Add to…**. AzWeave detects supported local installations of GitHub Copilot CLI, Codex, Claude Code and Claude Desktop. Start read-only or check **Allow diagram editing** before adding. Follow the restart instructions, then **Copy prompt** to try the D2 tools. **Test local MCP** verifies the server independently. Local clients launch the server themselves; no hosted URL or running editor is required.
 
 If automatic setup is unavailable, expand **Manual setup** and merge the generated configuration here:
 
@@ -271,7 +271,7 @@ If automatic setup is unavailable, expand **Manual setup** and merge the generat
 | --- | --- |
 | Claude Desktop | Settings → Developer → Edit Config (`claude_desktop_config.json`) |
 | Claude Code | Project `.mcp.json` |
-| GitHub Copilot in VS Code | `.vscode/mcp.json`, an older format. For new setups in VS Code or the terminal, use [`copilot mcp add`](docs/MCP.md#connect) instead |
+| GitHub Copilot in VS Code or the terminal | `~/.copilot/mcp-config.json` |
 | Codex | `~/.codex/config.toml` |
 | Other stdio clients | Command `node`, arguments `["/absolute/path/to/mcp.mjs","--read-only"]` |
 

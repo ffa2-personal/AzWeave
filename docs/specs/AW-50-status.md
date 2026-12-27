@@ -2,6 +2,8 @@
 
 **27 December 2026 · In progress · On `main`, workflow validation**
 
+**Comparative rehearsal** · [Protocol, measured controls and scorecard](AW-50-benchmark.md). In all three scripted cases an old graph still matched its stale map after the statement changed. A separately revised map caught all three omissions. Compare the SE-visible explanation next. No external scores yet.
+
 **Next task:** have one or two Solution Engineers try this build. Check whether the first question is the one they would ask, whether agreed and proposed choices are clear, and how long preparation takes. The short guide, the `review_design` summary and the shared review priorities are done. The [live rehearsal](AW-50-se-rehearsal.md#live-assistant-rehearsal) covers Claude Code and Codex. Codex was [rerun on 27 December 2026](AW-50-se-rehearsal.md#round-8-codex-again): it kept its own design choices proposed, and after a wording fix [2 of 3 quick sketches](AW-50-se-rehearsal.md#round-9-closing-question-in-quick-sketches) raised the lead customer topic with the remaining count. Ask before using Codex again. Two full rounds used up a five-hour limit. Pause feature expansion while testing this.
 
 ## Find the right working tree

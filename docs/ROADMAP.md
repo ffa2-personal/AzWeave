@@ -20,6 +20,10 @@ Pause feature expansion while validating the current workflow with the [capabili
 
 **Exit test.** Give an MCP assistant a web front end, API and SQL brief. A quick sketch proceeds without interruption and discloses assumptions. Guided design asks only questions that affect the design. The assistant surfaces outstanding review items even when layout passes. Open the saved design in Studio and verify its recorded questions and decisions. The SE can explain the recommendation and revise it without recording an assumption as an agreement. See the [meeting rehearsal](specs/AW-50-guided-mcp.md#meeting-rehearsal).
 
+### Customer change review
+
+Run the [AW-50 benchmark](specs/AW-50-benchmark.md) before expanding the workflow. [AW-51](specs/AW-51-review.md) proposes a shared semantic review for a changed customer answer, mandatory checks, portable customer context and optional delivery mappings. Trial Azure MCP upstream before adding a dependency. Benchmark Studio against Eraser and evaluate HVE Core, Intent Architect, SpecsGraph and Spec Kit governance against the same revision pair. These are planned evaluations. The local workshop remains independent of external services.
+
 ## Next preview
 
 The [single Studio](STUDIO_UI.md) shipped on `main` in [Phase 12](specs/Studio-integration.md#phase-12). [Phase 13](specs/Studio-integration.md#phase-13) updated CI. [Install from source](INSTALL.md) to use these changes before the next tagged release. Complete these checks before publishing the next preview.

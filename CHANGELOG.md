@@ -4,7 +4,7 @@
 
 - `get_agent_guide` now returns a short workflow by default. Ask for one section with `topic`, search with `query`, or use `topic: "all"` for the full guide. It no longer lists D2 topics; use `d2_reference` for those.
 
-- `review_design` accepts `detail: "summary"` for a short result that keeps every open item, conflict and warning, and `finding` for the evidence behind one of them. The default result still has every field.
+- `review_design` accepts `detail: "summary"` for a short result that keeps every open item, conflict and warning, and `finding` for the evidence behind one of them. The summary includes a closing line with the first customer question, also for a quick sketch. The default result still has every field.
 
 - Review shows what to ask the customer first, why it matters and how many items remain. Studio's Findings and MCP's `review_design` use the same order, and keep agreed and proposed decisions apart. All findings remain available.
 

@@ -50,7 +50,10 @@ export function summarize({priorities,findings,warnings,dependencies,model}){
   const {conflicts,ask,remaining,items,agreed,proposed}=priorities
   const question=item=>model?.questions?.find(q=>q.id===item.record)?.text??
     findings.find(f=>f.id===item.rule&&f.operation===item.operation&&f.ids.join()===item.ids.join())?.question
-  return {conflicts:conflicts.map(({rule,title,ids})=>({rule,title,ids})),ask,remaining,
+  // Assistants told "no questions" dropped this one, although it is for the customer.
+  const closing=ask&&{endReplyWith:`Ask the customer first: ${ask.question} ${ask.why}${remaining?` ${remaining} more open item${remaining===1?'':'s'}.`:''}`,
+    endReplyNote:'For the user to ask their customer. Include it even in a quick sketch or when the user wants no questions.'}
+  return {...closing,conflicts:conflicts.map(({rule,title,ids})=>({rule,title,ids})),ask,remaining,
     items:items.map(item=>({...(item.rule&&{rule:item.rule}),...(item.record&&{record:item.record}),...(item.operation&&{operation:item.operation}),
       question:question(item),ids:item.ids,audience:item.audience})),
     agreed,proposed,warnings,outsideDependencyRules:dependencies?.unsupported??null,

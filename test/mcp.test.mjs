@@ -1523,7 +1523,7 @@ test('local assistant can edit a diagram without overwriting concurrent changes'
     assert.match(design,/at most two unanswered questions.*wait for answers/)
     assert.match(design,/Never infer agreement.*revisit affected choices/)
     const quick=(await session.getPrompt({name:'design_architecture',arguments:{...args,format:'azweave',mode:'quick'}})).messages[0].content.text
-    assert.match(quick,/Proceed without questions.*Disclose defaults/)
+    assert.match(quick,/Proceed without asking the user questions.*Disclose defaults.*first question for the customer/)
     assert.doesNotMatch(quick,/wait for answers/)
     for(const response of [design,quick]){
       assert.match(response,/refresh the independent map.*before rechecking/)

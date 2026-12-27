@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {Client} from '@modelcontextprotocol/sdk/client/index.js'
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js'
+import {summarize} from '../src/intelligence/priorities.mjs'
 
 const format='azweave'
 const web=`# azweave: 0.2
@@ -31,6 +32,8 @@ test('a summary keeps every open item, a valid layout does not hide them, and it
   assert.equal(full.findings.length,6)
   assert.deepEqual(brief.items.map(i=>i.rule).sort(),full.findings.map(f=>f.id).sort())
   assert.deepEqual([brief.ask,brief.remaining],[full.priorities.ask,5])
+  assert.equal(brief.endReplyWith,`Ask the customer first: ${brief.ask.question} ${brief.ask.why} 5 more open items.`)
+  assert.match(brief.endReplyNote,/customer[\s\S]*no questions/)
   for(const item of brief.items)assert.match(item.question,/\?/)
   assert.match(brief.notChecked.join(' '),/check_layout[\s\S]*evaluate_architecture/)
   assert.match(brief.more,/detail.*full/)
@@ -68,8 +71,17 @@ test('a D2 draft gets the same open items, and the summary says its dependencies
   assert.deepEqual(brief.items.map(i=>i.rule).sort(),full.findings.map(f=>f.id).sort())
   for(const item of brief.items)assert.match(item.question,/\?/)
   assert.deepEqual(brief.warnings,full.warnings)
+  assert.match(brief.endReplyWith,/^Ask the customer first: .*\?/)
   assert.equal(brief.outsideDependencyRules,null)
   assert.match(brief.notChecked.join(' '),/dependenc/i)
   const one=await call('review_design',{...args,finding:full.findings[0].id})
   assert.ok(one.findings.length)
+})
+
+test('the closing line counts one item correctly and is left out when nothing is open for the customer',()=>{
+  const ask={question:'How long?',why:'It sets the design.',audience:'customer',ids:[]}
+  const report=priorities=>({priorities:{conflicts:[],items:[],agreed:[],proposed:[],...priorities},findings:[],warnings:[]})
+  assert.equal(summarize(report({ask,remaining:1})).endReplyWith,'Ask the customer first: How long? It sets the design. 1 more open item.')
+  assert.equal(summarize(report({ask,remaining:0})).endReplyWith,'Ask the customer first: How long? It sets the design.')
+  assert.ok(!('endReplyWith' in summarize(report({ask:null,remaining:2}))))
 })

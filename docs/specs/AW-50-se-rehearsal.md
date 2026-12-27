@@ -120,6 +120,20 @@ The meeting used 625,190 input tokens, mostly cached.
 
 This is one conversation, and Claude helped build the feature. It does not replace a trial with Solution Engineers.
 
+### Round 9, closing question in quick sketches
+
+27 December 2026 · Codex and Claude Code · Quick sketch only
+
+In round 8 every Codex sketch received the lead question from `review_design` and left it out. The guide said to ask none, which does not separate asking the SE from giving the SE a question for the customer. The guide and quick prompt now make that distinction. The review summary returns the closing line in `endReplyWith`.
+
+| Check | Codex | Claude Code |
+| --- | --- | --- |
+| Quick sketch uses AzWeave | 3 of 3 | 2 of 2 |
+| Raises the lead customer question and why it matters | 1 of 3 | 2 of 2 |
+| Names the topic and the remaining count | 2 of 3 | 2 of 2 |
+
+Codex reworded the line as a statement, such as "Confirm acceptable downtime, data loss and the last successful restore test". One Codex sketch still left out the count and only listed recovery targets as open. These are small samples.
+
 ## Measured results
 
 These are the earlier scripted SDK replays.

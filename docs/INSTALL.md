@@ -2,6 +2,21 @@
 
 Studio runs on your computer in a desktop browser. You can draw a design, review it and present a recommendation without Azure credentials, an AI account or Docker. An [MCP assistant](MCP.md#connect) is optional.
 
+## Windows installer
+
+On 64-bit Windows 10 or 11 you can install Studio without Node.js, Git or a terminal.
+
+1. Open the [Releases page](https://github.com/ffa2-personal/AzWeave/releases) and download `AzWeave-Setup-VERSION.exe` from the latest **AzWeave Studio for Windows** release.
+2. Run the file. It is not code-signed, so Windows may show **Windows protected your PC**. If you downloaded it from this repository, choose **More info → Run anyway**. The installer shows the [icon terms](../THIRD_PARTY_NOTICES.md), installs for your account only in `%LOCALAPPDATA%\Programs\AzWeave` and never asks for administrator rights.
+3. Start **AzWeave** from the Start menu. The first start downloads the Microsoft icons, prepares Studio and opens your browser. It needs internet access once. If the download fails, Studio opens with blank icons and tries again at the next start.
+
+Keep the AzWeave window open while editing and close it to stop Studio. Designs are saved in `Documents\AzWeave` inside your user folder, even if OneDrive moves your Documents. The [standalone MCP server](MCP.md#connect-without-a-clone) uses the same folder. An empty library opens Home, so continue with [Verify your first save](#3-verify-your-first-save). To use another library or port, set `AZWEAVE_DIR` or `AZWEAVE_PORT` as Windows user environment variables before starting.
+
+- **Update.** Wait for **Saved locally**, close the AzWeave window and run the newer installer. Your designs stay where they are. The icons download again at the next start.
+- **Uninstall.** Remove AzWeave from your assistants first, because their settings point into the installation. Then use **Settings → Apps → Installed apps**. `Documents\AzWeave` is kept.
+
+The rest of this guide installs Studio from source on any operating system.
+
 ## 1. Get the source
 
 Install [Node.js](https://nodejs.org/en/download) with npm. Use Node.js 24 if possible. The project requires at least 22.12. Open a new terminal after installing.

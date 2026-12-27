@@ -55,7 +55,7 @@ Follow the [roadmap](../ROADMAP.md) for wave exit tests. The Wave 2A visual edit
 | 4 | [AW-28](AW-28-drift.md) | Expanded implementation comparison | P1 | L | SDA-10, SDA-08 | Compare SKU, redundancy, identity and network declarations. |
 | 4 | [AW-29](AW-29-measurements.md) | Verification of service objectives | P1 | L | SDA-05, SDA-07 | Evaluate availability, recovery point, latency and throughput evidence. |
 | 4 | [AW-14](AW-14-pricing-export.md) | Pricing worksheet | P2 | M | AW-08 | Prepare a rough estimate with explicit assumptions. |
-| 5 | [AW-33](AW-33-distribution.md) | Installation and upgrades | P2 | M | AW-21 | Verify local setup, upgrades and rollback. |
+| 5 | [AW-33](AW-33-distribution.md) | Installation and upgrades | P2 | M | AW-21 | Verify local setup, upgrades and rollback. The per-user Windows installer is built; diagnostics and rollback remain. |
 | Hosted | [AW-46](AW-46-hosted-studio.md) | Hosted Studio without sign-in | To be confirmed | XL | Phase 1 feasibility | Open the complete Studio from a link and keep diagrams on the device. |
 | Editing | [AW-48](AW-48-component-size.md) | Resize components and groups | To be confirmed | S | None | Drag a corner, enter a size, reset it, and make the same change through MCP. |
 | Hosted | [AW-47](AW-47-studio-links.md) | Standalone MCP server with Studio links | To be confirmed | M | AW-46 online pilot | Install one package, ask for a design and open it at azweave.com. |

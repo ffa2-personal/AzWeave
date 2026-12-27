@@ -5,6 +5,7 @@
 /public/offline.html
 /dist-web/
 /dist-mcp/
+/dist-windows/
 /generated/
 /plugin/
 /public/*.LEGAL.txt

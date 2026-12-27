@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Studio has a [Windows installer](docs/INSTALL.md#windows-installer). It installs for one user without administrator rights and brings its own Node.js, so no terminal is needed. The first start downloads the Microsoft icons. Designs are saved in `Documents\AzWeave`, the folder the standalone MCP server uses.
+
 - A TALA diagram that includes a person is arranged once, not twice, so it appears in about half the time. The drawing is unchanged.
 
 - A TALA layout that finishes while Studio draws the temporary ELK preview is now shown at once. Studio used to show ELK with "TALA is still arranging" first, then redraw. If a newer change stopped the layout, Studio now says it was interrupted and no longer restarts it.

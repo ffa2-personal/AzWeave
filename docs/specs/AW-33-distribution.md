@@ -29,6 +29,10 @@ Add `scripts/doctor.mjs` and `test/doctor.test.mjs`. Update `package.json`, `doc
 3. Simulate a failed upgrade and rollback using two isolated installs. Source bytes, companion and baseline digests remain unchanged.
 4. Run diagnostics offline with sentinel paths and credentials. Neither output format contains the sentinels or requires network access.
 
+## Delivered early
+
+A per-user [Windows installer](../INSTALL.md#windows-installer) for Studio, built by `scripts/build-windows.mjs` and checked by `scripts/check-windows-installer.mjs`. It asks for no administrator rights and does not update itself. The diagnostic command and the rollback procedure above remain open.
+
 ## Out of scope
 
 Automatic updates, privileged installers, hosted accounts and background telemetry.

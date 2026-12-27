@@ -153,15 +153,19 @@ export async function checkEngine(browser){
     assert.equal(old.value.layout,'elk')
     assert.match(old.value.warnings.at(-1).message,/interrupted or took too long/)
 
-    // A slow layout shows ELK at once, then the finished TALA drawing.
+    // A slow layout shows ELK at once, then the finished TALA drawing. TALA can
+    // also finish while ELK is drawn, and is then the first answer. The unit
+    // tests produce each case on demand; a larger diagram makes the first likely here.
     await open()
-    const [interim,waited,again]=await page.evaluate(async()=>{
-      const run=start({timeout:1}),data={text:'# @layout tala\na -> b: Later',sourceFormat:'d2'}
+    const later='# @layout tala\n'+Array.from({length:12},(_,i)=>`g${i%3}.n${i} -> g${(i+1)%3}.n${(i*5+1)%12}: Later`).join('\n')
+    const [interim,waited,again]=await page.evaluate(async text=>{
+      const run=start({timeout:1}),data={text,sourceFormat:'d2'}
       return [await run('d2',data),await run('d2',{...data,wait:true}),await run('d2',data)]
-    })
-    assert.equal(interim.value.pending,true)
-    assert.equal(interim.value.layout,'elk')
-    assert.match(interim.value.warnings.at(-1).message,/TALA is still arranging this diagram. Showing ELK/)
+    },later)
+    if(interim.value.pending){
+      assert.equal(interim.value.layout,'elk')
+      assert.match(interim.value.warnings.at(-1).message,/TALA is still arranging this diagram. Showing ELK/)
+    }else assert.equal(interim.value.layout,'tala')
     assert.equal(waited.value.layout,'tala')
     assert.deepEqual(again,waited)
 

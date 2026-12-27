@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test,{after} from 'node:test'
 import {runD2,inspectD2,disposeD2} from '../src/core/d2-engine.mjs'
 import {layoutIssues} from '../src/core/layout-check.mjs'
+import {D2} from '@d2lang/d2'
+import {sizePeople,sizePeopleOnce} from '../src/core/person-size.mjs'
 
 after(disposeD2)
 const sizes=result=>Object.fromEntries(result.shapes.filter(s=>s.type==='person').map(s=>[s.id,[s.width,s.height]]))
@@ -50,4 +52,33 @@ test('sizing people leaves source ranges and sequence diagrams alone',async()=>{
   assert.equal((await runD2({text,move:{ids:['user'],rename:'buyer'}})).text,text.replaceAll('user','buyer'))
   const sequence=await runD2({text:'shape: sequence_diagram\n'+text})
   assert.notDeepEqual(sizes(sequence),{user:[58,66]})
+})
+
+test('a slow layout arranges a diagram with people once',async t=>{
+  const d2=new D2(),layouts=[]
+  t.after(()=>d2.dispose())
+  const engine={compile(text,options){layouts.push(options.layout);return d2.compile(text,options)}}
+  const text='user: Customer {shape: person}\napi: API\nuser -> api: Order\n',options={layout:'tala',pad:32}
+  const once=await sizePeopleOnce(engine,text,options)
+  // ELK reads the author's text. Only the sized diagram goes to the slow layout.
+  assert.deepEqual(layouts,['elk','tala'])
+  const twice=await sizePeople(d2,text,options,await d2.compile(text,options))
+  assert.deepEqual(once.diagram,twice.diagram)
+  assert.deepEqual(once.graph.ast,twice.graph.ast)
+  // No figure to size: the author's text is laid out as it is, without looking again.
+  for(const plain of ['person: Not a figure\napi: API\n','shape: sequence_diagram\n'+text]){
+    layouts.length=0
+    assert.equal(await sizePeopleOnce(engine,plain,options),'plain')
+    assert.deepEqual(layouts,['elk'])
+  }
+  // Names that would collide keep the engine's own sizes.
+  layouts.length=0
+  const crowded='direction: down\na: Customer with a long name {shape: person}\nb: Another long customer name {shape: person}\na -> api\nb -> api\n'
+  assert.equal(await sizePeopleOnce(engine,crowded,{layout:'dagre',pad:32}),'plain')
+  assert.deepEqual(layouts,['elk','dagre'])
+  // Nothing is known without the word, or when ELK cannot read the source.
+  layouts.length=0
+  assert.equal(await sizePeopleOnce(engine,'api: API\n',options),null)
+  assert.deepEqual(layouts,[])
+  assert.equal(await sizePeopleOnce(engine,'user: {shape: person}\nuser -> {',options),null)
 })

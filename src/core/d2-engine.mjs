@@ -17,7 +17,7 @@ import {layoutOptions} from './layout-options.mjs'
 import {baseReferences} from './references.mjs'
 import {linkWarnings} from './links.mjs'
 import {smallText} from './legibility.mjs'
-import {sizePeople} from './person-size.mjs'
+import {sizePeople,sizePeopleOnce} from './person-size.mjs'
 
 // Each D2 instance has its own WASM worker. A check (or the two sides of a
 // comparison) must never sit in front of the next editor render.
@@ -102,7 +102,10 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
       return {text:result}
     }
     const layout=previewLayout==='elk'?'elk':layoutOf(text)
-    const first=await engine.compile(d2,{layout,pad:32})
+    // TALA is slow, so it arranges a diagram with people once. Edits work on
+    // the author's own text.
+    const once=layout==='tala'&&!nodeLabel&&!move?await sizePeopleOnce(engine,d2,{layout,pad:32}):null
+    const first=once&&once!=='plain'?once:await engine.compile(d2,{layout,pad:32})
     let {diagram,renderOptions,graph}=first
     if(semantic&&(!check||move||compare||nodeLabel))remapRanges(graph.ast,compiled.mapOffset)
     if(nodeLabel){
@@ -131,7 +134,7 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
       const nodeMoves=diagram.shapes.map(({id})=>({from:id,to:to(id)})).filter(move=>move.from!==move.to)
       return {text:remapExplanations(remapViews(remapPorts(code,diagram.connections,updated.connections,to),to),to),nodeMoves}
     }
-    ;({diagram,renderOptions,graph}=await sizePeople(engine,d2,{layout,pad:32},first))
+    if(!once)({diagram,renderOptions,graph}=await sizePeople(engine,d2,{layout,pad:32},first))
     extra.warnings.push(...linkWarnings(diagram,graph.ast))
     const positions=pins(text)
     const nodes=new Map(diagram.shapes.map(s=>[s.id,s]))

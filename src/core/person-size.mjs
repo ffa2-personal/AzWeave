@@ -15,12 +15,28 @@ function namesCollide({shapes}){
     (meet(name,{...other.pos,width:other.width,height:other.height})||names.has(other.id)&&meet(name,names.get(other.id)))))
 }
 
+const hasPeople=compiled=>boardsOf(compiled.diagram).some(board=>board.shapes.some(s=>s.type==='person'))&&
+  !compiled.graph.root.attributes?.shape?.value?.startsWith('sequence')
+
 export async function sizePeople(engine,text,options,compiled){
-  if(!boardsOf(compiled.diagram).some(board=>board.shapes.some(s=>s.type==='person'))||
-    compiled.graph.root.attributes?.shape?.value?.startsWith('sequence'))return compiled
+  if(!hasPeople(compiled))return compiled
   const sized=await engine.compile(rule+text,options)
   // A wide figure is better than names nobody can read.
   if(boardsOf(sized.diagram).some(namesCollide))return compiled
   // Edits slice the author's text, so keep the tree whose ranges match it.
   return {...sized,graph:{...sized.graph,ast:compiled.graph.ast}}
+}
+
+// A slow layout should run once. A quick ELK layout of the author's text shows
+// whether it has people and gives the tree that edits need, so only the sized
+// diagram goes to the slow layout. Returns that layout, 'plain' when the
+// author's text should be laid out as it is, or null when ELK cannot tell.
+export async function sizePeopleOnce(engine,text,options){
+  if(!text.includes('person'))return null
+  const sketch=await engine.compile(text,{...options,layout:'elk'}).catch(()=>null)
+  if(!sketch)return null
+  if(!hasPeople(sketch))return 'plain'
+  const sized=await engine.compile(rule+text,options)
+  if(boardsOf(sized.diagram).some(namesCollide))return 'plain'
+  return {...sized,graph:{...sized.graph,ast:sketch.graph.ast}}
 }

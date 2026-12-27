@@ -4,6 +4,8 @@
 
 - A TALA diagram that includes a person is arranged once, not twice, so it appears in about half the time. The drawing is unchanged.
 
+- A TALA layout that finishes while Studio draws the temporary ELK preview is now shown at once. Studio used to show ELK with "TALA is still arranging" first, then redraw. If a newer change stopped the layout, Studio now says it was interrupted and no longer restarts it.
+
 - **Connect assistant** sets up GitHub Copilot in VS Code and the terminal together. It uses `copilot mcp add` when Copilot CLI is installed, and **Manual setup** gives the entry for `~/.copilot/mcp-config.json`. An existing `azweave` entry is kept. If Studio added AzWeave to VS Code before, [remove the old entry](docs/MCP.md#connect).
 
 - A person in a diagram keeps one size and its proportions instead of stretching to fit its name, and in Studio it matches the service cards beside it. A size you set is kept. If a layout has no room for a long name, the figure stays as wide as before.

@@ -796,7 +796,7 @@ test('a connector the router leaves keeps the sides its ports line fixes, and Da
     assert.deepEqual(pathOf(moved,id),pathOf(await runD2({text:head+ports+body+pinned}),id))
   }
   // A person takes lines along its straight bottom edge, and on its outline at either side.
-  const down=await runD2({text:'# @layout elk\n# @routing clear\nuser: { shape: person }\nuser -> a\nuser -> b\nuser -> c\nuser -> d\n'})
+  const down=await runD2({text:'# @layout elk\n# @routing clear\nuser: { shape: person; width: 160; height: 66 }\nuser -> a\nuser -> b\nuser -> c\nuser -> d\n'})
   assert.deepEqual(down.routing.unrouted,[])
   const user=down.routing.boxes.find(b=>b.id==='user')
   assert.deepEqual(down.routing.edges.map(({route:[p]})=>p.y===user.y+user.height?'bottom':p.x<user.x+user.width/2?'left':'right'),['left','bottom','bottom','right'])

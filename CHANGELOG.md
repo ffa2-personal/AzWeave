@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A person in a diagram keeps one size and its proportions instead of stretching to fit its name, and in Studio it matches the service cards beside it. A size you set is kept. If a layout has no room for a long name, the figure stays as wide as before.
+
 - `get_agent_guide` now returns a short workflow by default. Ask for one section with `topic`, search with `query`, or use `topic: "all"` for the full guide. It no longer lists D2 topics; use `d2_reference` for those.
 
 - `review_design` accepts `detail: "summary"` for a short result that keeps every open item, conflict and warning, and `finding` for the evidence behind one of them. The summary includes a closing line with the first customer question, also for a quick sketch. The default result still has every field.

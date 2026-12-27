@@ -21,6 +21,7 @@ api: Orders API {${card}}
 placed: Orders cache {${card}; label.near: outside-bottom-center}
 lake: OneLake {service: fabric.onelake}
 bi: Power BI {service: fabric.power-bi}
+buyer: Customer {shape: person}
 api -> placed
 `)
   const node=id=>page.locator(`#drawing [data-id="${id}"]`)
@@ -57,6 +58,13 @@ api -> placed
       assert.ok(title.left>=icon.right-1&&title.right<=rect.right&&title.top>=rect.top&&title.bottom<=rect.bottom,id+' name is inside its card')
     }
     assert.equal(await node('placed').evaluate(g=>g.classList.contains('serviceCard')),false)
+    // A person keeps its proportions and matches the cards beside it.
+    const [figure,shade]=await node('buyer').evaluate(g=>{
+      const path=g.querySelector('.shape path'),{width,height}=path.getBBox()
+      return [width/height,getComputedStyle(path).fill]
+    })
+    near(figure,58/66,.03,'person proportions')
+    assert.equal(shade,'rgb(223, 234, 251)')
     await page.locator('.previewBrand').click()
     await page.getByRole('button',{name:'Open '+name,exact:true}).click()
     await node('platform.api').waitFor()

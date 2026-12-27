@@ -8,10 +8,12 @@ In AzWeave Studio open **Studio menu → Settings → Connect assistant**. Studi
 
 1. Follow [installation](INSTALL.md) through `npm ci` and `npm run build` to prepare the icon catalogs for MCP. Run `npm start` to use the editor's setup dialog.
 2. Open **Settings → Connect assistant** and pick a client. Check the displayed library and leave editing off for read-only access. Choose **Add to…** to register `azweave` in that client's user settings. The checkbox selects the permissions for the next installation; changing it alone does not update an existing client.
-3. Start `azweave` from **MCP: List Servers** in VS Code, open a new Codex or Claude Code session, or quit and restart Claude Desktop. Use **Copy prompt** in AzWeave and paste it into the assistant. Confirm it calls `azweave_reference`, `get_template`, `compile_azweave` and `validate_d2`.
+3. Start a new GitHub Copilot, Codex or Claude Code session, or quit and restart Claude Desktop. Use **Copy prompt** in AzWeave and paste it into the assistant. Confirm it calls `azweave_reference`, `get_template`, `compile_azweave` and `validate_d2`.
 4. **Test local MCP** runs a temporary local server with the selected access mode, checks tool discovery and compiles a sample. This verifies AzWeave independently of the chosen client. To verify the client's actual permissions, ask it to call `get_agent_guide` and report `readOnly`.
 
-Automatic registration uses `code --add-mcp`, `codex mcp add` or `claude mcp add --scope user`. Claude Desktop on Windows and macOS uses a settings merge with a backup of the original at `claude_desktop_config.json.azweave.bak`. If an existing Claude Code entry prevents a change, use `claude mcp remove --scope user azweave` before adding it again. **Manual setup** includes configuration for clients not detected on your PATH. On Windows, automatic setup detects native Codex and Claude executables and the VS Code launcher; other wrappers can use manual setup.
+Automatic registration uses `copilot mcp add`, `codex mcp add` or `claude mcp add --scope user`. Claude Desktop on Windows and macOS uses a settings merge with a backup of the original at `claude_desktop_config.json.azweave.bak`. If an existing Claude Code entry prevents a change, use `claude mcp remove --scope user azweave` before adding it again. For GitHub Copilot use `copilot mcp remove azweave`. **Manual setup** includes configuration for clients not detected on your PATH. On Windows, automatic setup detects native Copilot, Codex and Claude executables; other wrappers, such as npm's `copilot.cmd`, can use manual setup.
+
+The GitHub Copilot option covers VS Code and the terminal. Both read `~/.copilot/mcp-config.json`, or `$COPILOT_HOME/mcp-config.json` if you set `COPILOT_HOME`. Automatic setup needs [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli). If you only have VS Code, use **Manual setup**. In VS Code start a chat session with the **Copilot** harness and check **Chat: Open Customizations → MCP Servers**. Earlier versions of Studio added AzWeave to VS Code's own MCP settings, which [new Copilot setups should not use](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration). Remove that entry with **MCP: Open User Configuration** to avoid duplicate tools.
 
 The editor need not be open for stdio. The client starts the process; don't paste a shell command into the JSON `command` field. A minimal Claude Desktop example:
 
@@ -33,7 +35,7 @@ Replace both paths. For GitHub Copilot in VS Code or the terminal, register the 
 copilot mcp add azweave --env AZWEAVE_DIR=C:/Projects/AzWeave/Diagrams '--' node C:/Projects/AzWeave/mcp.mjs --read-only
 ```
 
-Both read `~/.copilot/mcp-config.json`. In VS Code start a new chat session with the **Copilot** harness and check **Chat: Open Customizations → MCP Servers**. The VS Code option in **Connect assistant** still uses `code --add-mcp`, which writes the editor's older `servers` format. [VS Code recommends the Copilot file](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration) for new setups and plans to remove the Local harness, which reads the older format, in February 2027.
+For **Manual setup** without Copilot CLI, add `"type": "local"` and `"tools": ["*"]` to the `azweave` entry and save it in `~/.copilot/mcp-config.json`.
 
 For ChatGPT web or Microsoft 365 Copilot see [authenticated Streamable HTTP](../README.md#optional-streamable-http). A cloud client cannot connect directly to your machine's loopback address. Never expose the editor as an MCP endpoint.
 

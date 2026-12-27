@@ -132,9 +132,10 @@ export function setupPanels(editor,api){
     const copy=$('#copyConfig'),install=$('#installAssistant'),test=$('#testAssistant'),status=$('#setupResult')
     const plugin=$('#installPlugin')
     write.checked=false
-    const names={vscode:'VS Code',codex:'Codex',claude:'Claude Code',desktop:'Claude Desktop'}
-    const preferred=localStorage.getItem('assistant')
-    client.value=[...client.options].some(o=>o.value===preferred)?preferred:config.clients[0]||'vscode'
+    const names={copilot:'GitHub Copilot',codex:'Codex',claude:'Claude Code',desktop:'Claude Desktop'}
+    const saved=localStorage.getItem('assistant')
+    const preferred=saved==='vscode'?'copilot':saved // The name used by earlier versions.
+    client.value=[...client.options].some(o=>o.value===preferred)?preferred:config.clients[0]||'copilot'
     const report=(text,error=false)=>{
       status.textContent=text
       status.classList.toggle('error',error)
@@ -145,6 +146,7 @@ export function setupPanels(editor,api){
       $('#cloudSetup').hidden=!cloud
       const entry=write.checked?config.write:config.read
       const available=config.clients.includes(id)
+      const command=id==='copilot'?'GitHub Copilot CLI':names[id]
       plugin.hidden=$('#pluginHelp').hidden=id!=='claude'||!available
       install.hidden=!available
       install.className=plugin.hidden?'primary':'outline'
@@ -153,20 +155,20 @@ export function setupPanels(editor,api){
       $('#accessSummary').textContent=write.checked?'Read, create and update AzWeave and D2 diagrams, references and stories.':'Read-only. Your assistant can inspect diagrams and validate drafts.'
       $('#setupLibrary').textContent=entry.env.AZWEAVE_DIR
       $('#setupHelp').textContent=available?(id==='desktop'?'Adds the azweave entry to Claude Desktop settings and backs up the original.':
-        `Uses the installed ${names[id]} command to register AzWeave for your user account. No URL or API key needed.`):
-        id==='other'?'Use the configuration below in your MCP client.':`Automatic setup unavailable. Install ${names[id]} or use the manual instructions below.`
+        `Uses the installed ${command} command to register AzWeave for your user account. No URL or API key needed.`):
+        id==='other'?'Use the configuration below in your MCP client.':`Automatic setup unavailable. Install ${command} or use the manual instructions below.`
       report('')
       copy.textContent='Copy configuration'
       $('#copyPrompt').textContent='Copy prompt'
       $('#manualHelp').textContent=({
-        vscode:'Merge into .vscode/mcp.json. Run “MCP: List Servers” and start azweave.',
+        copilot:'Merge into ~/.copilot/mcp-config.json, or $COPILOT_HOME/mcp-config.json if you set COPILOT_HOME. Keep the other servers in the file. VS Code and Copilot CLI both read it. Then start a new Copilot session.',
         codex:'Merge into ~/.codex/config.toml, then start a new Codex session.',
         claude:'Merge into your project’s .mcp.json and restart Claude Code.',
         desktop:'Merge into claude_desktop_config.json, then quit and reopen Claude Desktop.'
       })[id]||'Merge into your MCP settings and restart the client.'
       $('#config').textContent=id==='codex'?
         `[mcp_servers.azweave]\ncommand = ${JSON.stringify(entry.command)}\nargs = ${JSON.stringify(entry.args)}\n[mcp_servers.azweave.env]\nAZWEAVE_DIR = ${JSON.stringify(entry.env.AZWEAVE_DIR)}`:
-        JSON.stringify(id==='vscode'?{servers:{azweave:{type:'stdio',...entry}}}:{mcpServers:{azweave:entry}},null,2)
+        JSON.stringify({mcpServers:{azweave:id==='copilot'?{type:'local',...entry,tools:['*']}:entry}},null,2)
     }
     client.onchange=()=>{localStorage.setItem('assistant',client.value);display()}
     write.onchange=display

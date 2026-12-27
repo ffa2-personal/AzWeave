@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import {homedir} from 'node:os'
-import {delimiter,dirname,isAbsolute,join} from 'node:path'
+import {basename,delimiter,dirname,isAbsolute,join} from 'node:path'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {randomUUID} from 'node:crypto'
@@ -21,30 +21,18 @@ export function entry(dir,write=false){
 // Only fixed client commands and server-generated arguments. Never pass
 // browser-supplied paths, configuration text or shell commands to a process.
 function findClient(client){
-  if(!['vscode','codex','claude'].includes(client))return null
-  const name=client==='vscode'?'code':client
+  if(!['copilot','codex','claude'].includes(client))return null
   const paths=(process.env.PATH||'').split(delimiter).filter(p=>isAbsolute(p)&&p!==process.cwd())
-  if(win&&client==='vscode'){
-    for(const bin of paths){
-      const launcher=join(bin,'code.cmd')
-      if(!fs.existsSync(launcher))continue
-      const base=dirname(bin),file=join(base,'Code.exe')
-      // Versioned VS Code installs put the CLI under a build-specific folder.
-      const folder=fs.readFileSync(launcher,'utf8').match(/%~dp0\.\.\\(?:([\da-f]+)\\)?resources\\app\\out\\cli\.js/i)
-      if(!folder)continue
-      const script=join(base,folder[1]||'','resources','app','out','cli.js')
-      if(fs.existsSync(file)&&fs.existsSync(script))return {file,prefix:[script],env:{...process.env,ELECTRON_RUN_AS_NODE:'1',VSCODE_DEV:''}}
-    }
-    return null
-  }
   for(const path of paths){
-    const file=join(path,name+(win?'.exe':''))
-    if(fs.statSync(file,{throwIfNoEntry:false})?.isFile())return {file,prefix:[]}
+    // VS Code puts its own copilot launcher on PATH even without the CLI. It only offers to install it.
+    if(client==='copilot'&&/^(copilot-shim|copilotCli)$/i.test(basename(path)))continue
+    const file=join(path,client+(win?'.exe':''))
+    if(fs.statSync(file,{throwIfNoEntry:false})?.isFile())return {file}
   }
   return null
 }
 export function setupInfo(dir){
-  const clients=['vscode','codex','claude'].filter(id=>findClient(id))
+  const clients=['copilot','codex','claude'].filter(id=>findClient(id))
   if(desktop&&fs.existsSync(dirname(desktop)))clients.push('desktop')
   return {clients,read:entry(dir),write:entry(dir,true)}
 }
@@ -52,7 +40,7 @@ export function installArgs(client,config){
   const {command,args,env}=config
   const library=`AZWEAVE_DIR=${env.AZWEAVE_DIR}`
   switch(client){
-    case 'vscode':return ['--add-mcp',JSON.stringify({name:'azweave',type:'stdio',...config})]
+    case 'copilot':
     case 'codex':return ['mcp','add','azweave','--env',library,'--',command,...args]
     case 'claude':return ['mcp','add','--scope','user','azweave','--env',library,'--',command,...args]
     default:throw Error('Unsupported local client.')
@@ -101,11 +89,16 @@ export async function install(dir,{client,write,plugin=false}){
   const cli=findClient(client)
   if(!cli)throw Error('Client command not found. Use manual setup below.')
   try{
-    await run(cli.file,[...cli.prefix,...installArgs(client,config)],{env:cli.env,windowsHide:true,timeout:20000})
-  }catch{
+    await run(cli.file,installArgs(client,config),{windowsHide:true,timeout:20000})
+  }catch(error){
+    if(client==='copilot')throw Error(/already exists/i.test(error.stderr)?
+      'AzWeave is already registered in GitHub Copilot, and that entry was kept. To replace it, run copilot mcp remove azweave and try again.':
+      'Copilot CLI could not add AzWeave. Check that ~/.copilot/mcp-config.json is valid JSON, or use manual setup below.')
     throw Error(client==='claude'?'Claude Code could not add AzWeave. If already registered, remove the old user entry with claude mcp remove --scope user azweave and try again.':'The client could not add AzWeave. Try manual setup below.')
   }
-  return {message:client==='vscode'?'Added to VS Code. Run “MCP: List Servers”, then start azweave.':'AzWeave registered. Start a new assistant session to load it.'}
+  return {message:client==='copilot'?
+    'Added to GitHub Copilot. Start a new Copilot session in VS Code or the terminal. If you added AzWeave to VS Code before, remove the old entry with “MCP: Open User Configuration”.':
+    'AzWeave registered. Start a new assistant session to load it.'}
 }
 
 export async function testLocal(dir,write){

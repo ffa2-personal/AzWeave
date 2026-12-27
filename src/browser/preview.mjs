@@ -5,7 +5,7 @@ import {createEngine} from './engine.mjs'
 // messages. Finished TALA layouts hold diagram content: they stay in memory.
 const keepRecent=20
 
-export function createPreview({engine,source,timeout=2500,budget=180000}){
+export function createPreview({engine,source,timeout=2500,budget=180000,tala=createEngine(source)}){
   const recent=new Map()
   function remember(key,result){
     recent.delete(key)
@@ -14,7 +14,6 @@ export function createPreview({engine,source,timeout=2500,budget=180000}){
   }
   // TALA can't be cancelled, so it has a worker of its own to stop. One layout
   // runs at a time and the newest request wins.
-  const tala=createEngine(source)
   let job
   function arrange(key,request){
     if(job?.key===key)return job.done
@@ -51,8 +50,13 @@ export function createPreview({engine,source,timeout=2500,budget=180000}){
     clearTimeout(timer)
     if(result)return structuredClone(result)
     const fallback=await engine.call('draw',{request:source,previewLayout:'elk'})
+    // TALA can finish or be stopped while the stand-in is drawn. Answer from
+    // where it stands now. A finished layout needs no stand-in, and asking again
+    // for a stopped one would restart it over the newer request.
+    const finished=result===undefined&&recent.get(key)
+    if(finished)return structuredClone(finished)
     fallback.warnings??=[]
-    if(result===undefined){
+    if(result===undefined&&job?.key===key){
       fallback.pending=true
       fallback.warnings.push({message:'TALA is still arranging this diagram. Showing ELK until it finishes. Your source layout is unchanged.'})
     }else fallback.warnings.push({message:'TALA was interrupted or took too long. Showing an ELK preview. Your source layout is unchanged.'})

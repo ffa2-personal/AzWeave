@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {preview} from '../src/server/preview.mjs'
-import {disposeD2} from '../src/core/d2-engine.mjs'
+import {runD2,disposeD2} from '../src/core/d2-engine.mjs'
 
 after(disposeD2)
 const stored=folder=>fs.existsSync(folder)?fs.readdirSync(folder):[]
@@ -15,7 +15,10 @@ test('a slow TALA preview shows ELK, finishes in the background and is then reus
   const cache=fs.mkdtempSync(join(tmpdir(),'azweave-tala-'))
   t.after(()=>fs.rmSync(cache,{recursive:true,force:true}))
   const text='# @layout tala\na -> b: Query'
-  const interim=await preview({text},{timeout:1,cache})
+  // The stand-in is ready at once, so TALA cannot have finished before it.
+  const elk=await runD2({text,previewLayout:'elk'}),drawn=[]
+  const interim=await preview({text},{timeout:1,cache,draw:async request=>{drawn.push(request);return structuredClone(elk)}})
+  assert.deepEqual(drawn,[{text,previewLayout:'elk'}])
   assert.equal(interim.layout,'elk')
   assert.equal(interim.pending,true)
   assert.match(interim.svg,/Query/)
@@ -39,6 +42,35 @@ test('a slow TALA preview shows ELK, finishes in the background and is then reus
   fs.writeFileSync(file,'{')
   const repaired=await import('../src/server/preview.mjs?repaired')
   assert.equal((await repaired.preview({text,wait:true},{cache})).layout,'tala')
+})
+
+test('the answer says what TALA did while the stand-in was drawn',async t=>{
+  const cache=fs.mkdtempSync(join(tmpdir(),'azweave-tala-'))
+  t.after(()=>fs.rmSync(cache,{recursive:true,force:true}))
+  // TALA finishes first: its layout is the answer, with nothing left to wait for.
+  const text='# @layout tala\nfinished -> b: Done'
+  const finished=await preview({text},{timeout:1,cache,draw:async request=>{
+    await preview({text,wait:true},{cache})
+    return runD2(request)
+  }})
+  assert.equal(finished.layout,'tala')
+  assert.equal(finished.pending,undefined)
+  assert.doesNotMatch(JSON.stringify(finished.warnings??[]),/still arranging/)
+  assert.equal(stored(cache).length,1)
+  assert.deepEqual(await preview({text},{timeout:1,cache}),finished)
+  // A newer request stops TALA: asking again would restart it and stop the newer one.
+  const stopped='# @layout tala\nstopped -> b: Halted',newer='# @layout tala\nnewer -> b'
+  let other
+  const interrupted=await preview({text:stopped},{timeout:1,cache,draw:request=>{
+    other=preview({text:newer,wait:true},{cache})
+    return runD2(request)
+  }})
+  assert.equal(interrupted.layout,'elk')
+  assert.equal(interrupted.pending,undefined)
+  assert.match(interrupted.svg,/Halted/)
+  assert.match(interrupted.warnings.at(-1).message,/interrupted or took too long/)
+  assert.equal((await other).layout,'tala')
+  assert.equal(stored(cache).length,2)
 })
 
 test('the newest TALA request wins and an interrupted one falls back without a stored layout',async t=>{

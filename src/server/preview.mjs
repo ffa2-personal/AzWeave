@@ -101,7 +101,7 @@ function arrange(key,request,budget,folder){
 // TALA gets `timeout` to answer directly. After that the caller receives an
 // ELK preview marked `pending` while TALA carries on for up to `budget`; the
 // same request with `wait` then resolves once TALA has finished or given up.
-export async function preview(request,{timeout=2500,budget=180000,cache}={}){
+export async function preview(request,{timeout=2500,budget=180000,cache,draw=runD2}={}){
   if(typeof request.text!=='string'||request.format||request.move||request.check||request.compare)return runD2(request)
   if(layoutOf(request.text)!=='tala'){
     const result=await runD2(request)
@@ -117,10 +117,15 @@ export async function preview(request,{timeout=2500,budget=180000,cache}={}){
   const result=await (wait?done:Promise.race([done,new Promise(resolve=>{timer=setTimeout(resolve,timeout)})]))
   clearTimeout(timer)
   if(result)return structuredClone(result)
-  const fallback=await runD2({...source,previewLayout:'elk'})
+  const fallback=await draw({...source,previewLayout:'elk'})
+  // TALA can finish or be stopped while the stand-in is drawn. Answer from
+  // where it stands now. A finished layout needs no stand-in, and asking again
+  // for a stopped one would restart it over the newer request.
+  const finished=result===undefined&&recall(key,cache)
+  if(finished)return finished
   rememberPreview(source,fallback)
   fallback.warnings??=[]
-  if(result===undefined){
+  if(result===undefined&&job?.key===key){
     fallback.pending=true
     fallback.warnings.push({message:'TALA is still arranging this diagram. Showing ELK until it finishes. Your source layout is unchanged.'})
   }else fallback.warnings.push({message:'TALA was interrupted or took too long. Showing an ELK preview. Your source layout is unchanged.'})

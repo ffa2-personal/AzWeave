@@ -1,12 +1,12 @@
 # AW-50 agent handoff
 
-**27 December 2026 · In progress · Local workflow validation**
+**27 December 2026 · In progress · On `main`, workflow validation**
 
 **Next task:** have one or two Solution Engineers try this build. Check whether the first question is the one they would ask, whether agreed and proposed choices are clear, and how long preparation takes. The short guide, the `review_design` summary and the shared review priorities are done. The [live rehearsal](AW-50-se-rehearsal.md#live-assistant-rehearsal) covers Claude Code and Codex. Codex was [rerun on 27 December 2026](AW-50-se-rehearsal.md#round-8-codex-again): it kept its own design choices proposed, and after a wording fix [2 of 3 quick sketches](AW-50-se-rehearsal.md#round-9-closing-question-in-quick-sketches) raised the lead customer topic with the remaining count. Ask before using Codex again. Two full rounds used up a five-hour limit. Pause feature expansion while testing this.
 
 ## Find the right working tree
 
-At this checkpoint the implementation, tests and documents are on `feature/aw-50-mcp-baseline`, started from `0d678a5` with `main` merged in, and are proposed in a pull request that has not been merged. Another checkout or the published MCP preview can behave differently. No merge, deployment, publication or release approval is implied.
+The implementation, tests and documents are on `main` at `c6d6ea2`, merged on 27 December 2026 in [pull request 68](https://github.com/ffa2-personal/AzWeave/pull/68). They are not in the published MCP preview or the hosted Studio. For the Solution Engineer trial, use a checkout of `main` or publish a new preview first. No deployment, publication or release approval is implied.
 
 Run `git status -sb`, `git worktree list` and `git log -1 --oneline`. Check untracked files as well as the diff. Use the working tree containing this note and the trial scripts. The AW-49 draft is included as a document only. Preserve unrelated work in `concepts/`. Check the [spec board](README.md#status) before taking ownership. The three initial agent reviews are complete.
 
@@ -51,4 +51,4 @@ The local build passed and the final automated run, with `main` merged in, passe
 | `node scripts/mcp-catalog-trial.mjs` | Compare actual tool definitions and modeled task requirements in both permission modes |
 | `node scripts/parity/run.mjs priorities review studio` | Exercise the local handoff and manual Studio scenarios. Run `npm run test:browser` for editor changes |
 
-To distinguish this working tree from its base, compare `git hash-object mcp.mjs docs/AGENT_GUIDE.md src/core/design-proposal.mjs src/core/studio-copy.mjs` with the checkpoint prefixes `c85291ef`, `42ed92bc`, `0535e418` and `3b3aca79`, respectively. Recheck affected results after changes.
+To check for later changes to the main files, compare `git hash-object mcp.mjs docs/AGENT_GUIDE.md src/core/design-proposal.mjs src/core/studio-copy.mjs` with the checkpoint prefixes `c85291ef`, `42ed92bc`, `0535e418` and `3b3aca79`, respectively. Recheck affected results after changes.

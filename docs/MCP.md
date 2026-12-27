@@ -48,7 +48,7 @@ Use this to draft with an assistant and edit at [azweave.com](https://azweave.co
 Install [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers) and run this in PowerShell. On macOS or Linux leave out `cmd /c`.
 
 ```powershell
-copilot mcp add azweave '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.3/azweave-mcp-1.1.0-preview.3.tgz
+copilot mcp add azweave '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.4/azweave-mcp-1.1.0-preview.4.tgz
 ```
 
 Copilot CLI and the Copilot harness in VS Code [read the same file](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration), `~/.copilot/mcp-config.json`. Start a new session in either one. In VS Code check **Chat: Open Customizations → MCP Servers**.

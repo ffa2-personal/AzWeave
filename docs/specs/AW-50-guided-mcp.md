@@ -114,7 +114,7 @@ Record missed issues, invented agreements, repeated questions and any manual cor
 
 ## Acceptance
 
-- [ ] Run the meeting rehearsal and record the visible outcomes alongside context measurements. Treat omitted blockers and invented agreements as failures. *Partly observed in [four live rounds](AW-50-se-rehearsal.md#live-assistant-rehearsal). A second client, Codex, ran once. Open: reliable quick sketches, agreement status in Codex and Studio verification.*
+- [ ] Run the meeting rehearsal and record the visible outcomes alongside context measurements. Treat omitted blockers and invented agreements as failures. *Partly observed in [eight live rounds](AW-50-se-rehearsal.md#live-assistant-rehearsal). Codex kept its own choices proposed in its latest run. Open: reliable quick sketches and Studio verification.*
 
 - [ ] A. Record build, client, tokenizer, loading mode, schema bytes, response tokens, turns and task outcomes. Report actual model input only where observable. Use synthetic fixtures.
 - [ ] B. Verify shared guidance appears once, topic retrieval works and the full guide remains accessible. Read-only sessions expose no writes. *Topics, full guide and read-only sessions are tested. Startup instructions and descriptions exceed the proposed budgets. The product owner accepted their sizes on 26 December 2026. Open: they still overlap the guide.*

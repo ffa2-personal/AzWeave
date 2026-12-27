@@ -59,3 +59,17 @@ test('one finding returns its evidence and sources, and full detail is unchanged
   assert.equal(none.isError,true)
   assert.match(none.content[0].text,/restore/)
 })
+
+test('a D2 draft gets the same open items, and the summary says its dependencies were not checked',async t=>{
+  const {call}=await open(t)
+  const args={format:'d2',text:'web: Front end {icon: "azure:app-services"}\napi: API {icon: "azure:app-services"}\ndb: Azure SQL Database {icon: "azure:sql-database"}\nweb -> api: HTTPS\napi -> db: TLS\n'}
+  const full=await call('review_design',args),brief=await call('review_design',{...args,detail:'summary'})
+  assert.ok(full.findings.length)
+  assert.deepEqual(brief.items.map(i=>i.rule).sort(),full.findings.map(f=>f.id).sort())
+  for(const item of brief.items)assert.match(item.question,/\?/)
+  assert.deepEqual(brief.warnings,full.warnings)
+  assert.equal(brief.outsideDependencyRules,null)
+  assert.match(brief.notChecked.join(' '),/dependenc/i)
+  const one=await call('review_design',{...args,finding:full.findings[0].id})
+  assert.ok(one.findings.length)
+})

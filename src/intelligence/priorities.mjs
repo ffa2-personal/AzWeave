@@ -53,8 +53,10 @@ export function summarize({priorities,findings,warnings,dependencies,model}){
   return {conflicts:conflicts.map(({rule,title,ids})=>({rule,title,ids})),ask,remaining,
     items:items.map(item=>({...(item.rule&&{rule:item.rule}),...(item.record&&{record:item.record}),...(item.operation&&{operation:item.operation}),
       question:question(item),ids:item.ids,audience:item.audience})),
-    agreed,proposed,warnings,outsideDependencyRules:dependencies.unsupported,
-    notChecked:['Layout: check_layout.','Requirements in a companion: evaluate_architecture.'],
+    agreed,proposed,warnings,outsideDependencyRules:dependencies?.unsupported??null,
+    notChecked:['Layout: check_layout.','Requirements in a companion: evaluate_architecture.',
+      // Dependency rules read declared services, which only .azweave has.
+      ...(dependencies?[]:['Service dependencies: only .azweave declares services. Use architecture_guidance.'])],
     more:'Evidence and sources: finding: "<rule>". Everything: detail: "full".'}
 }
 

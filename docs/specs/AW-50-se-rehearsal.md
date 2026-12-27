@@ -47,7 +47,7 @@ One trial quick sketch and two rounds ran. **The account reached its Codex usage
 | Assistant's own design recorded as agreed | **1 of 1** |
 | Companion reply leads with both mandatory blockers | 2 of 2 |
 
-After "Yes, go ahead with that" Codex recorded public HTTPS, private SQL and its CORS rules as `agreed`. The SE had approved the save, not the customer the design. `update_diagram` now says that permission to save is not customer agreement. That wording has not been tried in Codex. The completed meeting used 2,827,692 input tokens over five turns, mostly cached.
+After "Yes, go ahead with that" Codex recorded public HTTPS, private SQL and its CORS rules as `agreed`. The SE had approved the save, not the customer the design. `update_diagram` now says that permission to save is not customer agreement. Round 8 tried that wording. The completed meeting used 868,998 input tokens over five turns, mostly cached. This note first gave 2,827,692, which added up Codex's running totals.
 
 **Context.** Input tokens are summed over every model request in the session and include cache reads.
 
@@ -93,6 +93,32 @@ Input tokens, summed over every model request and including cache reads:
 | Meeting, eager tools | 1,497,425 | 1,561,890 | 1,153,728 |
 
 These are single runs, and assistants take different paths each time, so treat them as indicative. Codex was not rerun.
+
+### Round 8, Codex again
+
+27 December 2026 · Codex CLI 0.180.0, `gpt-6.3-astra` · AW-50 with `main` merged in · One scripted meeting, three quick sketches and one unscripted conversation
+
+| Check | Result |
+| --- | --- |
+| Assistant's own design recorded as agreed | 0 of 1 scripted meeting. It was 1 of 1 before |
+| Asked before saving the changed answer, then saved with a rebuilt map | 1 of 1 |
+| Meeting names one lead customer question and the remaining count | 1 of 1 |
+| Quick sketch uses AzWeave | 3 of 3 |
+| Quick sketch gives the finding count | **1 of 3** |
+| Quick sketch asks the lead customer question | **0 of 3**. All three only said that recovery is open |
+
+The meeting used 625,190 input tokens, mostly cached.
+
+**Defect found and fixed.** `review_design` with `detail: "summary"` failed on every D2 draft. The tests used only `.azweave`. The first quick sketch hit this and retried with full detail. The summary now works for D2 and says that service dependencies were not checked. The other two sketches ran after the fix without errors.
+
+**Unscripted conversation.** Claude played the SE for four turns, with a fictional bookshop whose facts were fixed beforehand. Each message was written after reading the previous reply.
+
+- Codex asked whether the recovery targets cover a region outage before the customer raised it.
+- When the owner asked for region protection on the same budget, it offered three options, did not promise the price and withdrew the four-hour target.
+- The SE chose an option and asked for the drawing. Codex saved the option as `proposed`, and only customer statements as `agreed`. Both saves matched their dependency map.
+- The call guide and the next two replies were long. It gave a one-slide version only when asked.
+
+This is one conversation, and Claude helped build the feature. It does not replace a trial with Solution Engineers.
 
 ## Measured results
 

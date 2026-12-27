@@ -21,6 +21,8 @@
 
 - The MCP `design_architecture` prompt asks assistants to clarify consequential choices, explain assumptions and surface unresolved review findings. Use `mode: "quick"` for a sketch without an interview.
 
+- A link to [azweave.com](https://azweave.com) now has a title, description and preview image, and the first visit says what AzWeave is for. Search engines get a `robots.txt`, a sitemap, a canonical address and structured data.
+
 - Assistants can open a design in the hosted Studio with `open_in_studio`. Studio asks before it keeps a copy, and the design is not sent to a server. A [standalone MCP server](docs/MCP.md#connect-without-a-clone) needs no clone or build and is available as a preview.
 
 - A web build of Studio runs the whole editor in the browser and saves diagrams there, with no login or server. Build it with `npm run build:web` and test it with `npm run test:hosted`. The pilot runs at [azweave.com](https://azweave.com) on [Azure Static Web Apps](docs/HOSTING.md). It has no assistant connection or local folder.

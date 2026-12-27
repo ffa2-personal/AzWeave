@@ -6,7 +6,7 @@
 
 ## Find the right working tree
 
-The implementation, tests and documents are on `main` at `c6d6ea2`, merged on 27 December 2026 in [pull request 68](https://github.com/ffa2-personal/AzWeave/pull/68). They are not in the published MCP preview or the hosted Studio. For the Solution Engineer trial, use a checkout of `main` or publish a new preview first. No deployment, publication or release approval is implied.
+The implementation, tests and documents are on `main` at `c6d6ea2`, merged on 27 December 2026 in [pull request 68](https://github.com/ffa2-personal/AzWeave/pull/68). MCP preview `1.1.0-preview.4` is the first release that includes them. Solution Engineers can [connect without a clone](../MCP.md#connect-without-a-clone) and use Studio at [azweave.com](https://azweave.com). Earlier previews behave differently. Ask before publishing or deploying again.
 
 Run `git status -sb`, `git worktree list` and `git log -1 --oneline`. Check untracked files as well as the diff. Use the working tree containing this note and the trial scripts. The AW-49 draft is included as a document only. Preserve unrelated work in `concepts/`. Check the [spec board](README.md#status) before taking ownership. The three initial agent reviews are complete.
 

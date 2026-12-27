@@ -31,26 +31,26 @@ Replace both paths. In VS Code use `servers` instead of `mcpServers`, with `"typ
 
 ## Connect without a clone
 
-**Preview.** These commands install [release 1.1.0-preview.3](https://github.com/ffa2-personal/AzWeave/releases/tag/mcp-v1.1.0-preview.3).
+**Preview.** These commands install [release 1.1.0-preview.4](https://github.com/ffa2-personal/AzWeave/releases/tag/mcp-v1.1.0-preview.4).
 
 Use this to draft with an assistant and edit at [azweave.com](https://azweave.com). You need [Node.js](https://nodejs.org/en/download) 22.12 or later. Nothing needs building. For the full Studio on your computer, use [Connect](#connect) instead.
 
 **Claude Code on Windows**
 
 ```powershell
-claude mcp add azweave --scope user '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.3/azweave-mcp-1.1.0-preview.3.tgz
+claude mcp add azweave --scope user '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.4/azweave-mcp-1.1.0-preview.4.tgz
 ```
 
 **Claude Code on macOS or Linux**
 
 ```sh
-claude mcp add azweave --scope user -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.3/azweave-mcp-1.1.0-preview.3.tgz
+claude mcp add azweave --scope user -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.4/azweave-mcp-1.1.0-preview.4.tgz
 ```
 
 **Codex**
 
 ```sh
-codex mcp add azweave -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.3/azweave-mcp-1.1.0-preview.3.tgz
+codex mcp add azweave -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.4/azweave-mcp-1.1.0-preview.4.tgz
 ```
 
 **Claude Desktop.** Add this to `claude_desktop_config.json`, then quit and restart. On macOS use `"command": "npx"` and remove `"/c", "npx"` from `args`. In VS Code use `servers` instead of `mcpServers` and add `"type": "stdio"`.
@@ -60,7 +60,7 @@ codex mcp add azweave -- npx -y --allow-remote=root https://github.com/ffa2-pers
   "mcpServers": {
     "azweave": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "--allow-remote=root", "https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.3/azweave-mcp-1.1.0-preview.3.tgz"]
+      "args": ["/c", "npx", "-y", "--allow-remote=root", "https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.4/azweave-mcp-1.1.0-preview.4.tgz"]
     }
   }
 }

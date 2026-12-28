@@ -333,10 +333,9 @@
         "component (3): azure.ingress; azure.stores; field"
       ],
       "changed": [
-        "plain text only, no structure: component (2): field.dispatcher; field.technician",
-        "plain text only, no structure: question (1): sql-grants"
+        "plain text only, no structure: component (2): field.dispatcher; field.technician"
       ],
-      "note": "42 of 48 source facts carried unchanged. prepare_spec_kit_context on the draft contract: architecture-context.md, acceptance-checklist.md, mapping.json. One-way adapter; structured facts come from mapping.json and the record lines of the Markdown, everything else counts only as plain text."
+      "note": "43 of 48 source facts carried unchanged. prepare_spec_kit_context on the draft contract: architecture-context.md, acceptance-checklist.md, mapping.json. One-way adapter; structured facts come from mapping.json and the record lines of the Markdown, everything else counts only as plain text."
     },
     {
       "suite": "roundtrip",
@@ -346,24 +345,20 @@
       "observed": "lost",
       "lost": [
         "nesting (5): azure.ingress; azure.stores; field; field.dispatcher; field.technician",
-        "connection label (9): field.technician -> azure.ingress.gateway [0]; field.dispatcher -> azure.ingress.gateway [0]; azure.ingress.gateway -> azure.app.api [0]; azure.app.api -> azure.stores.db [0]; azure.app.api -> azure.stores.db [1]; azure.app.api -> azure.app.bus [0]; azure.app.bus -> azure.app.scheduler [0]; azure.app.scheduler -> azure.stores.db [0]; azure.app.api -> azure.stores.files [0]",
-        "question target (1): sql-grants",
-        "question settled by (1): sql-grants"
+        "connection label (9): field.technician -> azure.ingress.gateway [0]; field.dispatcher -> azure.ingress.gateway [0]; azure.ingress.gateway -> azure.app.api [0]; azure.app.api -> azure.stores.db [0]; azure.app.api -> azure.stores.db [1]; azure.app.api -> azure.app.bus [0]; azure.app.bus -> azure.app.scheduler [0]; azure.app.scheduler -> azure.stores.db [0]; azure.app.api -> azure.stores.files [0]"
       ],
       "changed": [],
-      "note": "38 of 54 source facts carried unchanged. prepare_spec_kit_context on the draft contract: architecture-context.md, acceptance-checklist.md, mapping.json. One-way adapter; structured facts come from mapping.json and the record lines of the Markdown, everything else counts only as plain text."
+      "note": "40 of 54 source facts carried unchanged. prepare_spec_kit_context on the draft contract: architecture-context.md, acceptance-checklist.md, mapping.json. One-way adapter; structured facts come from mapping.json and the record lines of the Markdown, everything else counts only as plain text."
     },
     {
       "suite": "roundtrip",
       "id": "T6.rationale",
       "transition": "T6 implementation contract → Spec Kit",
       "property": "rationale",
-      "observed": "lost",
-      "lost": [
-        "question answer (1): sql-grants"
-      ],
+      "observed": "preserved",
+      "lost": [],
       "changed": [],
-      "note": "5 of 6 source facts carried unchanged. prepare_spec_kit_context on the draft contract: architecture-context.md, acceptance-checklist.md, mapping.json. One-way adapter; structured facts come from mapping.json and the record lines of the Markdown, everything else counts only as plain text."
+      "note": "6 of 6 source facts carried unchanged. prepare_spec_kit_context on the draft contract: architecture-context.md, acceptance-checklist.md, mapping.json. One-way adapter; structured facts come from mapping.json and the record lines of the Markdown, everything else counts only as plain text."
     },
     {
       "suite": "roundtrip",
@@ -380,12 +375,10 @@
       "id": "T6.decisionStatus",
       "transition": "T6 implementation contract → Spec Kit",
       "property": "decisionStatus",
-      "observed": "lost",
-      "lost": [
-        "question (1): sql-grants"
-      ],
+      "observed": "preserved",
+      "lost": [],
       "changed": [],
-      "note": "7 of 8 source facts carried unchanged. prepare_spec_kit_context on the draft contract: architecture-context.md, acceptance-checklist.md, mapping.json. One-way adapter; structured facts come from mapping.json and the record lines of the Markdown, everything else counts only as plain text."
+      "note": "8 of 8 source facts carried unchanged. prepare_spec_kit_context on the draft contract: architecture-context.md, acceptance-checklist.md, mapping.json. One-way adapter; structured facts come from mapping.json and the record lines of the Markdown, everything else counts only as plain text."
     },
     {
       "suite": "roundtrip",
@@ -431,7 +424,7 @@
       "observed": "preserved",
       "lost": [],
       "changed": [],
-      "note": "5 of 5 source facts carried unchanged. Companion revised (one acceptance reworded, one check tightened, one requirement retired, one removed, one added), contract rebuilt, Spec Kit context prepared with the earlier mapping.json holding task and test references."
+      "note": "6 of 6 source facts carried unchanged. Companion revised (one acceptance reworded, one check tightened, one requirement retired, one removed, one added), contract rebuilt, Spec Kit context prepared with the earlier mapping.json holding task and test references."
     },
     {
       "suite": "roundtrip",
@@ -451,7 +444,7 @@
       "observed": "preserved",
       "lost": [],
       "changed": [],
-      "note": "14 of 14 source facts carried unchanged. Review flags: api-region=changed; fax-export=removed; job-speed=changed; sql-private=changed. Companion revised (one acceptance reworded, one check tightened, one requirement retired, one removed, one added), contract rebuilt, Spec Kit context prepared with the earlier mapping.json holding task and test references."
+      "note": "15 of 15 source facts carried unchanged. Review flags: api-region=changed; fax-export=removed; job-speed=changed; sql-private=changed. Companion revised (one acceptance reworded, one check tightened, one requirement retired, one removed, one added), contract rebuilt, Spec Kit context prepared with the earlier mapping.json holding task and test references."
     },
     {
       "suite": "roundtrip",
@@ -1406,20 +1399,14 @@
       "transition": "T6",
       "lossList": [
         "component: 5 of 13 lost (2 still readable as plain text) — azure.ingress; azure.stores; field; field.dispatcher; field.technician",
-        "question: 1 of 3 lost (1 still readable as plain text) — sql-grants",
         "nesting: 5 of 13 lost — azure.ingress; azure.stores; field; field.dispatcher; field.technician",
         "connection label: 9 of 9 lost — field.technician -> azure.ingress.gateway [0]; field.dispatcher -> azure.ingress.gateway [0]; azure.ingress.gateway -> azure.app.api [0]; azure.app.api -> azure.stores.db [0]; azure.app.api -> azure.stores.db [1]; azure.app.api -> azure.app.bus [0]; azure.app.bus -> azure.app.scheduler [0]; azure.app.scheduler -> azure.stores.db [0]; azure.app.api -> azure.stores.files [0]",
-        "question target: 1 of 3 lost — sql-grants",
-        "question settled by: 1 of 1 lost — sql-grants",
-        "question answer: 1 of 1 lost — sql-grants",
-        "question: 1 of 3 lost — sql-grants",
         "requirement kind: 5 of 7 lost — api-region; job-speed; no-passwords; restore-time; sql-private",
         "link resolution: 8 of 8 lost — api-region → node azure.app.api; job-speed → node azure.app.api; no-passwords → decision sql-auth; no-passwords → question sql-grants; photo-private → decision photo-access; photo-private → question photo-network; restore-time → node azure.stores.db; sql-private → connection azure.app.api -> azure.stores.db [0]",
         "check observed value: 2 of 2 lost — api-in-region; sql-path",
         "observation measurement: 1 of 1 lost — restore-time",
         "coverage: 1 of 1 lost — agreed mandatory requirements traced",
-        "component label: 13 of 13 lost — azure; azure.app; azure.app.api; azure.app.bus; azure.app.scheduler; azure.ingress; azure.ingress.gateway; azure.stores; azure.stores.db; azure.stores.files; field; field.dispatcher; field.technician",
-        "question text: 1 of 3 lost — sql-grants"
+        "component label: 13 of 13 lost — azure; azure.app; azure.app.api; azure.app.bus; azure.app.scheduler; azure.ingress; azure.ingress.gateway; azure.stores; azure.stores.db; azure.stores.files; field; field.dispatcher; field.technician"
       ]
     },
     {

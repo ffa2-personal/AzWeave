@@ -357,7 +357,7 @@ function specKitFacts(output){
     block.push(line)
     if(line.startsWith('{'))try{
       const value=JSON.parse(line)
-      if(value.question!==undefined)pending={id:value.question,on:value.on,owner:value.owner,status:/unresolved/i.test(heading)?'open':undefined}
+      if(value.question!==undefined)pending={id:value.question,on:value.on,owner:value.owner,decision:value.decision,answer:value.answer,status:value.status??(/unresolved/i.test(heading)?'open':undefined)}
       else objects.push({heading:heading.toLowerCase(),value})
     }catch{/* prose */}
   }

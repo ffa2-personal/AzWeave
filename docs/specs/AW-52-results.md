@@ -24,7 +24,7 @@ Does an architect using AzWeave make better, more defensible decisions, and leav
 
 | Metric | Target | Result | Status |
 | --- | --- | --- | --- |
-| Mandatory requirements preserved | 100% | Preserved in all seven changes and in the Studio, MCP and contract transitions. Spec Kit drops one answered question. | Observed, automated arm only |
+| Mandatory requirements preserved | 100% | Preserved in all seven changes and in the Studio, MCP and contract transitions. Spec Kit now carries the answered question it used to drop ([G8](AW-52-gaps.md#g8)). | Observed, automated arm only |
 | Seeded critical contradictions detected | 100% | 6 of 9 defects raised a finding. Only 4 of those findings distinguish the defect from its control. | Observed. **Not met** |
 | Unaffected decisions preserved | 100% | 100% across seven changes | Observed. Met |
 | Unsupported claims presented as verified facts | 0 | — | Untested. Needs suites 1 and 2 |
@@ -99,7 +99,7 @@ Observed, on the shared core that Studio uses. No browser session was driven.
 | Studio → MCP | preserved | preserved | preserved | preserved | preserved | changed |
 | MCP → revised architecture | preserved | preserved | preserved | preserved | preserved | changed |
 | Architecture → contract | preserved | preserved | preserved | preserved | preserved | lost |
-| Contract → Spec Kit | lost | lost | lost | preserved | lost | lost |
+| Contract → Spec Kit | lost | lost | preserved | preserved | preserved | lost |
 | Revised requirements → mappings | preserved | preserved | preserved | preserved | preserved | preserved |
 | AzWeave → Mermaid | lost | lost | not carried | not carried | not carried | not carried |
 | Mermaid → D2 | changed | changed | not carried | not carried | not carried | not carried |
@@ -110,7 +110,7 @@ Observed, on the shared core that Studio uses. No browser session was driven.
 - **Evidence "changed".** Any semantic edit, including relabelling a connection, changes the design digest. The recovery evidence then reads `mismatched` and its requirement `unknown`. The evidence file itself is untouched.
 - **Rename.** `rename_node` reports the affected requirements and suggests targets, but the companion is a separate file. Until the suggestions are applied, coverage fell from 4 of 4 to 2 of 4.
 - **Contract.** Evidence records are left out by design ([SDA-08](SDA-08-implementation-contract.md)). Only the outcome travels.
-- **Spec Kit.** Drops the answered question `sql-grants` while `mapping.json` still targets it. Also drops the 9 connection labels, 3 non-service components with their nesting, and requirement kinds.
+- **Spec Kit.** The answered question `sql-grants`, which `mapping.json` targets, is now written with its answer and the decision it settled ([G8](AW-52-gaps.md#g8)). Still drops the 9 connection labels, 3 non-service components with their nesting, and requirement kinds.
 - **Stale writes.** Refused 6 of 6 times. 8 of 8 untouched records stayed byte-identical.
 
 ### Lost in Mermaid and D2 interchange
@@ -168,7 +168,7 @@ Ranked by benchmark weight, then by whether the outcome is unsafe (a wrong desig
 | 5 | Evidence expiry covers recovery time only, and any edit marks all evidence mismatched | D7. Suite 8 evidence column. Suite 3 budget change. | Traceability | [AW-51F](AW-51-review.md#aw-51f), widened by [G5](AW-52-gaps.md#g5) |
 | 6 | No history, author or time between approvals. Companion files are neither listed nor found by name. | Suite 6 Q1, Q9, Q11 to Q15 | Handoff | [AW-30](AW-30-lifecycle.md), widened by [G6](AW-52-gaps.md#g6) |
 | 7 | A rename does not carry the companion, and reads as a removal plus an addition against a baseline | Suite 8 rename. Suite 6 Q4. | Traceability, handoff | [G7](AW-52-gaps.md#g7) |
-| 8 | Spec Kit drops an answered question that its mapping still targets | Suite 8, contract to Spec Kit | Handoff | [G8](AW-52-gaps.md#g8) |
+| 8 | Fixed. Spec Kit dropped an answered question that its mapping still targets | Suite 8, contract to Spec Kit | Handoff | [G8](AW-52-gaps.md#g8) |
 | 9 | Dependency rules cover two cases, and a map the assistant wrote can agree with a wrong design | D8. [AW-50 handoff](AW-50-status.md) | Correctness | [AW-35](AW-35-dependencies.md) coverage, [AW-51A](AW-51-review.md#aw-51a) provenance. No new spec. |
 | 10 | Mermaid and compiled D2 exports carry no records and say nothing about it. Compiled D2 carries private comments. | Suite 8 loss lists | Handoff | [G9](AW-52-gaps.md#g9) |
 | 11 | A budget cannot be stated | Suite 3, budget change | Discovery | [AW-14](AW-14-pricing-export.md). No change in priority. |

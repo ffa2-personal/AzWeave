@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Saving a changed design under a new name now asks the assistant to repeat its checks, as `update_diagram` does. Pass the earlier design to `create_diagram` as `revises`. After a change, both return the customer question that the change raised in `recheck.ask`, such as who confirms a new caller, ahead of questions about parts that did not change. The caller is whoever is behind a gateway or private endpoint, and the question stays first until a question about that route is answered.
+
 - New sequence diagrams are declared with `layout: sequence`, the form D2 keeps in 1.0. This covers Studio, the templates and snippets, Mermaid import and the D2 guide. Files written with `shape: sequence-diagram` or `shape: sequence_diagram` still open and are not rewritten. A diagram that already uses `layout: sequence` is now recognised as a sequence, also as a board or inside a larger diagram. AzWeave versions before this one cannot open a `layout: sequence` file.
 
 - A TALA diagram that includes a person is arranged once, not twice, so it appears in about half the time. The drawing is unchanged.

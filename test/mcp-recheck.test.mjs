@@ -131,3 +131,132 @@ test('drawings without services or a map save without a coverage note',async t=>
   const saved=await call('create_diagram',{name:'Flow.d2',text:'start -> stop\n'})
   assert.equal(saved.coverage,undefined)
 })
+
+const before=`# azweave: 0.2
+customer: Customer {shape: person}
+web: Web server {service: azure.app-service}
+api: Orders API {service: azure.app-service; identity: system-assigned}
+db: Orders database {service: azure.sql-database}
+customer -> web: HTTPS
+web -> api: Request
+api -> db: Query {authentication: managed-identity}
+`
+const after=before.replace('web -> api: Request','customer -> api: Request with token')
+
+test('a new file that revises a saved design asks for a recheck',async t=>{
+  const {call}=await session(t)
+  await call('create_diagram',{name:'Private.azweave',text:before})
+  const {recheck}=await call('create_diagram',{name:'Direct.azweave',text:after,revises:'Private.azweave'})
+  assert.deepEqual(recheck.connections,{added:['customer -> api'],removed:['web -> api']})
+  assert.match(recheck.next,/check_layout and review_design/)
+  const copy=await call('create_diagram',{name:'Copy.azweave',text:after.replace('with token','signed in'),revises:'Direct.azweave'})
+  assert.equal(copy.recheck,undefined)
+})
+
+test('an unknown earlier design is refused before anything is saved',async t=>{
+  const {client,call}=await session(t)
+  const result=await client.callTool({name:'create_diagram',arguments:{name:'New.azweave',text:after,revises:'Missing.azweave'}})
+  assert.equal(result.isError,true)
+  assert.match(result.content[0].text,/not found/)
+  assert.deepEqual((await call('list_diagrams',{})).items,[])
+})
+
+test('a new file without an earlier design says how to compare with one, only when another is saved',async t=>{
+  const {call}=await session(t)
+  const first=await call('create_diagram',{name:'Private.azweave',text:before})
+  assert.equal(first.revisionNote,undefined)
+  const second=await call('create_diagram',{name:'Direct.azweave',text:after})
+  assert.equal(second.recheck,undefined)
+  assert.match(second.revisionNote,/compare_designs/)
+  assert.match(second.revisionNote,/review_design/)
+})
+
+test('the first question after a change is about the new caller, not the unchanged database',async t=>{
+  const {call}=await session(t)
+  const {revision}=await call('create_diagram',{name:'Web.azweave',text:before})
+  assert.equal((await call('review_design',{name:'Web.azweave'})).priorities.ask.rule,'restore')
+  const {recheck}=await call('update_diagram',{name:'Web.azweave',text:after,revision})
+  assert.deepEqual(recheck.ask.ids,['customer','api'])
+  assert.match(recheck.ask.question,/Customer.*Orders API.*\?$/)
+  assert.match(recheck.next,/ask/)
+})
+
+test('a question recorded on the new connection is asked in its own words, and an answered one is not asked again',async t=>{
+  const {call}=await session(t)
+  const record=status=>after+`questions: {waf: "Do you want a firewall in front of the API?" {on: "customer -> api"${status}}}\n`
+  const {revision}=await call('create_diagram',{name:'Web.azweave',text:before})
+  const {recheck,...saved}=await call('update_diagram',{name:'Web.azweave',text:record(''),revision})
+  assert.equal(recheck.ask.question,'Do you want a firewall in front of the API?')
+  const back=await call('update_diagram',{name:'Web.azweave',text:before,revision:saved.revision})
+  const again=await call('update_diagram',{name:'Web.azweave',text:record('; status: answered; answer: Yes'),revision:back.revision})
+  assert.notDeepEqual(again.recheck.ask?.ids,['customer','api'])
+})
+
+test('a service added by the change is asked about when no existing component gains a caller',async t=>{
+  const {call}=await session(t)
+  const text='# azweave: 0.2\nweb: Front end {service: azure.app-service}\n'
+  const {revision}=await call('create_diagram',{name:'Web.azweave',text})
+  const {recheck}=await call('update_diagram',{name:'Web.azweave',revision,text:text+'db: Data {service: azure.sql-database}\nweb -> db: Query\n'})
+  assert.equal(recheck.ask.rule,'restore')
+  const removed=await call('update_diagram',{name:'Web.azweave',text,revision:(await call('read_diagram',{name:'Web.azweave'})).revision})
+  assert.equal(removed.recheck.ask,undefined)
+})
+
+test('renamed and moved components do not hide which one gained a caller',async t=>{
+  const {call}=await session(t)
+  const earlier=before.replaceAll('api','vnet.api').replace('customer: Customer','vnet: Private network {boundary: virtual-network}\ncustomer: Customer')
+    .replace('web -> vnet.api','signin: Sign-in {service: azure.entra-external-id}\nweb -> signin: Token\nweb -> vnet.api')
+  const later=before.replaceAll('customer','browser').replace('web -> api: Request','signin: Sign-in {service: azure.entra-external-id}\nbrowser -> signin: Token\nbrowser -> api: Request with token')
+  await call('create_diagram',{name:'Private.azweave',text:earlier})
+  const {recheck}=await call('create_diagram',{name:'Direct.azweave',text:later,revises:'Private.azweave'})
+  assert.deepEqual(recheck.ask.ids,['browser','api'])
+})
+
+test('a second person who gains access is asked about, not taken for a rename',async t=>{
+  const {call}=await session(t)
+  const {revision}=await call('create_diagram',{name:'Web.azweave',text:before})
+  const {recheck}=await call('update_diagram',{name:'Web.azweave',revision,text:before+'partner: Partner {shape: person}\npartner -> web: HTTPS\n'})
+  assert.deepEqual(recheck.ask.ids,['partner','web'])
+})
+
+const fronted=`# azweave: 0.2
+customer: Customer {shape: person}
+edge: Front Door {service: azure.front-door}
+web: Web server {service: azure.app-service}
+api: Orders API {service: azure.app-service; identity: system-assigned}
+db: Orders database {service: azure.sql-database}
+customer -> edge: HTTPS
+edge -> web: Pages
+web -> api: Request
+api -> db: Query {authentication: managed-identity}
+`
+const exposed=fronted.replace('web -> api: Request','edge -> api: API calls')
+
+test('a new route through a gateway is traced to its real caller, and agreeing the change does not settle who approves it',async t=>{
+  const {call}=await session(t)
+  const {revision}=await call('create_diagram',{name:'Web.azweave',text:fronted})
+  const agreed=exposed+'decisions: {direct: "The browser calls the API directly" {status: agreed; on: "edge -> api"}}\n'
+  const {recheck}=await call('update_diagram',{name:'Web.azweave',text:agreed,revision})
+  assert.deepEqual([recheck.ask.ids,recheck.ask.via],[['customer','api'],['edge']])
+  assert.match(recheck.ask.question,/^Customer now reaches Orders API through Front Door\. Who confirms/)
+})
+
+test('a question on one hop of the new route is asked in its own words until it is answered',async t=>{
+  const {call}=await session(t)
+  const record=status=>exposed+`questions: {exposure: "Does security accept an API that the internet can reach?" {on: "edge -> api"${status}}}\n`
+  const {revision}=await call('create_diagram',{name:'Web.azweave',text:fronted})
+  const {recheck,...saved}=await call('update_diagram',{name:'Web.azweave',text:record(''),revision})
+  assert.equal(recheck.ask.question,'Does security accept an API that the internet can reach?')
+  const back=await call('update_diagram',{name:'Web.azweave',text:fronted,revision:saved.revision})
+  const again=await call('update_diagram',{name:'Web.azweave',text:record('; status: answered; answer: Yes'),revision:back.revision})
+  assert.doesNotMatch(again.recheck.ask?.question??'',/now (reaches|connects)/)
+})
+
+test('a private endpoint placed in front of a component adds no caller to ask about',async t=>{
+  const {call}=await session(t)
+  const {revision}=await call('create_diagram',{name:'Web.azweave',text:before})
+  const text=before.replace('web -> api: Request','pe: API entry {service: azure.private-endpoint}\nweb -> pe: Request\npe -> api: Private Link')
+  const {recheck}=await call('update_diagram',{name:'Web.azweave',text,revision})
+  assert.deepEqual(recheck.components.added,['pe'])
+  assert.doesNotMatch(recheck.ask?.question??'',/now (reaches|connects)/)
+})

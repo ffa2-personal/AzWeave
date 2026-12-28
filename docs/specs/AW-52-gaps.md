@@ -16,6 +16,45 @@
 | [G8](#g8) Answered questions in Spec Kit | P1 | S | Defect | Round trip `T6.decisionStatus` |
 | [G9](#g9) Say what an export leaves out | P2 | S | New | Round trip `T8a`, `T9a` details |
 
+## Implementation plan
+
+**These are deterministic rules.** Each gap is a check over structured data in the shared core, with no model call. The same source, companion and evidence always give the same findings, so MCP and Studio agree and each fix is proven by a baseline row changing.
+
+**What that leaves to the assistant or the SE.** A rule sees only what someone wrote down in a structured form. Turning a customer's sentence into a requirement, a prohibition or a link is judgment, and so is deciding whether a flagged decision should reopen. Where nothing was captured, a rule reports unknown, never clean. Whether an assistant reliably does the capture step is measured by the [live suites](AW-52-evaluation.md#live-suites), which have not run. The [AW-50 handoff](AW-50-status.md) already records that assistants write their own dependency maps, so expect errors to enter there.
+
+### Where each change goes
+
+Studio imports the same evaluation modules that MCP calls, so a new finding reaches both. The Studio column is what each gap implies and has not been traced screen by screen. Confirm it against the editor before starting, and apply the [interface decision](README.md#choosing-studio-mcp-or-both) per gap.
+
+| Gap | Logic | MCP | Studio |
+| --- | --- | --- | --- |
+| G1 | Shared core: companion checks, map, readiness | Accept retired edges in the map | Show the finding. Let an SE mark a connection as prohibited by hand. |
+| G2 | Shared core: review rules, baseline | The finding only | Show the finding. Show dangling targets before approval. |
+| G3 | Shared core: traceability, impact | Return proposed reopenings while revising | Show the same list in Review. Each is applied by an explicit action. |
+| G4 | Shared core: three review rules | None | None |
+| G5 | Shared core: evidence, readiness | None | Dates wherever evidence is entered |
+| G6 | Store, and a read tool | A read tool for the history | A history view, later |
+| G7 | Shared core: semantic diff | `rename_node` returns the rewritten companion | Rename offers the same companion update |
+| G8 | Shared core: Spec Kit context | None | None |
+| G9 | Shared core: interchange | Omitted counts in the export result | A notice when exporting |
+
+**Studio needs no reasoning of its own. It needs two things.**
+
+- **Authoring by hand.** An SE must be able to design without an assistant. A prohibition (G1) and a decision's settled value (G2) each need a manual control, or they exist only through MCP or a file edit.
+- **Consequences at the moment of change.** G3 matters most when an SE edits the canvas with no assistant watching. Review shows which decisions and assumptions the change puts in doubt. Reopening stays an explicit action.
+
+### Order
+
+| Step | Gaps | Why here | Decision needed first |
+| --- | --- | --- | --- |
+| 1 | G8, G4 | Small and self-contained. G4 turns three false positives clean. | None |
+| 2 | G1 with AW-51A | Same inputs | The versioned-input decision AW-51A asks for |
+| 3 | G2, then G3 with AW-51B | G3 builds on AW-51B's impact paths | The optional decision field in G2 is a language change |
+| 4 | G5, G7, G9 | Independent and small | The evidence digest question in G5 |
+| 5 | G6 | Largest | Keep earlier source text, or a log only |
+
+The shared check comes first in every step. Studio controls follow in the same change when the gap needs manual authoring.
+
 ## G1
 
 **P0 · State that a connection must not exist.** Widens [AW-51A](AW-51-review.md#aw-51a).

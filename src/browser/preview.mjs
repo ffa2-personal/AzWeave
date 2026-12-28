@@ -1,4 +1,5 @@
-import {layoutOf} from '../core/d2-source.mjs'
+import {layoutOf,pins} from '../core/d2-source.mjs'
+import {arrangementLog,withoutArrangement} from '../core/arrangement.mjs'
 import {createEngine} from './engine.mjs'
 
 // The browser's version of src/server/preview.mjs, with the same timing and
@@ -6,7 +7,9 @@ import {createEngine} from './engine.mjs'
 const keepRecent=20
 
 export function createPreview({engine,source,timeout=2500,budget=180000,tala=createEngine(source)}){
-  const recent=new Map()
+  // Each finished layout keeps the arrangement it was drawn from, and a fully
+  // pinned edit of a drawing shown last is drawn on it.
+  const recent=new Map(),shown=arrangementLog()
   function remember(key,result){
     recent.delete(key)
     recent.set(key,result)
@@ -21,6 +24,7 @@ export function createPreview({engine,source,timeout=2500,budget=180000,tala=cre
     const mine=job={key},timer=setTimeout(()=>{if(job===mine)tala.stop()},budget)
     mine.done=tala.call('layout',request).then(async result=>{
       remember(key,result)
+      shown.note(key,result.arrangement)
       await engine.call('remember',{request,result})
       return result
     },error=>{
@@ -40,21 +44,26 @@ export function createPreview({engine,source,timeout=2500,budget=180000,tala=cre
     if(layoutOf(request.text)!=='tala')return engine.call('draw',{request})
     const {wait,...source}=request
     const key=JSON.stringify(source),stored=recent.get(key)
+    const reuse=stored=>{
+      shown.note(key,stored.arrangement)
+      return withoutArrangement(structuredClone(stored))
+    }
     if(stored){
       remember(key,stored)
-      return structuredClone(stored)
+      return reuse(stored)
     }
-    const done=arrange(key,source)
+    const candidates=Object.keys(pins(source.text)).length?shown.candidates:[]
+    const done=arrange(key,{...source,arrangement:true,...candidates.length?{candidates}:{}})
     let timer
     const result=await (wait?done:Promise.race([done,new Promise(resolve=>{timer=setTimeout(resolve,timeout)})]))
     clearTimeout(timer)
-    if(result)return structuredClone(result)
+    if(result)return withoutArrangement(structuredClone(result))
     const fallback=await engine.call('draw',{request:source,previewLayout:'elk'})
     // TALA can finish or be stopped while the stand-in is drawn. Answer from
     // where it stands now. A finished layout needs no stand-in, and asking again
     // for a stopped one would restart it over the newer request.
     const finished=result===undefined&&recent.get(key)
-    if(finished)return structuredClone(finished)
+    if(finished)return reuse(finished)
     fallback.warnings??=[]
     if(result===undefined&&job?.key===key){
       fallback.pending=true

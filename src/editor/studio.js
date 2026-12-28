@@ -558,7 +558,7 @@ export function setupStudio(app){
   mode('canvas')
   showPanel(false)
   return {
-    list,design,inspect,leave,page,outline,openView,openBoard,insertService,added:id=>pendingService=id,
+    list,design,inspect,leave,page,outline,openView,openBoard,insertService,added:id=>pendingService=id,dialog,
     showView:review.showView,viewReady:review.viewReady,trace:review.trace,
     flowConnect(from,to,ordinary){
       if(!ordinary&&!/^# @flowchart /m.test(app.source())){

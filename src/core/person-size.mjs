@@ -4,7 +4,8 @@ import {isSequence} from './d2-source.mjs'
 // larger than the services around it. Give every person one size, in the
 // proportions of D2's own figure (68.3 by 77.4). The rule comes first, so a size
 // in the source still wins. It is only laid out, never saved.
-const rule='***: {\n  &shape: person\n  width: 58\n  height: 66\n}\n'
+export const personSize=[58,66]
+const rule=`***: {\n  &shape: person\n  width: ${personSize[0]}\n  height: ${personSize[1]}\n}\n`
 
 const boardsOf=board=>[board,...['layers','scenarios','steps'].flatMap(kind=>(board[kind]||[]).flatMap(boardsOf))]
 const meet=(a,b)=>a.x<b.x+b.width&&b.x<a.x+a.width&&a.y<b.y+b.height&&b.y<a.y+a.height

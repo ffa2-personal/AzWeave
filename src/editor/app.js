@@ -281,6 +281,7 @@ const visual=setupVisual(editor,{
   notify,api,openIcons:id=>iconLibrary.open(id),getCanvas:()=>canvas,
   flowConnect:(...args)=>studio.flowConnect(...args),onSelect:id=>studio.selectNode(id),onEdge:id=>studio.selectEdge(id),inspected:()=>studio.inspected,
   flowRemove:ids=>studio.flowRemove(ids),onConnect:(from,to)=>studio.connected(from,to),format:()=>sourceFormat(name),
+  dialog:title=>studio.dialog(title),
   holdViewport:()=>{auto=false;focused=null},
   refit:()=>{auto=true;focused=null},
   panBy:(dx,dy)=>{x+=dx;y+=dy;transform()}

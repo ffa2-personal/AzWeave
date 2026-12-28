@@ -48,6 +48,7 @@ import {checkLinks} from './browser-links.mjs'
 import {checkPages} from './browser-pages.mjs'
 import {checkResize} from './browser-resize.mjs'
 import {checkEveryday} from './browser-everyday.mjs'
+import {checkLargeEdits} from './browser-large-edits.mjs'
 
 const root=new URL('../',import.meta.url)
 const candidates=[process.env.AZWEAVE_BROWSER,
@@ -101,6 +102,7 @@ try{
   await checkLinks(browser,base,dir)
   await checkPages(browser,base,dir)
   await checkResize(browser,base,dir)
+  await checkLargeEdits(browser,base,dir)
   await checkJourneys(browser,base,dir)
   await checkDocumentation(browser,base,dir)
   await checkObjectives(browser,base,dir)

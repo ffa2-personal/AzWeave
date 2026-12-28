@@ -19,6 +19,7 @@ import {linkWarnings} from './links.mjs'
 import {smallText} from './legibility.mjs'
 import {sizePeople,sizePeopleOnce} from './person-size.mjs'
 import {deprecations} from './d2-deprecations.mjs'
+import {captureArrangement,keepArrangement} from './arrangement.mjs'
 
 // Each D2 instance has its own WASM worker. A check (or the two sides of a
 // comparison) must never sit in front of the next editor render.
@@ -84,7 +85,9 @@ export async function inspectD2(text,sourceFormat,architecture){
 }
 // baseOnly: the caller shows the base board alone, so no other board is routed or drawn.
 // routingBudget: the router's search steps for the whole file.
-async function compile(engine,{text,format=false,check=false,move,nodeLabel,sourceFormat='d2',includeD2=false,compare=false,previewLayout,baseOnly=false,routingBudget=fileBudget,includeMembers=false,boardDetails=false}){
+// arrangement: also return the TALA arrangement the drawing was made from.
+// candidates: earlier TALA arrangements to draw a fully pinned edit on.
+async function compile(engine,{text,format=false,check=false,move,nodeLabel,sourceFormat='d2',includeD2=false,compare=false,previewLayout,baseOnly=false,routingBudget=fileBudget,includeMembers=false,boardDetails=false,arrangement=false,candidates}){
   if(typeof text!=='string')throw Error('D2 source is required.')
   const semantic=sourceFormat==='azweave'
   const compiled=semantic?compileAzWeave(text):null
@@ -103,10 +106,16 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
       return {text:result}
     }
     const layout=previewLayout==='elk'?'elk':layoutOf(text)
+    // A fully pinned edit can keep an earlier TALA arrangement; see arrangement.mjs.
+    let kept=null,quick=null
+    if(layout==='tala'&&candidates?.length&&!check&&!nodeLabel&&!move&&!compare&&Object.keys(pins(text)).length){
+      quick=await engine.compile(d2,{layout:'elk',pad:32}).catch(()=>null)
+      kept=quick&&keepArrangement(quick,candidates,pins(text),text)
+    }
     // TALA is slow, so it arranges a diagram with people once. Edits work on
     // the author's own text.
-    const once=layout==='tala'&&!nodeLabel&&!move?await sizePeopleOnce(engine,d2,{layout,pad:32}):null
-    const first=once&&once!=='plain'?once:await engine.compile(d2,{layout,pad:32})
+    const once=!kept&&layout==='tala'&&!nodeLabel&&!move?await sizePeopleOnce(engine,d2,{layout,pad:32}):null
+    const first=kept?quick:once&&once!=='plain'?once:await engine.compile(d2,{layout,pad:32})
     let {diagram,renderOptions,graph}=first
     if(semantic&&(!check||move||compare||nodeLabel))remapRanges(graph.ast,compiled.mapOffset)
     if(nodeLabel){
@@ -135,7 +144,8 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
       const nodeMoves=diagram.shapes.map(({id})=>({from:id,to:to(id)})).filter(move=>move.from!==move.to)
       return {text:remapExplanations(remapViews(remapPorts(code,diagram.connections,updated.connections,to),to),to),nodeMoves}
     }
-    if(!once)({diagram,renderOptions,graph}=await sizePeople(engine,d2,{layout,pad:32},first))
+    if(!once&&!kept)({diagram,renderOptions,graph}=await sizePeople(engine,d2,{layout,pad:32},first))
+    if(arrangement&&layout==='tala')extra.arrangement={...captureArrangement({diagram,graph}),...kept?{reused:true}:{}}
     extra.warnings.push(...linkWarnings(diagram,graph.ast),...await deprecations(engine,d2,!semantic))
     const positions=pins(text)
     const nodes=new Map(diagram.shapes.map(s=>[s.id,s]))
@@ -195,7 +205,7 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
       node.pos={x,y}
     }
     for(const [id,items] of [...children].sort(([a],[b])=>b.length-a.length)){
-      if(!items.some(s=>moved.has(s.id))&&!sizes.has(id))continue
+      if(!items.some(s=>moved.has(s.id))&&!sizes.has(id)&&!kept?.stale.has(id))continue
       const group=nodes.get(id)
       const x=Math.min(...items.map(s=>s.pos.x))-32
       const y=Math.min(...items.map(s=>s.pos.y))-(group.icon?90:60)

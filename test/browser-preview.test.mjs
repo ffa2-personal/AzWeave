@@ -58,3 +58,23 @@ test('a TALA layout stopped while ELK is drawn is not reported as pending',async
   assert.deepEqual(await other,layout)
   assert.deepEqual(calls,['tala '+text,'tala '+newer])
 })
+
+test('a fully pinned edit offers the arrangements shown last, which the page never receives',async()=>{
+  const requests=[]
+  let settle
+  const tala={call:(action,request)=>{requests.push(request);return new Promise(resolve=>settle=resolve)},stop(){}}
+  const preview=createPreview({engine:{call:async()=>({layout:'elk',warnings:[]})},tala,timeout:1000,budget:5000})
+  const arrangement={shapes:{a:{}},edges:{},groups:{}}
+  const first=preview({text})
+  settle({...layout,arrangement})
+  assert.deepEqual(await first,layout)
+  assert.equal(requests[0].arrangement,true)
+  assert.equal(requests[0].candidates,undefined)
+  // The stored layout answers again without its arrangement, and keeps it for the next edit.
+  assert.deepEqual(await preview({text}),layout)
+  const pinned=text+'\n# @azweave {"version":1,"positions":{"a":[0,0],"b":[0,200]}}'
+  const moved=preview({text:pinned})
+  settle({...layout,arrangement:{...arrangement,reused:true}})
+  assert.deepEqual(await moved,layout)
+  assert.deepEqual(requests[1].candidates,[arrangement])
+})

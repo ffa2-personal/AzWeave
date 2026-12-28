@@ -179,7 +179,7 @@
       ["visualBar","arrange","Arrange selection",""],
       ["visualBar","nodeActions","Selection actions",""],
       ["selectionTools","nodeIconBtn","Choose a Microsoft icon for this node",""],
-      ["visualBar","resetLayoutBtn","Return to automatic layout",""]
+      ["visualBar","resetLayoutBtn","Arrange the whole diagram again. Asks before discarding manual positions",""]
     ]
   },
   {

@@ -6,6 +6,7 @@ import {blockInventory,planBlock} from './content-blocks.mjs'
 import {planRemoval,planConnectionRemoval} from './component-edits.mjs'
 import {planSize} from './sizing.mjs'
 import {runD2} from './d2-engine.mjs'
+import {pins as manualPins} from './d2-source.mjs'
 import {layoutIssues} from './layout-check.mjs'
 import {readDesign,planEntity,verifyDesign,addRelationship,removeRelationship} from './designers.mjs'
 import {parseSequence,verifySequence,editSequence} from './sequence.mjs'
@@ -18,7 +19,9 @@ import {readStory} from './story-source.mjs'
 function graphOf(result){
   return {nodes:new Map(result.shapes.map(n=>[n.id,n])),edges:result.edges,model:result.model}
 }
-const compile=(text,format,boards=false)=>runD2({text,sourceFormat:format,includeMembers:true,check:!boards,boardDetails:boards})
+const compile=(text,format,boards=false,fast=false)=>fast?
+  runD2({text,sourceFormat:format,includeMembers:true,check:true,previewLayout:'elk'}).catch(()=>compile(text,format)):
+  runD2({text,sourceFormat:format,includeMembers:true,check:!boards,boardDetails:boards})
 const children=(result,id)=>result.shapes.filter(s=>s.id.startsWith(id+'.')&&s.id.slice(0,s.id.lastIndexOf('.'))===id).map(s=>s.id)
 const memberInfo=uml=>({name,type,visibility,constraint})=>({name,type,...(uml?{visibility}:{constraint})})
 
@@ -302,9 +305,15 @@ function plan(text,before,edit){
 
 export async function previewVisual({text,format,revision},edit){
   const boards=edit.kind==='board'
-  const before=await compile(text,format,boards)
+  // Checks of a block, an explanatory link or a removal read names and links,
+  // not where shapes are, so ELK stands in for a slow TALA layout. Only a new
+  // block placed beside a pinned drawing without a position reads its extent.
+  const {op,position}=edit.action||{}
+  const fast=['content','explanation'].includes(edit.kind)&&!(op==='create'&&!position&&Object.keys(manualPins(text)).length)||
+    ['component','connection'].includes(edit.kind)&&op==='remove'
+  const before=await compile(text,format,boards,fast)
   const {code:planned,verify,adjust,warnings=[],...details}=plan(text,before,edit)
-  let code=planned,after=await compile(code,format,boards)
+  let code=planned,after=await compile(code,format,boards,fast)
   const adjusted=adjust?.(after)
   if(adjusted){
     code=adjusted

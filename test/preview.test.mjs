@@ -106,9 +106,11 @@ test('a stored TALA layout carries the routes of the clear connector router',asy
   assert.equal(routed.routing.engine,'clear')
   assert.deepEqual(routed.routing.unrouted,[])
   assert.equal(stored(cache).length,1)
-  // The file holds the drawing and the routes the editor reroutes from while dragging.
-  const file=JSON.parse(fs.readFileSync(join(cache,stored(cache)[0]),'utf8'))
+  // The file holds the drawing and the routes the editor reroutes from while dragging,
+  // and the TALA arrangement a later move is drawn on. The editor never receives it.
+  const {arrangement,...file}=JSON.parse(fs.readFileSync(join(cache,stored(cache)[0]),'utf8'))
   assert.deepEqual(file,plain(routed))
+  assert.deepEqual(Object.keys(arrangement.shapes).sort(),routed.shapes.map(s=>s.id).sort())
   assert.equal(file.routing.edges.length,3)
   for(const [i,edge] of file.routing.edges.entries()){
     assert.ok(edge.route.length>1)

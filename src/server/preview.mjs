@@ -2,8 +2,9 @@ import fs from 'node:fs'
 import {join} from 'node:path'
 import {createHash} from 'node:crypto'
 import {Worker} from 'node:worker_threads'
-import {layoutOf} from '../core/d2-source.mjs'
+import {layoutOf,pins} from '../core/d2-source.mjs'
 import {runD2,rememberPreview} from '../core/d2-engine.mjs'
+import {arrangementLog,withoutArrangement} from '../core/arrangement.mjs'
 
 // A layout depends on the source and on the code that compiles it. Sizes and
 // times of the local sources stand in for a build number, so a stored layout
@@ -24,9 +25,13 @@ function buildId(){
 }
 const keyOf=request=>createHash('sha256').update(buildId()).update(JSON.stringify(request)).digest('hex')
 
-// Finished TALA layouts, newest last. The folder holds diagram content, so it
-// belongs beside the diagrams it was made from.
+// Finished TALA layouts, newest last, each with the arrangement it was drawn
+// from. The folder holds diagram content, so it belongs beside the diagrams
+// it was made from.
 const recent=new Map(),keepRecent=20,keepStored=60
+// The arrangements of the drawings Studio showed last. A fully pinned edit of
+// one of them is drawn on it instead of being arranged again.
+const shown=arrangementLog()
 function recall(key,folder){
   let result=recent.get(key)
   if(!result&&folder){
@@ -81,6 +86,7 @@ function arrange(key,request,budget,folder){
         if(message?.result){
           rememberPreview(request,message.result)
           remember(key,message.result,folder)
+          shown.note(key,message.result.arrangement)
         }
         resolve(message?.result??null)
       }
@@ -110,19 +116,24 @@ export async function preview(request,{timeout=2500,budget=180000,cache,draw=run
   }
   const {wait,...source}=request
   const key=keyOf(source)
+  const reuse=stored=>{
+    shown.note(key,stored.arrangement)
+    return withoutArrangement(stored)
+  }
   const stored=recall(key,cache)
-  if(stored)return stored
-  const done=arrange(key,source,budget,cache)
+  if(stored)return reuse(stored)
+  const candidates=Object.keys(pins(source.text)).length?shown.candidates:[]
+  const done=arrange(key,{...source,arrangement:true,...candidates.length?{candidates}:{}},budget,cache)
   let timer
   const result=await (wait?done:Promise.race([done,new Promise(resolve=>{timer=setTimeout(resolve,timeout)})]))
   clearTimeout(timer)
-  if(result)return structuredClone(result)
+  if(result)return withoutArrangement(structuredClone(result))
   const fallback=await draw({...source,previewLayout:'elk'})
   // TALA can finish or be stopped while the stand-in is drawn. Answer from
   // where it stands now. A finished layout needs no stand-in, and asking again
   // for a stopped one would restart it over the newer request.
   const finished=result===undefined&&recall(key,cache)
-  if(finished)return finished
+  if(finished)return reuse(finished)
   rememberPreview(source,fallback)
   fallback.warnings??=[]
   if(result===undefined&&job?.key===key){

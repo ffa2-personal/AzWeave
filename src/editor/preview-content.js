@@ -30,14 +30,26 @@ export function setupContent(app){
   function preview(text,edit){
     return api('studioPreview',{text,format:sourceFormat(current()),edit})
   }
+  // A block added in Studio goes where it was dropped, or beside the drawing,
+  // and every shape keeps the place it has on screen. The arrangement is not
+  // laid out again; Reapply layout does that when asked.
+  function beside(text){
+    const nodes=[...graph()?.nodes?.values()||[]]
+    if(!nodes.length||$('#drawing [data-lane]'))return {text}
+    const positions=Object.fromEntries(nodes.filter(n=>!n.group).map(n=>[n.id,[Math.round(n.pos.x),Math.round(n.pos.y)]]))
+    return {text:pin(text,{...pins(text),...positions}),
+      position:[Math.round(Math.max(...nodes.map(n=>n.pos.x+n.width))+64),Math.round(Math.min(...nodes.map(n=>n.pos.y)))]}
+  }
   function create(kind,position){
     if(!supported())return notify('Standalone blocks require a simple diagram or architecture.')
     const [label,content]=definitions[kind]
     const original=source(),file=current()
     const id=unique(original,kind==='note'?'sticky_note':kind+'_block')
     const format=kind==='note'?'text':kind==='table'?'markdown':kind
+    const kept=beside(original)
+    position??=kept.position
     editLabel({id},{...app,create:{title:label,content,format,language:format==='code'?'sql':null,
-      preview:fields=>preview(original,{kind:'content',action:{...fields,op:'create',format:kind==='note'?'note':fields.format,position}})},
+      preview:fields=>preview(kept.text,{kind:'content',action:{...fields,op:'create',format:kind==='note'?'note':fields.format,position}})},
       commit(next){check(original,file);commit(next,id)}})
   }
   async function apply(edit,guard,button){

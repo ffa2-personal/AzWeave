@@ -1,7 +1,7 @@
-import {connectionLabel} from './studio-controls.js'
+import {add,button,connectionLabel} from './studio-controls.js'
 import {nodeMove} from './documentation-moves.js'
 import {d2Connectors,d2Positions} from './d2-view.js'
-import {append,pin,pins,unpin,unique} from '../core/d2-source.mjs'
+import {append,layoutOf,pin,pins,unpin,unique} from '../core/d2-source.mjs'
 import {isolateHistory} from '@codemirror/commands'
 import {setupPalette} from '../core/azure.js'
 import {serviceProperty} from '../intelligence/services.mjs'
@@ -15,7 +15,7 @@ const $=s=>document.querySelector(s)
 const NS='http://www.w3.org/2000/svg'
 const esc=value=>window.CSS?.escape?CSS.escape(value):value.replace(/["\\]/g,'\\$&')
 
-export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,panBy,refit,flowConnect,flowRemove,format,onConnect,onSelect,onEdge,inspected}){
+export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,panBy,refit,flowConnect,flowRemove,format,onConnect,onSelect,onEdge,inspected,dialog}){
   let editMode=false,selected=null,svg=null,drag=null,link=null,renderedCode=''
   let offset=[0,0],anchor=null
   let selection=new Set()
@@ -605,10 +605,24 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     }
   })
   $('#nodeIconBtn').onclick=()=>{if(selected)openIcons(selected)}
+  // Edits keep the arrangement on screen. Arranging again is a separate,
+  // confirmed step because it discards every position set by hand.
   $('#resetLayoutBtn').onclick=()=>{
-    if([...locks].some(id=>nodeEl(id)))return notify('Unlock fixed nodes before resetting the layout.')
-    const code=source()
-    replace(unpin(code),true)
+    if([...locks].some(id=>nodeEl(id)))return notify('Unlock fixed nodes before reapplying the layout.')
+    const code=source(),count=Object.keys(pins(code)).length,engine=layoutOf(code).toUpperCase()
+    if(!count)return
+    const panel=dialog(`Reapply the ${engine} layout?`)
+    add(panel,'p','',`${engine} arranges the whole diagram again. The ${count} position${count===1?'':'s'} set by dragging or inserting will be discarded, `+
+      'so components may move far from where you put them. A large diagram can take a while to arrange.')
+    add(panel,'p','fine','Connection points, routing and sizes stay. Undo restores your positions.')
+    const row=add(panel,'div','labelActions')
+    button(row,'Keep my positions',()=>$('#studioDialog').close(),null,'outline')
+    button(row,'Reapply layout',()=>{
+      $('#studioDialog').close()
+      if(source()!==code)return notify('The diagram changed. Choose Reapply layout again.')
+      replace(unpin(code),true)
+      notify(`Arranging with ${engine}. Undo restores your positions.`)
+    },null,'primary').dataset.reapply=''
   }
   document.addEventListener('keydown',e=>{
     if(editMode&&e.key==='Escape'&&!preview.closest('[inert]')&&!document.querySelector('dialog[open]')&&!e.target.closest('input,textarea,select,[contenteditable=true]')){

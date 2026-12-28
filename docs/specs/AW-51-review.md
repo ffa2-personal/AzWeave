@@ -82,7 +82,7 @@ Record the two transcripts as redacted observations in the AW-50 handoff. Count 
 
 **P1 · Research only.** Can a first-time SE switch between a diagram and its rationale without losing the selected decision? Use [Studio's current controls](../STUDIO_UI.md) and the worked example. The comparison covers manual editing and agent discovery. It does not authorize a redesign.
 
-[Eraser files](https://docs.eraser.io/export) pair a canvas with notes. Its [agent integrations](https://www.eraser.io/agent-integrations) expose file operations. Benchmark the workflow with a new SE on the same laptop. Alternate product order. Record screen size, elapsed seconds, wrong turns, focus loss and help requests. Use original AzWeave controls and styling.
+[Eraser files](https://docs.eraser.io/export) pair a canvas with notes. Its [agent integrations](https://www.eraser.io/agent-integrations) expose file operations. A [scripted run](AW-50-benchmark.md#scripted-host-comparison) covered Eraser's agent tools only: polished diagram, nothing else saved. The editor questions below are still open. Benchmark the workflow with a new SE on the same laptop. Alternate product order. Record screen size, elapsed seconds, wrong turns, focus loss and help requests. Use original AzWeave controls and styling.
 
 | Task | Observe and proposed acceptance |
 | --- | --- |

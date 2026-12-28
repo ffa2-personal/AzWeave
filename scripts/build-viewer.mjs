@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {build} from 'esbuild'
+import {embeddedMark} from '../src/editor/brand.js'
 
 const read=path=>readFileSync(path,'utf8')
 export async function buildViewer(){
@@ -35,6 +36,7 @@ body.studio{--bar:0px;--rail:0px}
 .panelHead{display:flex;align-items:center;gap:6px}
 .panelHead h2{margin:0;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 #explorer{font:inherit}
+#exploreTitle::before{content:"";display:inline-block;vertical-align:middle;width:36px;height:16px;margin-right:8px;background:url("${embeddedMark}") center/contain no-repeat}
 #viewerLinks{margin-top:12px}
 #viewerLinks a{display:block;color:var(--accent);padding:6px 4px;overflow-wrap:anywhere}
 </style></head><body class="studio">${panel}

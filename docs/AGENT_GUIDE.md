@@ -256,7 +256,7 @@ Predict the IDs and flows first. For example:
 }
 ```
 
-Call `validate_d2` with that object. Inspect `coverage`, `expectationsMet`, `warnings`, `shapes` and `edges`. On compiler errors, read `line`, `column`, `hint` and `topic` when present, retrieve that `d2_reference` section, and fix the **first** issue. `format_d2` returns a fresh draft; revalidate after formatting. These tools do not write to the library.
+Call `validate_d2` with that object. Inspect `coverage`, `expectationsMet`, `warnings`, `shapes` and `edges`. A `d2-deprecated` warning names syntax that D2 removes in 1.0 and gives its replacement: use the replacement in what you write, and tell the user before changing a file they already had. On compiler errors, read `line`, `column`, `hint` and `topic` when present, retrieve that `d2_reference` section, and fix the **first** issue. `format_d2` returns a fresh draft; revalidate after formatting. These tools do not write to the library.
 
 ## Choose the shortest D2 workflow
 

@@ -1,4 +1,4 @@
-# <img src="public/logo.svg" width="40" alt=""> AzWeave
+# <picture><source media="(prefers-color-scheme: dark)" srcset="public/wordmark-dark.svg"><img src="public/wordmark.svg" width="320" alt="AzWeave"></picture>
 
 **Turn a customer conversation into a reviewable Azure recommendation.**
 

@@ -23,3 +23,5 @@ for (const name of wanted.length ? wanted : suites) {
     [key, Array.isArray(value) ? value.join('; ') : typeof value === 'string' && value.length > 90 ? value.slice(0, 87) + '...' : value]))))
 }
 if (json) console.log(JSON.stringify(all, null, 2))
+// The observers keep the D2 engine alive. Everything is printed: end here.
+process.exit(0)

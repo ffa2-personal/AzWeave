@@ -1,6 +1,6 @@
 # AW-52 · Specifications for confirmed gaps
 
-**Status — proposed. None is implemented.** Each gap below was confirmed by an automated test in the [evaluation](AW-52-evaluation.md) and ranked in the [scorecard](AW-52-results.md#ranked-gaps). Each passes the product test: it helps an architect make, explain, preserve or validate a better architectural decision. Follow the [shared rules](README.md#rules-for-every-spec). Claim one at a time on the [board](README.md#planned-work).
+**Status — G4, G5, G7, G8 and G9 are implemented on `eval/architecture-benchmark`, with G2's redundancy rule. G1, the rest of G2, G3 and G6 are planned as [batch 2](#batch-2).** Each gap below was confirmed by an automated test in the [evaluation](AW-52-evaluation.md) and ranked in the [scorecard](AW-52-results.md#ranked-gaps). Each passes the product test: it helps an architect make, explain, preserve or validate a better architectural decision. Follow the [shared rules](README.md#rules-for-every-spec). Claim one at a time on the [board](README.md#planned-work).
 
 **How to prove a fix.** Every gap names a row in an evaluation baseline. A fix changes that row's observed outcome. Update the `baseline.json` deliberately in the same change and say so in the pull request. Never edit a fixture to make it pass. The control rows must stay `clean`.
 
@@ -43,17 +43,43 @@ Studio imports the same evaluation modules that MCP calls, so a new finding reac
 - **Authoring by hand.** An SE must be able to design without an assistant. A prohibition (G1) and a decision's settled value (G2) each need a manual control, or they exist only through MCP or a file edit.
 - **Consequences at the moment of change.** G3 matters most when an SE edits the canvas with no assistant watching. Review shows which decisions and assumptions the change puts in doubt. Reopening stays an explicit action.
 
-### Order
+### Batch 1, done
 
-| Step | Gaps | Why here | Decision needed first |
+G4 with G2's redundancy rule, G5, G7, G8 and G9 were built as five parallel units and merged on 27 December 2026 (pull requests 83 to 87). After them: 2 of 9 seeded defects are missed, no control raises a finding, `Q4` is recoverable and Spec Kit keeps answered questions.
+
+### Batch 2
+
+Decisions taken by the product owner on 27 December 2026:
+
+| Decision | Choice |
+| --- | --- |
+| G1 inputs | Optional fields in the existing v1 companion and map schemas. Old inputs keep their exact meaning. |
+| G2 language | A new optional decision key in language 0.8. Files on 0.7 and older keep their meaning and get a diagnostic if they use it. |
+| G3 scoring | The progressive suite counts a proposed reopening as `derived`. Status still changes only on an explicit write. |
+| G6 scope | A log only, as a sidecar beside each diagram, plus one read-only MCP tool. AW-30's manifest stays separate. |
+| Order | Two waves, each started from merged and verified code. |
+
+**Wave A, in parallel: G1 and G6.** They share no source files.
+
+| Unit | Files | Change | Baseline rows |
 | --- | --- | --- | --- |
-| 1 | G8, G4 | Small and self-contained. G4 turns three false positives clean. | None |
-| 2 | G1 with AW-51A | Same inputs | The versioned-input decision AW-51A asks for |
-| 3 | G2, then G3 with AW-51B | G3 builds on AW-51B's impact paths | The optional decision field in G2 is a language change |
-| 4 | G5, G7, G9 | Independent and small | The evidence digest question in G5 |
-| 5 | G6 | Largest | Keep earlier source text, or a log only |
+| G1 Prohibited connections | `src/core/architecture-spec.mjs` (ops at 24–36, checks at 206–236), its schema, `src/intelligence/fitness.mjs`, `policy-packs.mjs` `conflictsOf`, `evidence.mjs` `reportEnvelope`, `readiness.mjs`, `src/core/design-proposal.mjs` map, `src/editor/intelligence.js` conflict wording | A check that fails while a named connection exists, and one that fails while any connection has a stated field value, listing each match. These must not reuse edge links, because an absent edge reads as a broken link today. Optional retired edges in the map. A conflict between two plain checks on the same subject and field, naming both requirements and owners, reported without a policy pack. Blocks readiness and approval. Add the prohibition to the D2 companion and map fixtures, for defect and control alike. | Negative `D2-defect+spec`, `D2-defect+map`. Progressive `C2a`, `C2f`, `C7a`, `C7b` |
+| G6 Save log | `src/server/store.mjs` (`library()` save at 152–163, stale refusal at 143–144), `mcp.mjs` `write()` and one new read tool, `scripts/parity/tools.json`, `scripts/check-mcp-package.mjs`, `test/store.test.mjs`, `test/mcp.test.mjs` | Append one line per save and per refused stale write to `<file>.history.jsonl`, following the existing `.docs.json` sidecar: previous and new revision, time, tool or Studio action, an optional caller-supplied contributor label shown as unverified, and a one-line summary. No source text. The sidecar is hidden from listings, moves with a rename and is removed with the diagram. One read-only tool returns it. Hosted Studio's browser store is out of scope. | Longitudinal `Q12`, `Q13`, `Q14`. `Q9` and `Q15` stay as they are. |
 
-The shared check comes first in every step. Studio controls follow in the same change when the gap needs manual authoring.
+G6 notes: the tool count goes from 68 to 69, so update the inventories and the [AW-50 handoff](AW-50-status.md). The longitudinal observer reads every library entry as a file and requires a contributor argument the replay never passes: the replay must pass a label, and the observer must read the new tool. A library that already exists opens unchanged.
+
+**Wave B, in parallel after wave A merges: G2 and G3.** They touch different functions of `src/core/baseline.mjs`.
+
+| Unit | Files | Change | Baseline rows |
+| --- | --- | --- | --- |
+| G2 Contradicted decisions | `src/core/azweave.mjs` (decision fields at 49–54, version gating), `azweave-records.mjs` `upsertRecord`, `src/intelligence/intelligence.mjs`, `priorities.mjs`, `src/core/baseline.mjs` `assess` and `approve`, the model and baseline schemas, `src/editor/preview-review-forms.js` decision form, `src/editor/baseline.js` | A decision may state the field value it settles on its target, under a 0.8 header. A different value on the target is a conflict naming the decision. A decision or question whose target no longer exists is listed in the baseline candidate, and approval needs an explicit acknowledgement of each. Studio's decision form gets the field and the approval view shows the acknowledgements. Add the settled value to the timeline's `zone-redundant` decision. | Longitudinal `Q6`. The replay's November approval must supply the acknowledgement. |
+| G3 Assumptions and reopening | `src/core/traceability.mjs` `impact()` (191–290; line 288 drops unlinked targets), `intent-impact.mjs`, `semantic-diff.mjs`, `baseline.mjs` `verifyBaseline`, `mcp.mjs` `evaluate_architecture`, `compare_designs`, `verify_baseline`, `src/editor/intelligence.js` (630–660) | Follow a changed requirement, goal or target to the decisions that depend on it and on to their assumptions. Return them as proposed reopenings with the path, reason and owner. Where no link exists, say impact is unknown. No status changes. Studio Review shows the same list. | Progressive columns `d` and `e` for `C1`, `C4`, `C5`, `C6`. `C2`, `C3`, `C7` report unknown impact. |
+
+G3 notes: change the progressive observer's rule for column `e` to count a returned proposal, and record that change of definition in the [evaluation spec](AW-52-evaluation.md#suite-3-seven-changes). The two zero-tolerance invariants stay as they are.
+
+**Not in batch 2:** AW-30's manifest (`Q15`), keeping earlier source text (`Q9`), connection labels in Spec Kit, and `rpo-redundancy` accepting `redundancy: none`.
+
+**How each unit is verified.** As in batch 1: a failing test first, the named baseline rows change and the controls stay clean, `npm run build` and `npm test`, a call to the changed tool through a real MCP server on an empty temporary library, and `npm run test:browser` with the matching parity scenario when `src/editor/` changes. Each unit opens a pull request against `eval/architecture-benchmark`. The coordinator reads the diff, test-merges onto the current branch and runs the full and browser suites before merging.
 
 ## G1
 

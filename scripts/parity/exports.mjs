@@ -5,6 +5,7 @@ import {pathToFileURL} from 'node:url'
 import {join} from 'node:path'
 import {createHash} from 'node:crypto'
 import {comment,openDiagram,privateNote,seed,speakerNote,withMcp} from './documents.mjs'
+import {omissionNotice} from '../../src/core/export-omissions.mjs'
 
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
 function publicContent(text,kind){
@@ -114,6 +115,8 @@ async function downloads(browser,origin,doc,studio,base){
   try{
     for(const format of formats){
       await page.click('#export')
+      // A D2 file has no records, so its dialog says nothing about them.
+      if(studio)assert.equal(await page.locator('#studioDialog [data-export-notice]').count(),doc.format==='azweave'?1:0)
       if(format==='html')page.once('dialog',d=>d.accept())
       let selector='#studioDialog [data-format='+format+']'
       if(format==='md'){
@@ -166,6 +169,33 @@ async function downloads(browser,origin,doc,studio,base){
   }finally{await page.close()}
 }
 
+// G9: a Mermaid or compiled D2 export carries the picture and none of the
+// records. Studio must say so in the export dialog with the counts MCP
+// returns, and both must hand over the same text.
+async function omissions(browser,origin,call){
+  const name='Fabrikam Field Service.azweave'
+  const text=readFileSync(new URL('../../test/fixtures/evaluation/roundtrip/'+name,import.meta.url),'utf8')
+  await call('create_diagram',{name,text})
+  const chart=await call('export_mermaid',{name}),drawing=await call('compile_azweave',{text})
+  assert.deepEqual(chart.omitted,{decisions:5,questions:3,assumptions:2,requirementLinks:'unknown'})
+  assert.deepEqual(drawing.omitted,chart.omitted)
+  const page=await openDiagram(browser,origin,name)
+  try{
+    await page.click('#export')
+    const notice=await page.locator('#studioDialog [data-export-notice]').innerText()
+    assert.equal(notice,'Mermaid and compiled D2 carry the picture only. '+omissionNotice(chart.omitted)+' '+drawing.notice)
+    assert.match(notice,/5 decisions, 3 questions and 2 assumptions are not included\./)
+    const mmd=await capture(page,'#studioDialog [data-format=mmd]')
+    assert.equal(mmd.bytes.toString(),chart.text)
+    await page.click('#export')
+    const d2=await capture(page,'#studioDialog [data-format=d2]')
+    assert.equal(d2.bytes.toString(),drawing.d2)
+    // The notice is true: the private comment and presenter note do travel.
+    assert.match(drawing.d2,/PRIVATE-COMMENT[\s\S]*PRIVATE-PRESENTER-NOTE/)
+    console.log('PASS Studio and MCP agree on the records a Mermaid or compiled D2 export leaves out')
+  }finally{await page.close()}
+}
+
 export default async function exports({browser,origin,dir,env,base}){
   await withMcp(env,async call=>{
     for(const format of ['d2','azweave']){
@@ -197,5 +227,6 @@ export default async function exports({browser,origin,dir,env,base}){
       assert.ok(result.visible.includes('brief')&&result.visible.includes(doc.api)&&!result.visible.includes(doc.hidden))
       console.log('PASS',Object.keys(classic).length,'downloads checked against archived Classic for',doc.name)
     }
+    await omissions(browser,origin,call)
   })
 }

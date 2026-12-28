@@ -170,7 +170,7 @@ Ranked by benchmark weight, then by whether the outcome is unsafe (a wrong desig
 | 7 | A rename does not carry the companion, and reads as a removal plus an addition against a baseline | Suite 8 rename. Suite 6 Q4. | Traceability, handoff | [G7](AW-52-gaps.md#g7) |
 | 8 | Spec Kit drops an answered question that its mapping still targets | Suite 8, contract to Spec Kit | Handoff | [G8](AW-52-gaps.md#g8) |
 | 9 | Dependency rules cover two cases, and a map the assistant wrote can agree with a wrong design | D8. [AW-50 handoff](AW-50-status.md) | Correctness | [AW-35](AW-35-dependencies.md) coverage, [AW-51A](AW-51-review.md#aw-51a) provenance. No new spec. |
-| 10 | Mermaid and compiled D2 exports carry no records and say nothing about it. Compiled D2 carries private comments. | Suite 8 loss lists | Handoff | [G9](AW-52-gaps.md#g9) |
+| 10 | Mermaid and compiled D2 exports carry no records and, when measured, said nothing about it. Compiled D2 carries private comments. Both exports now report `omitted` counts and compiled D2 carries a notice; the loss lists are unchanged. | Suite 8 loss lists | Handoff | [G9](AW-52-gaps.md#g9) |
 | 11 | A budget cannot be stated | Suite 3, budget change | Discovery | [AW-14](AW-14-pricing-export.md). No change in priority. |
 | 12 | AzWeave is the slowest and most expensive arm | Earlier runs, one each | Efficiency | Measure in suite 7 first |
 

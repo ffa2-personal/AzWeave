@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Mermaid and compiled D2 exports of an `.azweave` design now say what they leave out. `export_mermaid` and `compile_azweave` return `omitted` with the number of decisions, questions and assumptions, and `requirementLinks: "unknown"` because no companion is read. `compile_azweave` also returns a `notice` that compiled D2 keeps source comments and presenter notes verbatim. Studio shows the same counts and notice in the **Export** dialog. The exported text, `warnings` and `idMap` are unchanged, and a `.d2` source returns no `omitted` ([G9](docs/specs/AW-52-gaps.md#g9)).
+
 - An architecture evaluation ([AW-52](docs/specs/AW-52-evaluation.md)) measures AzWeave on synthetic fixtures: seven progressive requirement changes, nine deliberately defective designs with controls, a six-month history, round trips through Studio edits, MCP, the implementation contract, Spec Kit, Mermaid and D2, and the benchmark scorer. Run `node scripts/evaluation-report.mjs` to print the observations. The [scorecard](docs/specs/AW-52-results.md) ranks the gaps and the [gap specs](docs/specs/AW-52-gaps.md) describe fixes. No product behaviour changed. Fixtures for eight enterprise scenarios and six reasoning probes are ready for live runs, which have not been made.
 
 - The benchmark scorer `scripts/aw50-score.mjs` now refuses a misspelt or padded product or case name. It used to drop the rows and could still report the target as met. It also takes repeated runs and counts the median per case, names every failed gate, and reports a lead measured on different models as not comparable.

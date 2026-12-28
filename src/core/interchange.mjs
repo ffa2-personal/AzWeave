@@ -209,6 +209,7 @@ function linkLines(text,ids,warnings,d2){
   }
   return lines
 }
+export {omittedRecords,omissionNotice,compiledD2Notice} from './export-omissions.mjs'
 const escape=s=>s.replace(/\s+/g,' ').replace(/["<>|#;&`]/g,c=>`#${c.charCodeAt(0)};`)
 export async function exportMermaid(text){
   const {shapes:nodes,edges,direction,sequence,boards}=await runD2({text,check:true})

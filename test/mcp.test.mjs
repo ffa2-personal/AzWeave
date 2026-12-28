@@ -601,6 +601,55 @@ test('general proposals prioritize unanswered choices without writing or default
   assert.deepEqual(fs.readdirSync(dir),before)
 })
 
+test('AW-52 G1: a read-only session reports a prohibited connection, a retired edge and a conflict between plain checks',async t=>{
+  const {connect,dir}=library(t),client=await connect('--read-only')
+  const fixtures=join(import.meta.dirname,'fixtures','evaluation','negative'),read=file=>fs.readFileSync(join(fixtures,file),'utf8')
+  const spec=JSON.parse(read('d2.spec.json')),map=JSON.parse(read('d2.map.json')),evaluatedAt='2026-12-27T09:00:00Z'
+  const call=async(name,args)=>{
+    const result=await client.callTool({name,arguments:args})
+    assert.equal(result.isError,undefined,result.content[0].text)
+    return result.structuredContent
+  }
+  const before=fs.readdirSync(dir)
+  // The retired call is still drawn: violated by name, not ready, not approvable and not ready to create.
+  const defect={text:read('d2-defect.azweave'),format:'azweave'}
+  const kept=await call('evaluate_architecture',{...defect,spec})
+  assert.deepEqual(kept.checks.results.map(({id,op,outcome,matches})=>[id,op,outcome,matches]),[['no-server-call','absent','violated',[{id:'(web -> api)[0]',src:'web',dst:'api',index:0}]]])
+  assert.match(kept.checks.results[0].reason,/prohibits a connection web → api, and the design has \(web -> api\)\[0\]/)
+  assert.deepEqual([kept.readiness.status,kept.readiness.blockers,kept.diagnostics],['incomplete',[{code:'check-violated',id:'no-server-call',requirement:'api-callers'}],[]])
+  const refused=await call('prepare_baseline',{...defect,spec,evaluatedAt,submit:true})
+  assert.deepEqual([refused.state,refused.blockers.map(blocker=>blocker.code)],['draft',['check-violated']])
+  assert.match(refused.blockers[0].message,/web → api/)
+  const stale=await call('propose_design',{spec,text:defect.text,proposal:{map}})
+  assert.deepEqual([stale.coverage,stale.canCreate,stale.warnings.map(({code,id})=>[code,id])],['retired-present',false,[['retired_edge_present','web -> api']]])
+  // The same companion and map on the control: satisfied without a link to the absent connection, and clean.
+  const control={text:read('d2-control.azweave'),format:'azweave'}
+  const gone=await call('evaluate_architecture',{...control,spec})
+  assert.deepEqual([gone.checks.results.map(({outcome,matches,reason})=>[outcome,matches,reason]),gone.checks.diagnostics,gone.diagnostics,gone.readiness.status,Object.hasOwn(gone.report,'conflicts')],
+    [[['satisfied',[],null]],[],[],'ready',false])
+  const candidate=await call('prepare_baseline',{...control,spec,evaluatedAt,submit:true})
+  assert.deepEqual([candidate.state,candidate.blockers],['in-review',[]])
+  const fresh=await call('propose_design',{spec,text:control.text,proposal:{map}})
+  assert.deepEqual([fresh.coverage,fresh.canCreate,fresh.errors],['matched',true,[]])
+  // Two stakeholders ask for opposite values on one connection: one conflict with both requirements and owners.
+  const sql={edge:{src:'api',dst:'db',index:0}},ask=(id,owner)=>({id,statement:`Statement of ${id}.`,kind:'constraint',priority:'mandatory',status:'agreed',acceptance:'Stated.',owner,verification:'model'})
+  const opposed={schemaVersion:1,requirements:[ask('sql-private','Security team'),ask('sql-open','Finance')],links:['sql-private','sql-open'].map(requirement=>({requirement,target:sql})),
+    checks:[{id:'private-path',requirement:'sql-private',target:sql,field:'connectivity',op:'eq',expected:'private-endpoint'},{id:'public-path',requirement:'sql-open',target:sql,field:'connectivity',op:'eq',expected:'public'}]}
+  const torn=await call('evaluate_architecture',{...control,spec:opposed})
+  assert.deepEqual(torn.report.conflicts.map(({id,checks,requirements})=>[id,checks,requirements]),
+    [['private-path, public-path',['private-path','public-path'],[{id:'sql-open',owner:'Finance'},{id:'sql-private',owner:'Security team'}]]])
+  assert.match(torn.report.conflicts[0].message,/^Conflict: .*Requirements sql-open \(Finance\) and sql-private \(Security team\) cannot both hold/)
+  assert.ok(torn.readiness.blockers.some(({code,id})=>code==='policy-conflict'&&id==='private-path, public-path'))
+  assert.match(torn.scope,/Conflicting checks block approval\.$/)
+  assert.ok((await call('prepare_baseline',{...control,spec:opposed,evaluatedAt,submit:true})).blockers.some(({code,message})=>code==='policy-conflict'&&/Finance/.test(message)))
+  // The descriptions say so, and nothing was written.
+  const tools=new Map((await client.listTools()).tools.map(tool=>[tool.name,tool.description]))
+  assert.match(tools.get('evaluate_architecture'),/op absent .* or none .* is a prohibition/)
+  assert.match(tools.get('propose_design'),/retiredEdges/)
+  assert.match(tools.get('prepare_baseline'),/prohibition \(op absent or none\)/)
+  assert.deepEqual(fs.readdirSync(dir),before)
+})
+
 test('read-only Orders proposal and review use the same dependency evidence without creating files',async t=>{
   const {connect,dir}=library(t),client=await connect('--read-only')
   const spec=fs.readFileSync(join(import.meta.dirname,'../examples/Orders API.spec.json'),'utf8')
@@ -1056,6 +1105,49 @@ test('inline policy packs: MCP checks, conflicts, exclusions, summary, approval 
   const compared=await call('compare_designs',{before:args,after})
   assert.deepEqual(compared.impact,conflict.impact)
   assert.equal(compared.changes.packs.added[0].id,'public')
+  assert.deepEqual(fs.readdirSync(dir),[])
+})
+
+test('dated evidence for a requirement verified by review: expired it is unknown and approval is refused, current it is approved',async t=>{
+  const {dir,connect}=library(t),fixture=file=>fs.readFileSync(join(import.meta.dirname,'fixtures','evaluation','negative',file),'utf8')
+  const text=fixture('d7.azweave'),spec=JSON.parse(fixture('d7-control.spec.json')),asOf='2026-12-27T09:00:00Z',source={text,format:'azweave',spec}
+  const viewer=await connect('--read-only'),editor=await connect()
+  const call=async(session,tool,args)=>{
+    const result=await session.callTool({name:tool,arguments:args})
+    assert.ok(!result.isError,result.content[0].text)
+    return result.structuredContent
+  }
+  // Without evidence a review requirement has no result and nothing blocks, as before.
+  const bare=await call(viewer,'evaluate_architecture',source),design=bare.report.designDigest
+  assert.deepEqual([bare.observations.results,bare.observations.text,bare.readiness.status,bare.verification.map(({status,blocking})=>[status,blocking])],[[],'No observations','ready',[['not-checked',false]]])
+  const bundle=name=>JSON.parse(fixture(name).replaceAll('CURRENT_DESIGN_DIGEST',design))
+  const approval=async evidence=>{
+    const inputs={...source,evidence,evaluatedAt:asOf},candidate=await call(viewer,'prepare_baseline',{...inputs,submit:true})
+    return [candidate,await call(editor,'approve_baseline',{...inputs,candidateDigest:candidate.candidateDigest,reviewer:'Synthetic Reviewer',approvedAt:asOf,acceptances:candidate.requirements.acceptance})]
+  }
+  // The expired report: the same answer in both session modes, unknown everywhere, and no approval.
+  const expired=await call(viewer,'evaluate_architecture',{...source,evidence:bundle('d7-defect.evidence.json'),asOf})
+  assert.deepEqual(await call(editor,'evaluate_architecture',{...source,evidence:JSON.stringify(bundle('d7-defect.evidence.json')),asOf}),expired)
+  assert.deepEqual(expired.observations.results.map(({id,basis,outcome,field,op,expected,observed,evidenceRefs})=>[id,basis,outcome,field,op,expected,observed,evidenceRefs.map(({id,state,measuredMs,expiresAt})=>[id,state,measuredMs,expiresAt])]),
+    [['sql-not-public','observation','unknown','expiresAt',null,null,null,[['pen-test-2025','expired',null,'2026-06-30T00:00:00.000Z']]]])
+  assert.match(expired.observations.results[0].reason,/pen-test-2025, expired at 2026-06-30T00:00:00\.000Z\. Expired evidence cannot support the review/)
+  assert.deepEqual([expired.verification.map(({method,status,blocking})=>[method,status,blocking]),expired.readiness.status,expired.readiness.blockers,expired.report.counts.observation.unknown],
+    [[['review','unknown',true]],'incomplete',[{code:'evidence-unknown',id:'sql-not-public',requirement:'sql-not-public'}],1])
+  assert.match(expired.scope,/Dated evidence: 1 requirement verified by review was read against a record the user supplied as of 2026-12-27T09:00:00\.000Z\./)
+  assert.doesNotMatch(JSON.stringify(expired),/PT-2025-014|Independent penetration test|undefined|NaN/)
+  const [draft,refused]=await approval(bundle('d7-defect.evidence.json'))
+  assert.deepEqual([draft.state,draft.blockers.map(({code,id})=>[code,id]),refused.approved,refused.record,refused.blockers.map(({code,id})=>[code,id])],
+    ['draft',[['evidence-unknown','sql-not-public']],false,null,[['evidence-unknown','sql-not-public']]])
+  // The current report: the evidence is current, the reviewer still accepts the criterion, and the baseline is approved.
+  const current=await call(viewer,'evaluate_architecture',{...source,evidence:bundle('d7-control.evidence.json'),asOf})
+  assert.deepEqual([current.observations.results.map(({outcome,evidenceRefs})=>[outcome,evidenceRefs.map(ref=>ref.state)]),current.verification.map(({status,blocking})=>[status,blocking]),current.readiness.status],
+    [[['satisfied',['selected']]],[['satisfied',false]],'ready'])
+  const [candidate,approved]=await approval(bundle('d7-control.evidence.json'))
+  assert.deepEqual([candidate.state,candidate.scope,candidate.blockers,candidate.requirements.acceptance.map(entry=>entry.requirement),approved.approved,approved.blockers],
+    ['in-review','traceability and observations',[],['sql-not-public'],true,[]])
+  // Later the approved record shows the report as expired. Nothing was written to the library.
+  const later=await call(viewer,'verify_baseline',{...source,baseline:approved.record,asOf:'2027-07-01T00:00:00Z'})
+  assert.deepEqual([later.valid,later.evidence.expired],[true,[{requirement:'sql-not-public',id:'pen-test-2026',expiresAt:'2027-06-30T00:00:00.000Z'}]])
   assert.deepEqual(fs.readdirSync(dir),[])
 })
 
@@ -1561,7 +1653,8 @@ test('local assistant can edit a diagram without overwriting concurrent changes'
   const exported=await viewer.callTool({name:'export_mermaid',arguments:{name}})
   assert.match(exported.structuredContent.text,/flowchart LR/)
   assert.ok(!exported.structuredContent.text.includes('Private'))
-  assert.deepEqual(fs.readdirSync(dir).sort(),[name,legacy])
+  // The save log is the only file the writes above added beside the diagram.
+  assert.deepEqual(fs.readdirSync(dir).sort(),[name,name+'.history.jsonl',legacy])
   assert.equal(fs.readFileSync(join(dir,legacy),'utf8'),original)
   assert.equal((await call('convert_mermaid',{name:legacy,text:original})).isError,true)
   assert.equal((await call('validate_d2',{text:'A: {'})).isError,true)
@@ -1591,7 +1684,7 @@ ${lines}
     client -> azure.api: HTTPS
   }
   flow: {
-    shape: sequence-diagram
+    layout: sequence
     p -> q: hello
   }
 }
@@ -1822,6 +1915,61 @@ test('AzWeave drafts and saved files retain semantics across MCP operations',asy
   assert.equal((await read('read_diagram',{name:plain})).text,'client -> b')
 })
 
+test('Mermaid and compiled D2 exports say which AzWeave records they leave out',async t=>{
+  const {dir,connect}=library(t),viewer=await connect('--read-only')
+  const call=client=>async(name,args={})=>{
+    const result=await client.callTool({name,arguments:args})
+    assert.ok(!result.isError,result.content[0].text)
+    return result.structuredContent
+  }
+  const read=call(viewer)
+  const name='Fabrikam Field Service.azweave'
+  const text=fs.readFileSync(join(import.meta.dirname,'fixtures','evaluation','roundtrip',name),'utf8')
+  const omitted={decisions:5,questions:3,assumptions:2,requirementLinks:'unknown'}
+  // What both exports returned before the counts were added: the chart of
+  // the compiled drawing, with the compiler's warnings in front.
+  const compiled=compileAzWeave(text),chart=await read('export_mermaid',{text:compiled.text,format:'d2'})
+  assert.deepEqual(Object.keys(chart),['text','warnings','idMap'])
+  const before={text:chart.text,idMap:chart.idMap,
+    warnings:[...compiled.warnings.map(w=>w.message??w),'Mermaid omits the AzWeave semantic model.',...chart.warnings]}
+
+  const exported=await read('export_mermaid',{text})
+  assert.deepEqual(exported.omitted,omitted)
+  assert.deepEqual(Object.keys(exported),['text','warnings','idMap','omitted'])
+  const {omitted:_,...carried}=exported
+  assert.deepEqual(carried,before)
+  assert.ok(exported.warnings.every(w=>!/\d+ (decision|question|assumption)/.test(w)))
+  assert.doesNotMatch(exported.text,/PRIVATE/)
+
+  const drawing=await read('compile_azweave',{text})
+  assert.deepEqual(drawing.omitted,omitted)
+  assert.match(drawing.notice,/keeps source comments and presenter notes verbatim/)
+  assert.equal(drawing.d2,compiled.text)
+  assert.match(drawing.d2,/PRIVATE-COMMENT/)
+  assert.match(drawing.d2,/PRIVATE-PRESENTER-NOTE/)
+  assert.equal(drawing.model.decisions.length,5)
+  assert.ok(drawing.warnings.every(w=>!/not included|verbatim/.test(w.message??w)))
+
+  // A design without records reports zero. Plain D2 has no records, so it reports nothing.
+  const none={decisions:0,questions:0,assumptions:0,requirementLinks:'unknown'}
+  const plain='api: API {service: azure.app-service}'
+  assert.deepEqual((await read('export_mermaid',{text:plain,format:'azweave'})).omitted,none)
+  assert.deepEqual((await read('compile_azweave',{text:plain})).omitted,none)
+  assert.deepEqual(await read('export_mermaid',{text:'a: A\nb: B\na -> b: Calls\n'}),
+    {text:'flowchart TD\n  a["A"]\n  b["B"]\n  a -->|"Calls"| b\n',warnings:['Mermaid uses automatic layout and simplified styling.'],idMap:{a:'a',b:'b'}})
+
+  const tools=(await viewer.listTools()).tools
+  assert.match(tools.find(t=>t.name==='export_mermaid').description,/omitted/)
+  assert.match(tools.find(t=>t.name==='compile_azweave').description,/omitted[\s\S]*notice/)
+  assert.deepEqual(fs.readdirSync(dir),[])
+
+  // A saved file reports the same counts, and exporting writes nothing.
+  const {revision}=await call(await connect())('create_diagram',{name,text})
+  const saved=await read('export_mermaid',{name})
+  assert.deepEqual(saved,exported)
+  assert.deepEqual(fs.readdirSync(dir),[name,name+'.history.jsonl'])
+  assert.equal((await read('read_diagram',{name})).revision,revision)
+})
 test('targeted writes address one parallel edge and carry inline targets through renames',async t=>{
   const {dir,connect}=library(t),client=await connect()
   const name='Parallel.azweave',edge={src:'api',dst:'db'}
@@ -1871,6 +2019,26 @@ test('targeted writes address one parallel edge and carry inline targets through
   assert.deepEqual(model.decisions[0].on,{node:'orders'})
   assert.deepEqual(model.questions[0].on,{src:'api',dst:'orders'})
   assert.deepEqual([model.questions[0].decision,model.decisions[0].title],['db','Keep db'])
+  // The supplied companion comes back with its node and connection targets on the
+  // new ID, as a proposal: the decision named db, the index and the file stay.
+  assert.deepEqual(renamed.companion.rewritten,['/links/0/target','/links/1/target'])
+  assert.deepEqual(renamed.companion.spec,{...spec,links:[{node:'orders'},{edge:{...indexed,dst:'orders'}},{node:'api'},{decision:'db'}].map(target=>({requirement:'private',target}))})
+  assert.equal(fs.readFileSync(companion,'utf8'),original)
+  const stale=await call('evaluate_architecture',{spec}),carried=await call('evaluate_architecture',{spec:renamed.companion.spec})
+  assert.deepEqual(stale.links.map(link=>link.resolved),[false,false,true,true])
+  assert.ok(carried.links.every(link=>link.resolved))
+  assert.deepEqual(carried.diagnostics,[])
+  // Companion text, here saved with a byte-order mark, comes back as an object with the same content, and checks follow too.
+  const text='\uFEFF'+JSON.stringify({...spec,checks:[{id:'region',requirement:'private',target:{node:'orders'},field:'region',op:'eq',expected:'westeurope'}],
+    links:[...spec.links.slice(2),{requirement:'private',target:{node:'orders'}}]})
+  const again=await call('rename_node',{revision:current,id:'orders',to:'store',spec:text})
+  assert.deepEqual(again.companion.rewritten,['/links/2/target','/checks/0/target'])
+  assert.deepEqual([again.companion.spec.links[2].target,again.companion.spec.checks[0].target],[{node:'store'},{node:'store'}])
+  // Without a companion nothing about one is returned.
+  const plain=await call('rename_node',{revision:again.revision,id:'store',to:'db'})
+  assert.deepEqual([plain.id,'impact' in plain,'companion' in plain],['db',false,false])
+  assert.deepEqual(fs.readdirSync(dir).filter(file=>file.endsWith('.spec.json')),['Parallel.spec.json'])
+  assert.equal(fs.readFileSync(companion,'utf8'),original)
 })
 
 test('record tools turn a finding into a question and a decision, in write sessions and under a revision check',async t=>{
@@ -2122,6 +2290,14 @@ test('baselines are prepared and verified read-only and approved only in a write
   const cut=await read('verify_baseline',{baseline:kept,text:text.replace(/^api -> db.*\n/m,''),spec})
   assert.deepEqual([cut.designMatches,cut.diff.summary,cut.impact.requirements,cut.brokenReferences.map(({code,pointer,requirement})=>[code,pointer,requirement])],
     [false,['Removed connection api -> db'],['sql-private'],[['missing-target','/links/0/target','sql-private']]])
+  // A renamed service is a probable rename, marked as inferred, not a removal and an addition.
+  const renamed=await read('verify_baseline',{baseline:first,text:text.replace(/^db:/m,'orders_db:').replace(/^api -> db:/m,'api -> orders_db:'),spec})
+  assert.deepEqual(renamed.diff.renamed.map(({from,to,inferred})=>[from,to,inferred]),[['db','orders_db',true]])
+  assert.match(renamed.diff.summary[0],/^Probably renamed service db → orders_db \(inferred/)
+  assert.ok(!renamed.diff.summary.some(line=>/^(Removed|Added) (service|connection)/.test(line)))
+  assert.deepEqual(renamed.impact.targets.filter(target=>target.reason==='removed').map(target=>target.suggest),[{edge:{src:'api',dst:'orders_db',index:0}}])
+  assert.match(readable.find(t=>t.name==='verify_baseline').description,/probable rename in diff\.renamed and the summary, marked inferred/)
+  assert.match(writable.find(t=>t.name==='rename_node').description,/companion\.spec[\s\S]+proposal[\s\S]+No companion file is read or written/)
   const same=await read('verify_baseline',{baseline:first,name,spec})
   assert.deepEqual([same.designMatches,same.sourceMatches,same.revision],[true,true,revision])
   // 3. A successor names the baseline it supersedes; the earlier record is only ever read.
@@ -2210,7 +2386,7 @@ a -> b: |md
     const markup=await client.callTool({name:tool,arguments:{text:rich,format:flags.length?'d2':'azweave'}})
     assert.ok(!markup.isError,markup.content[0].text)
     assert.deepEqual(markup.content[1].resource.text.match(/PasswordSecret|LocalSecret|InternalNote/g),null)
-    for(const args of [{},{text,name},{name:'../Orders.d2'},{text:'# @layout elk\nshape: sequence-diagram\na -> b'}])
+    for(const args of [{},{text,name},{name:'../Orders.d2'},{text:'# @layout elk\nlayout: sequence\na -> b'}])
       assert.equal((await client.callTool({name:tool,arguments:args})).isError,true)
     assert.deepEqual(fs.readdirSync(dir),files)
     assert.equal(fs.readFileSync(join(dir,name),'utf8'),text)

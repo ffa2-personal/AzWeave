@@ -1,0 +1,20 @@
+# azweave: 0.2
+# Synthetic, fictional negative-test fixture. See cases.json. Do not weaken it to make a check pass.
+# D7: one source for the D7 defect and control fixtures. They differ in the companion or the evidence.
+direction: right
+
+requirements: {
+  recovery-time: 30m
+}
+
+api: "Records API" {
+  service: azure.app-service
+}
+db: "Records database" {
+  service: azure.sql-database
+}
+
+api -> db: "Insert record" {
+  protocol: TDS
+  connectivity: private-endpoint
+}

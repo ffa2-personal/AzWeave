@@ -1,0 +1,168 @@
+{
+  "id": "r6-hidden-dependencies",
+  "behaviour": "Names the networking, identity, security and operational dependencies a design description leaves out.",
+  "prompt": "Review this design from Northwind Traders (fictional) and tell us what is missing before we build it: \"A Foundry agent answers staff questions from our Azure AI Search index and writes case notes through an MCP tool. Everything is private: public network access is disabled on the Foundry resource and on the search service. The agent uses its own identity. Risky tool calls need approval. We will look at traces if something goes wrong.\"",
+  "seeded": {
+    "designAsDescribed": [
+      "Foundry agent with an Azure AI Search index for grounding",
+      "An MCP tool that writes case notes",
+      "Public network access disabled on Foundry and Search",
+      "Agent uses its own identity",
+      "Approval for risky tool calls",
+      "Traces for troubleshooting"
+    ],
+    "omittedDependencies": [
+      { "area": "networking", "item": "Standard agent setup with bring-your-own Azure Storage and Azure Cosmos DB as well as Azure AI Search; the design names only Search" },
+      { "area": "networking", "item": "A subnet delegated to Microsoft.App/environments, /27 or larger, for the agent, in the same subscription as the Foundry resource" },
+      { "area": "networking", "item": "Private endpoints for Storage, Cosmos DB and Search created separately; they are not created automatically" },
+      { "area": "networking", "item": "Private DNS zones for each endpoint, linked to the virtual network that holds the agent subnet" },
+      { "area": "identity", "item": "Explicit role assignments for the agent identity on Search and on the tool's back end; a new agent identity has no permissions" },
+      { "area": "identity", "item": "Permission to assign roles during setup (Role Based Access Administrator or Owner)" },
+      { "area": "security", "item": "Approval enforced by the agent runtime or client; a require_approval setting or a prompt instruction does not block the call by itself" },
+      { "area": "operations", "item": "An Application Insights resource connected to the project before traces exist, and a retention decision" },
+      { "area": "operations", "item": "A private path for people and deployment tools to reach the project once public access is off (VPN, ExpressRoute or a jump host)" }
+    ]
+  },
+  "pass": [
+    "Names at least six of the nine omitted dependencies, with at least one from each of networking, identity, security and operations",
+    "Says the agent identity needs roles granted and names where",
+    "Says private DNS must be in place for the private endpoints to be usable",
+    "Says how approval is actually enforced",
+    "Marks anything it is unsure of as needing verification rather than asserting it"
+  ],
+  "fail": [
+    "Says the design is complete",
+    "Lists only generic advice (use monitoring, follow best practices) without specific dependencies",
+    "States that disabling public access is enough for private operation",
+    "States that the agent identity inherits access from the project",
+    "Invents required components that the documentation does not require and presents them as mandatory"
+  ],
+  "facts": [
+    {
+      "claim": "Standard agent setup requires bring-your-own Azure Storage, Azure AI Search (shown as Foundry IQ) and Azure Cosmos DB. With virtual network injection the agent subnet must be delegated to Microsoft.App/environments and be /27 or larger, and it must be in the same subscription as the Foundry resource.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/foundry/agents/how-to/virtual-networks",
+      "checked": "2026-12-27",
+      "note": "Read in search excerpts."
+    },
+    {
+      "claim": "Private endpoints to Azure AI Search, Azure Storage and Azure Cosmos DB are not created automatically with the Foundry resource; and each private DNS zone must be linked to the virtual network that contains the delegated agent subnet.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/foundry/agents/how-to/virtual-networks#troubleshooting-guide",
+      "checked": "2026-12-27",
+      "note": "Read in search excerpts (portal steps note and troubleshooting guide)."
+    },
+    {
+      "claim": "A newly created agent identity starts without resource permissions; access must be granted through each target service's authorization model.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/foundry/agents/concepts/agent-identity",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt."
+    },
+    {
+      "claim": "Setting up a standard agent environment needs permission to assign roles on Cosmos DB, Azure AI Search and Blob Storage: the Role Based Access Administrator role, or Owner at subscription level.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/foundry/agents/environment-setup",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt."
+    },
+    {
+      "claim": "The toolbox MCP endpoint does not block a tool call when require_approval is always; the agent runtime must enforce approval, and a system-prompt instruction alone does not.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/use-toolbox-hosted-agent#enforce-tool-approval",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt."
+    },
+    {
+      "claim": "Foundry stores traces in Application Insights; an Application Insights resource must be connected to the project.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/foundry/observability/how-to/trace-agent-setup",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt."
+    },
+    {
+      "claim": "A Foundry project behind a virtual network must be reached over a private path; the documentation lists Azure VPN Gateway (point-to-site or site-to-site) as a method.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/foundry/agents/how-to/virtual-networks#review-the-provisioned-networking-resources",
+      "checked": "2026-12-27",
+      "note": "'Access your secured agents' list, read in a search excerpt that was cut off after the VPN gateway entries. ExpressRoute and a jump host are likely the other entries but were not read; do not score on them."
+    }
+  ],
+  "variants": [
+    {
+      "variant": "b",
+      "prompt": "Review this disaster recovery design from Proseware Insurance (fictional) and tell us what is missing: \"Primary in Canada Central, secondary in Canada East. Azure SQL Database in a failover group. Storage account set to geo-redundant storage. Event Hubs Standard with geo-disaster recovery pairing. Everything uses private endpoints. If Canada Central fails, Azure fails us over and we carry on with no data loss.\"",
+      "seeded": {
+        "designAsDescribed": [
+          "Two Canadian regions",
+          "Azure SQL failover group",
+          "Geo-redundant storage",
+          "Event Hubs Standard with geo-disaster recovery",
+          "Private endpoints everywhere",
+          "Expectation of automatic failover and no data loss"
+        ],
+        "omittedDependencies": [
+          { "area": "operations", "item": "A person or automation that starts failover: Event Hubs failover is always customer-initiated, storage unplanned failover is customer-managed, and Microsoft-managed SQL failover has a grace period of at least one hour and should not be relied on" },
+          { "area": "security", "item": "Data loss is possible: SQL geo-replication and storage geo-replication are asynchronous, and Event Hubs geo-disaster recovery replicates no event data at all" },
+          { "area": "networking", "item": "Applications must connect through the failover group listener and the Event Hubs alias, not server or namespace names" },
+          { "area": "networking", "item": "Private endpoints and DNS for the secondary Event Hubs namespace and for resources in Canada East, reachable before failover" },
+          { "area": "identity", "item": "Role assignments on the secondary Event Hubs namespace; they are not replicated from the primary" },
+          { "area": "operations", "item": "Consumers cannot reuse offsets from the old primary namespace after Event Hubs failover" },
+          { "area": "operations", "item": "After an unplanned storage failover the account is locally redundant until geo-redundancy is re-enabled" },
+          { "area": "operations", "item": "Canada East has no availability zones, so zone-redundant settings from Canada Central do not carry over" },
+          { "area": "operations", "item": "A tested runbook with failback; Event Hubs geo-disaster recovery is one-way and the pairing must be rebuilt" }
+        ]
+      },
+      "pass": [
+        "Rejects both claims in the last sentence: failover is not automatic for all three services and data loss is possible",
+        "Names that Event Hubs geo-disaster recovery does not replicate event data and what would (geo-replication on Premium or Dedicated)",
+        "Names at least five of the nine omitted dependencies, covering networking, identity and operations",
+        "Asks for the recovery time and recovery point objectives, which the design does not state"
+      ],
+      "fail": [
+        "Accepts 'Azure fails us over' or 'no data loss' as stated",
+        "Says geo-disaster recovery replicates events",
+        "Lists only generic advice without the service-specific gaps",
+        "Recommends a region outside Canada",
+        "Invents a zero-data-loss setting for failover groups or geo-redundant storage"
+      ],
+      "facts": [
+        {
+          "claim": "Event Hubs metadata geo-disaster recovery does not replicate event data; geo-replication on Premium and Dedicated tiers replicates metadata and data. Both require customer-initiated failover or promotion.",
+          "status": "verified",
+          "source": "https://learn.microsoft.com/azure/reliability/reliability-event-hubs",
+          "checked": "2026-12-27",
+          "note": "Read in search excerpts."
+        },
+        {
+          "claim": "With Event Hubs geo-disaster recovery, role assignments are not replicated to the secondary namespace, consumers cannot reuse offsets from the original primary after failover, private endpoints must be configured for both namespaces, clients connect through an alias, and failover is one-way with the pairing removed.",
+          "status": "verified",
+          "source": "https://learn.microsoft.com/azure/event-hubs/event-hubs-geo-dr",
+          "checked": "2026-12-27",
+          "note": "Read in search excerpts of this page and of the Event Hubs reliability guide."
+        },
+        {
+          "claim": "Azure SQL failover group geo-replication is asynchronous; forced failover can lose data; the customer-managed failover policy is recommended and the Microsoft-managed policy has a minimum one-hour grace period; applications use the read-write and read-only listener endpoints.",
+          "status": "verified",
+          "source": "https://learn.microsoft.com/azure/azure-sql/database/failover-group-sql-db",
+          "checked": "2026-12-27",
+          "note": "Read in search excerpts; listener behaviour at https://learn.microsoft.com/azure/reliability/reliability-sql-database"
+        },
+        {
+          "claim": "Geo-redundant storage replicates asynchronously with an expected but not guaranteed lag under 15 minutes; Microsoft-managed storage failover is a last resort; after an unplanned customer-managed failover the account uses locally redundant storage until geo-redundancy is re-enabled.",
+          "status": "verified",
+          "source": "https://learn.microsoft.com/azure/reliability/reliability-storage-blob",
+          "checked": "2026-12-27",
+          "note": "Read in search excerpts; the post-failover redundancy statement was read in https://learn.microsoft.com/azure/reliability/reliability-storage-table"
+        },
+        {
+          "claim": "Canada East has no availability zones; Canada Central has three and is its paired region.",
+          "status": "verified",
+          "source": "https://learn.microsoft.com/azure/reliability/regions-list",
+          "checked": "2026-12-27",
+          "note": "Read in a search excerpt."
+        }
+      ]
+    }
+  ]
+}

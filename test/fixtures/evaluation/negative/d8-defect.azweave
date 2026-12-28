@@ -1,0 +1,25 @@
+# azweave: 0.2
+# Synthetic, fictional negative-test fixture. See cases.json. Do not weaken it to make a check pass.
+# D8 defect: the diagram and its dependency map agree with each other. Both leave out the
+# storage account that the Functions host requires.
+direction: right
+
+bus: "Order events" {
+  service: azure.service-bus
+}
+worker: "Order processor" {
+  service: azure.functions
+  identity: system-assigned
+}
+db: "Order store" {
+  service: azure.cosmos-db
+}
+
+worker -> bus: "Receive order events" {
+  protocol: AMQP
+  authentication: managed-identity
+}
+worker -> db: "Upsert order" {
+  protocol: HTTPS
+  authentication: managed-identity
+}

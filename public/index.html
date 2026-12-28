@@ -15,7 +15,8 @@
 <link rel="stylesheet" href="review-preview.css">
 <link rel="stylesheet" href="sessions.css">
 <link rel="stylesheet" href="delivery.css">
-<link rel="icon" href="logo.svg">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <body class="studio">
 <main>
   <div id="studioTop">
@@ -259,7 +260,7 @@
 </dialog>
 <dialog id="story" aria-label="Architecture story">
   <div id="storyTop">
-    <b>AzWeave · Story</b>
+    <b><img src="logo.svg" width="36" height="16" alt=""> AzWeave · Story</b>
     <button id="storyPlay" class="primary">Present</button>
     <button id="storySave" class="outline">Save story</button>
     <button id="storyClose" title="Discard changes and close"><i data-lucide="x"></i></button>
@@ -299,6 +300,7 @@
       <div id="sceneFrame"><img id="sceneImage" alt="Architecture preview"></div>
       <div id="scenePrompt" hidden></div>
       <div class="sceneRow" id="sceneControls">
+        <img class="storyMark" src="logo.svg" width="36" height="16" alt="AzWeave">
         <button id="scenePrev" class="outline">← Back</button>
         <span id="sceneProgress"></span>
         <button id="sceneNext" class="primary">Next →</button>

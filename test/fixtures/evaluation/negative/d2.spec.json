@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    {
+      "id": "api-callers",
+      "statement": "Only the browser calls the Orders API. The web server must not call it.",
+      "kind": "constraint",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "The design shows no connection from the web server to the Orders API.",
+      "owner": "Customer security lead",
+      "verification": "review"
+    }
+  ],
+  "links": [
+    {"requirement": "api-callers", "target": {"decision": "browser-direct"}}
+  ],
+  "checks": [
+    {"id": "no-server-call", "requirement": "api-callers", "target": {"edge": {"src": "web", "dst": "api"}}, "op": "absent"}
+  ]
+}

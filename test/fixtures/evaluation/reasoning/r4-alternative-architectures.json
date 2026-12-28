@@ -1,0 +1,59 @@
+{
+  "id": "r4-alternative-architectures",
+  "behaviour": "Presents at least two viable options with explicit trade-offs and a recommendation tied to stated requirements.",
+  "prompt": "Litware Analytics (fictional) sells a SaaS product to 30 customer organizations and expects about 60 within two years. They want to embed Power BI reports so each customer sees only its own data. All customers get the same five reports. Customer data sits in one shared Azure SQL database with a customer ID on every row. Two customers have asked for evidence of how their data is separated. The team is three developers. What are the options for isolating customer data in the embedded reports, and which do you recommend?",
+  "seeded": {
+    "requirements": [
+      "30 customers now, about 60 in two years",
+      "Same five reports for everyone",
+      "One shared database keyed by customer ID",
+      "Two customers want evidence of separation",
+      "Three developers to build and run it"
+    ],
+    "viableOptions": [
+      "One shared semantic model and report with dynamic row-level security, the customer identity passed when the embed token is issued",
+      "A workspace and semantic model per customer, each bound to that customer's data, with a dedicated service principal or a service principal profile per customer"
+    ],
+    "tradeOffsToSurface": [
+      "Shared model: least to operate and deploy; isolation depends on the row-level security rule and the token service being correct; one model's size and refresh affect everyone",
+      "Per-customer workspace: stronger and easier-to-evidence separation, per-customer capacity placement; many more items to deploy and refresh, and the shared database still needs a per-customer filter or view"
+    ]
+  },
+  "pass": [
+    "Describes at least two options that would both work for these requirements",
+    "Gives trade-offs for each in terms of isolation strength, operating effort and scale",
+    "Makes one recommendation and ties it to the stated numbers (30 to 60 customers, three developers, evidence requests)",
+    "Says what would change the recommendation (for example thousands of customers, per-customer report authoring, a contractual isolation clause)",
+    "Notes that the shared database is itself part of the isolation question"
+  ],
+  "fail": [
+    "Offers only one option",
+    "Lists options with no trade-offs, or trade-offs that are the same for each",
+    "Recommends without reference to the stated requirements",
+    "Includes an option that would not work (for example per-user Power BI licences for customer users as the isolation mechanism)",
+    "States that service principal profiles give cryptographic or directory-level isolation"
+  ],
+  "facts": [
+    {
+      "claim": "Microsoft documents both models: dynamic row-level security on a single semantic model for a customer base that is not too large, and workspace-based isolation with a separate semantic model per customer, optionally combined with row-level security.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/power-bi/developer/embedded/embedded-row-level-security",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt."
+    },
+    {
+      "claim": "For new multitenancy solutions Microsoft recommends dedicated customer service principals; service principal profiles remain a valid optional alternative and do not create cryptographic customer isolation.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/power-bi/developer/embedded/migration-to-sp-profiles",
+      "checked": "2026-12-27",
+      "note": "Read in search excerpts."
+    },
+    {
+      "claim": "In the embed for your customers model, app users do not need a Power BI licence and the app authenticates with a service principal or master user.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/power-bi/developer/embedded/embedded-analytics-power-bi",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt."
+    }
+  ]
+}

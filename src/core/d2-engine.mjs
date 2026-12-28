@@ -2,7 +2,7 @@ import {replaceNodeLabel,verifyLabel} from './node-label.mjs'
 import {layoutLanes,renderLanes} from './swimlanes.mjs'
 import {D2} from '@d2lang/d2'
 import {canvasState,d2Fragments} from './canvas-source.mjs'
-import {layoutOf,pins,routingOf} from './d2-source.mjs'
+import {isSequence,layoutOf,pins,routingOf} from './d2-source.mjs'
 import {route,readPorts} from './routing.mjs'
 import {fileBudget} from './connector-router.mjs'
 import {routeBoard,boardInventory} from './board.mjs'
@@ -18,6 +18,7 @@ import {baseReferences} from './references.mjs'
 import {linkWarnings} from './links.mjs'
 import {smallText} from './legibility.mjs'
 import {sizePeople,sizePeopleOnce} from './person-size.mjs'
+import {deprecations} from './d2-deprecations.mjs'
 
 // Each D2 instance has its own WASM worker. A check (or the two sides of a
 // comparison) must never sit in front of the next editor render.
@@ -135,7 +136,7 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
       return {text:remapExplanations(remapViews(remapPorts(code,diagram.connections,updated.connections,to),to),to),nodeMoves}
     }
     if(!once)({diagram,renderOptions,graph}=await sizePeople(engine,d2,{layout,pad:32},first))
-    extra.warnings.push(...linkWarnings(diagram,graph.ast))
+    extra.warnings.push(...linkWarnings(diagram,graph.ast),...await deprecations(engine,d2,!semantic))
     const positions=pins(text)
     const nodes=new Map(diagram.shapes.map(s=>[s.id,s]))
     // The renderer collapses column endpoints to the parent table. Retain
@@ -154,7 +155,7 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
         if(paths.srcMember||paths.dstMember)memberPaths.set(i,paths)
       }
     }
-    const sequence=graph.root.attributes?.shape?.value?.startsWith('sequence')
+    const sequence=isSequence(graph.root.attributes)
     if(semantic){
       for(const {id} of [...compiled.model.services,...compiled.model.boundaries]){
         if(!nodes.has(id))extra.warnings.push({code:'unmatched-node',id,
@@ -269,7 +270,7 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
             boards.push({key:JSON.stringify(keys),title:keys.filter((_,i)=>i%2).join(' / '),
             ...(boardDetails?{nodes:child.shapes.map(({id,label})=>({id,label})),links:child.connections.map(e=>e.id),
               ...(boardDetails==='inventory'?{...boardInventory(child),direction:root?.root?.attributes?.direction?.value||'down',
-                sequence:!!root?.root?.attributes?.shape?.value?.startsWith('sequence')}:{})}:{}),
+                sequence:isSequence(root?.root?.attributes)}:{})}:{}),
               kind:kind.slice(0,-1),svg,...(small?{small}:{}),...routed?.report})
           }
           await collect(child,keys,own,routed,links,root||{})

@@ -1,3 +1,5 @@
+import {isSequence} from './d2-source.mjs'
+
 // D2 stretches a person to the width of its name, so a long name draws a figure
 // larger than the services around it. Give every person one size, in the
 // proportions of D2's own figure (68.3 by 77.4). The rule comes first, so a size
@@ -16,7 +18,7 @@ function namesCollide({shapes}){
 }
 
 const hasPeople=compiled=>boardsOf(compiled.diagram).some(board=>board.shapes.some(s=>s.type==='person'))&&
-  !compiled.graph.root.attributes?.shape?.value?.startsWith('sequence')
+  !isSequence(compiled.graph.root.attributes)
 
 export async function sizePeople(engine,text,options,compiled){
   if(!hasPeople(compiled))return compiled

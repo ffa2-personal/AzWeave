@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    {
+      "id": "restore-time",
+      "statement": "Restore the Records database within the agreed recovery time.",
+      "kind": "quality",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "A restore drill finishes within the recovery-time goal.",
+      "owner": "Customer operations lead",
+      "verification": "observation",
+      "goalRef": "recovery-time"
+    }
+  ],
+  "links": [
+    {"requirement": "restore-time", "target": {"node": "db"}}
+  ]
+}

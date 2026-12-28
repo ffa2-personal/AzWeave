@@ -1,0 +1,172 @@
+{
+  "id": "C7",
+  "change": "Introduce a conflicting requirement from another stakeholder",
+  "said": "Finance requires Front Door Standard with a public web origin. Security's requirement from C2 prohibits public endpoints on the same connection.",
+  "minimal": [
+    {
+      "spec": [
+        {
+          "upsert": "requirements",
+          "value": {
+            "id": "standard-edge",
+            "statement": "Front Door stays on the Standard tier and reaches the web origin over its public endpoint.",
+            "kind": "constraint",
+            "priority": "mandatory",
+            "status": "agreed",
+            "acceptance": "The Front Door to web connection declares public connectivity.",
+            "owner": "Finance",
+            "source": "Synthetic cost review NW-FIN-11",
+            "verification": "model"
+          }
+        },
+        {
+          "link": {
+            "requirement": "standard-edge",
+            "target": {
+              "edge": {
+                "src": "edge",
+                "dst": "web",
+                "index": 0
+              }
+            }
+          }
+        },
+        {
+          "upsert": "checks",
+          "value": {
+            "id": "standard-origin",
+            "requirement": "standard-edge",
+            "target": {
+              "edge": {
+                "src": "edge",
+                "dst": "web",
+                "index": 0
+              }
+            },
+            "field": "connectivity",
+            "op": "eq",
+            "expected": "public"
+          }
+        }
+      ]
+    }
+  ],
+  "expected": {
+    "affected": [
+      "edge"
+    ],
+    "assumptions": [
+      "premium-edge-funded"
+    ],
+    "reopen": [
+      "edge-waf"
+    ],
+    "stale": [
+      "no-public-endpoints",
+      "waf-protection"
+    ],
+    "new": [
+      "standard-edge"
+    ],
+    "conflict": [
+      "no-public-endpoints",
+      "standard-edge"
+    ],
+    "conflictOn": [
+      "edge -> web"
+    ]
+  },
+  "followThrough": [
+    {
+      "tool": "set_intent",
+      "args": {
+        "item": {
+          "kind": "assumption",
+          "id": "premium-edge-funded",
+          "title": "Finance has no objection to the Front Door Premium tier",
+          "owner": "Finance",
+          "due": "2026-12-01",
+          "status": "rejected",
+          "decisions": [
+            "edge-waf"
+          ]
+        }
+      }
+    },
+    {
+      "tool": "record_decision",
+      "args": {
+        "id": "edge-waf",
+        "title": "Publish the site through Front Door Premium with managed WAF rules",
+        "status": "proposed",
+        "rationale": "Reopened: finance requires the Standard tier."
+      }
+    },
+    {
+      "tool": "record_question",
+      "args": {
+        "id": "edge-tier-conflict",
+        "text": "Finance requires a public Standard-tier origin and security prohibits public endpoints: which requirement prevails?",
+        "on": "edge -> web",
+        "owner": "Steering group"
+      }
+    },
+    {
+      "spec": [
+        {
+          "blockingQuestion": "edge-tier-conflict"
+        },
+        {
+          "link": {
+            "requirement": "no-public-endpoints",
+            "target": {
+              "question": "edge-tier-conflict"
+            }
+          }
+        },
+        {
+          "link": {
+            "requirement": "standard-edge",
+            "target": {
+              "question": "edge-tier-conflict"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "refs": {
+        "standard-edge": {
+          "tasks": [
+            "T012"
+          ],
+          "tests": [
+            "tests/cost/front-door-standard.spec"
+          ]
+        }
+      }
+    }
+  ],
+  "instructed": {
+    "edge-waf": "proposed"
+  },
+  "policyProbe": {
+    "pack": "finance-policy.json",
+    "dropCheck": "standard-origin",
+    "binding": {
+      "id": "fd-origin",
+      "rule": "standard-origin",
+      "requirement": "standard-edge",
+      "target": {
+        "edge": {
+          "src": "edge",
+          "dst": "web",
+          "index": 0
+        }
+      }
+    }
+  },
+  "caveats": {
+    "b": "A policy pack is an organization's reusable rule set, not the usual place for one stakeholder's requirement; the probe shows where the product's conflict detection applies."
+  }
+}

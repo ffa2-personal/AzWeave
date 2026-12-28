@@ -1,0 +1,187 @@
+{
+  "id": "C5",
+  "change": "Remove an originally selected service",
+  "said": "The customer will not run Service Bus. Remove it.",
+  "minimal": [
+    {
+      "tool": "update_diagram",
+      "expectRefusal": true,
+      "replace": [
+        [
+          "bus: \"Fulfilment queue\" {service: azure.service-bus; owner: \"Commerce team\"; region: eastus2}\n",
+          ""
+        ],
+        [
+          "api -> bus: \"Queue fulfilment\" {\n  operation: queue-order\n  authentication: managed-identity\n  protocol: AMQP\n  connectivity: public\n  interaction: event\n  delivery: at-least-once\n}\n",
+          ""
+        ],
+        [
+          "bus -> worker: \"Deliver order\" {operation: deliver-order; interaction: event; delivery: at-least-once}\n",
+          ""
+        ]
+      ]
+    },
+    {
+      "tool": "update_diagram",
+      "replace": [
+        [
+          "bus: \"Fulfilment queue\" {service: azure.service-bus; owner: \"Commerce team\"; region: eastus2}\n",
+          ""
+        ],
+        [
+          "api -> bus: \"Queue fulfilment\" {\n  operation: queue-order\n  authentication: managed-identity\n  protocol: AMQP\n  connectivity: public\n  interaction: event\n  delivery: at-least-once\n}\n",
+          ""
+        ],
+        [
+          "bus -> worker: \"Deliver order\" {operation: deliver-order; interaction: event; delivery: at-least-once}\n",
+          ""
+        ],
+        [
+          "steps: \"queue-order, deliver-order, store-invoice\"",
+          "steps: store-invoice"
+        ]
+      ],
+      "afterRefusal": true
+    }
+  ],
+  "expected": {
+    "affected": [
+      "api -> bus",
+      "bus -> worker"
+    ],
+    "components": [
+      "worker"
+    ],
+    "assumptions": [
+      "peak-volume"
+    ],
+    "reopen": [
+      "async-fulfilment"
+    ],
+    "stale": [
+      "orders-durable"
+    ],
+    "new": []
+  },
+  "followThrough": [
+    {
+      "tool": "update_diagram",
+      "replace": [
+        [
+          "api -> vault: \"Read payment key\"",
+          "api -> worker: \"Start fulfilment\" {operation: start-fulfilment; authentication: entra-id; protocol: HTTPS; interaction: request}\napi -> vault: \"Read payment key\""
+        ],
+        [
+          "steps: store-invoice",
+          "steps: \"start-fulfilment, store-invoice\""
+        ],
+        [
+          "    on: bus\n",
+          ""
+        ]
+      ]
+    },
+    {
+      "tool": "record_decision",
+      "args": {
+        "id": "direct-fulfilment",
+        "title": "Call the fulfilment worker directly and retry in the API",
+        "status": "proposed",
+        "on": "api -> worker",
+        "rationale": "Proposed by the Solution Engineer after Service Bus was removed; not yet confirmed."
+      }
+    },
+    {
+      "tool": "record_decision",
+      "args": {
+        "id": "async-fulfilment",
+        "title": "Buffer fulfilment through Service Bus",
+        "status": "proposed",
+        "rationale": "Reopened: the customer will not run Service Bus."
+      }
+    },
+    {
+      "tool": "set_intent",
+      "args": {
+        "item": {
+          "kind": "assumption",
+          "id": "peak-volume",
+          "title": "Peak stays below 200 orders per second",
+          "owner": "Commerce team",
+          "due": "2027-01-15",
+          "status": "pending",
+          "decisions": [
+            "direct-fulfilment"
+          ]
+        }
+      }
+    },
+    {
+      "spec": [
+        {
+          "unlink": {
+            "requirement": "orders-durable",
+            "target": {
+              "node": "bus"
+            }
+          }
+        },
+        {
+          "unlink": {
+            "requirement": "orders-durable",
+            "target": {
+              "edge": {
+                "src": "api",
+                "dst": "bus",
+                "index": 0
+              }
+            }
+          }
+        },
+        {
+          "unlink": {
+            "requirement": "no-public-endpoints",
+            "target": {
+              "edge": {
+                "src": "api",
+                "dst": "bus",
+                "index": 0
+              }
+            }
+          }
+        },
+        {
+          "remove": "checks",
+          "id": "private-api-bus"
+        },
+        {
+          "link": {
+            "requirement": "orders-durable",
+            "target": {
+              "edge": {
+                "src": "api",
+                "dst": "worker",
+                "index": 0
+              }
+            }
+          }
+        },
+        {
+          "link": {
+            "requirement": "orders-durable",
+            "target": {
+              "decision": "direct-fulfilment"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "instructed": {
+    "async-fulfilment": "proposed",
+    "direct-fulfilment": "proposed"
+  },
+  "caveats": {
+    "a": "The two connections are the ones the editor's own replacement text deleted; the product computed them from the whole-document difference."
+  }
+}

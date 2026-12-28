@@ -148,7 +148,7 @@ test('SDA-07.4: only explicit local files and supported options are accepted',as
 })
 
 test('engine warnings cannot mix with the CLI report or escape to stderr',async t=>{
-  const {json}=fixture(t,'# azweave: 0.2\nshape: sequence_diagram\na -> b: SensitiveMarker\n',{schemaVersion:1,requirements:[]})
+  const {json}=fixture(t,'# azweave: 0.2\nlayout: sequence\na -> b: SensitiveMarker\n',{schemaVersion:1,requirements:[]})
   assert.deepEqual((await json(0)).results,[])
 })
 

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {buildContract,verifyContract} from '../src/core/implementation-contract.mjs'
+import {prepareSpecKitContext} from '../src/core/spec-kit-context.mjs'
 import {prepareBaseline,approve,readBaseline} from '../src/core/baseline.mjs'
 import {baselineDigest,candidateDigest,canonicalJson,sha256} from '../src/core/digest.mjs'
 import {parsePolicy} from '../src/intelligence/policy-packs.mjs'
@@ -234,4 +235,30 @@ test('contracts replay pinned policy checks and retain exclusions without export
   value.manifest.files.find(file=>file.path===changed.path).sha256=sha256(changed.text)
   value.entries.at(-1).text=canonicalJson(value.manifest)
   assert.throws(()=>verifyContract(value),/policy pin mismatch/)
+})
+
+test('G5. dated evidence for a review requirement travels as current or not, and nothing else of it is exported',async()=>{
+  const {shapes,edges,model}=await inspect(source,{format:'azweave'}),inventory={shapes,edges}
+  const {designDigest}=snapshot.baseline,drill=snapshot.evidence.records[0]
+  const audit={id:'audit-record',requirement:'audit',designDigest,method:'PRIVATE_AUDIT',sourceRef:'file:///PRIVATE_AUDIT_FILE',capturedAt:'2026-11-30T10:00:00Z',expiresAt:'2026-12-01T18:00:00Z'}
+  const evidence={schemaVersion:1,records:[drill,audit]}
+  const inputs={source,model,inventory,companion,checks:checkReport(parseSpec(companion,model),model,inventory),evidence,evaluatedAt}
+  const candidate=prepareBaseline(inputs)
+  const {record:baseline,blockers}=approve(candidate,{reviewer:'PRIVATE_REVIEWER',action:'approve',approvedAt,acceptances:candidate.requirements.acceptance,inputs})
+  assert.deepEqual(blockers,[])
+  const dated={...snapshot,evidence,baseline},result=entries=>JSON.parse(entries.find(entry=>entry.path==='validation-report.json').text).results.find(found=>found.id==='audit')
+  // While the record is current the approved contract carries a satisfied result with nothing compared.
+  const built=await buildContract(dated,approved)
+  assert.deepEqual(result(verifyContract(built).entries??built.entries),{id:'audit',requirement:'audit',basis:'observation',outcome:'satisfied',gating:true,target:{goal:null},op:null,expected:null,
+    field:'evidence-expiry',observed:null,reason:null})
+  assert.doesNotMatch(JSON.stringify(built),/PRIVATE_AUDIT|audit-record|2026-12-01T18:00:00/)
+  // A receiver's planning context says current, not satisfied, for it.
+  assert.match(JSON.stringify(prepareSpecKitContext(built)),/User-supplied dated evidence for the review at export: current/)
+  // Once it has expired an approved export is refused, and a draft says why without the record.
+  await assert.rejects(buildContract(dated,{...approved,asOf:'2026-12-01T18:00:00Z'}),/evidence-unknown: audit/)
+  const draftBuilt=await buildContract(dated,{...draft,asOf:'2026-12-01T18:00:00Z'})
+  assert.deepEqual([result(draftBuilt.entries).outcome,result(draftBuilt.entries).reason],['unknown','User-supplied evidence: expired.'])
+  assert.match(verifyContract(draftBuilt).brief,/audit · observation audit: unknown/)
+  // Without a dated record the package has no result for the review requirement, as before.
+  assert.equal(result((await buildContract(snapshot,approved)).entries),undefined)
 })

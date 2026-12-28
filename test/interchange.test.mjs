@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {convertMermaid,exportMermaid} from '../src/core/interchange.mjs'
+import {convertMermaid,exportMermaid,omittedRecords,omissionNotice,compiledD2Notice} from '../src/core/interchange.mjs'
+import {compileAzWeave} from '../src/core/azweave.mjs'
 import {inspect} from '../src/core/inspect.mjs'
 import {references} from '../src/core/references.mjs'
 import {disposeD2} from '../src/core/d2-engine.mjs'
@@ -116,4 +117,27 @@ test('sequence and architecture inputs preserve messages and groups',async()=>{
 test('lint detects incorrect icon codes and stale dotted targets',async()=>{
   const d=await inspect('db: DB {icon: "fabric:unknown"}\n# @ref {"title":"Docs","url":"https://example.org","node":"gone"}')
   assert.deepEqual(d.warnings.map(w=>w.code).sort(),['missing_reference_node','unknown_icon'])
+})
+test('an export counts the AzWeave records it leaves out',async()=>{
+  const source=readFileSync(new URL('./fixtures/evaluation/roundtrip/Fabrikam Field Service.azweave',import.meta.url),'utf8')
+  const compiled=compileAzWeave(source),omitted=omittedRecords(compiled.model)
+  assert.deepEqual(omitted,{decisions:5,questions:3,assumptions:2,requirementLinks:'unknown'})
+  assert.equal(omissionNotice(omitted),'5 decisions, 3 questions and 2 assumptions are not included.')
+  // A design without records, or no model at all, reports zero and stays quiet.
+  const plain=omittedRecords(compileAzWeave('api: API {service: azure.app-service}').model)
+  assert.deepEqual(plain,{decisions:0,questions:0,assumptions:0,requirementLinks:'unknown'})
+  assert.deepEqual(omittedRecords(),plain)
+  assert.equal(omissionNotice(plain),'')
+  assert.equal(omissionNotice(),'')
+  assert.equal(omissionNotice({decisions:1,questions:0,assumptions:0}),'1 decision is not included.')
+  assert.equal(omissionNotice({decisions:0,questions:2,assumptions:1}),'2 questions and 1 assumption are not included.')
+  // The counts travel beside the export. The export itself never changes.
+  const exported=await exportMermaid(compiled.text)
+  assert.deepEqual(Object.keys(exported),['text','warnings','idMap'])
+  assert.ok(exported.warnings.every(w=>!/decision|question|assumption/i.test(w)))
+  // The compiler keeps the private comment and presenter note, as the notice says.
+  assert.match(compiledD2Notice,/source comments and presenter notes/)
+  assert.match(compiled.text,/PRIVATE-COMMENT/)
+  assert.match(compiled.text,/PRIVATE-PRESENTER-NOTE/)
+  assert.doesNotMatch(exported.text,/PRIVATE/)
 })

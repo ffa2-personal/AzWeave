@@ -88,18 +88,23 @@ export async function checkFlowchart(browser,base,dir){
   async function formatBoundaries(){
     const originals=new Map([
       ['Ordinary.d2','a: Input {shape: oval}\nb: Ready {shape: diamond}\na -> b\n'],
-      ['Messages.d2','shape: sequence-diagram\na -> b: Log in\n'],
+      ['Messages.d2','layout: sequence\na -> b: Log in\n'],
+      ['Outdated.d2','shape: sequence-diagram\na -> b: Log in\n'],
       ['Earlier.azweave','# azweave: 0.1\na -> b\n'],
       ['Intake.mmd','flowchart LR\nA[Submit] --> B{Ready?}\nB --> C[Review]\n']
     ])
     for(const [name,text] of originals){files.add(name);writeFileSync(join(dir,name),text)}
     await page.reload()
-    for(const name of ['Ordinary.d2','Messages.d2','Earlier.azweave']){
+    for(const name of ['Ordinary.d2','Messages.d2','Outdated.d2','Earlier.azweave']){
       await page.click('.previewBrand')
       await page.getByRole('button',{name:'Open '+name,exact:true}).click()
       await page.waitForSelector('#presentNow:enabled')
       assert.equal(await panel.isVisible(),false)
-      assert.equal(await page.locator('#floatBar button[aria-label=Flowchart]').isVisible(),name!=='Messages.d2')
+      assert.equal(await page.locator('#floatBar button[aria-label=Flowchart]').isVisible(),!/^(Messages|Outdated)/.test(name))
+      // A name D2 is removing is pointed out, with its replacement. The file is not rewritten.
+      const notice=await page.locator('#notice').textContent()
+      if(name==='Outdated.d2')assert.match(notice,/Line 1: shape "sequence-diagram" is deprecated.*layout: sequence/)
+      else assert.doesNotMatch(notice,/deprecated/)
     }
     await page.click('.previewBrand')
     await page.click('#legacy')

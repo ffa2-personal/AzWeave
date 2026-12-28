@@ -1,0 +1,27 @@
+# azweave: 0.2
+# Synthetic, fictional negative-test fixture. See cases.json. Do not weaken it to make a check pass.
+# D4 defect: SQL is reached through a private endpoint, and no private DNS zone or
+# virtual network link gives the API a way to resolve the database name to it.
+direction: right
+
+net: "Workload network" {
+  boundary: virtual-network
+  address-space: 10.20.0.0/16
+  api: "Bookings API" {
+    service: azure.app-service
+  }
+  pe: "SQL private endpoint" {
+    service: azure.private-endpoint
+  }
+}
+db: "Bookings database" {
+  service: azure.sql-database
+}
+
+net.api -> net.pe: "Insert booking" {
+  protocol: TDS
+  connectivity: private-endpoint
+}
+net.pe -> db: "Private Link connection" {
+  connectivity: private-endpoint
+}

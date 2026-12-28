@@ -8,7 +8,7 @@ const root=fileURLToPath(new URL('../',import.meta.url))
 const read=path=>fs.readFileSync(join(root,path),'utf8')
 const sha=data=>createHash('sha256').update(data).digest('hex').slice(0,16)
 // Only these leave public/. index.html is rewritten below.
-const copied=['logo.svg','preview.png','inter.woff2','mono.woff2']
+const copied=['logo.svg','logo-dark.svg','wordmark.svg','wordmark-dark.svg','favicon.svg','apple-touch-icon.png','app-icon-192.png','app-icon-512.png','preview.png','inter.woff2','mono.woff2']
 // What search results and link previews show for the hosted site.
 const message='Turn a customer conversation into a reviewable Azure recommendation'
 const site='https://azweave.com/',repository='https://github.com/ffa2-personal/AzWeave'
@@ -33,7 +33,7 @@ const about=[`<title>${title}</title>`,
   `<meta property="og:image" content="${site}preview.png">`,
   '<meta name="twitter:card" content="summary_large_image">',
   '<meta property="og:site_name" content="AzWeave">',
-  `<meta property="og:image:alt" content="${message}, above the AzWeave editor">`,
+  `<meta property="og:image:alt" content="${message}, with the AzWeave mark">`,
   `<link rel="canonical" href="${site}">`,
   `<script type="application/ld+json">${JSON.stringify(structured)}</script>`].join('\n')
 const wording=[

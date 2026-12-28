@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "records": [
+    {
+      "id": "drill-november",
+      "requirement": "restore-time",
+      "designDigest": "<filled at replay from evaluate_architecture>",
+      "method": "Restore drill in the Contoso test subscription",
+      "sourceRef": "CLM-OPS-188",
+      "capturedAt": "2026-11-08T09:00:00Z",
+      "expiresAt": "2027-02-08T00:00:00Z",
+      "measuredMs": 1500000
+    }
+  ]
+}

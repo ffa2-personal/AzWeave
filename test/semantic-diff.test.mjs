@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {join} from 'node:path'
 import {compareDesigns} from '../src/core/semantic-diff.mjs'
+import {inferRenames,renameTargets,carry} from '../src/core/renames.mjs'
 import {disposeD2} from '../src/core/d2-engine.mjs'
 
 test.after(disposeD2)
@@ -40,6 +41,26 @@ test('layout metadata is not an architecture change',async()=>{
   const dressed=await compare(orders,`# @layout elk\n${moved.replace('direction: right','direction: down')}# @routing clear\n# @ports {"(api -> db)[0]":["bottom","top"]}\n# @canvas {"sizes":{"api":[200,90]},"locks":["api"]}\n# @ref {"node":"api","title":"App Service","url":"https://learn.microsoft.com/en-us/azure/app-service/"}\n`)
   assert.deepEqual(dressed.summary,[])
   assert.ok(quiet(dressed.changes))
+})
+
+test('the shared rename rule needs one candidate on each side, and a renamed companion keeps everything but its targets',()=>{
+  const sign=s=>s.kind+'|'+s.label,shape=(id,label,kind='sql')=>({id,label,kind})
+  assert.deepEqual(inferRenames([shape('db','Orders')],[shape('orders_db','Orders')],sign).pairs,[{from:'db',to:'orders_db'}])
+  assert.deepEqual(inferRenames([shape('db','Orders')],[shape('orders_db','Orders','cosmos')],sign).pairs,[])
+  assert.deepEqual(inferRenames([shape('db','Orders')],[shape('a','Orders'),shape('b','Orders')],sign).pairs,[])
+  assert.deepEqual(inferRenames([shape('a','Orders'),shape('b','Orders')],[shape('c','Orders')],sign).pairs,[])
+  const nested=inferRenames([shape('net','Network','vnet'),shape('net.db','Orders')],[shape('vnet','Network','vnet'),shape('vnet.store','Orders')],sign)
+  assert.deepEqual([nested.pairs,nested.rename('net.db'),nested.rename('net.other'),nested.rename('network')],
+    [[{from:'net',to:'vnet'},{from:'net.db',to:'vnet.store'}],'vnet.store','vnet.other','network'])
+  const spec={schemaVersion:1,note:'db',requirements:[{id:'db',statement:'Keep db.'}],blockingQuestions:['db'],
+    links:[{requirement:'db',target:{node:'db'}},{requirement:'db',target:{edge:{src:'api',dst:'db.replica',index:1}}},{requirement:'db',target:{decision:'db'}},{requirement:'db',target:{node:'dbx'}}],
+    checks:[{id:'db',requirement:'db',target:{node:'db'},field:'region',op:'eq',expected:'db'}]},kept=JSON.stringify(spec)
+  const {companion,rewritten}=renameTargets(spec,id=>carry([{from:'db',to:'store'}],id))
+  assert.equal(JSON.stringify(spec),kept)
+  assert.deepEqual(rewritten,['/links/0/target','/links/1/target','/checks/0/target'])
+  assert.deepEqual(companion,{...spec,links:[{requirement:'db',target:{node:'store'}},{requirement:'db',target:{edge:{src:'api',dst:'store.replica',index:1}}},spec.links[2],spec.links[3]],
+    checks:[{...spec.checks[0],target:{node:'store'}}]})
+  assert.deepEqual(renameTargets({links:'x',checks:[null,{target:'db'}]},id=>id+'!'),{companion:{links:'x',checks:[null,{target:'db'}]},rewritten:[]})
 })
 
 test('a renamed key is a rename, not an add and a remove',async()=>{

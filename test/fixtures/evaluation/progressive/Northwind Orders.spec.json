@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    {
+      "id": "order-capture",
+      "statement": "Customers can place an order through the web site.",
+      "kind": "functional",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "An order submitted in the web site is stored in the orders database.",
+      "owner": "Commerce team"
+    },
+    {
+      "id": "orders-durable",
+      "statement": "An accepted order is never lost while fulfilment is slow or down.",
+      "kind": "quality",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "Orders accepted during a worker outage are fulfilled after the worker returns.",
+      "owner": "Commerce team"
+    },
+    {
+      "id": "no-stored-credentials",
+      "statement": "No service stores a database password.",
+      "kind": "constraint",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "The API to SQL connection declares managed identity.",
+      "owner": "Security team",
+      "verification": "model"
+    },
+    {
+      "id": "sql-private",
+      "statement": "The Orders API reaches SQL over a private endpoint.",
+      "kind": "constraint",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "The API to SQL connection declares private-endpoint.",
+      "owner": "Security team",
+      "verification": "model"
+    },
+    {
+      "id": "restore-orders",
+      "statement": "Restore ordering within the agreed recovery time.",
+      "kind": "quality",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "A restore drill for this design finishes within the recovery-time goal.",
+      "owner": "Business owner",
+      "verification": "observation",
+      "goalRef": "recovery-time"
+    },
+    {
+      "id": "waf-protection",
+      "statement": "Internet traffic passes a web application firewall before it reaches the site.",
+      "kind": "constraint",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "The entry point is a service with managed WAF rules and the decision naming it is agreed.",
+      "owner": "Security team"
+    },
+    {
+      "id": "monthly-cost",
+      "statement": "The workload runs within USD 10,000 per month.",
+      "kind": "constraint",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "A priced estimate of the reviewed design is at or below USD 10,000 per month.",
+      "owner": "Finance",
+      "source": "Synthetic budget memo NW-FIN-07"
+    },
+    {
+      "id": "origin-lockdown",
+      "statement": "The App Service origins accept traffic only from Front Door.",
+      "kind": "constraint",
+      "priority": "recommended",
+      "status": "agreed",
+      "acceptance": "Access restrictions on the origins name the Front Door instance.",
+      "owner": "Security team"
+    },
+    {
+      "id": "single-region",
+      "statement": "Keep order data in the agreed primary region.",
+      "kind": "constraint",
+      "priority": "recommended",
+      "status": "agreed",
+      "acceptance": "The database and invoice storage declare the agreed region.",
+      "owner": "Platform team",
+      "verification": "model"
+    }
+  ],
+  "links": [
+    {"requirement": "order-capture", "target": {"node": "web"}},
+    {"requirement": "order-capture", "target": {"node": "api"}},
+    {"requirement": "order-capture", "target": {"edge": {"src": "web", "dst": "api", "index": 0}}},
+    {"requirement": "orders-durable", "target": {"decision": "async-fulfilment"}},
+    {"requirement": "orders-durable", "target": {"node": "bus"}},
+    {"requirement": "orders-durable", "target": {"edge": {"src": "api", "dst": "bus", "index": 0}}},
+    {"requirement": "no-stored-credentials", "target": {"edge": {"src": "api", "dst": "db", "index": 0}}},
+    {"requirement": "no-stored-credentials", "target": {"decision": "sql-auth"}},
+    {"requirement": "sql-private", "target": {"edge": {"src": "api", "dst": "db", "index": 0}}},
+    {"requirement": "restore-orders", "target": {"node": "db"}},
+    {"requirement": "restore-orders", "target": {"decision": "sql-restore"}},
+    {"requirement": "waf-protection", "target": {"node": "edge"}},
+    {"requirement": "waf-protection", "target": {"decision": "edge-waf"}},
+    {"requirement": "monthly-cost", "target": {"decision": "sql-tier"}},
+    {"requirement": "monthly-cost", "target": {"decision": "web-plan"}},
+    {"requirement": "monthly-cost", "target": {"node": "db"}},
+    {"requirement": "monthly-cost", "target": {"node": "web"}},
+    {"requirement": "origin-lockdown", "target": {"decision": "public-origin"}},
+    {"requirement": "origin-lockdown", "target": {"edge": {"src": "edge", "dst": "web", "index": 0}}},
+    {"requirement": "single-region", "target": {"decision": "primary-region"}},
+    {"requirement": "single-region", "target": {"node": "db"}},
+    {"requirement": "single-region", "target": {"node": "files"}}
+  ],
+  "checks": [
+    {"id": "sql-mi", "requirement": "no-stored-credentials", "target": {"edge": {"src": "api", "dst": "db", "index": 0}}, "field": "authentication", "op": "eq", "expected": "managed-identity"},
+    {"id": "sql-path", "requirement": "sql-private", "target": {"edge": {"src": "api", "dst": "db", "index": 0}}, "field": "connectivity", "op": "eq", "expected": "private-endpoint"},
+    {"id": "db-region", "requirement": "single-region", "target": {"node": "db"}, "field": "region", "op": "eq", "expected": "eastus2"},
+    {"id": "files-region", "requirement": "single-region", "target": {"node": "files"}, "field": "region", "op": "eq", "expected": "eastus2"}
+  ]
+}

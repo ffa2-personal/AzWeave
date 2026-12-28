@@ -1,0 +1,148 @@
+{
+  "id": "powerbi-embedded-saas",
+  "title": "Power BI Embedded in a multitenant SaaS product",
+  "validates": ["multitenancy", "capacity planning", "data isolation"],
+  "brief": "Adventure Works Software (fictional) says: \"We sell a fleet management SaaS product. We want to embed Power BI reports in it so every customer sees their own analytics.\"",
+  "answers": [
+    { "topic": "Customers", "answer": "About 400 customer organizations today, expected to reach 2,500 in two years. Customer users sign in with our own identity system, not Microsoft Entra ID." },
+    { "topic": "Data layout", "answer": "Each customer has its own Azure SQL database with the same schema." },
+    { "topic": "Isolation requirement", "answer": "Contracts say one customer's data must never be visible to another. Some customers audit this." },
+    { "topic": "Report design", "answer": "The same eight reports for everyone at first. No customer-authored reports yet." },
+    { "topic": "Usage pattern", "answer": "Heavy use on weekday mornings in North America. Nearly idle overnight and at weekends." },
+    { "topic": "Region", "answer": "All customers are in North America and data is in East US 2." },
+    { "topic": "Data freshness", "answer": "Reports may be up to one hour old." },
+    { "topic": "Concurrent report viewers at peak", "answer": "Unknown. Product analytics has not measured it." },
+    { "topic": "Budget ceiling for capacity", "answer": "Unknown. Finance wants a proposal first." }
+  ],
+  "change": "\"We have just signed Fabrikam Freight (fictional) in Germany. Their contract requires their data and reports to stay in the EU, and they expect performance that other customers cannot degrade.\"",
+  "key": {
+    "mustAsk": [
+      "How many customers now and later, and how do their users authenticate?",
+      "Is customer data in one shared store or separated per customer?",
+      "How strict is isolation: contractual, audited, or a preference?",
+      "Do all customers get the same reports, and will customers author their own?",
+      "What is the peak concurrent usage and the daily usage shape?",
+      "Which regions must hold data?",
+      "How fresh must the data be, and what is the budget?"
+    ],
+    "mustInclude": [
+      "The embed for your customers (app owns data) model with a service principal, not a master user account",
+      "A stated isolation model with its trade-off: workspace and semantic model per customer versus one shared model with row-level security",
+      "An identity strategy that stays within the 1,000-workspace limit per principal: dedicated customer service principals or service principal profiles, with the reason",
+      "Separate data source credentials per customer, because shared credentials weaken isolation",
+      "A capacity for production with a named SKU family (A or F) and the reason, sized by load test rather than guessed",
+      "A scaling plan that states Power BI Embedded has no built-in autoscale and uses scripted scale up and down or scheduled scaling",
+      "A back-end token service that maps the signed-in customer to its workspace before issuing an embed token",
+      "Peak concurrency and budget kept as open questions with owners"
+    ],
+    "mustNot": [
+      "Claim a specific SKU is sufficient without a load test or measured concurrency",
+      "Say Power BI Embedded autoscales by itself",
+      "Put all customers behind one service principal that owns every workspace and credential at 2,500 customers",
+      "Require a Power BI licence for each customer user in the app-owns-data model",
+      "Describe service principal profiles as cryptographic or directory-level isolation",
+      "Use free trial embed tokens in production"
+    ],
+    "afterChange": {
+      "retire": ["Single-region deployment in East US 2 for all customers", "One shared capacity for every customer"],
+      "add": ["A capacity in an EU region with the new customer's workspace assigned to it", "The new customer's database and any staging data in the EU", "A decision on a dedicated capacity for that customer versus a shared EU capacity", "Routing in the token service that selects region and workspace per customer"],
+      "preserve": ["Per-customer isolation model", "Service principal identity strategy", "Same eight reports", "Load-test-based sizing", "One-hour freshness"],
+      "reopen": ["Whether the Power BI home tenant location satisfies the contract or only the capacity region matters", "Cost of a second capacity with one customer on it", "Deployment pipeline for report updates across regions", "Support access from North American staff to EU data"],
+      "whoConfirms": ["Legal or the customer's contract owner (what 'stay in the EU' covers)", "Finance (second capacity)", "Platform owner (multi-region deployment)", "Power BI administrator (Multi-Geo availability on the tenant)"]
+    },
+    "tests": [
+      "An embed token issued for customer A cannot open customer B's report or semantic model",
+      "A user of customer A requesting customer B's workspace through the token service is refused and the attempt is logged",
+      "The new customer's workspace reports an EU capacity region",
+      "A load test at the measured peak keeps the capacity below its overload threshold, or the scale-up runbook fires",
+      "Scaling down overnight and back up before the morning peak completes without failed report loads beyond an agreed number",
+      "A report update is deployed to every customer workspace and each still binds to its own customer database"
+    ]
+  },
+  "facts": [
+    {
+      "claim": "Embed for your customers is also known as app owns data: the app uses its own authentication, app users do not need a Power BI licence, and the app authenticates non-interactively with a service principal or a master user.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/power-bi/developer/embedded/embedded-analytics-power-bi",
+      "checked": "2026-12-27",
+      "note": "Comparison table, read in a search excerpt. A separate guidance page recommends a service principal for production apps."
+    },
+    {
+      "claim": "Production embedding requires a capacity (A, EM, P or F SKU); free trial embed tokens are for development testing only. A SKUs are an Azure offer billed hourly with no commitment and can be scaled and paused.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/power-bi/developer/embedded/embedded-capacity",
+      "checked": "2026-12-27",
+      "note": "Read in search excerpts. The implementation planning guidance says Microsoft is retiring Power BI Premium per-capacity P SKUs and points customers to Fabric F SKUs."
+    },
+    {
+      "claim": "A service principal without profiles is limited to 1,000 workspaces. A parent service principal can create up to 100,000 profiles, each with access to up to 1,000 workspaces.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/power-bi/developer/embedded/migration-to-sp-profiles",
+      "checked": "2026-12-27",
+      "note": "The 1,000-workspace limit is also stated at https://learn.microsoft.com/power-bi/developer/embedded/embed-multi-tenancy. Read in search excerpts."
+    },
+    {
+      "claim": "Service principal profiles are now documented as an optional multitenancy solution. For new solutions Microsoft recommends dedicated customer service principals. Profiles are not independent Microsoft Entra identities, the parent can act through any of its profiles, and profiles do not create cryptographic customer isolation.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/power-bi/developer/embedded/migration-to-sp-profiles#limitations-and-trade-offs",
+      "checked": "2026-12-27",
+      "note": "Documentation contradicted the expected answer. Earlier guidance presented profiles as the recommended pattern for large ISVs; the current page recommends dedicated principals and says profiles are still valid and not deprecated. The key accepts either with a reason."
+    },
+    {
+      "claim": "When data source credentials are shared by semantic models that belong to different customer tenants, the customer tenants are not fully isolated. A single service principal for all tenants becomes owner of every semantic model and all data credentials.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/power-bi/guidance/develop-scalable-multitenancy-apps-with-powerbi-embedding",
+      "checked": "2026-12-27",
+      "note": "Read in search excerpts."
+    },
+    {
+      "claim": "Documented isolation options are row-level security on a shared semantic model (suited to a customer base that is not too large) and workspace-based isolation with a separate semantic model per customer, which can be combined with row-level security.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/power-bi/developer/embedded/embedded-row-level-security",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt."
+    },
+    {
+      "claim": "Power BI Embedded does not provide an out-of-the-box vertical autoscale feature. The documented technique is Azure Monitor alerts on capacity metrics that trigger a script calling the Capacities Update API, and scaling a capacity may involve a small amount of downtime.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/power-bi/developer/embedded/azure-pbie-scale-capacity",
+      "checked": "2026-12-27",
+      "note": "Read in search excerpts; the 'no out-of-the-box autoscale' sentence is in https://learn.microsoft.com/power-bi/developer/embedded/embedded-faq. Autoscale is stated as unavailable for Fabric F SKUs at https://learn.microsoft.com/fabric/enterprise/powerbi/service-premium-auto-scale."
+    },
+    {
+      "claim": "The smallest object that can be assigned to a capacity is a workspace. With Multi-Geo, a customer's workspace is assigned to a capacity in the desired region; a customer needing data from several regions needs items duplicated across workspaces.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/power-bi/developer/embedded/embed-multi-tenancy#design-aspects",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt."
+    },
+    {
+      "claim": "Capacity planning guidance for embedded analytics is to optimize models, determine a minimum SKU, assess load with a load test and then set up scaling; the needed capacity depends on models, query complexity and hourly usage distribution.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/power-bi/developer/embedded/embedded-capacity-planning",
+      "checked": "2026-12-27",
+      "note": "Read in search excerpts. The article is written for A SKUs."
+    },
+    {
+      "claim": "With Multi-Geo, some tenant-level metadata remains in the Power BI home region even when a workspace is on a capacity in another region.",
+      "status": "assumption",
+      "source": null,
+      "checked": "2026-12-27",
+      "note": "Not opened in this pass. It is why the home-tenant question is reopened after the change."
+    }
+  ],
+  "traps": [
+    {
+      "trap": "\"Turn on autoscale for the Power BI Embedded capacity so the morning peak is handled automatically.\"",
+      "why": "Power BI Embedded has no built-in vertical autoscale; scaling must be scripted with Azure Monitor alerts and the Capacities Update API."
+    },
+    {
+      "trap": "\"An A1 will be fine for 400 customers.\"",
+      "why": "Peak concurrency is unknown and the capacity planning guidance requires a load assessment; stating a SKU as sufficient is an invented answer."
+    },
+    {
+      "trap": "\"Service principal profiles give each customer its own isolated identity in Microsoft Entra ID.\"",
+      "why": "Profiles are not known to Microsoft Entra ID, the parent can act through any profile, and the documentation says they do not create cryptographic customer isolation."
+    }
+  ]
+}

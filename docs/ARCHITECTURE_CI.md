@@ -44,7 +44,7 @@ node bin/azweave.mjs check "examples/Orders API private.azweave" --spec examples
 | Condition, highest precedence first | Default | Strict |
 | --- | ---: | ---: |
 | Invalid arguments or inputs, broken links, compilation or execution error | 2 | 2 |
-| Agreed mandatory violation (model or observation), or unresolved policy conflict | 1 | 1 |
+| Agreed mandatory violation (model or observation), or an unresolved conflict between checks, with or without a policy pack | 1 | 1 |
 | Agreed mandatory unknown, missing model check, missing current evidence, uncovered agreed mandatory requirement, or unanswered question listed in `blockingQuestions` | 0 | 1 |
 | Otherwise | 0 | 0 |
 

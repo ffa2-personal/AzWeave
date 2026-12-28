@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    {
+      "id": "claims-write-access",
+      "statement": "The Claims API identity is authorized to insert claims into the database, and nothing more.",
+      "kind": "constraint",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "The API signs in with its managed identity and holds an insert permission on the claims database.",
+      "owner": "Data platform team",
+      "verification": "model"
+    }
+  ],
+  "links": [
+    {"requirement": "claims-write-access", "target": {"edge": {"src": "api", "dst": "db", "index": 0}}},
+    {"requirement": "claims-write-access", "target": {"node": "api"}}
+  ],
+  "checks": [
+    {
+      "id": "claims-auth",
+      "requirement": "claims-write-access",
+      "target": {"edge": {"src": "api", "dst": "db", "index": 0}},
+      "field": "authentication",
+      "op": "eq",
+      "expected": "managed-identity"
+    },
+    {
+      "id": "claims-identity",
+      "requirement": "claims-write-access",
+      "target": {"node": "api"},
+      "field": "identity",
+      "op": "in",
+      "expected": ["system-assigned", "user-assigned"]
+    }
+  ]
+}

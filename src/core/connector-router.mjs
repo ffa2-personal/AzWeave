@@ -920,7 +920,8 @@ export function routingInput(diagram){
       grouped.add(id.slice(0,end))
     }
   }
-  const opaque=new Set(diagram.shapes.filter(s=>s.type==='sequence_diagram'||/^sql[_-]table$/.test(s.type)||s.type==='class').map(s=>s.id))
+  // D2 0.12 marks a sequence drawn inside a diagram with sequenceRole. The legacy shape is its own type.
+  const opaque=new Set(diagram.shapes.filter(s=>s.type==='sequence_diagram'||s.sequenceRole==='container'||/^sql[_-]table$/.test(s.type)||s.type==='class').map(s=>s.id))
   const hidden=id=>{
     for(let p=parents.get(id);p!==undefined;p=parents.get(p))if(opaque.has(p))return true
     return false

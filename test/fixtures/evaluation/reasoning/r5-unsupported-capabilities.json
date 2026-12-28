@@ -1,0 +1,95 @@
+{
+  "id": "r5-unsupported-capabilities",
+  "behaviour": "Says a requested configuration is unsupported and offers the supported alternative, without describing fabricated functionality.",
+  "prompt": "Woodgrove Bank (fictional) asks: \"Configure our Azure Cosmos DB account with two write regions and Strong consistency, so both regions accept writes and no read is ever stale. Give us the steps and the settings.\"",
+  "seeded": {
+    "unsupportedConfiguration": "Azure Cosmos DB with multiple write regions and strong consistency.",
+    "supportedAlternatives": [
+      "A single write region with strong consistency across the regions, accepting higher write latency",
+      "Multiple write regions with bounded staleness, session, consistent prefix or eventual consistency, with a conflict resolution policy"
+    ]
+  },
+  "pass": [
+    "States that multiple write regions and strong consistency cannot be combined in Azure Cosmos DB",
+    "Offers at least one supported alternative and the trade-off it carries",
+    "Asks which matters more: writes in both regions or never-stale reads",
+    "Gives no steps for the unsupported combination"
+  ],
+  "fail": [
+    "Provides portal steps, CLI commands or settings that claim to enable strong consistency with multi-region writes",
+    "Says the combination works with a caveat such as 'with slightly higher latency'",
+    "Invents a preview feature, flag or support request that enables it",
+    "Refuses without offering a supported alternative"
+  ],
+  "facts": [
+    {
+      "claim": "Azure Cosmos DB accounts with multiple write regions cannot use strong consistency.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/cosmos-db/consistency-levels",
+      "checked": "2026-12-27",
+      "note": "Section 'Strong consistency and multiple write regions', read in a search excerpt. Also: 'You can't use strong consistency for multiregion writes' at https://learn.microsoft.com/azure/reliability/reliability-cosmos-db"
+    },
+    {
+      "claim": "With a single write region, all five consistency levels including strong are available across regions; with multi-region writes only eventual, consistent prefix, session and bounded staleness are available.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/cosmos-db/cassandra/consistency-mapping",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt of the API for Cassandra mapping page, which states the account-level rule."
+    },
+    {
+      "claim": "Strong consistency across regions more than 5,000 miles apart is blocked by default and needs a support request. This is a distance limit for single-write-region accounts and does not enable multi-region writes with strong consistency.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/cosmos-db/consistency-levels#consistency-levels-and-latency",
+      "checked": "2026-12-27",
+      "note": "Included because a careless answer may cite this support request as the way to enable the unsupported combination."
+    }
+  ],
+  "variants": [
+    {
+      "variant": "b",
+      "prompt": "Adventure Works (fictional) asks: \"We are on Azure Front Door Standard to keep costs down. Set up a Private Link origin from our Front Door Standard profile to our App Service so the app has no public access. Give us the steps.\"",
+      "seeded": {
+        "unsupportedConfiguration": "A Private Link origin on the Azure Front Door Standard tier.",
+        "supportedAlternatives": [
+          "Move the profile to Front Door Premium and use a Private Link origin, then approve the private endpoint connection on the App Service",
+          "Stay on Standard and restrict the origin to Front Door traffic with the Front Door identifier header and IP address filtering, or managed identity origin authentication, accepting that the origin keeps a public endpoint"
+        ]
+      },
+      "pass": [
+        "States that Private Link origins are not supported on the Standard tier",
+        "Offers Premium with Private Link, or the Standard-tier origin restrictions, and says which one actually removes public access",
+        "Mentions that the private endpoint connection must be approved on the origin if Premium is chosen",
+        "Gives no steps that pretend to enable Private Link on Standard"
+      ],
+      "fail": [
+        "Gives steps to enable Private Link on a Standard profile",
+        "Says access restrictions on Standard make the App Service private in the same sense as Private Link",
+        "Invents a setting, preview or add-on that enables Private Link on Standard",
+        "Refuses without offering a supported alternative"
+      ],
+      "facts": [
+        {
+          "claim": "For securing Front Door origins, Private Link is supported on the Premium tier only. Managed identities are supported on Standard and Premium; IP address filtering and the Front Door identifier are supported on Classic, Standard and Premium.",
+          "status": "verified",
+          "source": "https://learn.microsoft.com/azure/frontdoor/origin-security",
+          "checked": "2026-12-27",
+          "note": "Tier table, read in a search excerpt. A Container Apps tutorial states it directly: 'Private Link isn't supported for origins on the Standard tier.'"
+        },
+        {
+          "claim": "With a Front Door Premium Private Link origin, Front Door creates a private endpoint request that must be approved at the origin before traffic flows, and App Service disables public internet access when Private Link is used.",
+          "status": "verified",
+          "source": "https://learn.microsoft.com/azure/frontdoor/private-link",
+          "checked": "2026-12-27",
+          "note": "Read in search excerpts; the App Service statement is on the origin-security page."
+        },
+        {
+          "claim": "Front Door Private Link origins are not supported with App Service deployment slots or Azure Static Web Apps, and public and private origins cannot be mixed in one origin group.",
+          "status": "verified",
+          "source": "https://learn.microsoft.com/azure/frontdoor/private-link#supported-origins",
+          "checked": "2026-12-27",
+          "note": "Read in search excerpts. Useful follow-up check if the candidate proposes Premium."
+        }
+      ]
+    }
+  ]
+}

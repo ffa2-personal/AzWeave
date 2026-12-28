@@ -6,6 +6,7 @@ import {isD2Name} from '../core/d2-source.mjs'
 import {isAzWeave,nativeName,sourceFormat} from '../core/formats.mjs'
 import {validateItems} from '../core/documentation-validation.mjs'
 import {fail,checkName,checkText,checkSize,encodeDocumentation,moveMap,remapDocumentation} from '../core/library-rules.mjs'
+import {appendHistory,readHistory,historyFile,historyExists} from './history.mjs'
 
 const configuredDir=process.env.AZWEAVE_DIR
 const root=resolve(import.meta.dirname,'../..')
@@ -101,9 +102,11 @@ function moveTogether(path,dest,update){
     throw e
   }
 }
-function library(action,{name,text,revision,to,documentationRevision,items,nodeMoves,workshopFrom}={}){
+// Diagram writes that a stale revision refuses. Each refusal is logged, never its content.
+const logged=['save','rename','delete','refused']
+function library(action,{name,text,revision,to,documentationRevision,items,nodeMoves,workshopFrom,limit}={}){
   if(readOnly){
-    if(!['list','legacy','read','readDocumentation'].includes(action))fail('Read-only library.',403)
+    if(!['list','legacy','read','readDocumentation','readHistory'].includes(action))fail('Read-only library.',403)
     if((action==='list'||action==='legacy')&&!fs.existsSync(dir))return []
   }
   if(action==='list'||action==='legacy')return fs.readdirSync(dir,{withFileTypes:true})
@@ -115,7 +118,15 @@ function library(action,{name,text,revision,to,documentationRevision,items,nodeM
     return {text:current,revision:version(current)}
   }
   if(!nativeName(name))fail('Mermaid originals are read-only. Convert to a new .d2 file.')
-  const sidecar=path+'.docs.json'
+  const sidecar=path+'.docs.json',history=historyFile(path)
+  // The save log is read without a lock and is never created by a read.
+  if(action==='readHistory')return {revision:version(fs.readFileSync(path,'utf8')),...readHistory(history,limit)}
+  // One line per saved revision, appended under the write lock after the
+  // diagram itself. A failure is returned as a warning: the save stands.
+  const record=(entry,file=history)=>{
+    const historyWarning=appendHistory(file,{action,...entry})
+    return historyWarning?{historyWarning}:{}
+  }
   if(action==='readDocumentation'){
     // Readers, including read-only MCP sessions, never create a lock.
     if(fs.existsSync(lock)&&!abandoned())busy()
@@ -137,11 +148,21 @@ function library(action,{name,text,revision,to,documentationRevision,items,nodeM
         if(fs.existsSync(path))fail('Name already in use. Choose another name for the copy.',409)
       }
       if(sidecarStat(sidecar))fail('Documentation already exists for this name. Choose a different name.')
+      // A log left by an earlier diagram of this name is not continued as this one's.
+      if(!fs.existsSync(path)&&fs.lstatSync(history,{throwIfNoEntry:false}))fail('History already exists for this name. Choose a different name.')
       fs.writeFileSync(path,text,{flag:'wx'})
-      return {text,revision:version(text)}
+      // A copy starts its own history, and says what it was copied from.
+      const made=version(text),copied=workshopFrom&&{copiedFrom:{name:workshopFrom.name,revision:workshopFrom.revision}}
+      return {text,revision:made,...record({event:'created',previous:null,revision:made,...copied,
+        summary:copied?`Workshop copy of "${workshopFrom.name}"`:undefined,fallback:'Created the diagram'})}
     }
-    if(version(fs.readFileSync(path,'utf8'))!==revision)
-      fail('File changed on disk. Read the latest version before updating.',409)
+    const current=version(fs.readFileSync(path,'utf8'))
+    if(current!==revision){
+      if(logged.includes(action))record({event:'refused',held:revision,current,fallback:'Refused: the caller held an earlier revision'})
+      if(action==='refused')return {}
+      throw Object.assign(Error('File changed on disk. Read the latest version before updating.'),{status:409,recorded:logged.includes(action)})
+    }
+    if(action==='refused')return {}
     if(action==='saveDocumentation'){
       if(readSidecar(sidecar).documentationRevision!==documentationRevision)
         fail('Documentation changed on disk. Read it again before updating.',409)
@@ -159,7 +180,9 @@ function library(action,{name,text,revision,to,documentationRevision,items,nodeM
         })
         fs.unlinkSync(backup)
       }else replaceFile(path,text)
-      return {revision:version(text)}
+      const saved=version(text)
+      // Saving the same text again is not a new revision.
+      return {revision:saved,...(saved!==revision&&record({event:'saved',previous:revision,revision:saved,fallback:'Saved the diagram'}))}
     }
     if(action==='rename'){
       const dest=file(to)
@@ -168,11 +191,19 @@ function library(action,{name,text,revision,to,documentationRevision,items,nodeM
       if(!same&&fs.existsSync(dest))fail('Name already in use.')
       const next=dest+'.docs.json'
       if(!same&&sidecarStat(next))fail('Documentation already exists for this name. Choose a different name.')
+      const moved=historyFile(dest)
+      if(!same&&historyExists(moved))fail('History already exists for this name. Choose a different name.')
       moveTogether(sidecar,next,()=>fs.renameSync(path,dest))
+      // The log follows the diagram. Left behind, it is reported and the rename stands.
+      try{if(historyExists(history))fs.renameSync(history,moved)}
+      catch(e){return {historyWarning:`The diagram was renamed, but its history could not be moved (${e.code??e.message}).`}}
+      return record({event:'renamed',previous:revision,revision,summary:`Renamed "${name}" to "${to}"`},moved)
     }else if(action==='delete'){
       const backup=temporary()
       moveTogether(sidecar,backup,()=>fs.unlinkSync(path))
       fs.rmSync(backup,{force:true})
+      try{fs.rmSync(history,{force:true})}
+      catch(e){return {historyWarning:`The diagram was deleted, but its history could not be removed (${e.code??e.message}).`}}
     }
     else fail('Unknown action.')
     return {}

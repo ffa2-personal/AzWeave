@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "records": [
+    {
+      "id": "pen-test-2025",
+      "requirement": "sql-not-public",
+      "designDigest": "CURRENT_DESIGN_DIGEST",
+      "method": "Independent penetration test of the public surface",
+      "sourceRef": "PT-2025-014",
+      "capturedAt": "2025-07-01T09:00:00Z",
+      "expiresAt": "2026-06-30T00:00:00Z",
+      "measuredMs": 0
+    }
+  ]
+}

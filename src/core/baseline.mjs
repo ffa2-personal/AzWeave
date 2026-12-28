@@ -19,6 +19,7 @@ import {canonicalJson,byCodePoint,digest,sourceDigest,utcTime,designInput,candid
 import {evaluateObservations,reportEnvelope} from '../intelligence/evidence.mjs'
 import {checkReport} from '../intelligence/fitness.mjs'
 import {resolvePolicies,policySections} from '../intelligence/policy-packs.mjs'
+import {inferRenames} from './renames.mjs'
 
 export const baselineSchemaVersion=1
 export const states=['draft','in-review','approved','superseded']
@@ -105,9 +106,16 @@ function assess({source,model,inventory,companion,parsed,checks,evaluate=false,e
   for(const {code,pointer,message} of observed?.diagnostics??[])block('invalid-evidence',pointer||'evidence',message,{problem:code})
   if(report||observed||policyDigests.length)result.report=reportEnvelope({designDigest,catalogRevision:design.catalogRevision,policyDigests:design.policyDigests,resolution,checks:report,observations:observed})
   result.evidenceDigests=observed?.evidenceDigests??[]
+  // Dated evidence for a review is an evaluation of observations too.
+  if(!observing&&observed?.results.length)result.scope=scopes[(declared.length?1:0)+2]
   for(const {id,verification='review',acceptance} of mandatory){
-    if(verification==='review')result.requirements.acceptance.push({requirement:id,criterion:acceptance})
-    else if(verification==='model'){
+    if(verification==='review'){
+      result.requirements.acceptance.push({requirement:id,criterion:acceptance})
+      // The reviewer accepts the criterion. Evidence supplied for it must be current, and none is needed.
+      const {outcome,reason}=observed?.results.find(found=>found.requirement===id)??{outcome:'satisfied'}
+      if(outcome!=='satisfied')block('evidence-unknown',id,
+        `Requirement ${id} is verified by review, and the evidence supplied for it does not stand. ${reason} It cannot be approved until that evidence is current for this design.`)
+    }else if(verification==='model'){
       if(!checked.has(id))block('check-required',id,`Requirement ${id} is verified by the model, but no applicable check result names it. Declare a check for it in the companion.`)
     }else if(verification==='observation'){
       // Only current evidence that meets the goal clears it. A satisfied model check never does.
@@ -201,7 +209,7 @@ export function approve(candidate,{reviewer,action,approvedAt,acceptances,inputs
   try{time=utcTime(approvedAt,'approvedAt')}catch(e){block('approval-time-required','approvedAt',e.message)}
   if(time&&current.evaluatedAt&&time<current.evaluatedAt)
     block('approval-time-required','approvedAt','Approval must be at or after the evaluation time.')
-  // A measurement may expire while the candidate is under review.
+  // A measurement, or dated evidence for a review, may expire while the candidate is under review.
   if(time)for(const result of current.report?.results??[]){
     if(result.basis!=='observation'||!result.gating||result.outcome!=='satisfied')continue
     if(!result.evidenceRefs.some(ref=>ref.state==='selected'&&(!ref.expiresAt||time<ref.expiresAt)))
@@ -303,11 +311,13 @@ export function verifyBaseline(baseline,inputs={},others=[]){
     companionMatches:matches(record.sourceDigests.companion,sourceDigests.companion),
     designDigest:{baseline:record.designDigest,current:designDigest},sourceDigests:{baseline:record.sourceDigests,current:sourceDigests},
     diff:null,impact:null,brokenReferences:[],diagnostics:now.spec?.diagnostics??[],evidence,
-    ...(now.report?.packs&&{packs:now.report.packs,exclusions:now.report.exclusions,conflicts:now.report.conflicts})}
+    ...(now.report?.packs?{packs:now.report.packs,exclusions:now.report.exclusions,conflicts:now.report.conflicts}:now.report?.conflicts&&{conflicts:now.report.conflicts})}
   if(!design)return result
-  const {summary,changes,targets,edited}=compare(record.design,design)
-  const affected=impact(indexOf(record.design),indexOf(design,now.spec),{changes:targets})
-  return {...result,diff:{summary,changes},impact:{requirements:sorted([...affected.requirements,...edited]),targets:unkeyed(affected.targets),edited},brokenReferences:broken(now.index)}
+  const {summary,changes,targets,edited,renamed}=compare(record.design,design)
+  // A child renamed inside a renamed group is looked up before its group.
+  const renames=[...renamed].sort((a,b)=>b.from.length-a.from.length)
+  const affected=impact(indexOf(record.design),indexOf(design,now.spec),{changes:targets,renames})
+  return {...result,diff:{summary,changes,...(renamed.length&&{renamed})},impact:{requirements:sorted([...affected.requirements,...edited]),targets:unkeyed(affected.targets),edited},brokenReferences:broken(now.index)}
 }
 
 const arrows={'->':['none','triangle'],'<-':['triangle','none'],'<->':['triangle','triangle'],'--':['none','none']}
@@ -360,11 +370,51 @@ function sectionsOf(design,matchOperations){
       ['companion',companion?'supplied':'none']].map(([id,value])=>({id,value}))}
 }
 
-function compare(before,after){
+// One removed and one added component with the same service or boundary kind
+// and the same label is a probable rename, by the rule of semantic-diff.mjs,
+// where the icon stands for the kind. Fields and connections may differ: a
+// renamed component is often edited later. Nothing records a rename, so each
+// pair says it is inferred. Returns the pairs and the earlier design with the
+// IDs the source carries moved to the current ones, as rename_node moves them:
+// shapes, services, boundaries, connection ends, permission principals and
+// scopes, and the `on` of decisions, questions and objectives. The companion is
+// a separate file and is compared as it was written.
+function carried(before,after){
+  const signs=new Map(),kinds=new Map()
+  for(const {graph} of [before,after]){
+    const declared=new Map([...graph.boundaries.map(b=>[b.id,['boundary',b.boundary??null]]),...graph.services.map(s=>[s.id,['service',s.service??null]])])
+    for(const node of graph.nodes){
+      const kind=declared.get(node.id)??['shape',null]
+      signs.set(node,canonicalJson([kind,node.label]))
+      kinds.set(node.id,kind[0])
+    }
+  }
+  const {pairs,rename}=inferRenames(before.graph.nodes,after.graph.nodes,node=>signs.get(node))
+  if(!pairs.length)return {design:before,renamed:[]}
+  const ends=item=>({...item,src:rename(item.src),dst:rename(item.dst),
+    ...(typeof item.principal==='string'&&{principal:rename(item.principal)}),...(typeof item.scope==='string'&&{scope:rename(item.scope)})})
+  const keyed=item=>({...item,id:rename(item.id)})
+  const on=item=>!isMap(item.on)?item:{...item,on:Object.fromEntries(Object.entries(item.on).map(([key,value])=>
+    [key,['node','src','dst','service'].includes(key)&&typeof value==='string'?rename(value):value]))}
+  const {graph}=before
+  const design={...before,decisions:before.decisions.map(on),questions:before.questions.map(on),
+    graph:{...graph,nodes:graph.nodes.map(node=>({...node,id:rename(node.id),parent:node.parent&&rename(node.parent)})),
+      edges:graph.edges.map(ends),connections:graph.connections.map(ends),services:graph.services.map(keyed),boundaries:graph.boundaries.map(keyed),
+      ...(graph.objectives&&{objectives:graph.objectives.map(on)})}}
+  return {design,renamed:pairs.map(({from,to})=>{
+    const kind=kinds.get(to),what=kind==='shape'?'label':kind+' and label'
+    return {from,to,inferred:true,kind,basis:`One removed and one added component have the same ${what}, and no other component on either side does.`}
+  })}
+}
+
+function compare(earlier,after){
+  const {design:before,renamed}=carried(earlier,after)
   // Match by operation when comparing interaction, data or permission intent.
   // Keep the existing IDs for designs without these declarations.
   const matchOperations=[before,after].some(side=>side.graph.connections.some(c=>c.interaction||c.reads||c.writes||c.principal))
-  const was=sectionsOf(before,matchOperations),now=sectionsOf(after,matchOperations),changes={},summary=[],targets=[],edited=new Set()
+  const was=sectionsOf(before,matchOperations),now=sectionsOf(after,matchOperations),changes={},targets=[],edited=new Set()
+  // The rename comes first: the lines after it name the component by its current ID.
+  const summary=renamed.map(({from,to,kind,basis})=>`Probably renamed ${kind} ${from} → ${to} (inferred from the same ${kind==='shape'?'label':kind+' and label'}, not recorded)`)
   const order=[...new Set([...Object.keys(names),...Object.keys(was),...Object.keys(now)])]
   const ids=(...sections)=>new Set(sections.flatMap(name=>[...changes[name]?.added??[],...changes[name]?.removed??[]].map(item=>item.id)))
   const stays=id=>[before,after].every(side=>side.graph.nodes.some(node=>node.id===id))
@@ -416,7 +466,7 @@ function compare(before,after){
   }
   for(const side of [before,after])for(const r of side.companion?.requirements??[])
     if(changedGoals.has(r.goalRef))edited.add(r.id)
-  return {summary,changes,targets,edited:[...edited].filter(id=>typeof id==='string').sort(byCodePoint)}
+  return {summary,changes,targets,edited:[...edited].filter(id=>typeof id==='string').sort(byCodePoint),renamed:renamed.map(({kind,...pair})=>pair)}
 }
 
 // What changed between two design inputs, such as the design stored in a

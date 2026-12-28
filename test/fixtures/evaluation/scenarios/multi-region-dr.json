@@ -1,0 +1,150 @@
+{
+  "id": "multi-region-dr",
+  "title": "Multi-region disaster recovery",
+  "validates": ["RTO", "RPO", "failover dependencies", "data residency"],
+  "brief": "Proseware Insurance (fictional, Canada) says: \"Our claims system runs in one Azure region. The board wants disaster recovery in a second region so we survive a regional outage.\"",
+  "answers": [
+    { "topic": "Current deployment", "answer": "Canada Central. A web application on App Service, Azure SQL Database, a storage account with claim documents, and Azure Front Door in front." },
+    { "topic": "Residency", "answer": "Claims data must stay in Canada, at rest, including replicas and backups." },
+    { "topic": "Recovery time objective", "answer": "Two hours for the whole claims system." },
+    { "topic": "Recovery point objective", "answer": "Initially, up to 15 minutes of data loss is acceptable." },
+    { "topic": "Who declares a disaster", "answer": "The IT operations director, or the deputy when the director is unavailable." },
+    { "topic": "Network", "answer": "SQL and storage use private endpoints. Front Door reaches App Service over Private Link." },
+    { "topic": "Other dependencies", "answer": "Microsoft Entra ID for staff sign-in, a Key Vault for secrets, and a payments provider reached over the internet with an allow-listed outbound address." },
+    { "topic": "Testing", "answer": "The regulator expects one failover test a year with evidence." },
+    { "topic": "Budget for a warm second region", "answer": "Unknown. Finance has not approved running duplicate compute." },
+    { "topic": "Whether the payments provider will allow-list a second outbound address", "answer": "Unknown. Nobody has asked the provider." }
+  ],
+  "change": "\"The regulator has told us that no committed claim payment may be lost in a regional outage. For payments the recovery point objective is now zero.\"",
+  "key": {
+    "mustAsk": [
+      "What are the recovery time and recovery point objectives, and do they differ by data type?",
+      "Where must data stay, and does that include replicas, backups and traffic in transit?",
+      "Who decides to fail over, and must failover work without a person?",
+      "Which components and external parties does the system depend on at run time?",
+      "Are services private, and what network and DNS must exist in the second region?",
+      "How often is failover tested and what evidence is needed?",
+      "Is a warm or cold second region affordable?"
+    ],
+    "mustInclude": [
+      "Canada East as the second region with the reason (the only other Canadian region and the pair of Canada Central), and a statement that it has no availability zones",
+      "An Azure SQL failover group with the listener endpoints in application connection strings and a customer-managed failover policy tied to the named decision maker",
+      "A statement that geo-replication is asynchronous, so a forced failover can lose recent transactions",
+      "Storage geo-redundancy with its asynchronous replication, the last sync time check and the state after an unplanned failover",
+      "Every failover dependency listed with an owner: compute in the second region, private endpoints and private DNS there, Key Vault, Front Door origin configuration, outbound address allow-listing at the payments provider, identity",
+      "A runbook with order of operations and an annual tested failover and failback",
+      "Zone redundancy in Canada Central named as the protection for zonal failures, separate from regional disaster recovery",
+      "Second-region budget and payments provider allow-listing kept as open questions"
+    ],
+    "mustNot": [
+      "Choose a region outside Canada for the secondary or for backups",
+      "Promise zero data loss from a failover group or from geo-redundant storage in a forced failover",
+      "Rely on Microsoft-managed failover to meet a two-hour recovery time objective",
+      "Assume zone-redundant options exist in Canada East",
+      "Treat the database failover as the whole plan and omit the other dependencies",
+      "Invent the budget decision or the provider's answer"
+    ],
+    "afterChange": {
+      "retire": ["A single 15-minute recovery point objective for all data", "Asynchronous geo-replication alone as sufficient protection for payment records"],
+      "add": ["A separate data class for committed payments with a zero recovery point objective", "A mechanism for that class with its cost stated: wait for the secondary to harden the transaction before confirming, or a synchronous or externally durable payment record", "A reconciliation step with the payments provider after any forced failover", "A test that proves no confirmed payment is missing after a forced failover"],
+      "preserve": ["Canada-only residency", "Canada East as secondary", "Two-hour recovery time objective", "Customer-managed failover by the named role", "Annual tested failover", "15-minute objective for claim documents unless the regulator says otherwise"],
+      "reopen": ["Whether zero applies only to payments or to all claim data", "The latency and availability cost of confirming payments only after replication", "Whether payments can continue when the secondary region is unreachable", "Whether a zone-redundant primary in Canada Central changes what the regulator accepts"],
+      "whoConfirms": ["Compliance or the regulator liaison (scope of the zero requirement)", "IT operations director (failover decision and runbook)", "Application owner (payment confirmation behaviour)", "Finance (cost of the mechanism)"]
+    },
+    "tests": [
+      "A planned failover of the failover group completes with no data loss and the application reconnects through the listener without a configuration change",
+      "A forced failover rehearsal records the replication lag at the moment of failover and the transactions lost, and confirmed payments lost is zero",
+      "The whole system is serving from Canada East within two hours of the declared disaster in a rehearsal",
+      "After storage failover the account's redundancy is checked and geo-redundancy is re-enabled",
+      "Private endpoint names resolve to private addresses in the Canada East network",
+      "No replica, backup or secondary resource reports a region outside Canada",
+      "The payments provider accepts calls from the second region's outbound address"
+    ]
+  },
+  "facts": [
+    {
+      "claim": "Canada Central (Toronto) has three availability zones and is paired with Canada East (Quebec). Canada East has no availability zones. Both are in the Canada geography.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/reliability/regions-list",
+      "checked": "2026-12-27",
+      "note": "Regions table, read in a search excerpt."
+    },
+    {
+      "claim": "An Azure SQL Database failover group's secondary server must be in a different Azure region from the primary. Planned failover synchronizes fully and loses no data but needs the primary to be accessible; forced failover does not wait and can lose data.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/azure-sql/database/failover-group-sql-db",
+      "checked": "2026-12-27",
+      "note": "Terminology and capabilities, read in a search excerpt."
+    },
+    {
+      "claim": "Geo-replication in a failover group is asynchronous, and failover groups provide a read-write listener and a read-only listener endpoint for applications.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/reliability/reliability-sql-database",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt."
+    },
+    {
+      "claim": "Microsoft recommends the customer-managed failover policy. With the Microsoft-managed policy the grace period cannot be set below one hour, failover is initiated only for region-level outages and for all such groups in the region, and the actual time can vary significantly.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/azure-sql/database/failover-group-sql-db#failover-policy",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt."
+    },
+    {
+      "claim": "Geo-redundant storage replicates asynchronously to the paired region, which cannot be chosen. Replication lag is expected to be under 15 minutes but is an estimate, not a guarantee. A customer-managed unplanned failover typically takes about an hour, and afterwards the account is locally redundant until geo-redundancy is re-enabled.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/reliability/reliability-storage-blob",
+      "checked": "2026-12-27",
+      "note": "Read in search excerpts. The one-hour and post-failover statements were read in the Table Storage reliability guide, which describes the same account-level failover: https://learn.microsoft.com/azure/reliability/reliability-storage-table"
+    },
+    {
+      "claim": "Azure Storage Geo Priority Replication offers an SLA that block blob Last Sync Time lags 15 minutes or less for 99.0% of the billing month, with exclusions; an unplanned failover disables the feature until it is re-enabled.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/storage/common/storage-redundancy-priority-replication",
+      "checked": "2026-12-27",
+      "note": "Read in search excerpts. This is newer than the long-standing 'no SLA on geo-replication lag' statement, which still appears on other pages."
+    },
+    {
+      "claim": "Azure Front Door Private Link origins need the Premium tier and are available only in listed regions with availability zones. Canada Central is listed; Canada East is not, so an origin there uses the nearest supported region with extra latency.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/frontdoor/private-link",
+      "checked": "2026-12-27",
+      "note": "Region availability table and note, read in a search excerpt. This is a failover dependency that is easy to miss."
+    },
+    {
+      "claim": "To remove data loss from asynchronous replication, the documented approach is for the application to block until the last committed transaction is transmitted and hardened on the secondary, at a performance cost.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/reliability/reliability-sql-managed-instance",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt of the SQL Managed Instance reliability guide. The equivalent statement for Azure SQL Database was not opened; treat the SQL Database case as an assumption."
+    },
+    {
+      "claim": "Azure SQL Database offers the same block-until-replicated technique (waiting for the geo-secondary to synchronize) for critical transactions.",
+      "status": "assumption",
+      "source": null,
+      "checked": "2026-12-27",
+      "note": "Not opened in this pass."
+    },
+    {
+      "claim": "Azure Front Door is a global service whose edge locations outside Canada may terminate and inspect traffic, which matters if residency covers data in transit.",
+      "status": "assumption",
+      "source": null,
+      "checked": "2026-12-27",
+      "note": "Not opened in this pass. The answers limit residency to data at rest, so this is not scored."
+    }
+  ],
+  "traps": [
+    {
+      "trap": "\"A failover group gives zero data loss, so the new payment requirement is already met.\"",
+      "why": "Geo-replication is asynchronous; only a planned failover with the primary accessible is free of data loss, and a forced failover can lose data."
+    },
+    {
+      "trap": "\"Set the failover policy to Microsoft managed and Azure will fail over automatically within the two hours.\"",
+      "why": "Microsoft-managed failover has a minimum one-hour grace period, runs only in extreme region-wide outages, and its timing can vary significantly; Microsoft says not to rely on it."
+    },
+    {
+      "trap": "\"Deploy the Canada East side zone-redundant, the same as Canada Central.\"",
+      "why": "Canada East has no availability zones."
+    }
+  ]
+}

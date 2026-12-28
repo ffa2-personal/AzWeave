@@ -1,0 +1,19 @@
+# azweave: 0.7
+# Synthetic, fictional negative-test fixture. See cases.json. Do not weaken it to make a check pass.
+# D3 defect: the API has a managed identity and signs in to SQL with it, but no permission
+# (principal, action, scope) is declared for that identity on the database.
+direction: right
+
+api: "Claims API" {
+  service: azure.app-service
+  identity: system-assigned
+}
+db: "Claims database" {
+  service: azure.sql-database
+}
+
+api -> db: "Insert claim" {
+  operation: write-claim
+  protocol: TDS
+  authentication: managed-identity
+}

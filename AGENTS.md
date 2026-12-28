@@ -4,6 +4,8 @@
 
 The primary user is a **Microsoft Azure Solution Engineer in vendor presales**. Optimize for preparing, explaining and revising a reviewable Azure recommendation with a customer. Keep assumptions, proposed decisions, agreements and open questions distinct. Support manual design and editing an assistant’s work. Make it easy for a customer or partner to continue. Keep consulting workflows, implementation specifications, deployment and baseline approval optional.
 
+AzWeave is a Spec-Driven Architecture platform, and diagramming is one of its interfaces. Build around three pillars: **Design** accurate, understandable and technically sound architectures; **Decide** by capturing requirements, assumptions, alternatives, trade-offs, agreements and rationale; **Deliver** by preserving architectural intent through engineering specifications, implementation and verification. Test every proposed feature with one question: does this help an architect make, explain, preserve or validate a better architectural decision? Diagrams must be customer-presentable, readable and technically accurate; past that, polish is a lower priority, and a rival with a better-looking diagram is acceptable. Learn from diagramming products' usability, editing and efficiency without chasing feature parity. See the [product direction](docs/ROADMAP.md#product-direction).
+
 ## Repository guidance
 
 For current priorities, start with the [spec board](docs/specs/README.md#status). Before continuing AW-50, read the [agent handoff](docs/specs/AW-50-status.md). Update the handoff and board together when the evidence, next task or delivery status changes.

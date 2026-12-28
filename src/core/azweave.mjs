@@ -43,7 +43,7 @@ export function fieldsFor(version){
   if(since(version,'0.3'))return named
   return since(version,'0.2')?conversation:original
 }
-const d2Keywords=new Set(['label','icon','shape','style','tooltip','link','near','width','height','direction','class','constraint','grid-rows','grid-columns','top','left'])
+const d2Keywords=new Set(['label','icon','shape','layout','style','tooltip','link','near','width','height','direction','class','constraint','grid-rows','grid-columns','top','left'])
 const reservedMaps=['vars','classes','layers','steps','scenarios','style','label','source-arrowhead','target-arrowhead']
 // Top-level record maps, active from 0.2. `label` is the model key of the D2 label.
 const records={
@@ -688,7 +688,7 @@ export function compileAzWeave(text){
     }
     if(context)for(const child of children??[])checkScope(child,context)
   }
-  const sequence=root.some(e=>e.key==='shape'&&e.value==='sequence-diagram')
+  const sequence=root.some(e=>e.key==='layout'&&e.value==='sequence'||e.key==='shape'&&e.value==='sequence-diagram')
   function walk(entries,scope,wildcardScope=false,edgeScope=scope){
     for(const entry of entries){
       const {key,children=[],arrows}=entry

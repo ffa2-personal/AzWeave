@@ -52,7 +52,7 @@ export const checks=[
     'network-ownership','Define the network boundary','network hub','Workloads need shared connectivity or hybrid routing.',
     'A shared hub can centralize DNS and inspection, but adds dependencies. A standalone network might not need a hub.'),
   check('azure:private-endpoints','Networking','From each client network, does the service hostname resolve to its private IP?',
-    'private-dns','Validate private DNS resolution','privateDns network','A workload accesses a service via Private Link.',
+    'private-dns','Validate private DNS resolution','privateDns network','A workload accesses a service via Private Link and no private DNS zone is linked to the network of its private endpoint.',
     'A private endpoint alone does not establish name resolution. Check private DNS zone links and forwarding from connected networks.'),
   check('fabric:purview','Governance','Who defines classification policy and who remediates exceptions?',
     'governance','Assign governance responsibilities','governance','Multiple teams share responsibility for data governance.',
@@ -61,7 +61,7 @@ export const checks=[
     'web-baseline','Compare the App Service baseline','web recovery','The web application must continue serving through a zone outage.',
     'Redundant compute alone cannot meet an end-to-end availability target. Compare the database, ingress and network paths too.'),
   check({src:'azure:app-services',dst:'azure:sql-database'},'Security','Can the application use managed identity with a least-privileged database user?',
-    'managed-sql','Review App Service authentication to SQL','identity access','App Service directly accesses Azure SQL Database.',
+    'managed-sql','Review App Service authentication to SQL','identity access','App Service directly accesses Azure SQL Database, and the design does not declare the application\'s permission on that database for every authenticated call.',
     'Managed identity removes application-managed database passwords. The database still needs an authorized principal and suitable grants.'),
   check('azure-boundary','Governance','Which responsibilities belong to the platform team and which to the workload team?',
     'landing-zone','Clarify landing zone ownership','landing governance','An Azure workload is being onboarded into a governed environment.',
@@ -111,7 +111,8 @@ export const patterns=[
 // Compare .azweave requirements with declared fields; conditions are in
 // intelligence.mjs. `match` limits a check to service roles. Braces in a
 // question are filled from the finding. `recoveryServices` are the icons
-// that count as a backup or recovery service.
+// that count as a backup or recovery service. A fact that answers a question
+// is reported in the review's `settled` list, never as a finding.
 export const recoveryServices=['azure:recovery-services-vaults','azure:backup-vault']
 export const modelChecks=[
   check(undefined,'Governance','Does {id} in {region} store or replicate data covered by the {residency} residency requirement?',
@@ -121,7 +122,7 @@ export const modelChecks=[
     'residency-unplaced','Place data stores for residency','residency regions','A data residency requirement is declared and a data store has no declared region.',
     'Residency cannot be reviewed until each store has a location. Replicas and backups can reside in a different region from the primary.'),
   check(['Compute','Storage'],'Reliability','Which redundancy for {id} supports the {availability} target, including its dependencies?',
-    'availability-redundancy','Match redundancy to the availability target','targets redundancy','The availability target is 99.9% or higher and a compute or storage service declares no redundancy.',
+    'availability-redundancy','Match redundancy to the availability target','targets redundancy','The availability target is 99.9% or higher and a compute or storage service declares no redundancy, or declares it as none.',
     'A composite target depends on every component in the path. Record the redundancy each one needs, or why a single instance is enough.'),
   check('Storage','Reliability','How will {id} meet a {rpo} recovery point: backups, geo-replication or both?',
     'rpo-redundancy','Match data protection to the recovery point','recovery redundancy','The recovery point objective is one hour or less and a data store declares no redundancy.',
@@ -133,7 +134,7 @@ export const modelChecks=[
     'auth-without-identity','Name the calling identity','managedIdentity access','A connection declares managed-identity authentication and its source service declares no identity.',
     'A call can use a system-assigned or a user-assigned identity. Each has a different lifecycle and its own role assignments.'),
   check('Storage','Reliability','Which service protects {id}, and how often are restores tested?',
-    'backup-target','Show what protects each data store','recovery backup','A recovery time or recovery point is declared and no backup or recovery service is shown.',
+    'backup-target','Show what protects each data store','recovery backup','A recovery time or recovery point is declared, no backup or recovery service is shown, and the data store is not connected to a replica of the same service in another region.',
     'A recovery target needs an owner for backups and restores. Many data services include built-in backups, so a vault is not always required. Test restores against the target.'),
   check(undefined,'Security','Is public network access acceptable for {data} data between {src} and {dst}?',
     'sensitive-public','Review public access for sensitive data','networkSecurity','A connection declares confidential or restricted data and public connectivity.',

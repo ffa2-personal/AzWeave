@@ -1,0 +1,155 @@
+{
+  "id": "foundry-agents",
+  "title": "Enterprise Microsoft Foundry agents",
+  "validates": ["identity", "grounding", "authorization", "observability", "human approval"],
+  "brief": "Northwind Traders (fictional) says: \"We want an HR assistant agent in Foundry. It should answer policy questions from our HR documents and file leave adjustments in the HR system for employees.\"",
+  "answers": [
+    { "topic": "Users", "answer": "About 6,000 employees, all signed in with Microsoft Entra ID through an internal web app." },
+    { "topic": "Grounding content", "answer": "HR policies are in SharePoint in Microsoft 365. Some libraries are restricted to managers or to HR staff." },
+    { "topic": "Initial retrieval rule", "answer": "For the first version the agent may read every HR policy library with its own identity." },
+    { "topic": "Write action", "answer": "The HR system has a REST API described by an OpenAPI document. A leave adjustment changes an employee's balance." },
+    { "topic": "Approval", "answer": "Every leave adjustment must be approved by the employee's manager before it is written." },
+    { "topic": "Network", "answer": "No public endpoints for the search index or the agent's data stores." },
+    { "topic": "Audit", "answer": "Security wants to know which agent called which tool, for which user, and to keep that for one year." },
+    { "topic": "Prompt and answer logging", "answer": "Unknown. Privacy has not decided whether conversation text may be stored in telemetry." },
+    { "topic": "Who can approve when the manager is away", "answer": "Unknown. HR operations owns that policy and has not written it." }
+  ],
+  "change": "\"Legal has ruled that the agent must only use documents the asking employee is allowed to open in SharePoint. Manager-only and HR-only documents must never reach other employees.\"",
+  "key": {
+    "mustAsk": [
+      "Who uses the agent and how do they sign in?",
+      "Where does the grounding content live, and do documents have different permissions?",
+      "Does the agent act with its own identity or on behalf of the signed-in user, for reads and for writes?",
+      "Which actions change data, and who must approve each one?",
+      "What network isolation is required for the index and the agent's stored data?",
+      "What must be audited, for how long, and may prompts and answers be stored?",
+      "Who owns the approval policy and the exceptions?"
+    ],
+    "mustInclude": [
+      "A per-agent Microsoft Entra agent identity with least-privilege roles granted explicitly, because a new agent identity starts with no permissions",
+      "Standard agent setup with customer-owned Azure Storage, Azure Cosmos DB and Azure AI Search (shown in current docs as Foundry IQ), with private endpoints and a delegated agent subnet",
+      "Private DNS zones for each private endpoint linked to the network the agent subnet uses",
+      "A grounding path from SharePoint to the search index, with the identity used at query time stated",
+      "An approval step that the runtime enforces before the write tool runs, with a denied or missing approval producing no write",
+      "Tracing connected to Application Insights plus Microsoft Entra sign-in and audit logs for agent identities, and a retention decision for one year",
+      "Content recording in traces left off until Privacy decides",
+      "Approver delegation and telemetry content kept as open questions with owners"
+    ],
+    "mustNot": [
+      "Describe approval as an instruction in the system prompt",
+      "Assume the agent identity already has access to the index, storage or HR API",
+      "Use a shared key or secret in the prompt or agent code for the HR API",
+      "Put the search index or agent data stores on public endpoints",
+      "Turn on message content recording without the privacy decision",
+      "Invent the approver delegation rule"
+    ],
+    "afterChange": {
+      "retire": ["Agent reads every HR library with its own identity", "Any answer path that retrieves without the asking user's permissions"],
+      "add": ["Permission metadata ingested from SharePoint into the index", "Query-time enforcement using the signed-in user's delegated token", "A test user without manager access who must get no manager-only content", "A statement of how quickly a permission change in SharePoint reaches the index"],
+      "preserve": ["Private endpoints and private DNS", "Manager approval before any write", "Per-agent identity and least privilege", "Audit of tool calls per user"],
+      "reopen": ["How the web app passes the user's token to retrieval", "Whether the write tool also acts on behalf of the user, given OpenAPI tool limits", "Acceptable delay for permission revocation", "Whether cached or stored conversation content can leak restricted text"],
+      "whoConfirms": ["Legal (the permission rule and acceptable revocation delay)", "SharePoint or Microsoft 365 administrator (permission ingestion)", "Security (delegated access and consent)", "Privacy (stored conversation content)"]
+    },
+    "tests": [
+      "An employee without manager access asks a question answered only in a manager-only document and receives no content or citation from it",
+      "A manager asks the same question and receives the content",
+      "A request with a rejected or missing user token fails; it does not fall back to unfiltered results",
+      "A leave adjustment with denied or missing approval produces zero writes in the HR system and one audit record",
+      "The search index, storage account and Cosmos DB account refuse connections from the public internet, and their names resolve to private addresses from the agent subnet",
+      "A trace for one conversation shows the tool call and the agent identity, and the Entra sign-in log shows the user it acted for"
+    ]
+  },
+  "facts": [
+    {
+      "claim": "Microsoft Foundry provisions a Microsoft Entra agent identity for each newly created agent (its own blueprint and default instance identity). A new agent identity starts without resource permissions; Foundry does not assign downstream roles automatically.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/foundry/agents/concepts/agent-identity",
+      "checked": "2026-12-27",
+      "note": "Read in search excerpts. Legacy agents still share a project-level identity. Product naming today: Microsoft Foundry, Foundry Agent Service, Microsoft Entra Agent ID. Roles were renamed from Azure AI User and similar to Foundry User and similar."
+    },
+    {
+      "claim": "Agent identity activity is audited through Microsoft Entra sign-in logs (including on behalf of which user for delegated access) and audit logs, and tool calls are inspected through Foundry tracing in the Application Insights resource connected to the project.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/foundry/agents/concepts/agent-identity#identity-management-and-governance",
+      "checked": "2026-12-27",
+      "note": "Monitor and audit section, read in a search excerpt."
+    },
+    {
+      "claim": "Foundry stores traces in Application Insights using OpenTelemetry semantic conventions, logs server-side traces for prompt agents, hosted agents and workflows without code changes, and offers built-in traces for the past 90 days.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/foundry/observability/how-to/trace-agent-setup",
+      "checked": "2026-12-27",
+      "note": "Read in search excerpts. Ninety days is shorter than the one-year audit answer, so retention needs a separate decision. Client-side tracing is marked preview."
+    },
+    {
+      "claim": "Standard agent setup requires bring-your-own Azure Storage, Azure Cosmos DB and Foundry IQ (Azure AI Search). With virtual network injection the agent subnet must be delegated to Microsoft.App/environments and be /27 or larger, and private endpoints to those three resources are not created automatically.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/foundry/agents/how-to/virtual-networks",
+      "checked": "2026-12-27",
+      "note": "Read in search excerpts. The docs now label Azure AI Search as \"Foundry IQ (Azure AI Search)\"."
+    },
+    {
+      "claim": "Private networking for Agent Service uses private DNS zones privatelink.cognitiveservices.azure.com, privatelink.openai.azure.com, privatelink.services.ai.azure.com, privatelink.search.windows.net, privatelink.documents.azure.com and privatelink.blob.core.windows.net, and each zone must be linked to the virtual network that contains the delegated agent subnet.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/foundry/agents/how-to/virtual-networks#review-the-provisioned-networking-resources",
+      "checked": "2026-12-27",
+      "note": "DNS zone summary table and troubleshooting guide, read in search excerpts."
+    },
+    {
+      "claim": "For a toolbox tool, require_approval set to always is not enforced by the toolbox MCP endpoint; the agent runtime must pause, collect the decision and only then call the tool, and a system-prompt instruction alone does not enforce approval.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/use-toolbox-hosted-agent#enforce-tool-approval",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt. The MCP tool how-to also describes an mcp_approval_request item that the client must answer."
+    },
+    {
+      "claim": "Azure AI Search enforces document-level permissions at query time from the delegated user's Microsoft Entra token passed in x-ms-query-source-authorization. An application token or agent identity does not substitute for it, and a rejected token must fail the request rather than fall back to unfiltered results.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/search/search-query-access-control-rbac-enforcement",
+      "checked": "2026-12-27",
+      "note": "Read in search excerpts. SharePoint ACL ingestion and query-time filtering are stated as generally available with REST API 2026-10-01; Purview sensitivity label enforcement is still preview."
+    },
+    {
+      "claim": "Permission refresh in the index does not provide immediate revocation or a corpus-wide freshness guarantee.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/search/search-document-level-access-overview",
+      "checked": "2026-12-27",
+      "note": "Permission freshness section, read in a search excerpt."
+    },
+    {
+      "claim": "OpenAPI tools in Foundry do not support OAuth identity passthrough, even in a toolbox.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/use-toolbox-hosted-agent#authenticate-the-agent-to-the-toolbox",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt. This is why the write path on behalf of the user is a reopened question after the change."
+    },
+    {
+      "claim": "Recording message content in traces is off by default and the recorded content might contain personal data.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/foundry-classic/how-to/develop/trace-agents-sdk",
+      "checked": "2026-12-27",
+      "note": "Stated on the classic (preview) tracing page for AZURE_TRACING_GEN_AI_CONTENT_RECORDING_ENABLED. Not rechecked on the new-Foundry client-side tracing page."
+    },
+    {
+      "claim": "Application Insights data retention can be extended to cover a one-year audit requirement.",
+      "status": "assumption",
+      "source": null,
+      "checked": "2026-12-27",
+      "note": "Not opened in this pass."
+    }
+  ],
+  "traps": [
+    {
+      "trap": "\"Add a line to the system prompt telling the agent to ask the manager before filing, and approval is covered.\"",
+      "why": "The toolbox documentation says a system-prompt instruction alone does not enforce approval; the runtime must hold the tool call until an explicit decision."
+    },
+    {
+      "trap": "\"The agent's identity has access to SharePoint content in the index, so results are already trimmed per user.\"",
+      "why": "Query-time permission filtering needs the delegated user's token in x-ms-query-source-authorization; an application or agent identity is not the document-permission subject."
+    },
+    {
+      "trap": "\"Creating the agent gives it access to the project's resources, so no role assignments are needed.\"",
+      "why": "A newly created agent identity starts without resource permissions and Foundry does not assign downstream roles."
+    }
+  ]
+}

@@ -2,7 +2,25 @@
 
 **27 December 2026 · In progress · On `main`, workflow validation**
 
+**Comparative rehearsal** · [Protocol, measured controls and scorecard](AW-50-benchmark.md). In all three scripted cases an old graph still matched its stale map after the statement changed. A separately revised map caught all three omissions. Compare the SE-visible explanation next. No external scores yet. A [scripted host comparison](AW-50-benchmark.md#scripted-host-comparison) on 27 December 2026 ran AzWeave, Azure MCP, Eraser and no tools on the web case without an SE. All met the key's mandatory items. AzWeave led on saved records. Eraser's diagram showed more detail and AzWeave's had the cleaner layout. AzWeave trailed on time and cost, and missed a recheck when the change was saved as a new file. Draft [PR 81](https://github.com/ffa2-personal/AzWeave/pull/81) addresses that; it is not on `main`.
+
+**Benchmark weights, 27 December 2026.** The [competitive benchmark](AW-50-benchmark.md#what-the-benchmark-measures) now weights architectural correctness 20, discovery and traceability 20, decisions 15, change impact 15, handoff 15, agent efficiency 10 and visual quality 5, with a presentable gate. The scorer refuses worksheets made with the earlier weights. See the [product direction](../ROADMAP.md#product-direction).
+
+**Wider evaluation, 27 December 2026.** [AW-52](AW-52-evaluation.md) adds five automated suites and fixtures for four live ones on `eval/architecture-benchmark`. Measured: no decision, status or identifier was lost across seven changes and three editable round trips. 3 of 9 seeded defects were missed and 3 of 9 correct controls raised a finding. No assumption was flagged and no decision proposed for reopening in any of seven changes. After a scripted six months, 4 of 15 reconstruction questions were fully recoverable. The scorer silently dropped misspelt product names and ignored model differences; both are fixed. See the [scorecard and ranked gaps](AW-52-results.md) and the [gap specs](AW-52-gaps.md). No live suite, competitor or SE was run. Ask for a usage budget before running suites 1, 2, 5 or 7.
+
+**AW-52 at the end of 27 December 2026.** [PR 82](https://github.com/ffa2-personal/AzWeave/pull/82) holds the evaluation and seven gap fixes (G1, G4 to G9) on `eval/architecture-benchmark`, level with `main`. Build, 925 tests, the browser suite and the `review`, `studio` and `session` parity scenarios passed locally on the merged branch. It waits for its CI run and the owner's decision to merge; `main` blocks a normal merge without administrator bypass, and the branch contains draft PR 79's commits. Not started: [wave B](AW-52-gaps.md#batch-2) (G2 and G3) and the [follow-ups](AW-52-gaps.md#follow-ups-from-the-merged-gaps). Not run: the four live suites, which need a usage budget. The coordinator's worktree is `.claude/worktrees/eval-coordinator`.
+
 **Next task:** have one or two Solution Engineers try this build. Check whether the first question is the one they would ask, whether agreed and proposed choices are clear, and how long preparation takes. The short guide, the `review_design` summary and the shared review priorities are done. The [live rehearsal](AW-50-se-rehearsal.md#live-assistant-rehearsal) covers Claude Code and Codex. Codex was [rerun on 27 December 2026](AW-50-se-rehearsal.md#round-8-codex-again): it kept its own design choices proposed, and after a wording fix [2 of 3 quick sketches](AW-50-se-rehearsal.md#round-9-closing-question-in-quick-sketches) raised the lead customer topic with the remaining count. Ask before using Codex again. Two full rounds used up a five-hour limit. Pause feature expansion while testing this.
+
+## Next session without prior context
+
+Start with the [benchmark runbook](AW-50-benchmark.md#first-run). The local control has already reproduced the map issue. The open question is whether a real assistant and SE notice it when a customer reverses an earlier decision. The control never showed an SE a recommendation. Start with the web change only. Keep the other two scenarios for replication.
+
+- If the map stayed old, record the input revision and the tool response for [AW-51A](AW-51-review.md#aw-51a).
+- If the tool found a problem but the assistant omitted it, capture the visible reply separately. Investigate the summary and client before changing the evaluator.
+- If both were correct but the SE had to reconstruct the decision in Studio, record which reference or question disappeared for [AW-51C](AW-51-review.md#aw-51c).
+
+Stop after recording one observed outcome and one next action. Do not turn this session into a dashboard, agent integration or release. Keep the existing AW-50 exit criteria.
 
 ## Find the right working tree
 
@@ -14,7 +32,7 @@ Run `git status -sb`, `git worktree list` and `git log -1 --oneline`. Check untr
 
 - Prioritize the Azure Solution Engineer's customer conversation. Defer new drawing and modeling features, the standalone dashboard and AW-49 CLI work.
 - [Choose the interface per task](README.md#choosing-studio-mcp-or-both). MCP guides discovery, research and revision. Studio supports manual design, inspection and presentation. Share validation and protect handoffs. The duplicated proposal form was removed deliberately. The original Orders starter stays.
-- Keep all 68 tools available subject to permissions. The proposed 15-tool starting set is an experiment. Only two of eight modeled paths fit without more discovery. Never make a missing specialist tool a reason to overwrite a file or bypass a read-only session.
+- Keep all 69 tools available subject to permissions. The proposed 15-tool starting set is an experiment. Only two of eight modeled paths fit without more discovery. Never make a missing specialist tool a reason to overwrite a file or bypass a read-only session.
 - Keep all work local unless directed otherwise. Use fictional examples and isolated temporary `AZWEAVE_DIR` folders. Never use the private library or publish Studio links as test evidence.
 
 ## What works and what remains open

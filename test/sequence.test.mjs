@@ -25,7 +25,7 @@ async function edit(text,action){
 const login=fs.readFileSync(new URL('../examples/User login.mmd',import.meta.url),'utf8')
 const messages=s=>parseSequence(s).messages.map(({src,dst,label,reply,group})=>[src,dst,label,reply,group])
 test('AW-22: ordered declarations, quoted text, comments and repeated occurrences stay distinct',async()=>{
-  const base='shape: sequence-diagram\n# actor detail\na: "A" {shape: person} # keep\nb: "B"\na -> b: "Go #1" # original\n'
+  const base='layout: sequence\n# actor detail\na: "A" {shape: person} # keep\nb: "B"\na -> b: "Go #1" # original\n'
   const copied=await edit(base,{op:'duplicate',index:0})
   const literal='Review: "✓" {x} $'+'{a} • a -> b'
   const change=await edit(copied,{op:'edit',index:1,fields:{src:'b',dst:'a',label:literal,reply:true,group:''}})

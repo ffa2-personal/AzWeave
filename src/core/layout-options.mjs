@@ -38,7 +38,8 @@ export function layoutOptions(text,ast,diagram,direction='down'){
       }
       if(k.value?.map&&!k.edges&&!k.value.map.nodes?.some(({map_key:child})=>{
         const name=span(child?.key),value=span(child?.value?.unquoted_string||child?.value?.double_quoted_string)
-        return name&&value&&text.slice(...name)==='shape'&&/sql_table|class|sequence_diagram/.test(text.slice(...value))
+        return name&&value&&(text.slice(...name)==='shape'&&/^(?:sql[_-]table|class|sequence[-_]diagram)$/.test(text.slice(...value))||
+          text.slice(...name)==='layout'&&text.slice(...value)==='sequence')
       }))visit(k.value.map)
     }
   }

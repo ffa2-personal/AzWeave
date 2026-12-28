@@ -66,6 +66,7 @@ export function createWorkshopCopy({api}){
     if(plan.blockers.length)fail(plan.blockers.join(' '))
     if(text!==undefined&&text!==plan.text)fail('Use the unchanged candidate from the D2 preview.')
     const made=await api('create',{name:to,text:plan.text,workshopFrom:{name,revision}})
-    return {name:to,revision:made.revision,shapes:plan.topology.after.nodes.length,connections:plan.topology.after.edges.length,warnings:plan.warnings}
+    return {name:to,revision:made.revision,shapes:plan.topology.after.nodes.length,connections:plan.topology.after.edges.length,warnings:plan.warnings,
+      ...(made.historyWarning&&{historyWarning:made.historyWarning})}
   }
 }

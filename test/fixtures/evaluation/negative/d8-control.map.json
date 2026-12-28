@@ -1,0 +1,8 @@
+{
+  "nodes": ["bus", "worker", "db", "state"],
+  "edges": [
+    {"src": "worker", "dst": "bus"},
+    {"src": "worker", "dst": "db"},
+    {"src": "worker", "dst": "state"}
+  ]
+}

@@ -1,0 +1,24 @@
+# azweave: 0.2
+# Synthetic, fictional negative-test fixture. See cases.json. Do not weaken it to make a check pass.
+# D1 control: the same design with the required call to the signing-key vault.
+direction: right
+
+web: "Parcel web app" {
+  service: azure.app-service
+  identity: system-assigned
+}
+db: "Parcel database" {
+  service: azure.sql-database
+}
+vault: "Signing keys" {
+  service: azure.key-vault
+}
+
+web -> db: "Store parcel events" {
+  protocol: TDS
+  authentication: managed-identity
+}
+web -> vault: "Read signing key" {
+  protocol: HTTPS
+  authentication: managed-identity
+}

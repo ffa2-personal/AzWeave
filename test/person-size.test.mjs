@@ -50,7 +50,7 @@ test('sizing people leaves source ranges and sequence diagrams alone',async()=>{
   const text='user: Customer {shape: person}\napi: API\nuser -> api: Order\n'
   assert.deepEqual((await runD2({text})).fragments.statements.map(([from,to])=>text.slice(from,to)),text.trim().split('\n'))
   assert.equal((await runD2({text,move:{ids:['user'],rename:'buyer'}})).text,text.replaceAll('user','buyer'))
-  const sequence=await runD2({text:'shape: sequence_diagram\n'+text})
+  const sequence=await runD2({text:'layout: sequence\n'+text})
   assert.notDeepEqual(sizes(sequence),{user:[58,66]})
 })
 
@@ -66,7 +66,7 @@ test('a slow layout arranges a diagram with people once',async t=>{
   assert.deepEqual(once.diagram,twice.diagram)
   assert.deepEqual(once.graph.ast,twice.graph.ast)
   // No figure to size: the author's text is laid out as it is, without looking again.
-  for(const plain of ['person: Not a figure\napi: API\n','shape: sequence_diagram\n'+text]){
+  for(const plain of ['person: Not a figure\napi: API\n','layout: sequence\n'+text]){
     layouts.length=0
     assert.equal(await sizePeopleOnce(engine,plain,options),'plain')
     assert.deepEqual(layouts,['elk'])

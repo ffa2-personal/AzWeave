@@ -922,6 +922,36 @@ async function checkWorkspace(){
     [['missing-target','/links/2/target'],['missing-target','/checks/0/target']])
   assert.deepEqual((await checkLines('sql-private')).map(([state])=>state),['satisfied','unknown',undefined])
   assert.match((await checkLines('sql-private'))[2][1],/^Broken reference\. api → db has 1 connection, so there is no index 1\./)
+  // AW-52 G1: a prohibition is listed with the connections it found, and two checks of the companion that cannot both hold are one conflict naming both owners.
+  const prohibited=JSON.parse(fs.readFileSync(new URL('../examples/Orders API private.spec.json',import.meta.url),'utf8'))
+  prohibited.requirements[0].owner='Security team'
+  prohibited.requirements.push({id:'sql-keys',statement:'Allow keys for SQL during the pilot.',kind:'constraint',priority:'recommended',status:'agreed',owner:'Finance'})
+  prohibited.links.push({requirement:'sql-keys',target:sqlEdge})
+  prohibited.checks=[{id:'no-callback',requirement:'sql-private',target:{edge:{src:'db',dst:'api'}},op:'absent'},
+    {id:'no-identity',requirement:'sql-keys',target:{connections:'all'},field:'authentication',op:'none',expected:'managed-identity'},
+    {id:'sql-auth',requirement:'sql-private',target:sqlEdge,field:'authentication',op:'eq',expected:'managed-identity'},
+    {id:'sql-key',requirement:'sql-keys',target:sqlEdge,field:'authentication',op:'eq',expected:'key'}]
+  await selectSpec(prohibited)
+  await page.locator('#ideaList [data-conflict]').waitFor()
+  assert.equal(await page.locator('#ideaStatus.error').textContent(),'Approval blocked · Conflicting checks: 1')
+  assert.deepEqual(await page.locator('#ideaList [data-conflict]').evaluateAll(cards=>cards.map(card=>[card.querySelector('b').textContent,card.querySelector('p').textContent])),
+    [['Approval blocked','Conflict: sql-auth, sql-key allow no common authentication on connection api → db [0]. Requirements sql-keys (Finance) and sql-private (Security team) cannot both hold. Review the constraints with their owners.']])
+  assert.match(await readiness.textContent(),/Review readiness: incomplete.*sql-auth, sql-key: policy-conflict/)
+  assert.equal(await page.locator('#ideaList [data-diagnostic]').count(),0)
+  assert.deepEqual(await checkLines('sql-private'),[
+    ['satisfied','Check no-callback: satisfied · expected no connection db → api · found none'],
+    ['satisfied','Check sql-auth: satisfied · expected authentication managed-identity · observed managed-identity']])
+  assert.deepEqual(await checkLines('sql-keys'),[
+    ['violated','Check no-identity: violated · expected no connection with authentication managed-identity · found (api -> db)[0] · for information'],
+    [undefined,'Requirement sql-keys (Finance) prohibits authentication managed-identity, and 1 connection declares it: (api -> db)[0].'],
+    ['violated','Check sql-key: violated · expected authentication key · observed managed-identity · for information'],
+    [undefined,'connection api → db [0] declares authentication managed-identity, not key.']])
+  // A proposed requirement is not yet asked for: the same checks are information, not a conflict.
+  prohibited.requirements.at(-1).status='proposed'
+  await selectSpec(prohibited)
+  await page.locator('#ideaList [data-checks]').waitFor()
+  assert.equal(await page.locator('#ideaList [data-conflict]').count(),0)
+  assert.doesNotMatch(await readiness.textContent(),/policy-conflict/)
   // An invalid operator is a problem in the file: nothing is evaluated from it.
   checked.checks[0].op='ne'
   await selectSpec(checked)
@@ -1129,6 +1159,46 @@ async function checkWorkspace(){
   assert.match(await page.locator('[data-observation=satisfied]').textContent(),/expected at most 3600000 ms · observed 3600000 ms/)
   assert.ok((await page.locator('[data-evidence-ref=selected]').textContent()).includes(drill.sourceRef))
   assert.equal(await page.locator('[data-evidence-ref] :is(img,a)').count(),0)
+  // Dated evidence for a requirement verified by review (G5): its dates are shown, never a
+  // missing measurement, and past its expiry the requirement is unknown and blocks.
+  const datedSpec=structuredClone(spec)
+  datedSpec.requirements.push({id:'pen-test',statement:'A penetration test finds no public path to the database.',kind:'constraint',priority:'mandatory',status:'agreed',
+    acceptance:'The penetration test report shows no public path.',verification:'review'})
+  datedSpec.links.push({requirement:'pen-test',target:{node:'db'}})
+  await selectSpec(datedSpec)
+  const penTest=page.locator('[data-requirement=pen-test]')
+  await penTest.waitFor({state:'attached'})
+  const reviewedDigest=(await page.locator('[data-evidence=selected] .fine').textContent()).match(/[a-f0-9]{64}/)[0]
+  assert.notEqual(reviewedDigest,drill.designDigest)
+  const penRecord={id:'pen-test-1',requirement:'pen-test',designDigest:reviewedDigest,method:'Independent penetration test',sourceRef:'PT-2025-014'}
+  const selectReports=(...records)=>page.locator('#evidenceFile').setInputFiles({name:'Dated.evidence.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({schemaVersion:1,records:[{...drill,designDigest:reviewedDigest},...records]}))})
+  await selectReports({...penRecord,expiresAt:'2026-06-30T00:00:00Z'})
+  await penTest.locator('[data-evidence-ref=expired]').waitFor({state:'attached'})
+  assert.equal(await penTest.locator('[data-evidence-ref=expired]').textContent(),
+    'Evidence pen-test-1 (user-supplied): expired · no capture time · expires 2026-06-30T00:00:00.000Z · method: Independent penetration test · reference: PT-2025-014')
+  assert.equal(await penTest.locator('[data-observation]').textContent(),'Dated evidence (user-supplied): unknown')
+  assert.equal(await penTest.getAttribute('data-verification'),'unknown')
+  assert.match(await readiness.textContent(),/Review readiness: incomplete.*pen-test: evidence-unknown/)
+  assert.doesNotMatch(await page.locator('#ideaBody').textContent(),/undefined|NaN/)
+  assert.match(await page.locator('[data-observations]').textContent(),/Not verified: pen-test$/)
+  await baselineView('draft')
+  assert.deepEqual(await blockers(),[['evidence-unknown','pen-test']])
+  await view('requirements')
+  await selectReports({...penRecord,capturedAt:'2026-07-01T09:00:00Z',expiresAt:'2027-06-30T00:00:00Z'})
+  await penTest.locator('[data-evidence-ref=selected]').waitFor({state:'attached'})
+  assert.equal(await penTest.locator('[data-evidence-ref=selected]').textContent(),
+    'Evidence pen-test-1 (user-supplied): selected · captured 2026-07-01T09:00:00.000Z · expires 2027-06-30T00:00:00.000Z · method: Independent penetration test · reference: PT-2025-014')
+  assert.equal(await penTest.locator('[data-observation]').textContent(),'Dated evidence (user-supplied): current · the reviewer still accepts the criterion')
+  assert.match(await readiness.textContent(),/Review readiness: ready/)
+  // A record without dates never expires, and the measurement beside it is shown as before.
+  await selectReports(penRecord)
+  await penTest.locator('[data-evidence-ref=selected]:text-matches("no capture time · no expiry")').waitFor({state:'attached'})
+  assert.match(await page.locator('[data-requirement=restore-time] [data-evidence-ref=selected]').textContent(),/selected · 3600000 ms · captured 2026-12-01T10:00:00\.000Z · expires 2027-01-01T00:00:00\.000Z · method: Restore drill/)
+  assert.doesNotMatch(await page.locator('#ideaBody').textContent(),/undefined|NaN/)
+  await selectSpec(spec)
+  await selectProof(drill)
+  await page.locator('[data-requirement=restore-time] [data-evidence-ref=selected]').waitFor({state:'attached'})
   await page.keyboard.press('Escape')
   const provenSummary=fs.readFileSync(await (await downloadFile('md')).path(),'utf8')
   assert.match(provenSummary,/Observations \(user-supplied\) as of 2026-12-18T09:30:00\.000Z:[\s\S]+`restore-time`: \*\*satisfied\*\*/)
@@ -1481,7 +1551,7 @@ async function checkWorkspace(){
   assert.deepEqual(await geometry('#drawing'),initialRoutes)
   // A slow TALA layout: ELK shows first, and TALA replaces it once it is ready
   // and no dialog is open. The source is never touched.
-  const slow='# @layout tala\nslow -> layout: Arranged later'
+  const slow='# @layout tala\nslow -> later: Arranged later'
   let releaseTala
   await page.route('**/api/d2',async route=>{
     const body=route.request().postDataJSON()

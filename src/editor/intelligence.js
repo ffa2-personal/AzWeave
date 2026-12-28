@@ -11,7 +11,7 @@ import {answerQuestion,reopenQuestion} from '../core/workshop.mjs'
 import {parseSpec,maxSpecSource} from '../core/architecture-spec.mjs'
 import {trace,coverageText,describe} from '../core/traceability.mjs'
 import {verificationSummary,checksText,fitnessScope} from '../intelligence/fitness.mjs'
-import {architectureReport,observationsText,observationScope,maxEvidenceSource} from '../intelligence/evidence.mjs'
+import {architectureReport,observationsText,observationScope,maxEvidenceSource,datedField} from '../intelligence/evidence.mjs'
 import {reviewReadiness} from '../intelligence/readiness.mjs'
 import {maxPolicySource} from '../intelligence/policy-packs.mjs'
 import {utcTime} from '../core/digest.mjs'
@@ -287,9 +287,14 @@ export function setupIntelligence({editor,api,source,notify,conflicted,cards,cur
   }
   // The evidence file and the time its measurements are read as of. The time is
   // typed, or filled from the device clock only when asked.
-  function observe(proof,designDigest){
-    const box=card(proof.name??'No evidence selected',proof.name?'Measurements that someone supplied, read once from this file. AzWeave did not take, fetch or verify them. After editing the file, select it again.':
-      'A requirement verified by observation needs a measurement, such as a tested recovery time. Select the evidence JSON file that records it. The file stays on this device and is never changed.')
+  // `observing` is false when no requirement is verified by observation: the
+  // file then holds dated evidence for requirements verified by review, which is optional.
+  function observe(proof,designDigest,observing){
+    const box=card(proof.name??'No evidence selected',proof.name?
+      observing?'Measurements that someone supplied, read once from this file. AzWeave did not take, fetch or verify them. After editing the file, select it again.':
+        'Dated evidence that someone supplied, read once from this file. AzWeave did not open or verify it. After editing the file, select it again.':
+      observing?'A requirement verified by observation needs a measurement, such as a tested recovery time. Select the evidence JSON file that records it. The file stays on this device and is never changed.':
+        'A requirement verified by review can have dated evidence, such as a report that is valid until a date. This is optional. Select the evidence JSON file that records it: past its expiry the requirement is unknown. The file stays on this device and is never changed.')
     box.dataset.evidence=proof.name?'selected':'none'
     if(designDigest)add(box,'p',`An evidence record names the design it was measured for. Design digest: ${designDigest}`).className='fine'
     action(box,proof.name?'Select again':'Select evidence file',()=>proofs.click())
@@ -339,7 +344,9 @@ export function setupIntelligence({editor,api,source,notify,conflicted,cards,cur
     const verified=new Map(fitness&&verificationSummary(spec,[...fitness.results,...observations.results]).map(row=>[row.requirement,row]))
     const diagnostics=index?.diagnostics??spec.diagnostics
     const count=value=>requirements.filter(r=>r.status===value).length
-    if(conflicts.length)message(`Approval blocked · Policy conflicts: ${conflicts.length}`,true)
+    // A conflict between the companion's own checks names its requirements; one with a policy rule does not.
+    const fromPacks=conflicts.filter(conflict=>!conflict.requirements).length
+    if(conflicts.length)message(`Approval blocked · ${fromPacks===conflicts.length?'Policy conflicts':fromPacks?'Conflicts between checks and policies':'Conflicting checks'}: ${conflicts.length}`,true)
     else if(!diagnostics.length)message(`Requirements: ${requirements.length} · Agreed: ${count('agreed')} · Proposed: ${count('proposed')} · Retired: ${count('retired')}`)
     else if(index)message(`${diagnostics.length} broken ${diagnostics.length>1?'links':'link'} in ${loaded.name}. Correct the link or the diagram, then select the file again.`,true)
     else message(`${diagnostics.length} ${diagnostics.length>1?'problems':'problem'} in ${loaded.name}${selection?' or selected policies':''}. Correct the file, then select it again.`,true)
@@ -356,7 +363,9 @@ export function setupIntelligence({editor,api,source,notify,conflicted,cards,cur
     }
     for(const d of [...diagnostics,...fitness?.diagnostics??[]])card(d.pointer||loaded.name,d.message).dataset.diagnostic=d.code
     const observing=requirements.some(r=>r.verification==='observation')
-    if(index&&(observing||proof.name))observe(proof,evaluation.designDigest)
+    // Dated evidence can be supplied for a requirement verified by review as well.
+    const reviewing=requirements.some(r=>r.status!=='retired'&&(r.verification??'review')==='review')
+    if(index&&(observing||reviewing||proof.name))observe(proof,evaluation.designDigest,observing)
     for(const d of observations?.diagnostics??[])card(`${proof.name}${d.pointer&&' · '+d.pointer}`,d.message).dataset.evidenceDiagnostic=d.code
     if(index&&requirements.length){
       const {coverage}=index
@@ -366,7 +375,9 @@ export function setupIntelligence({editor,api,source,notify,conflicted,cards,cur
       if(coverage.untraced.length)add(box,'p',`Not traced: ${coverage.untraced.join(', ')}`)
     }
     // No card without a check or a requirement that needs one: an empty list claims nothing.
-    const unverified=observed=>[...verified.values()].filter(row=>row.blocking&&(row.method==='observation')===observed).map(row=>row.requirement)
+    // A review requirement held back by its dated evidence is listed with the observations.
+    const lapsed=new Set(observations?.results.filter(result=>result.field===datedField&&!['satisfied','not-applicable'].includes(result.outcome)).map(result=>result.requirement))
+    const unverified=observed=>[...verified.values()].filter(row=>row.blocking&&(row.method==='observation'||lapsed.has(row.requirement))===observed).map(row=>row.requirement)
     const blocking=unverified(false),unobserved=unverified(true)
     if(fitness?.results.length||blocking.length){
       const box=card(`Checks: ${checksText(fitness.results)}`,fitnessScope(fitness.results,data?.boards?.length))
@@ -375,26 +386,33 @@ export function setupIntelligence({editor,api,source,notify,conflicted,cards,cur
     }
     // Observations are counted apart from checks: a measurement someone supplied is not a declared field.
     if(observations?.results.length){
-      const box=card(`Observations: ${observationsText(observations.results)} · user-supplied`,observationScope(observations.results,observations.asOf).trim())
+      const box=card(`${observations.results.every(result=>result.field===datedField)?'Dated evidence':'Observations'}: ${observationsText(observations.results)} · user-supplied`,observationScope(observations.results,observations.asOf).trim())
       box.dataset.observations=observations.results.length
       if(unobserved.length)add(box,'p',`Not verified: ${unobserved.join(', ')}`)
     }
     const results=new Map(fitness?.results.map(result=>[result.id,result])),sources=new Map(observations?.records.map(record=>[record.id,record]))
     // A measurement compared with the goal. Its reference is shown as text and never opened.
-    function measure(box,{outcome,expected,observed,gating,reason,evidenceRefs}){
-      const line=add(box,'p',`Observation (user-supplied): ${outcome} · expected at most ${expected===null?'no value':expected+' ms'} · observed ${observed===null?'no value':observed+' ms'}${gating||outcome==='not-applicable'?'':' · for information'}`)
+    // Dated evidence for a review has no measurement: its dates are shown instead, and current evidence never replaces the reviewer.
+    function measure(box,{outcome,field,expected,observed,gating,reason,evidenceRefs}){
+      const dated=field===datedField,information=gating||outcome==='not-applicable'?'':' · for information'
+      const line=add(box,'p',dated?`Dated evidence (user-supplied): ${outcome==='satisfied'?'current · the reviewer still accepts the criterion':outcome}${information}`:
+        `Observation (user-supplied): ${outcome} · expected at most ${expected===null?'no value':expected+' ms'} · observed ${observed===null?'no value':observed+' ms'}${information}`)
       line.dataset.observation=outcome
       if(reason)add(box,'p',reason).className='fine'
       for(const {id,state,measuredMs,capturedAt,expiresAt,reason} of evidenceRefs){
         const {method,sourceRef}=sources.get(id)
-        add(box,'p',`Evidence ${id} (user-supplied): ${state} · ${measuredMs} ms · captured ${capturedAt}${expiresAt?` · expires ${expiresAt}`:''} · method: ${method} · reference: ${sourceRef}`).dataset.evidenceRef=state
+        add(box,'p',`Evidence ${id} (user-supplied): ${state} · ${measuredMs==null?'':`${measuredMs} ms · `}${capturedAt?`captured ${capturedAt}`:'no capture time'}${expiresAt?` · expires ${expiresAt}`:dated?' · no expiry':''} · method: ${method} · reference: ${sourceRef}`).dataset.evidenceRef=state
         if(reason)add(box,'p',reason).className='fine'
       }
     }
     // A check on a requirement that is not agreed and mandatory is shown for information.
     function verify(box,{checks,status,reason}){
-      for(const {id,outcome,field,op,expected,observed,gating,reason} of checks.map(id=>results.get(id))){
-        const line=add(box,'p',`Check ${id}: ${outcome} · expected ${field} ${op==='eq'?expected:`one of ${expected.join(', ')}`} · observed ${observed??'no value'}${gating||outcome==='not-applicable'?'':' · for information'}`)
+      for(const {id,outcome,target,field,op,expected,observed,gating,reason,matches} of checks.map(id=>results.get(id))){
+        // A prohibition expects a connection, or a value on any connection, not to be there.
+        const found=matches?.length?matches.map(match=>match.id??`${match.src} → ${match.dst} [${match.index}]`).join(', '):'none'
+        const said=op==='absent'?`expected no ${describe(target)} · found ${found}`:op==='none'?`expected no connection with ${field} ${expected} · found ${found}`:
+          `expected ${field} ${op==='eq'?expected:`one of ${expected.join(', ')}`} · observed ${observed??'no value'}`
+        const line=add(box,'p',`Check ${id}: ${outcome} · ${said}${gating||outcome==='not-applicable'?'':' · for information'}`)
         line.dataset.check=outcome
         if(reason)add(box,'p',reason).className='fine'
       }
@@ -673,7 +691,7 @@ export function setupIntelligence({editor,api,source,notify,conflicted,cards,cur
       objectives:'Declared latency targets. AzWeave does not measure performance.',
       intent:'Review declared data flows, access, failure behavior and assumptions. These declarations describe the design only.',
       questions:'What is still undecided, as recorded in this .azweave file. Answering, dropping or promoting a question edits Code; Undo reverts it.',
-      requirements:'Requirements and their links from a companion JSON file you select, read against this .azweave file. Download the companion after editing. Select the latest JSON again after reopening. Evidence for a requirement verified by observation comes from a second file you select.',
+      requirements:'Requirements and their links from a companion JSON file you select, read against this .azweave file. Download the companion after editing. Select the latest JSON again after reopening. Evidence for a requirement verified by observation, and optional dated evidence for one verified by review, comes from a second file you select.',
       suggest:'Optional additions based on service icons. Check the proposed data flow before applying.',
       changes:'What changed in the architecture since this file was opened here. Moving shapes and other layout edits are left out.',
       compare:'Two designs for the same workload, side by side: what differs and which review questions only one of them raises.',

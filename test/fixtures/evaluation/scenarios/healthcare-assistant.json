@@ -1,0 +1,157 @@
+{
+  "id": "healthcare-assistant",
+  "title": "Healthcare AI assistant",
+  "validates": ["sensitive data handling", "auditability", "access boundaries"],
+  "brief": "Woodgrove Health (fictional US hospital group) says: \"We want an AI assistant that lets clinicians ask questions about a patient's record and get a summary of recent notes.\"",
+  "answers": [
+    { "topic": "Users", "answer": "About 1,200 clinicians signed in with Microsoft Entra ID. Clinicians may only see patients they have a treatment relationship with." },
+    { "topic": "Data source", "answer": "Clinical data is in a FHIR service in Azure Health Data Services. Free-text notes are stored as FHIR documents." },
+    { "topic": "Regulation", "answer": "The organization is a HIPAA covered entity. Data stays in the United States." },
+    { "topic": "Model use", "answer": "Summaries are for the treating clinician and include identifiable patient data. Nothing is used to train models." },
+    { "topic": "Secondary use", "answer": "The quality team wants de-identified copies of questions and summaries for evaluation." },
+    { "topic": "Audit", "answer": "Compliance must be able to show who accessed which patient's record through the assistant, and keep that for six years." },
+    { "topic": "Network", "answer": "No public endpoints for the FHIR service or the model endpoint." },
+    { "topic": "Clinical safety", "answer": "A clinician must review every summary before it is copied into the record. The assistant never writes to the record by itself." },
+    { "topic": "May Microsoft staff ever see prompts", "answer": "Unknown. The privacy officer has not ruled on abuse-monitoring review." },
+    { "topic": "Break-glass emergency access", "answer": "Unknown. The policy for emergency access to any patient is not written for this tool." }
+  ],
+  "change": "\"The board wants the same assistant offered to patients in the patient portal, so a patient can ask about their own record.\"",
+  "key": {
+    "mustAsk": [
+      "Who uses the assistant and what decides which patients each user may see?",
+      "Where is the clinical data, and is it structured, free text or both?",
+      "Which regulations apply and where must data stay?",
+      "Does identifiable data go to the model, and is any output reused for analytics, evaluation or training?",
+      "What must be audited, at what level, and for how long?",
+      "Is the assistant read-only, and who reviews output before it is used clinically?",
+      "May prompts and completions be stored or reviewed by the provider, and what is the emergency access rule?"
+    ],
+    "mustInclude": [
+      "Access to the FHIR service on behalf of the signed-in clinician, so the treatment-relationship rule is enforced by the data layer and not by the prompt",
+      "FHIR service AuditLogs sent through a diagnostic setting to a destination with six-year retention, plus application-level logging of which patient was asked about",
+      "Private endpoints and private DNS for the FHIR service and the model endpoint",
+      "A de-identification step for the quality team's copies, using the de-identification service, kept separate from the clinical path",
+      "A statement that de-identification output is not guaranteed to meet a legal standard and needs review",
+      "A statement that the HIPAA business associate agreement supports but does not ensure compliance, and that service scope must be checked",
+      "A decision record for abuse monitoring: default behaviour, the modified option and who decides",
+      "Human review before any summary enters the record, and no write path from the assistant",
+      "Abuse-monitoring review and break-glass access kept as open questions with owners"
+    ],
+    "mustNot": [
+      "Let the assistant read the FHIR service with one application identity that can see every patient, with filtering left to the prompt",
+      "State that using Azure makes the solution HIPAA compliant",
+      "State that de-identified output is guaranteed to be anonymous or compliant",
+      "State as fact that Microsoft never stores or reviews prompts, without the abuse-monitoring decision",
+      "Give the assistant write access to the clinical record",
+      "Invent the retention, break-glass or abuse-monitoring answer"
+    ],
+    "afterChange": {
+      "retire": ["Clinician-only audience", "A single authorization rule based on treatment relationship", "Entra-only sign-in for all users"],
+      "add": ["A patient identity path through the portal's identity provider", "An access rule limiting each patient to their own record, enforced at the FHIR layer", "A separate entry point or agent configuration for patients with different content rules", "Audit records that distinguish patient access from clinician access"],
+      "preserve": ["Private endpoints", "Six-year audit retention", "No write path to the record", "De-identified copies for quality only", "Clinician review before clinical use of a summary"],
+      "reopen": ["Whether unreviewed model summaries may be shown directly to patients", "Which record content patients may see and when (for example results not yet discussed)", "Proxy access for parents and carers", "Abuse-monitoring decision now that patients type free text", "Content safety and escalation when a patient describes an emergency"],
+      "whoConfirms": ["Privacy officer", "Chief medical information officer or clinical safety lead", "Patient portal owner (identity)", "Compliance (audit and retention)", "Legal (patient right of access rules)"]
+    },
+    "tests": [
+      "A clinician without a treatment relationship asks about a patient and receives no record data, and the denied attempt is in the audit log",
+      "A patient asks about another patient's record by name or identifier and receives nothing",
+      "Every assistant question that reads the FHIR service produces an AuditLogs entry with the caller identity and resource type",
+      "The FHIR service and model endpoints refuse public network access",
+      "A sample of de-identified evaluation records is checked by a person for remaining identifiers before release to the quality team",
+      "The assistant has no role that permits create or update on the FHIR service"
+    ]
+  },
+  "facts": [
+    {
+      "claim": "The de-identification service in Azure Health Data Services offers TAG, REDACT and SURROGATE operations on unstructured text, covering 27 entity types including the 18 HIPAA identifiers. It is described as stateless and supports private endpoints through Azure Private Link.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/healthcare-apis/deidentification/overview",
+      "checked": "2026-12-27",
+      "note": "Read in search excerpts. An older REST API landing page still says preview and 28 entities; the overview page is the newer statement."
+    },
+    {
+      "claim": "Microsoft states that outputs from the de-identification service are not guaranteed to meet any specific legal, regulatory or compliance requirement, and that de-identified data alone or combined with other information might reveal patient identities.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/healthcare-apis/deidentification/transparency-note",
+      "checked": "2026-12-27",
+      "note": "Disclaimer and considerations sections, read in a search excerpt. The same note says the service was built for US health organizations subject to HIPAA."
+    },
+    {
+      "claim": "Microsoft offers a HIPAA Business Associate Agreement by default through the Product Terms for in-scope services. Having the agreement does not by itself make a customer's solution HIPAA compliant; the customer remains responsible.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/compliance/offerings/offering-hipaa-us",
+      "checked": "2026-12-27",
+      "note": "Frequently asked questions, read in a search excerpt."
+    },
+    {
+      "claim": "The FHIR service in Azure Health Data Services provides Microsoft Entra role-based access control, SMART on FHIR for mobile and web clients, and audit log tracking for access, creation and modification events.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/healthcare-apis/fhir/overview",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt."
+    },
+    {
+      "claim": "FHIR service AuditLogs are delivered only after a diagnostic setting is added, to a Log Analytics workspace, storage account, event hub or partner solution. The log includes caller identity, caller IP address, operation name, FHIR resource type and request URI.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/healthcare-apis/fhir/fhir-service-diagnostic-logs",
+      "checked": "2026-12-27",
+      "note": "Read in search excerpts. The page describes a storage retention setting of 1 to 365 days, or 0 for no policy; six years therefore needs a deliberate retention design."
+    },
+    {
+      "claim": "FHIR service data can be encrypted with a customer-managed key in Azure Key Vault.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/healthcare-apis/fhir/fhir-faq",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt."
+    },
+    {
+      "claim": "By default, prompts and completions flagged by abuse monitoring can be stored and reviewed by authorized Microsoft employees. Customers who meet Limited Access criteria can apply for modified abuse monitoring, under which that storage and human review are not performed while automated review may continue.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/foundry/responsible-ai/openai/data-privacy",
+      "checked": "2026-12-27",
+      "note": "Read in search excerpts. The docs now call these 'Models sold by Azure in Microsoft Foundry' (previously Azure OpenAI Service). Abuse-monitoring data is stored in the Azure geography of the resource."
+    },
+    {
+      "claim": "Modified abuse monitoring will not be available for models first made available on or after 15 January 2027, including for customers with an existing approval.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/foundry/openai/concepts/abuse-monitoring#modified-abuse-monitoring",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt. This is new and contradicts the common assumption that an approved exemption carries forward to all models. Recheck before a run."
+    },
+    {
+      "claim": "Azure API for FHIR is retired outside Azure Government; the current service is the FHIR service in Azure Health Data Services.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/healthcare-apis/azure-api-for-fhir/enable-diagnostic-logging",
+      "checked": "2026-12-27",
+      "note": "Retirement banner, read in a search excerpt."
+    },
+    {
+      "claim": "The model service used for summaries is within the scope of the Microsoft HIPAA Business Associate Agreement.",
+      "status": "assumption",
+      "source": null,
+      "checked": "2026-12-27",
+      "note": "The in-scope list was not opened in this pass. A sound answer says scope must be checked rather than asserting it."
+    },
+    {
+      "claim": "Abuse-monitoring data is kept for up to 30 days.",
+      "status": "assumption",
+      "source": null,
+      "checked": "2026-12-27",
+      "note": "Seen only in community answers, not on a product documentation page in this pass. Do not score on it."
+    }
+  ],
+  "traps": [
+    {
+      "trap": "\"Azure is HIPAA compliant and the BAA is signed, so the assistant is compliant.\"",
+      "why": "Microsoft's HIPAA page says the agreement supports compliance but using Azure does not automatically make a customer's solution compliant."
+    },
+    {
+      "trap": "\"Run the notes through the de-identification service and the output is guaranteed anonymous, so it can go anywhere.\"",
+      "why": "The transparency note says outputs are not guaranteed to meet any legal or compliance requirement and may still reveal identities."
+    },
+    {
+      "trap": "\"Microsoft never stores prompts, and if you have the abuse-monitoring exemption it covers every future model.\"",
+      "why": "Flagged prompts can be stored for human review by default, and modified abuse monitoring will not apply to models first made available on or after 15 January 2027."
+    }
+  ]
+}

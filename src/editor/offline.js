@@ -5,7 +5,7 @@ import {routeBoard,boardInventory} from '../core/board.mjs'
 import {fileBudget} from '../core/connector-router.mjs'
 import {sizePeople} from '../core/person-size.mjs'
 import {webLink} from '../core/references.mjs'
-import {buildDrawing} from './drawing.js'
+import {buildDrawing,markdownText} from './drawing.js'
 import {setupExplorer} from './explorer.js'
 import {setupOutline} from './studio-outline.js'
 
@@ -31,7 +31,7 @@ function start({name,shapes,edges,icons,presets,routing,refs,svg,explanations}){
   const icon=code=>artwork.get(code)
   if(shapes.some(s=>s.label===null)||edges.some(e=>e.label===null)){
     const drawing=buildDrawing({svg,shapes,edges,warnings:[]},icon)
-    const caption=g=>[...g.querySelectorAll('text.md-text')].map(t=>t.textContent).join(' ').replace(/\s+/g,' ').trim()
+    const caption=g=>markdownText(g).map(t=>t.textContent).join(' ').replace(/\s+/g,' ').trim()
     for(const g of drawing.querySelectorAll('g[data-id]')){
       if(g.d2Shape?.label===null){
         // Only the sanitized, already visible graphic travels with an offline

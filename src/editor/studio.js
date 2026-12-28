@@ -11,6 +11,7 @@ import {previewUpgrade} from './language-upgrade.js'
 import {House,PenTool,Compass,ClipboardCheck,ListChecks,PackageCheck,Keyboard,Settings,HardDrive,
   PanelLeftClose,FolderClosed,ChevronRight,Play,PanelRight,LayoutGrid,Columns2,MousePointer2,Hand,Waypoints} from 'lucide'
 import {isAzWeave,stem,sourceFormat} from '../core/formats.mjs'
+import {omittedRecords,omissionNotice,compiledD2Notice} from '../core/export-omissions.mjs'
 import {append,pin,pins} from '../core/d2-source.mjs'
 import {parseSequence} from '../core/sequence.mjs'
 import {setupSequence} from './sequence.js'
@@ -132,6 +133,12 @@ export function setupStudio(app){
       option('d2','Compiled D2 (.d2)')
     }
     option('portable','Portable D2')
+    // Mermaid and compiled D2 carry the picture and none of the records.
+    // Say so before the download, in the words the MCP tools use.
+    if(format==='azweave'){
+      const left=omissionNotice(omittedRecords(svg?.d2.model))
+      add(panel,'p','fine',['Mermaid and compiled D2 carry the picture only.',left,compiledD2Notice].filter(Boolean).join(' ')).dataset.exportNotice=''
+    }
   }
   function dialog(title){
     popup.querySelector('h2').textContent=title

@@ -8,7 +8,7 @@ The [SDA track and worked example](SDA.md) connect customer requirements to deci
 
 ## Status
 
-**Active work · [AW-50 agent handoff](AW-50-status.md)**. Start here for the checkpoint, decisions, remaining risks, reproducible checks and next client rehearsal.
+**Active work · [AW-50 agent handoff](AW-50-status.md)**. The [AW-52 scorecard](AW-52-results.md) ranks the gaps measured on 27 December 2026. Start here for the checkpoint, decisions, remaining risks, reproducible checks and next client rehearsal.
 
 Update this table when a spec starts or lands. Claim a spec by setting **In progress** with the branch name before starting, so parallel agents don't overlap.
 
@@ -28,7 +28,7 @@ Update this table when a spec starts or lands. Claim a spec by setting **In prog
 | [Language](../LANGUAGE_ROADMAP.md) | AW-01, AW-02 decisions, AW-03 questions, AW-04 review loop, AW-08 model fields and performance goals. LANG-01 named operations (0.3), LANG-02 ordered journeys (0.4), [LANG-03 scoped latency objectives](../AZWEAVE.md#scoped-latency-objectives) (0.5) and [LANG-04 interaction and delivery](../AZWEAVE.md#interaction-and-delivery) (0.6). [LANG-05 through LANG-08](../AZWEAVE.md#design-intent) add lineage, permissions, failure scenarios and dated assumptions (0.7) in Studio and MCP. AW-31 includes versioned fixtures and upgrade previews. | — | Validate the 0.7 preview in a workshop. Review external companion links separately after a rename. |
 | Studio | Design, Views, Review, Workshop, Present and Deliver on `main`. Requirements are in Review. See [unreleased changes](../../CHANGELOG.md#unreleased). | — | [Studio UI checks](../STUDIO_UI.md) for AW-50 handoff |
 | Review | AW-07 requirement checks, AW-05 design summary, AW-06 semantic diff and [AW-11](AW-11-alternatives.md) alternatives in Studio and MCP | — | AW-50 review using existing checks. AW-24 later. |
-| MCP and plugin | AW-09 customer meeting prompts, AW-17, AW-18, AW-19 `render_diagram` (SVG and PNG) and `check_layout`, AW-20 five reference architecture starters, [AW-21 local plugin and skills](AW-21-plugin-and-skills.md) | AW-50 workflow validation. The first build is in MCP preview `1.1.0-preview.4`. [Live rehearsals](AW-50-se-rehearsal.md#live-assistant-rehearsal) done in Claude Code and Codex | AW-50 trial with Solution Engineers |
+| MCP and plugin | AW-09 customer meeting prompts, AW-17, AW-18, AW-19 `render_diagram` (SVG and PNG) and `check_layout`, AW-20 five reference architecture starters, [AW-21 local plugin and skills](AW-21-plugin-and-skills.md) | AW-50 workflow validation. The first build is in MCP preview `1.1.0-preview.4`. [Live rehearsals](AW-50-se-rehearsal.md#live-assistant-rehearsal) done in Claude Code and Codex | [AW-50 comparative trial](AW-50-benchmark.md) with Solution Engineers |
 | Spec-driven Architecture | [SDA-01](SDA-01-requirements.md) companion, [SDA-02](SDA-02-traceability.md) traceability, [SDA-03](SDA-03-baselines.md) baselines, [SDA-04](SDA-04-fitness-functions.md) checks, [SDA-05](SDA-05-evidence.md) recovery-time evidence, [SDA-06](SDA-06-policy-packs.md) policies, [SDA-07](SDA-07-cli-ci.md) CLI, [SDA-08](SDA-08-implementation-contract.md) contracts, [SDA-09](SDA-09-spec-kit.md) Spec Kit and [SDA-10](SDA-10-architecture-drift.md) offline comparison. [Automated handoff tests](../../test/reference-handoff.test.mjs) cover the AW-20 Fabric and Foundry starters. | — | Pilot the handoff with a delivery engineer. ARM import depends on AW-13. Only the base diagram is evaluated. `evaluatorVersion` stays 1 until a release has produced baselines |
 
 Sprint 2 was integrated on `integration/sprint-2` from `main` at `0ea15e7`.
@@ -38,11 +38,21 @@ Use the planned work table below for the next waves.
 
 ## Planned work
 
-Follow the [roadmap](../ROADMAP.md) for wave exit tests. The Wave 2A visual editors are on `main` through AW-45. AW-50 is in progress, ahead of Wave 2B. Defer new drawing and modeling work and AW-49 while validating the MCP meeting workflow. When starting a spec, add the branch to **In progress** in the status table. On completion move the row to the implemented index and record any remaining limitations above.
+Follow the [roadmap](../ROADMAP.md) for wave exit tests and the [product direction](../ROADMAP.md#product-direction). The Wave 2A visual editors are on `main` through AW-45. AW-50 is in progress, ahead of Wave 2B. AW-51A through AW-51C follow it and come before canvas enhancements such as AW-48. Defer new drawing and modeling work and AW-49 while validating the MCP meeting workflow. When starting a spec, add the branch to **In progress** in the status table. On completion move the row to the implemented index and record any remaining limitations above.
 
 | Wave | ID | Spec | Priority | Size | Depends on | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2C (active) | [AW-50](AW-50-guided-mcp.md) | Guided architecture and MCP context budgets | P0 | L | AW-34, AW-35, AW-47 for hosted handoff | Guide an SE from a brief to a recommendation with explicit assumptions and prioritized questions. |
+| Next after 2C | [AW-51A](AW-51-review.md#aw-51a) | Check a changed answer | P0 | M | AW-50 | Detect stale maps and obsolete paths. Surface mandatory findings even on a matching draft. |
+| Next after 2C | [AW-51B](AW-51-review.md#aw-51b) | Trace the impact | P0 | M | AW-51A | Explain which linked decisions, owners and tests to revisit. Preserve unrelated decisions. |
+| Next after 2C | [AW-51C](AW-51-review.md#aw-51c) | Compare views | P0 | M | AW-51B | Show one revision consistently without exposing private content. |
+| Evaluation · automated suites done | [AW-52](AW-52-evaluation.md) | Architecture evaluation | P0 | L | AW-50 benchmark | Measure change handling, defect detection, history, round trips and scoring on synthetic fixtures. [Scorecard](AW-52-results.md). Live suites need an approved budget. |
+| Done on `eval/architecture-benchmark` | [AW-52 G1, G4–G9](AW-52-gaps.md) | Prohibited connections, questions already answered, reviewed-evidence expiry, save log, renames, Spec Kit questions, export omissions | P0–P2 | S–M each | AW-51A, AW-51F, AW-30 | Seven gaps closed or narrowed in [PR 82](https://github.com/ffa2-personal/AzWeave/pull/82): 1 of 9 seeded defects is still missed and no control raises a finding. |
+| Next after 2C | [AW-52 wave B: G2, G3](AW-52-gaps.md#batch-2) | Decisions the design contradicts, assumptions and reopening | P0 | M each | AW-51B | Planned, decisions recorded, not started. Then the [follow-ups](AW-52-gaps.md#follow-ups-from-the-merged-gaps): private ways in for a prohibited entry point, and coalesced Studio save logs. |
+| Trial · scripted run done | [AW-51D](AW-51-review.md#aw-51d) | Azure MCP discovery | P0 | S | AW-50 web control | No adapter: Cloud Architect added a turn and no Azure advice. Failure cases and an SE run remain. |
+| Trial | [AW-51E](AW-51-review.md#aw-51e) | Studio usability | P1 | S | AW-50 | Record where an SE loses context and propose the smallest fix. |
+| After 2C | [AW-51F](AW-51-review.md#aw-51f) | Evidence gaps | P1 | M | AW-51B | Test one additional comparison at a time with freshness and provenance. |
+| Trial | [AW-51G](AW-51-review.md#aw-51g) | Delivery interoperability | P1 | S per receiver | Two reviewed exports | Record which IDs, decisions and checks survive in each receiver. |
 | Preview–5 | [AW-31](AW-31-compatibility.md) | Language compatibility and migration | P1 | L | AW-01, AW-06, AW-18 | Detect changes in meaning and preview safe upgrades. |
 | 2B | [AW-24](AW-24-health.md) | Architecture health dashboard | P0 | M | SDA-07, AW-04 | Find review blockers and the next action in Studio. |
 | 2B | [AW-26](AW-26-what-if.md) | What-if analysis | P1 | M | AW-11, AW-17, AW-35, SDA-07 | Preview the consequences of one proposed edit. |
@@ -173,6 +183,7 @@ and compare runs only on the same machine.
 
 Follow [AGENTS.md](../../AGENTS.md). In particular:
 
+0. **Product test.** State in the spec how the change helps an architect make, explain, preserve or validate a better architectural decision. A change that only makes diagrams look better than the [presentable threshold](../ROADMAP.md#product-direction) needs, or matches a feature of a diagramming product, waits behind work that passes this test.
 1. **Edit source modules**, not generated bundles. Shared logic goes in `src/core/` or `src/intelligence/` so the editor and MCP use the same code.
 2. **Language changes** go through `src/core/azweave.mjs`. Existing `.d2` files and v0.1 `.azweave` files must keep their meaning byte for byte. Add a regression test that proves it.
 3. **MCP contract changes**: register tools in `mcp.mjs` with the correct `readOnlyHint`, because read-only sessions must not register write tools. Writes go through `api()` in `src/server/store.mjs` with a revision. Update `docs/AGENT_GUIDE.md`, `docs/MCP.md` and `test/mcp.test.mjs`.
@@ -207,3 +218,17 @@ Existing capabilities and tests remain supported. A decision to retire a workflo
 ## Spec template
 
 Each spec has the same sections: **Why**, **Scope**, **Design**, **Files**, [**Interface and handoff**](#choosing-studio-mcp-or-both), **Acceptance**, **Out of scope**. Acceptance items are written as test cases. Implement them as tests before marking the spec done.
+
+### Handoff for a contributor starting without the original discussion
+
+Keep the roadmap short. Name the user, the decision they need to make, the observed failure, the current priority and the evidence that unlocks the next task. Link to a stable task heading on this board or in its spec. Give each independently verifiable change its own ID.
+
+In the spec, make the following questions answerable from the checkout alone.
+
+- **Why and scope.** What can the user do now? Give one concrete before and after example. Distinguish an observation on a named revision from a hypothesis or proposed behavior.
+- **Design and files.** Where does the data enter, which existing function owns the rule and which tests already cover it? Identify inputs, outputs, error states, persistence and adjacent specs to avoid duplicating.
+- **Interface and handoff.** State who acts next, what they can see, what stays private, and which decisions require human confirmation. Include one example of the expected user-visible result.
+- **Acceptance and boundaries.** Give a command or reproducible walkthrough with a positive case, a failure case and an invariant. State the stopping point. For research, specify the artifact, the comparison and what would justify implementation. Leave unavailable trials unscored.
+- **On handoff.** Record branch, commit, commands, actual results, remaining unknowns and one next action in the linked status note. Update the board in the same change. Never describe a planned result as measured.
+
+For an example, see the [AW-51 worked change](AW-51-review.md#worked-example).

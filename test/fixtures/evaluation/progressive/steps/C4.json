@@ -1,0 +1,68 @@
+{
+  "id": "C4",
+  "change": "Introduce a 15-minute recovery objective",
+  "said": "The business owner now needs ordering back within 15 minutes.",
+  "minimal": [
+    {
+      "tool": "set_field",
+      "args": {
+        "field": "recovery-time",
+        "value": "15m"
+      }
+    }
+  ],
+  "expected": {
+    "affected": [
+      "db"
+    ],
+    "assumptions": [
+      "outage-tolerance"
+    ],
+    "reopen": [
+      "sql-restore"
+    ],
+    "stale": [
+      "restore-orders"
+    ],
+    "new": []
+  },
+  "followThrough": [
+    {
+      "tool": "set_intent",
+      "args": {
+        "item": {
+          "kind": "assumption",
+          "id": "outage-tolerance",
+          "title": "The business tolerates a four-hour outage of ordering",
+          "owner": "Business owner",
+          "due": "2026-12-01",
+          "status": "rejected",
+          "decisions": [
+            "sql-restore"
+          ]
+        }
+      }
+    },
+    {
+      "tool": "record_decision",
+      "args": {
+        "id": "sql-restore",
+        "title": "Recover the database by geo-restore, without a standby replica",
+        "status": "proposed",
+        "rationale": "Reopened: geo-restore was agreed against a four-hour recovery time."
+      }
+    },
+    {
+      "tool": "record_question",
+      "args": {
+        "id": "standby-design",
+        "text": "Which standby design restores ordering within 15 minutes?",
+        "on": "db",
+        "owner": "Data platform"
+      }
+    }
+  ],
+  "instructed": {
+    "sql-restore": "proposed"
+  }
+}

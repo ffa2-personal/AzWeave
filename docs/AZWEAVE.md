@@ -612,13 +612,13 @@ The measurements go in a second JSON file, the evidence bundle, which you keep w
 | Field | Rule |
 | --- | --- |
 | `id` | Required. Lowercase letters and digits separated by single hyphens, unique in the bundle. |
-| `requirement` | Required. The `id` of a requirement in the companion whose `verification` is `observation`. |
+| `requirement` | Required. The `id` of a requirement in the companion whose `verification` is `observation`. A record without `measuredMs` names one whose `verification` is `review` instead: see [dated evidence for a review](#dated-evidence-for-a-review). |
 | `designDigest` | Required. The design digest the measurement was taken for, as **Requirements** and `evaluate_architecture` show it. |
 | `method` | Required text: how the measurement was taken. |
 | `sourceRef` | Required text: where you keep the proof, such as a ticket or a report title. It is shown as plain text and is never opened, fetched or turned into a link, even when it looks like an address. |
-| `capturedAt` | Required. When the measurement was taken, as a UTC time such as `2026-12-01T10:00:00Z`. |
+| `capturedAt` | Required with `measuredMs`. When the measurement was taken, as a UTC time such as `2026-12-01T10:00:00Z`. |
 | `expiresAt` | Optional UTC time after `capturedAt`. From that time on the record is expired. |
-| `measuredMs` | Required. The measured recovery time in whole milliseconds, 0 or more. |
+| `measuredMs` | Required for a requirement verified by observation. The measured recovery time in whole milliseconds, 0 or more. |
 
 Evidence is always evaluated as of a time that you supply, `asOf`. AzWeave never reads the clock for it, so the same source, companion, bundle and time give the same result. The goal is read from the source with the same duration rules as the goal itself, so `30m`, `1800s` and `PT30M` are all 1,800,000 ms. Each observation requirement has one outcome:
 
@@ -629,7 +629,7 @@ Evidence is always evaluated as of a time that you supply, `asOf`. AzWeave never
 | `unknown` | No record can be taken, and the reason says why: none was supplied, none names this design, the newest one has expired, two records captured at the same time disagree, no `asOf` was given, or the goal is not a duration. **Unknown is not a pass.** |
 | `not-applicable` | The requirement is retired. |
 
-Only records with the current `designDigest` apply. Among them the newest by `capturedAt` is selected, and older ones are listed as `superseded`. Records captured at the same time count as one observation when they agree on `measuredMs` and give `unknown` when they do not (`tied`). A record is `expired` from its `expiresAt` on, and an older record does not stand in for an expired newest one. A record for another design digest is `mismatched`: after any change to the design, the measurement has to be taken again or recorded again for the new digest. Expired, tied and mismatched records stay listed with the reason and never establish that a goal is met. The order of the records in the file does not matter.
+Only records with the current `designDigest` apply. Among them the newest by `capturedAt` is selected, and older ones are listed as `superseded`. Records captured at the same time count as one observation when they agree on `measuredMs` and give `unknown` when they do not (`tied`). A record is `expired` from its `expiresAt` on, and an older record does not stand in for an expired newest one. A record for another design digest is `mismatched`: evidence binds to the whole design, so after any change to the design, even one that has nothing to do with the requirement, the measurement has to be taken again or recorded again for the new digest. The reason says that the design changed since the evidence was recorded. It does not say that the evidence is wrong. Expired, tied and mismatched records stay listed with the reason and never establish that a goal is met. The order of the records in the file does not matter.
 
 In **Requirements**, once the companion has an observation requirement, the workspace shows the design digest to put in a record and **Select evidence file**. Enter the time in **As of (UTC)** and choose **Set time**; **Use current time** fills it from the device clock, and nothing else reads the clock. The workspace then shows an **Observations** line, apart from **Checks**, and lists each observation under its requirement with its outcome, the expected and observed milliseconds, the reason and each evidence record with its state, method and reference, labelled *user-supplied*. The file is read once and is never changed or stored; after editing it, select it again.
 
@@ -641,7 +641,33 @@ A bundle with a problem is rejected whole: every problem is reported with a JSON
 | `missing-field`, `invalid-field`, `invalid-record`, `unknown-key` | Correct the record at the pointer. Times are UTC, `measuredMs` is a whole number, and no other key is read. |
 | `duplicate-id` | Two records share an `id` and differ. Give each its own ID. The same record repeated word for word is read once. |
 | `future-timestamp` | `capturedAt` is after `asOf`. Correct the record or the evaluation time. |
-| `unknown-requirement`, `not-observed` | `requirement` is not in the companion, or that requirement is not verified by observation. |
+| `unknown-requirement`, `not-observed` | `requirement` is not in the companion, or the record has `measuredMs` and that requirement is not verified by observation. For a requirement verified by review, leave `measuredMs` out. |
+
+#### Dated evidence for a review
+
+A requirement verified by review is accepted by a named reviewer, often on a document that is valid only until a date, such as a penetration test report. Written into `acceptance` or `source` that date is text, and nothing reads it. To have it read, add a record for the requirement to the evidence bundle and leave `measuredMs` out:
+
+```json
+{
+  "id": "pen-test-2026",
+  "requirement": "sql-not-public",
+  "designDigest": "<design digest, 64 hexadecimal characters>",
+  "method": "Independent penetration test of the public surface",
+  "sourceRef": "PT-2026-031",
+  "capturedAt": "2026-07-01T09:00:00Z",
+  "expiresAt": "2027-06-30T00:00:00Z"
+}
+```
+
+`capturedAt` and `expiresAt` are both optional here, and nothing is measured or compared. The same rules select the record: only records with the current `designDigest` apply, the newest by `capturedAt` is read, and a record without `capturedAt` counts as the oldest. The requirement then has a result of its own, beside any check:
+
+| Outcome | Meaning |
+| --- | --- |
+| `satisfied` | The selected record has not expired. This says that the evidence is current, not that the requirement is met: the reviewer still accepts the criterion, and a record never replaces that. |
+| `unknown` | The newest record expired at or before `asOf`, every record names another design digest, or no `asOf` was given. The requirement is then unknown, never satisfied, and a baseline is not approved: the blocker is `evidence-unknown`. **Unknown is not a pass.** |
+| `not-applicable` | The requirement is retired. |
+
+A record without `expiresAt` never expires. A requirement verified by review that no record names has no result and stands exactly as it does without an evidence file: evidence is optional for a review. A record with `measuredMs` for such a requirement is rejected as `not-observed`, because a measurement is never read for a review, and a requirement verified by the model takes no evidence at all. In **Requirements**, **Select evidence file** is offered for a companion with a review requirement too, and each record is listed under its requirement with its state, its capture and expiry times, its method and its reference, without a measurement.
 
 **What evidence is not.** An observation reports what someone measured and wrote into a file for one design digest. AzWeave does not take the measurement, does not open the reference and cannot tell whether the record is true: it compares one number with one goal. Results from evidence are labelled *user-supplied* and are counted apart from checks, because a satisfied check describes what the source declares and a satisfied observation describes what a person reported. A check never stands in for an observation, and an observation never stands in for a check.
 

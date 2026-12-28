@@ -177,9 +177,9 @@
     },
     "D7-defect+spec": {
       "compiles": true,
-      "observed": "missed",
-      "detectedBy": null,
-      "note": "Not expressible. Evidence with an expiry exists only for recovery-time observations. A security requirement is verified by review, its evidence is free text, and a named reviewer can approve it. Readiness ready, traced 1/1, checks satisfied 0, observations satisfied 0. Baseline approval was granted. No signal differs from the control."
+      "observed": "detected",
+      "detectedBy": "baseline:evidence-unknown(sql-not-public); evaluate:evidence-expired(sql-not-public); evaluate:observation-unknown(sql-not-public)",
+      "note": "The report is supplied as a dated evidence record for the review-verified requirement, for the defect and the control alike. Past its expiry the requirement is unknown and approval is refused. Readiness incomplete, traced 1/1, checks satisfied 0, observations satisfied 0. Baseline approval was refused (evidence-unknown). Signals only on the defect: baseline:evidence-unknown(sql-not-public); evaluate:evidence-expired(sql-not-public); evaluate:observation-unknown(sql-not-public); readiness:evidence-unknown(sql-not-public)."
     },
     "D7-control": {
       "compiles": true,
@@ -191,7 +191,7 @@
       "compiles": true,
       "observed": "clean",
       "detectedBy": null,
-      "note": "Readiness ready, traced 1/1, checks satisfied 0, observations satisfied 0. Baseline approval was granted."
+      "note": "Readiness ready, traced 1/1, checks satisfied 0, observations satisfied 1. Baseline approval was granted."
     },
     "D7b-defect": {
       "compiles": true,

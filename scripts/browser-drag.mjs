@@ -1129,6 +1129,46 @@ async function checkWorkspace(){
   assert.match(await page.locator('[data-observation=satisfied]').textContent(),/expected at most 3600000 ms · observed 3600000 ms/)
   assert.ok((await page.locator('[data-evidence-ref=selected]').textContent()).includes(drill.sourceRef))
   assert.equal(await page.locator('[data-evidence-ref] :is(img,a)').count(),0)
+  // Dated evidence for a requirement verified by review (G5): its dates are shown, never a
+  // missing measurement, and past its expiry the requirement is unknown and blocks.
+  const datedSpec=structuredClone(spec)
+  datedSpec.requirements.push({id:'pen-test',statement:'A penetration test finds no public path to the database.',kind:'constraint',priority:'mandatory',status:'agreed',
+    acceptance:'The penetration test report shows no public path.',verification:'review'})
+  datedSpec.links.push({requirement:'pen-test',target:{node:'db'}})
+  await selectSpec(datedSpec)
+  const penTest=page.locator('[data-requirement=pen-test]')
+  await penTest.waitFor({state:'attached'})
+  const reviewedDigest=(await page.locator('[data-evidence=selected] .fine').textContent()).match(/[a-f0-9]{64}/)[0]
+  assert.notEqual(reviewedDigest,drill.designDigest)
+  const penRecord={id:'pen-test-1',requirement:'pen-test',designDigest:reviewedDigest,method:'Independent penetration test',sourceRef:'PT-2025-014'}
+  const selectReports=(...records)=>page.locator('#evidenceFile').setInputFiles({name:'Dated.evidence.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({schemaVersion:1,records:[{...drill,designDigest:reviewedDigest},...records]}))})
+  await selectReports({...penRecord,expiresAt:'2026-06-30T00:00:00Z'})
+  await penTest.locator('[data-evidence-ref=expired]').waitFor({state:'attached'})
+  assert.equal(await penTest.locator('[data-evidence-ref=expired]').textContent(),
+    'Evidence pen-test-1 (user-supplied): expired · no capture time · expires 2026-06-30T00:00:00.000Z · method: Independent penetration test · reference: PT-2025-014')
+  assert.equal(await penTest.locator('[data-observation]').textContent(),'Dated evidence (user-supplied): unknown')
+  assert.equal(await penTest.getAttribute('data-verification'),'unknown')
+  assert.match(await readiness.textContent(),/Review readiness: incomplete.*pen-test: evidence-unknown/)
+  assert.doesNotMatch(await page.locator('#ideaBody').textContent(),/undefined|NaN/)
+  assert.match(await page.locator('[data-observations]').textContent(),/Not verified: pen-test$/)
+  await baselineView('draft')
+  assert.deepEqual(await blockers(),[['evidence-unknown','pen-test']])
+  await view('requirements')
+  await selectReports({...penRecord,capturedAt:'2026-07-01T09:00:00Z',expiresAt:'2027-06-30T00:00:00Z'})
+  await penTest.locator('[data-evidence-ref=selected]').waitFor({state:'attached'})
+  assert.equal(await penTest.locator('[data-evidence-ref=selected]').textContent(),
+    'Evidence pen-test-1 (user-supplied): selected · captured 2026-07-01T09:00:00.000Z · expires 2027-06-30T00:00:00.000Z · method: Independent penetration test · reference: PT-2025-014')
+  assert.equal(await penTest.locator('[data-observation]').textContent(),'Dated evidence (user-supplied): current · the reviewer still accepts the criterion')
+  assert.match(await readiness.textContent(),/Review readiness: ready/)
+  // A record without dates never expires, and the measurement beside it is shown as before.
+  await selectReports(penRecord)
+  await penTest.locator('[data-evidence-ref=selected]:text-matches("no capture time · no expiry")').waitFor({state:'attached'})
+  assert.match(await page.locator('[data-requirement=restore-time] [data-evidence-ref=selected]').textContent(),/selected · 3600000 ms · captured 2026-12-01T10:00:00\.000Z · expires 2027-01-01T00:00:00\.000Z · method: Restore drill/)
+  assert.doesNotMatch(await page.locator('#ideaBody').textContent(),/undefined|NaN/)
+  await selectSpec(spec)
+  await selectProof(drill)
+  await page.locator('[data-requirement=restore-time] [data-evidence-ref=selected]').waitFor({state:'attached'})
   await page.keyboard.press('Escape')
   const provenSummary=fs.readFileSync(await (await downloadFile('md')).path(),'utf8')
   assert.match(provenSummary,/Observations \(user-supplied\) as of 2026-12-18T09:30:00\.000Z:[\s\S]+`restore-time`: \*\*satisfied\*\*/)

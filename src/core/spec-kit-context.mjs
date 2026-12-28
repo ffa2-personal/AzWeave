@@ -146,8 +146,10 @@ function details({requirement:r,plan,results},row){
   if(plan.goal)lines.push(`Goal: ${plan.goal.name} = ${plan.goal.value}`)
   for(const {id,target,field,op,expected} of plan.checks)
     lines.push(`Check ${id}: ${describe(target)} · ${field} ${op} ${JSON.stringify(expected)}`)
-  for(const {basis,id,outcome,reason} of results)
-    lines.push(`${basis==='observation'?'User-supplied observation':`Model check ${id}`} at export: ${outcome}${reason?' · '+reason:''}`)
+  // Dated evidence for a review is current or not: it never says the requirement is met.
+  for(const {basis,id,field,outcome,reason} of results)
+    lines.push(basis==='observation'&&field==='evidence-expiry'?`User-supplied dated evidence for the review at export: ${outcome==='satisfied'?'current':outcome}${reason?' · '+reason:''}`:
+      `${basis==='observation'?'User-supplied observation':`Model check ${id}`} at export: ${outcome}${reason?' · '+reason:''}`)
   if(row?.tasks.length)lines.push(`Tasks: ${JSON.stringify(row.tasks)}`)
   if(row?.tests.length)lines.push(`Tests: ${JSON.stringify(row.tests)}`)
   return lines.join('\n')

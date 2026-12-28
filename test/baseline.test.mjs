@@ -568,6 +568,42 @@ test('the diff of two designs has a line for everything the design digest covers
     [`Setting catalogRevision: ${catalogRevision} → 00000000`,`Setting evaluatorVersion: ${evaluatorVersion} → ${evaluatorVersion+1}`])
 })
 
+test('G5. dated evidence for a review requirement: expired it blocks approval, current or absent it does not',async()=>{
+  // No evidence: the candidate and the approval are what they were before evidence could name a review requirement.
+  const bare=await inputs(decided,linked,{evaluate:true}),plain=prepareBaseline({...bare,submit:true}),id=plain.designDigest
+  assert.deepEqual([plain.state,plain.scope,plain.blockers,plain.evidenceDigests,plain.report,plain.requirements.acceptance.map(entry=>entry.requirement)],
+    ['in-review','traceability only',[],[],null,['audit-owner','sql-private']])
+  assert.equal(sign(plain,bare).approved,true)
+  const report=extra=>({schemaVersion:1,records:[{id:'audit-report',requirement:'audit-owner',designDigest:id,method:'Internal audit of log review ownership',sourceRef:'AUD-2026-07',...extra}]})
+  const prepared=async evidence=>{
+    const current=await inputs(decided,linked,{evaluate:true,evidence})
+    return [current,prepareBaseline({...current,submit:true})]
+  }
+  // An expired report: the requirement is unknown and nothing approves it, whatever the reviewer accepts.
+  const [stale,draft]=await prepared(report({capturedAt:'2025-07-01T09:00:00Z',expiresAt:'2026-06-30T00:00:00Z'}))
+  assert.deepEqual([draft.state,found(draft),draft.designDigest,draft.report.results.map(({id,basis,outcome})=>[id,basis,outcome])],
+    ['draft',[['evidence-unknown','audit-owner']],id,[['audit-owner','observation','unknown']]])
+  assert.match(draft.blockers[0].message,/^Requirement audit-owner is verified by review, and the evidence supplied for it does not stand\. The newest evidence for requirement audit-owner, audit-report, expired at 2026-06-30T00:00:00\.000Z\./)
+  assert.ok(blockerCodes.includes(draft.blockers[0].code))
+  const refused=sign(draft,stale)
+  assert.deepEqual([refused.approved,refused.record,found(refused)],[false,null,[['evidence-unknown','audit-owner']]])
+  // A current report, and one with no dates at all: approved, on the reviewer's acceptance as before.
+  for(const dates of [{capturedAt:'2026-07-01T09:00:00Z',expiresAt:'2027-06-30T00:00:00Z'},{}]){
+    const [current,candidate]=await prepared(report(dates))
+    assert.deepEqual([candidate.state,candidate.scope,candidate.blockers,candidate.designDigest,candidate.evidenceDigests.length,candidate.report.results.map(({id,outcome})=>[id,outcome])],
+      ['in-review','traceability and observations',[],id,1,[['audit-owner','satisfied']]])
+    assert.notEqual(candidate.candidateDigest,plain.candidateDigest)
+    assert.deepEqual(found(sign(candidate,current,{acceptances:[]})),[['acceptance-required','audit-owner'],['acceptance-required','sql-private']])
+    const signed=sign(candidate,current)
+    assert.deepEqual([signed.approved,invalid(signed.record,schema),readBaseline(baselineText(signed.record)).problems],[true,[],[]])
+    // It may expire while the candidate is under review, and later the approved record shows it as expired.
+    if(!dates.expiresAt)continue
+    assert.deepEqual(found(sign(candidate,current,{approvedAt:'2027-06-30T00:00:00Z'})),[['evidence-unknown','audit-owner']])
+    const later=verifyBaseline(signed.record,{...current,evaluatedAt:'2027-07-01T00:00:00Z'})
+    assert.deepEqual([later.valid,later.designMatches,later.evidence.expired],[true,true,[{requirement:'audit-owner',id:'audit-report',expiresAt:'2027-06-30T00:00:00.000Z'}]])
+  }
+})
+
 test('the module bundles for the browser',async()=>{
   const {outputFiles:[bundle],warnings}=await build({entryPoints:[fileURLToPath(new URL('../src/core/baseline.mjs',import.meta.url))],bundle:true,minify:true,platform:'browser',format:'esm',write:false,logLevel:'silent'})
   assert.deepEqual(warnings,[])

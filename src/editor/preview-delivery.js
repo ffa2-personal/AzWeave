@@ -70,7 +70,10 @@ export function setupDelivery(app){
       row('Requirements',cov?.eligible?cov.traced+' of '+cov.eligible+' mandatory requirements traced':hasSpec?(cov?'No agreed mandatory targets':'Check companion diagnostics'):'Select a requirements companion','requirements','ListChecks',!hasSpec||!cov||cov.traced<cov.eligible)
       row('Open questions',count(open.length,'open question')+' · '+blockers.filter(x=>x.code==='blocking-question').length+' blocking','questions','CircleHelp',!!open.length)
       row('Decisions',agreed.length+' agreed · '+decisions.length+' total','decisions','CheckCircle2')
-      row('Verification evidence',observations.length?observations.filter(r=>r.outcome==='satisfied').length+' of '+observations.length+' observations satisfied':hasSpec?'No observations evaluated':'No companion selected','requirements','ClipboardCheck',blockers.some(x=>x.code.includes('evidence')))
+      // Dated evidence for a review is counted apart: current is not a satisfied measurement.
+      const stands=(rows,word)=>rows.length?rows.filter(r=>r.outcome==='satisfied').length+' of '+rows.length+word:''
+      const evidenceText=[stands(observations.filter(r=>r.field!=='expiresAt'),' observations satisfied'),stands(observations.filter(r=>r.field==='expiresAt'),' dated evidence current')].filter(Boolean).join(' · ')
+      row('Verification evidence',evidenceText||(hasSpec?'No observations evaluated':'No companion selected'),'requirements','ClipboardCheck',blockers.some(x=>x.code.includes('evidence')))
       row('Baseline approval',approved?'Approved by '+c.approval.reviewer:c.state==='in-review'?'In review':count(blockers.length,'blocker'),()=>select('approval'),'PackageCheck',!approved)
     }
     row('Design changes','Compare with the opened file','changes','ArrowLeftRight')

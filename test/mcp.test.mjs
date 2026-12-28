@@ -1059,6 +1059,49 @@ test('inline policy packs: MCP checks, conflicts, exclusions, summary, approval 
   assert.deepEqual(fs.readdirSync(dir),[])
 })
 
+test('dated evidence for a requirement verified by review: expired it is unknown and approval is refused, current it is approved',async t=>{
+  const {dir,connect}=library(t),fixture=file=>fs.readFileSync(join(import.meta.dirname,'fixtures','evaluation','negative',file),'utf8')
+  const text=fixture('d7.azweave'),spec=JSON.parse(fixture('d7-control.spec.json')),asOf='2026-12-27T09:00:00Z',source={text,format:'azweave',spec}
+  const viewer=await connect('--read-only'),editor=await connect()
+  const call=async(session,tool,args)=>{
+    const result=await session.callTool({name:tool,arguments:args})
+    assert.ok(!result.isError,result.content[0].text)
+    return result.structuredContent
+  }
+  // Without evidence a review requirement has no result and nothing blocks, as before.
+  const bare=await call(viewer,'evaluate_architecture',source),design=bare.report.designDigest
+  assert.deepEqual([bare.observations.results,bare.observations.text,bare.readiness.status,bare.verification.map(({status,blocking})=>[status,blocking])],[[],'No observations','ready',[['not-checked',false]]])
+  const bundle=name=>JSON.parse(fixture(name).replaceAll('CURRENT_DESIGN_DIGEST',design))
+  const approval=async evidence=>{
+    const inputs={...source,evidence,evaluatedAt:asOf},candidate=await call(viewer,'prepare_baseline',{...inputs,submit:true})
+    return [candidate,await call(editor,'approve_baseline',{...inputs,candidateDigest:candidate.candidateDigest,reviewer:'Synthetic Reviewer',approvedAt:asOf,acceptances:candidate.requirements.acceptance})]
+  }
+  // The expired report: the same answer in both session modes, unknown everywhere, and no approval.
+  const expired=await call(viewer,'evaluate_architecture',{...source,evidence:bundle('d7-defect.evidence.json'),asOf})
+  assert.deepEqual(await call(editor,'evaluate_architecture',{...source,evidence:JSON.stringify(bundle('d7-defect.evidence.json')),asOf}),expired)
+  assert.deepEqual(expired.observations.results.map(({id,basis,outcome,field,op,expected,observed,evidenceRefs})=>[id,basis,outcome,field,op,expected,observed,evidenceRefs.map(({id,state,measuredMs,expiresAt})=>[id,state,measuredMs,expiresAt])]),
+    [['sql-not-public','observation','unknown','expiresAt',null,null,null,[['pen-test-2025','expired',null,'2026-06-30T00:00:00.000Z']]]])
+  assert.match(expired.observations.results[0].reason,/pen-test-2025, expired at 2026-06-30T00:00:00\.000Z\. Expired evidence cannot support the review/)
+  assert.deepEqual([expired.verification.map(({method,status,blocking})=>[method,status,blocking]),expired.readiness.status,expired.readiness.blockers,expired.report.counts.observation.unknown],
+    [[['review','unknown',true]],'incomplete',[{code:'evidence-unknown',id:'sql-not-public',requirement:'sql-not-public'}],1])
+  assert.match(expired.scope,/Dated evidence: 1 requirement verified by review was read against a record the user supplied as of 2026-12-27T09:00:00\.000Z\./)
+  assert.doesNotMatch(JSON.stringify(expired),/PT-2025-014|Independent penetration test|undefined|NaN/)
+  const [draft,refused]=await approval(bundle('d7-defect.evidence.json'))
+  assert.deepEqual([draft.state,draft.blockers.map(({code,id})=>[code,id]),refused.approved,refused.record,refused.blockers.map(({code,id})=>[code,id])],
+    ['draft',[['evidence-unknown','sql-not-public']],false,null,[['evidence-unknown','sql-not-public']]])
+  // The current report: the evidence is current, the reviewer still accepts the criterion, and the baseline is approved.
+  const current=await call(viewer,'evaluate_architecture',{...source,evidence:bundle('d7-control.evidence.json'),asOf})
+  assert.deepEqual([current.observations.results.map(({outcome,evidenceRefs})=>[outcome,evidenceRefs.map(ref=>ref.state)]),current.verification.map(({status,blocking})=>[status,blocking]),current.readiness.status],
+    [[['satisfied',['selected']]],[['satisfied',false]],'ready'])
+  const [candidate,approved]=await approval(bundle('d7-control.evidence.json'))
+  assert.deepEqual([candidate.state,candidate.scope,candidate.blockers,candidate.requirements.acceptance.map(entry=>entry.requirement),approved.approved,approved.blockers],
+    ['in-review','traceability and observations',[],['sql-not-public'],true,[]])
+  // Later the approved record shows the report as expired. Nothing was written to the library.
+  const later=await call(viewer,'verify_baseline',{...source,baseline:approved.record,asOf:'2027-07-01T00:00:00Z'})
+  assert.deepEqual([later.valid,later.evidence.expired],[true,[{requirement:'sql-not-public',id:'pen-test-2026',expiresAt:'2027-06-30T00:00:00.000Z'}]])
+  assert.deepEqual(fs.readdirSync(dir),[])
+})
+
 test('evidence is inline content evaluated as of a supplied time, in both session modes and without writing',async t=>{
   const {dir,connect}=library(t)
   const name='Orders.azweave',edge={edge:{src:'api',dst:'db',index:0}}

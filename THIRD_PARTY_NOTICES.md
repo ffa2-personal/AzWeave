@@ -29,6 +29,7 @@ Exports with embedded artwork remain subject to the icon terms.
 - [resvg-js](https://github.com/thx/resvg-js) (`@resvg/resvg-wasm`, MPL-2.0) draws PNG images for the MCP server from [resvg](https://github.com/linebender/resvg), compiled to WebAssembly. See the [source](https://github.com/thx/resvg-js) and the [MPL](https://www.mozilla.org/MPL/2.0/).
 - [Mermaid](https://github.com/mermaid-js/mermaid) provides the flowchart parser for interchange.
 - [CodeMirror](https://codemirror.net/), [Lucide](https://lucide.dev/), [DOMPurify](https://github.com/cure53/DOMPurify), [esbuild](https://esbuild.github.io/), [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk), [Zod](https://zod.dev/), [fflate](https://github.com/101arrowz/fflate) and [Playwright](https://playwright.dev/) retain their upstream licenses.
+- The Windows installer includes the [Node.js](https://nodejs.org/) runtime under its own license, installed as `licenses/Node.js.txt`, and the packages above with their license files. It holds no Microsoft architecture icons; Studio downloads them from Microsoft at its first start.
 - Inter and JetBrains Mono are installed through Fontsource under the SIL Open Font License. See the license files in `@fontsource-variable/inter` and `@fontsource/jetbrains-mono`.
 
 For exact versions and dependency metadata see [package-lock.json](package-lock.json).

@@ -37,4 +37,6 @@ gh release create "v$version" --verify-tag --draft --title "AzWeave $version" --
 
 Edit the draft to include only the relevant release notes, setup link, supported Node versions, first-build network requirements and known limitations. Use GitHub's source archives. Do not upload the working directory or generated icon catalogs. Review the draft, then publish it in GitHub Releases.
 
+For the Windows installer, follow [Release the Windows installer](RELEASING_WINDOWS.md).
+
 Verify the public release page, tag SHA and ZIP installation. If a defect surfaces, document it, fix it on `main` and publish a patch version. Never move a published tag to a different commit.

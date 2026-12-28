@@ -32,6 +32,33 @@ jobs:
       - run: npm run build
       - run: npm test
       - run: node scripts/check-mcp-package.mjs
+  installer:
+    name: Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Install Inno Setup if the runner lacks it
+        shell: pwsh
+        run: if(-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")){ choco install innosetup --no-progress -y }
+      - run: npm run build:windows
+      # Installs for the runner's user, starts Studio, saves a design and uninstalls.
+      - shell: pwsh
+        run: node scripts/check-windows-installer.mjs (Get-ChildItem dist-windows\*.exe).FullName
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AzWeave-Setup
+          path: dist-windows/*.exe
+          retention-days: 7
+          if-no-files-found: error
   studio:
     name: Studio / ${{ matrix.name }}
     runs-on: windows-latest

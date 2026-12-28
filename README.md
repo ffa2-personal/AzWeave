@@ -26,7 +26,7 @@ Its local Model Context Protocol (MCP) server lets a connected agent draft and c
 
 Studio runs on your computer. You can design and present without Docker, an Azure subscription or an AI account.
 
-**First install?** Follow the [Windows PowerShell](docs/INSTALL.md#windows-powershell) or [macOS and Linux](docs/INSTALL.md#macos-or-linux) instructions after [getting the source](docs/INSTALL.md#1-get-the-source). The [source ZIP](https://github.com/ffa2-personal/AzWeave/archive/refs/heads/main.zip) works without Git.
+**First install?** On Windows, use the [installer](docs/INSTALL.md#windows-installer), which needs no Node.js. Otherwise follow the [Windows PowerShell](docs/INSTALL.md#windows-powershell) or [macOS and Linux](docs/INSTALL.md#macos-or-linux) instructions after [getting the source](docs/INSTALL.md#1-get-the-source). The [source ZIP](https://github.com/ffa2-personal/AzWeave/archive/refs/heads/main.zip) works without Git.
 
 If you have Git and [Node.js](https://nodejs.org/en/download) 22.12 or later with npm, run these commands in a terminal. The first build downloads Microsoft icons. Review the [icon terms](THIRD_PARTY_NOTICES.md) before building. On Windows, use `npm.cmd` if PowerShell blocks `npm.ps1`.
 

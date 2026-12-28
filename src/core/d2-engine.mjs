@@ -18,6 +18,7 @@ import {baseReferences} from './references.mjs'
 import {linkWarnings} from './links.mjs'
 import {smallText} from './legibility.mjs'
 import {sizePeople,sizePeopleOnce} from './person-size.mjs'
+import {deprecations} from './d2-deprecations.mjs'
 
 // Each D2 instance has its own WASM worker. A check (or the two sides of a
 // comparison) must never sit in front of the next editor render.
@@ -135,7 +136,7 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
       return {text:remapExplanations(remapViews(remapPorts(code,diagram.connections,updated.connections,to),to),to),nodeMoves}
     }
     if(!once)({diagram,renderOptions,graph}=await sizePeople(engine,d2,{layout,pad:32},first))
-    extra.warnings.push(...linkWarnings(diagram,graph.ast))
+    extra.warnings.push(...linkWarnings(diagram,graph.ast),...await deprecations(engine,d2,!semantic))
     const positions=pins(text)
     const nodes=new Map(diagram.shapes.map(s=>[s.id,s]))
     // The renderer collapses column endpoints to the parent table. Retain

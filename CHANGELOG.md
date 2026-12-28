@@ -4,6 +4,8 @@
 
 - Updated the AzWeave mark in Studio, Story, standalone HTML exports and hosted previews. Exported diagram artwork stays unbranded.
 
+- A diagram that uses a name D2 removes in 1.0, such as `shape: sequence-diagram` or `sql_table`, now says so with the replacement to use. The warning appears in Studio and in the `warnings` of the MCP tools that compile, inspect or save a diagram, as `d2-deprecated`. The file still works and is not rewritten.
+
 - New sequence diagrams are declared with `layout: sequence`, the form D2 keeps in 1.0. This covers Studio, the templates and snippets, Mermaid import and the D2 guide. Files written with `shape: sequence-diagram` or `shape: sequence_diagram` still open and are not rewritten. A diagram that already uses `layout: sequence` is now recognised as a sequence, also as a board or inside a larger diagram. AzWeave versions before this one cannot open a `layout: sequence` file.
 
 - A TALA diagram that includes a person is arranged once, not twice, so it appears in about half the time. The drawing is unchanged.

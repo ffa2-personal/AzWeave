@@ -2,9 +2,10 @@ import {inspectArchitecture} from '../core/inspect.mjs'
 import {profile,serviceProperty} from './services.mjs'
 
 import {checks,patterns,modelChecks,recoveryServices} from './guidance.mjs'
-import {geographyOf,residencyCode} from './regions.mjs'
+import {geographyOf,residencyCode,regionName} from './regions.mjs'
 import {durationSeconds,validateField,since} from '../core/azweave.mjs'
 import {trackedBy} from '../core/records.mjs'
+import {networkEvidence} from '../core/architecture-views.mjs'
 import {dependencyReport} from './dependencies.mjs'
 import {prioritize} from './priorities.mjs'
 
@@ -43,9 +44,12 @@ function evaluate(nodes,flows,sequence){
   // Lead with evidence from actual paths before general service questions.
   return [...paths,...findings]
 }
+// A declared fact that answers a rule's question. These are listed apart from
+// the findings, so that a reviewer can check the fact without being asked again.
+const settledBy=({id,title},ids,fact)=>({id,title,ids,fact})
 // Compare declared requirements with declared fields. An invalid target or an
 // unknown region or residency value yields no finding.
-function compare({services,connections,requirements},shielded){
+function compare({services,connections,requirements},shielded,settled){
   const {availability,'recovery-point':rpo,'data-residency':residency}=requirements
   const geography=residencyCode(residency),seconds=durationSeconds(rpo,'recovery-point')
   const recovery=['recovery-time','recovery-point'].filter(key=>durationSeconds(requirements[key],key)!==null).map(key=>`${key} ${requirements[key]}`).join(', ')
@@ -57,10 +61,16 @@ function compare({services,connections,requirements},shielded){
   // destination only when the source declares no identity of its own.
   const receives=(c,{id,identity})=>c.arrow!=='--'&&c.dst===id&&(c.authentication===identity||
     c.authentication==='managed-identity'&&['system-assigned','user-assigned'].includes(identity)&&!identities.get(c.src))
+  // Stating that there is no redundancy does not answer what supports the target.
+  const unprotected=s=>!s.redundancy||String(s.redundancy).trim().toLowerCase()==='none'
+  // The same service in another region, connected to this one: a declared replica.
+  // A region the catalog does not recognize proves nothing, however it is spelt.
+  const replica=s=>regionName(s.region)&&services.find(o=>o.id!==s.id&&o.icon===s.icon&&regionName(o.region)&&regionName(o.region)!==regionName(s.region)&&
+    connections.some(c=>(c.src===s.id&&c.dst===o.id)||(c.src===o.id&&c.dst===s.id)))
   const evidence={
     'residency-region':s=>geography&&(geographyOf(s.region)??geography)!==geography&&`Declared: region ${s.region}, data-residency ${residency}.`,
     'residency-unplaced':s=>geography&&!s.region&&`Declared: data-residency ${residency}, no region.`,
-    'availability-redundancy':s=>percent>=99.9&&percent<=100&&!s.redundancy&&`Declared: availability ${availability}, no redundancy.`,
+    'availability-redundancy':s=>percent>=99.9&&percent<=100&&unprotected(s)&&`Declared: availability ${availability}, ${s.redundancy?'redundancy '+s.redundancy:'no redundancy'}.`,
     'rpo-redundancy':s=>seconds!==null&&seconds<=3600&&!s.redundancy&&`Declared: recovery-point ${rpo}, no redundancy.`,
     'identity-unused':s=>s.identity&&!connections.some(c=>c.authentication&&(calls(c,s.id)||receives(c,s)))&&`Declared: identity ${s.identity}, no connection shown using it.`,
     'backup-target':()=>recovery&&!shielded&&`Declared: ${recovery}, no backup or recovery service shown.`
@@ -100,7 +110,9 @@ function compare({services,connections,requirements},shielded){
     }else for(const s of services){
       if(match&&![match].flat().includes(profile(s.icon)?.role))continue
       const found=evidence[rule.id](s)
-      if(found)add([s.id],found,{...s,availability,rpo,residency})
+      const copy=found&&rule.id==='backup-target'&&replica(s)
+      if(copy)settled.push(settledBy(rule,[s.id],`Declared: ${copy.id} (region ${copy.region}) is connected to ${s.id} (region ${s.region}) and is the same service.`))
+      else if(found)add([s.id],found,{...s,availability,rpo,residency})
     }
   }
   return findings
@@ -116,18 +128,48 @@ export async function review(text,options={}){
   const suggestions=[]
   const ids=new Set(nodes.map(n=>n.id))
   const flows=edges.filter(e=>ids.has(e.src)&&ids.has(e.dst))
-  const findings=evaluate(nodes,flows,sequence)
+  const findings=evaluate(nodes,flows,sequence),settled=[]
   const dependencies=model?dependencyReport(model,shapes,flows):undefined
   if(model){
     const goals=Object.entries(model.requirements)
     const recovery=goals.filter(([key])=>['recovery-time','recovery-point','availability'].includes(key))
     const performance=goals.filter(([key,value])=>['latency','throughput'].includes(key)&&!validateField(key,value))
     const declared=targets=>' Declared targets: '+targets.map(([k,v])=>`${k}: ${v}`).join(', ')+'.'
-    for(const f of findings){
-      if(f.id==='managed-sql'&&model.connections.some(c=>c.authentication==='managed-identity'&&c.arrow!=='--'&&
-        ((c.src===f.ids[0]&&c.dst===f.ids[1])||(c.arrow==='<->'&&c.src===f.ids[1]&&c.dst===f.ids[0])))){
-        f.evidence+=' Managed identity is specified.'
-        f.question='Which database permissions does the managed identity need, and how will you verify them?'
+    const zones=new Set(model.services.filter(s=>s.resourceType?.toLowerCase()==='microsoft.network/privatednszones').map(s=>s.id))
+    // Innermost first, so an endpoint is settled by the closest linked network.
+    const networks=model.boundaries.filter(networkEvidence).sort((a,b)=>b.id.length-a.id.length)
+    const zoneOf=network=>model.connections.map(c=>zones.has(c.src)&&c.dst===network.id?c.src:zones.has(c.dst)&&c.src===network.id?c.dst:null).find(Boolean)
+    for(const f of [...findings]){
+      const drop=()=>findings.splice(findings.indexOf(f),1)
+      if(f.id==='managed-sql'){
+        const [caller,database]=f.ids
+        const between=model.connections.filter(c=>c.authentication&&((c.src===caller&&c.dst===database)||(c.src===database&&c.dst===caller)))
+        const managed=between.filter(c=>c.authentication==='managed-identity'&&c.arrow!=='--'&&(c.src===caller||c.arrow==='<->'))
+        // Every authenticated connection between the two, in either direction, must be the caller's own grant on this database.
+        if(managed.length&&between.every(c=>c.authentication==='managed-identity'&&c.principal===caller&&c.scope===database)){
+          settled.push(settledBy(f,f.ids,'Declared: '+managed.map(c=>`permission ${c.action} for ${caller} on ${database} (operation ${c.operation})`).join(', ')+'.'))
+          drop()
+        }else if(managed.length){
+          f.evidence+=' Managed identity is specified.'
+          f.question='Which database permissions does the managed identity need, and how will you verify them?'
+        }
+      }
+      if(f.id==='private-dns'&&zones.size){
+        const linked=new Map()
+        for(const id of f.ids)for(const network of networks){
+          const zone=id.startsWith(network.id+'.')&&zoneOf(network)
+          if(!zone)continue
+          const key=JSON.stringify([zone,network.id])
+          linked.set(key,[...linked.get(key)??[],id])
+          break
+        }
+        for(const [key,ids] of linked){
+          const [zone,network]=JSON.parse(key)
+          settled.push(settledBy(f,ids,`Declared: private DNS zone ${zone} linked to network ${network}.`))
+        }
+        const answered=new Set([...linked.values()].flat())
+        f.ids=f.ids.filter(id=>!answered.has(id))
+        if(!f.ids.length)drop()
       }
       // A messaging icon alone says nothing about delivery semantics.
       if(f.id==='delivery'&&since(model.version,'0.6')){
@@ -149,7 +191,7 @@ export async function review(text,options={}){
         f.question=`How was ${target} validated?`
       }
     }
-    findings.push(...compare(model,nodes.some(n=>recoveryServices.includes(n.service?.icon))))
+    findings.push(...compare(model,nodes.some(n=>recoveryServices.includes(n.service?.icon)),settled))
     findings.push(...dependencies.results.filter(r=>r.state==='unconfirmed'||r.state==='contradicted'))
     // Findings a decision or question already covers stay listed, marked for dimming or filtering.
     for(const f of findings){
@@ -174,5 +216,5 @@ export async function review(text,options={}){
       suggestions.push({...rule,src:id,dst,target,evidence:`${id} uses ${service.title}.`,create:!targets.length,d2:`${declaration}${id} -> ${dst}: "${label}"`})
     }
   }
-  return {priorities:prioritize(findings,model),nodes,flows,suggestions,findings,warnings,boards,model,dependencies,scope:'Base diagram only. Questions describe design decisions to verify, not deployment failures.'}
+  return {priorities:prioritize(findings,model,settled),nodes,flows,suggestions,findings,settled,warnings,boards,model,dependencies,scope:'Base diagram only. Questions describe design decisions to verify, not deployment failures.'}
 }

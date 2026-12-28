@@ -8,6 +8,9 @@ export const networkBoundaries=['vnet','virtual-network','subnet','network']
 const roles={network:['Network','Gateway'],security:['Security','Identity']}
 const edgeFields={network:['connectivity','protocol'],security:['authentication','data','encryption']}
 const normal=value=>value.trim().toLowerCase().replace(/[\s_]+/g,'-')
+// The declaration that makes a boundary a network, or undefined. Shared with Review.
+export const networkEvidence=boundary=>typeof boundary?.boundary==='string'&&networkBoundaries.includes(normal(boundary.boundary))?
+  `boundary: ${boundary.boundary}`:boundary?.['address-space']?`address-space: ${boundary['address-space']}`:undefined
 
 // An icon is evidence only when every catalog entry using it has the same role.
 const byIcon=new Map()
@@ -59,8 +62,8 @@ export function viewEvidence({nodes,edges,model},view){
       catalog(node)
     }else if(view==='network'){
       const boundary=boundaries.get(id)
-      if(boundary&&networkBoundaries.includes(normal(boundary.boundary)))include(id,`${id} boundary: ${boundary.boundary}`)
-      else if(boundary?.['address-space'])include(id,`${id} address-space: ${boundary['address-space']}`)
+      const network=networkEvidence(boundary)
+      if(network)include(id,`${id} ${network}`)
       catalog(node)
     }
   }

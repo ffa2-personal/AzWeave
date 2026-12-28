@@ -3,11 +3,12 @@
 // arrangement, so no other engine can stand in for it.
 //
 // Once every shape has a manual position, TALA's placement is discarded
-// anyway. An edit that only moves shapes, adds a note or removes something can
-// then be drawn on the previous arrangement: ELK reads the new source quickly,
-// and every shape and connector that is unchanged takes back its TALA
-// geometry. A move draws exactly what a new TALA layout would. Anything else
-// arranges again.
+// anyway, and every connector is routed again between the pinned shapes. An
+// edit that moves shapes, adds a block, a service or a connection, or removes
+// something can then be drawn on the previous arrangement: ELK reads the new
+// source quickly, every shape and connector that is unchanged takes back its
+// TALA geometry, and a new shape takes the size TALA gives it. A move draws
+// exactly what a new TALA layout would. Anything else arranges again.
 import {personSize} from './person-size.mjs'
 
 const shapeFields=['pos','width','height','labelPosition','iconPosition']
@@ -43,6 +44,21 @@ function members(shapes){
   return inside
 }
 
+// The geometry TALA gives a new leaf, from ELK's, or null when only TALA can
+// tell. Sizes and labels inside a shape are the same in both engines, as is an
+// image with its label below it. TALA puts the label of a shape with an icon
+// outside the box, so the box loses the room ELK keeps for the label. ELK may
+// also stretch a shape for its connectors, so that holds only for a shape
+// without connectors, as a service is when it is added.
+const labelGap=5
+function settle(s,linked){
+  if(['person','sql_table','class'].includes(s.type))return null
+  if(s.type==='image')return s.labelPosition==='OUTSIDE_BOTTOM_CENTER'?{iconPosition:''}:null
+  if(!s.icon)return String(s.labelPosition||'').startsWith('OUTSIDE')?null:{}
+  if(linked.has(s.id)||s.labelPosition!=='INSIDE_TOP_CENTER'||!s.label)return null
+  return {height:s.height-s.labelHeight-labelGap,labelPosition:'OUTSIDE_BOTTOM_CENTER'}
+}
+
 export function captureArrangement(compiled){
   const {diagram}=compiled,objects=objectsOf(compiled)
   return {
@@ -60,7 +76,7 @@ export function keepArrangement(compiled,candidates,positions,text){
   // Boards, sequences and swimlanes are arranged by rules of their own.
   if(!objects||['layers','scenarios','steps'].some(kind=>diagram[kind]?.length)||
     /^\s*(?:layout:\s*sequence|shape:\s*sequence[-_]diagram)\b/m.test(text)||/^# @flowchart .*"lanes"/m.test(text))return null
-  const inside=members(diagram.shapes)
+  const inside=members(diagram.shapes),linked=new Set(diagram.connections.flatMap(e=>[e.src,e.dst]))
   for(const candidate of candidates){
     if(!candidate?.shapes)continue
     const fits=diagram.shapes.every((s,i)=>{
@@ -68,20 +84,18 @@ export function keepArrangement(compiled,candidates,positions,text){
       // TALA's placement shows only where a shape has no manual position.
       if(leaf&&!Object.hasOwn(positions,s.id))return false
       if(old)return old.identity===identity(s,objects[i])
-      // A new shape must look the same whichever engine sized it: a pinned
-      // leaf without an icon, such as a text, Markdown or code block.
-      return leaf&&!s.icon&&!['person','image','sql_table','class'].includes(s.type)&&
-        !String(s.labelPosition||'').startsWith('OUTSIDE')
+      return leaf&&!!settle(s,linked)
     })&&diagram.connections.every(e=>{
+      // A new connector is routed between the pinned shapes like every other.
       const old=candidate.edges[e.id]
-      return old&&old.src===e.src&&old.dst===e.dst
+      return !old||old.src===e.src&&old.dst===e.dst
     })
     if(!fits)continue
     for(const s of diagram.shapes){
       const old=candidate.shapes[s.id]
-      if(old)Object.assign(s,pick(old,shapeFields))
+      Object.assign(s,old?pick(old,shapeFields):settle(s,linked))
     }
-    for(const e of diagram.connections)Object.assign(e,pick(candidate.edges[e.id],edgeFields))
+    for(const e of diagram.connections)if(candidate.edges[e.id])Object.assign(e,pick(candidate.edges[e.id],edgeFields))
     const stale=new Set([...inside].filter(([id,list])=>JSON.stringify(list.sort())!==JSON.stringify(candidate.groups[id]||[])).map(([id])=>id))
     return {stale}
   }

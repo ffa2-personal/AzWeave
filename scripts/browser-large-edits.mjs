@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import {readFileSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
-// A move or a new note on a large TALA diagram that is already arranged keeps
-// that arrangement: no new layout runs, and the drawing is back within a few
-// seconds. Prints the timings so a regression is visible in the log.
+// A move, a new note, service or connection, or a removal on a large TALA
+// diagram that is already arranged keeps that arrangement: no new layout runs,
+// and the drawing is back within a few seconds. Prints the timings so a
+// regression is visible in the log.
 const kinds=[
   ['app-service','app-services'],['functions','function-apps'],['sql-database','sql-database'],
   ['storage-account','storage-accounts'],['key-vault','key-vaults'],['api-management','api-management-services'],
@@ -142,18 +143,60 @@ export async function checkLargeEdits(browser,base,dir,{report=console.log,limit
       const left=JSON.parse(readFileSync(path,'utf8').match(/^# @azweave (\{.*\})$/m)[1]).positions
       for(const [id,p] of Object.entries(kept))if(id!=='zone3.s8')assert.deepEqual(left[id],p,`${id} stays after the removal`)
 
+      // The next edits each add one thing; nothing that is drawn moves.
+      const placed=()=>JSON.parse(readFileSync(path,'utf8').match(/^# @azweave (\{.*\})$/m)[1]).positions
+      const timed=async(action,run)=>{
+        const earlier=placed()
+        const start=await now()
+        await run()
+        const seen=await drawn(start)
+        const done=await settle(start)
+        results.push({ext,action,drawn:Math.round(seen),settled:Math.round(done.settled),calls:done.calls})
+        report(`${ext} ${action}: drawn ${Math.round(seen)} ms, settled ${Math.round(done.settled)} ms`,JSON.stringify(done.calls))
+        const later=placed()
+        for(const [key,p] of Object.entries(earlier))assert.deepEqual(later[key],p,`${key} stays after the ${action}`)
+        return Object.keys(later).filter(key=>!Object.hasOwn(earlier,key))
+      }
+      // Drag an icon from the palette onto empty canvas.
+      await page.keyboard.press('Escape')
+      // The palette and Reapply layout sit in the editing bar under Design tools.
+      const tools=async()=>{if(await $('#designTools').isHidden())await $('[data-action=tools]').click()}
+      await tools()
+      await $('#paletteBtn').click()
+      await $('#paletteSearch').fill('Cosmos DB')
+      const area=await $('#canvas').boundingBox()
+      const dropped=await timed('palette',()=>$('#paletteItems button').first().dragTo($('#canvas'),
+        {targetPosition:{x:Math.floor(area.width*.92),y:Math.floor(area.height*.12)}}))
+      assert.equal(dropped.length,1,'the dropped service is placed where it fell')
+      await $('#drawing g[data-id="'+dropped[0]+'"]').waitFor()
+      await $('#hidePalette').click()
+      // Add a service from Insert: it goes to the right of the drawing.
+      await page.keyboard.press('Escape')
+      await $('#insertObjects').click()
+      await $('.insertPanel input').fill('Key Vault')
+      const inserted=await timed('service',()=>$('.insertTile').filter({hasText:'Key Vault'}).first().click())
+      assert.equal(inserted.length,1,'the new service is placed beside the drawing')
+      await $('#drawing g[data-id="'+inserted[0]+'"]').waitFor()
+      if(await $('.insertPanel').isVisible())await $('.insertPanel').getByRole('button',{name:'Close Insert'}).click()
+      // Draw a connection with the connect tool.
+      await page.keyboard.press('Escape')
+      await $('[data-tool=connect]').click()
+      await $('#drawing g[data-id="zone0.s1"]').locator('text').first().click({force:true})
+      await timed('connect',()=>$('#drawing g[data-id="zone2.s5"]').locator('text').first().click({force:true}))
+      assert.match(readFileSync(path,'utf8'),/^zone0\.s1 -> zone2\.s5$/m,'the connection is saved')
+      await shot?.(page,ext+'-added')
+
       // Reapply layout says what it discards and asks first.
-      // It sits in the editing bar under Design tools.
-      if(await $('#designTools').isHidden())await $('[data-action=tools]').click()
+      await tools()
       const reapply=$('#resetLayoutBtn')
       await reapply.waitFor()
       assert.equal(await reapply.textContent(),'Reapply layout')
       await shot?.(page,ext+'-toolbar')
-      const pinned=readFileSync(path,'utf8')
+      const pinned=readFileSync(path,'utf8'),count=Object.keys(placed()).length
       await reapply.click()
       const ask=$('#studioDialog')
       await ask.locator('h2').filter({hasText:'Reapply the TALA layout?'}).waitFor()
-      assert.match(await ask.textContent(),/The 36 positions set by dragging or inserting will be discarded/)
+      assert.match(await ask.textContent(),new RegExp(`The ${count} positions set by dragging or inserting will be discarded`))
       await shot?.(page,ext+'-reapply')
       await ask.getByRole('button',{name:'Keep my positions'}).click()
       await ask.waitFor({state:'hidden'})

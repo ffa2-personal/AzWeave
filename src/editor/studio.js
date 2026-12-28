@@ -324,12 +324,13 @@ export function setupStudio(app){
   },true)
   function insertService(original,id,declaration){
     if(!svg||!visual.canEdit())return append(original,declaration)
-    const positions=pins(original)
     const next=append(original,isAzWeave(current())?declaration.slice(0,-1)+'; width: 162; height: 78}':declaration)
-    if(!Object.keys(positions).length)return next
-    // The catalog adds to the root. Stay outside existing containers and keep
-    // every manual position when extending the drawing.
     const nodes=[...svg.d2.nodes.values()]
+    if(!nodes.length||svg.querySelector('[data-lane]'))return next
+    // The catalog adds to the root, outside existing containers. Every shape
+    // keeps the place it has on screen, so the arrangement is not laid out
+    // again; Reapply layout does that when asked.
+    const positions={...Object.fromEntries(nodes.filter(n=>!n.group).map(n=>[n.id,[Math.round(n.pos.x),Math.round(n.pos.y)]])),...pins(original)}
     positions[id]=[Math.round(Math.max(0,...nodes.map(n=>n.pos.x+n.width))+48),Math.round(Math.min(0,...nodes.map(n=>n.pos.y)))]
     return pin(next,positions)
   }

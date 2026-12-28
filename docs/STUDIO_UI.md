@@ -38,9 +38,13 @@ An exported HTML presentation contains no scripts, so it can't zoom at the point
 
 ## Keeping a manual layout
 
-The first time you drag a component, Studio pins every component where it is drawn. After that, moving components, inserting a text, Markdown, code or sticky note block, or removing something keeps the arrangement on screen. A block you insert from the menu goes to the right of the drawing. A TALA diagram is not arranged again, so the drawing updates in under a second even with dozens of services.
+The first time you drag a component, Studio pins every component where it is drawn. Adding a block or a service does the same. After that, the arrangement on screen stays when you move components, insert a block, drop a service from the palette or **Insert**, draw a connection or remove something. A TALA diagram is not arranged again, so the drawing updates in under a second even with dozens of services.
 
-Studio arranges again when an edit changes what TALA sized: a renamed or resized component, a new service with an icon, a new connection, or a component without a position. Only those edits wait for TALA.
+- A service dropped from the palette goes where you drop it. One added from **Insert** or the catalog, or a block inserted from the menu, goes to the right of the drawing.
+- A new service takes the size TALA gives it, with its label below the icon. Groups stay as drawn, and a group that gains or loses a member fits its members again.
+- A new connection is routed between the components where they are. TALA would also move some labels; Studio leaves them.
+
+Studio arranges again when an edit changes what TALA sized: a renamed or resized component, a service added together with its connections in Code, or a component without a position. Only those edits wait for TALA.
 
 To arrange the whole diagram again, open **More design tools** and choose **Reapply layout**. Studio says how many positions it will discard and asks first. Connection points, routing and sizes stay, and one **Undo** brings your positions back. Unlock locked components first.
 
@@ -155,6 +159,6 @@ Run `npm run build`, `npm test` and `npm run test:browser` with an isolated `AZW
 | [Boards and presenting](../scripts/browser-pages.mjs) | Open boards from the page list, a link icon and the inspector, follow nested links and return. Check that the list is hidden without boards. In Present, zoom, pan and fit with the mouse and keyboard, change scene and open the exported presentation at actual size. |
 | [Keyboard editing](../scripts/browser-editing.mjs) | Delete one or several services, or one connection, and undo once. Check locked, linked, grouped and flowchart items, name a new connection, save an answer with Ctrl+Enter, undo it in Review, drop a question and restore it, add a question with Enter and read the question count with invalid code. |
 | [Studio workspaces](../scripts/browser-studio.mjs) | Check navigation and overflow from 320px through desktop widths. Resize Explore with both automatic fit and manual zoom. |
-| [Large diagrams](../scripts/browser-large-edits.mjs) | Open a 36-service TALA diagram in both formats. Time a drag and a Markdown note: neither waits for TALA, and no other component moves. Cancel **Reapply layout**, then confirm it and check that only the positions are removed. |
+| [Large diagrams](../scripts/browser-large-edits.mjs) | Open a 36-service TALA diagram in both formats. Time a drag, a Markdown note, a removal, a palette drop, a service from **Insert** and a new connection: none waits for TALA, and no other component moves. Cancel **Reapply layout**, then confirm it and check that only the positions are removed. |
 
 Before release, repeat the editing tasks with a screen reader and keyboard, check the operating system's high contrast and reduced motion settings, and verify zoom and touch on real devices. Record the browser, assistive technology and any blockers. Automated checks alone cannot establish accessibility conformance. The [live presenter rehearsal](ROADMAP.md#wave-1--discovery-and-guided-workshops) remains a separate release requirement.

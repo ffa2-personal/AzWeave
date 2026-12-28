@@ -70,9 +70,10 @@ export function rememberPreview({text,sourceFormat='d2'},result){
 
 export async function inspectD2(text,sourceFormat,architecture){
   const layout=layoutOf(text)
-  // An unpinned semantic review only consumes topology. Manual overlap hints
-  // and tools returning actual positions require the selected engine.
-  const fast=architecture&&layout==='tala'&&!Object.keys(pins(text)).length
+  // An unpinned semantic review only consumes topology, and a topology check
+  // reads no positions at all. Manual overlap hints and tools returning
+  // actual positions require the selected engine.
+  const fast=architecture&&layout==='tala'&&(architecture==='topology'||!Object.keys(pins(text)).length)
   const hit=inventories.find(item=>item.text===text&&item.sourceFormat===sourceFormat&&
     (item.layout===layout||fast&&item.layout==='elk'))
   if(hit)return structuredClone(await hit.job)

@@ -6,7 +6,7 @@ import {designProposal} from '../core/design-proposal.mjs'
 import {designSummary} from '../core/summary.mjs'
 import {convertMermaid,exportMermaid} from '../core/interchange.mjs'
 import {review} from '../intelligence/intelligence.mjs'
-import {inspect} from '../core/inspect.mjs'
+import {inspectTopology} from '../core/inspect.mjs'
 import {editJourney,editObjective} from '../core/azweave-records.mjs'
 import {previewMigration} from '../core/migration.mjs'
 import {compareDesigns} from '../core/semantic-diff.mjs'
@@ -51,7 +51,7 @@ const actions={
   convertMermaid:({text})=>convertMermaid(text),
   exportMermaid:({text})=>exportMermaid(text),
   review:({text,sourceFormat:format})=>review(text,{format}),
-  checkDraft:({text,sourceFormat:format})=>inspect(text,{format}),
+  checkDraft:({text,sourceFormat:format})=>inspectTopology(text,{format}),
   documentation:createDocumentation(store),
   journey:({text,...change})=>editJourney(text,change),
   objective:({text,...change})=>editObjective(text,change),

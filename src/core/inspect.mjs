@@ -11,6 +11,9 @@ import {joins,targetLabel} from './records.mjs'
 export const inspect=(text,options)=>inspectSource(text,options,false)
 // For callers that consume the graph and diagnostics, never its coordinates.
 export const inspectArchitecture=(text,options)=>inspectSource(text,options,true)
+// For Studio's checks that a draft adds the expected shapes and connections.
+// Positions are never read, so even a pinned diagram is not laid out by TALA.
+export const inspectTopology=(text,options)=>inspectSource(text,options,'topology')
 
 // A draft checked against nothing has not passed. Connections must be listed,
 // even as an empty list, because components alone don't say who calls whom.

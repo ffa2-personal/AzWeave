@@ -56,7 +56,7 @@ const server = http.createServer((req,res)=>writer.run({action:'studio'},async()
       else if(action==='review'||action==='checkDraft'){
         const {text,sourceFormat:format}=JSON.parse(body)
         result=action==='review'?await (await import('./src/intelligence/intelligence.mjs')).review(text,{format}):
-          await (await import('./src/core/inspect.mjs')).inspect(text,{format})
+          await (await import('./src/core/inspect.mjs')).inspectTopology(text,{format})
       }
       else if(action==='documentation')result=await (await import('./src/server/documentation.mjs')).documentation(JSON.parse(body))
       else if(action==='journey'||action==='objective'){

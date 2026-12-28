@@ -1,0 +1,303 @@
+# azweave: 0.7
+# Synthetic example. Contoso Orders is fictional. It follows the Microsoft
+# baseline for a zone-redundant App Service web application. Everything here is
+# a proposal to review with a customer, not a deployment plan.
+# @layout elk
+# @ref {"node":"platform.net","title":"Baseline highly available zone-redundant web application","url":"https://learn.microsoft.com/azure/architecture/web-apps/app-service/architectures/baseline-zone-redundant"}
+# @ref {"node":"platform.dns","title":"Azure Private Endpoint DNS configuration","url":"https://learn.microsoft.com/azure/private-link/private-endpoint-dns"}
+direction: right
+
+requirements: {
+  availability: "99.9%"
+  latency: 200ms
+  throughput: 500/s
+  recovery-time: 1h
+  recovery-point: 15m
+  data-residency: EU
+}
+
+assets: {
+  order: "Customer order" {classification: confidential; retention: 365d}
+}
+
+user: Customers {
+  icon: "azure:users"
+}
+auth: "Sign-in" {
+  service: entra.entra-id
+  owner: "Identity team"
+  environment: prod
+  region: global
+}
+
+platform: "Orders platform" {
+  boundary: subscription
+  owner: "Platform team"
+
+  net: "Workload network" {
+    boundary: virtual-network
+    address-space: 10.40.0.0/16
+    owner: "Network team"
+
+    gateway: "Web gateway and firewall" {
+      service: azure.application-gateway
+      owner: "Platform team"
+      identity: user-assigned
+      environment: prod
+      region: westeurope
+      sku: WAF_v2
+      redundancy: zone-redundant
+    }
+    api-pe: "API private endpoint" {
+      service: azure.private-endpoint
+      region: westeurope
+    }
+    sql-pe: "SQL private endpoint" {
+      service: azure.private-endpoint
+      region: westeurope
+    }
+    vault-pe: "Vault private endpoint" {
+      service: azure.private-endpoint
+      region: westeurope
+    }
+  }
+
+  dns: "Private DNS zones" {
+    service: Microsoft.Network/privateDnsZones
+    owner: "Network team"
+  }
+
+  api: "Orders API" {
+    service: azure.app-service
+    owner: "Commerce team"
+    identity: system-assigned
+    environment: prod
+    region: westeurope
+    sku: P1v3
+    tier: "Premium v3"
+    redundancy: zone-redundant
+  }
+  vault: "Secrets and certificate" {
+    service: azure.key-vault
+    owner: "Security team"
+    environment: prod
+    region: westeurope
+  }
+  db: "Orders database" {
+    service: azure.sql-database
+    owner: "Data platform"
+    environment: prod
+    region: westeurope
+    sku: GP_Gen5_4
+    tier: "General Purpose 4 vCore"
+    redundancy: zone-redundant
+  }
+
+  insights: "Application telemetry" {
+    service: azure.application-insights
+    owner: Operations
+    environment: prod
+    region: westeurope
+  }
+  logs: "Log workspace" {
+    service: azure.log-analytics-workspace
+    owner: Operations
+    environment: prod
+    region: westeurope
+  }
+}
+
+user -> auth: "Sign in" {
+  operation: sign-in
+  protocol: HTTPS
+  authentication: openid-connect
+}
+user -> platform.net.gateway: "Place an order" {
+  operation: submit-order
+  protocol: HTTPS
+  connectivity: public
+  interaction: request
+  data: confidential
+  encryption: "TLS 1.2"
+}
+platform.net.gateway -> platform.vault: "Read the TLS certificate" {
+  operation: read-certificate
+  protocol: HTTPS
+  authentication: managed-identity
+}
+platform.net.gateway -> platform.net.api-pe: "Forward the approved request" {
+  operation: forward-order
+  protocol: HTTPS
+  connectivity: private-endpoint
+  interaction: request
+  data: confidential
+  encryption: "TLS 1.2"
+}
+platform.net.api-pe -> platform.api: "Private Link connection" {
+  operation: reach-api
+  connectivity: private-endpoint
+}
+platform.api -> auth: "Validate the sign-in token" {
+  operation: validate-token
+  protocol: HTTPS
+  authentication: openid-connect
+}
+platform.api -> platform.net.vault-pe: "Read an application secret" {
+  operation: read-secret
+  protocol: HTTPS
+  connectivity: private-endpoint
+  authentication: managed-identity
+  principal: platform.api
+  action: get
+  scope: platform.vault
+}
+platform.net.vault-pe -> platform.vault: "Private Link connection" {
+  operation: reach-vault
+  connectivity: private-endpoint
+}
+platform.api -> platform.net.sql-pe: "Insert the order" {
+  operation: write-order
+  protocol: TDS
+  connectivity: private-endpoint
+  authentication: managed-identity
+  interaction: request
+  writes: order
+  data: confidential
+  principal: platform.api
+  action: insert
+  scope: platform.db
+}
+platform.net.sql-pe -> platform.db: "Private Link connection" {
+  operation: reach-database
+  connectivity: private-endpoint
+}
+platform.dns -> platform.net: "Virtual network link"
+platform.api -> platform.insights: "Send traces" {
+  operation: send-traces
+  protocol: HTTPS
+}
+platform.net.gateway -> platform.logs: "Send access and firewall logs" {
+  operation: send-gateway-logs
+  protocol: HTTPS
+}
+platform.insights -> platform.logs: "Store telemetry" {
+  operation: store-telemetry
+  protocol: HTTPS
+}
+
+journeys: {
+  place-order: "Place an order" {
+    steps: "submit-order, forward-order, reach-api, write-order, reach-database"
+    failure-point: write-order
+    on-failure: stop
+  }
+}
+objectives: {
+  order-speed: {on: "journey:place-order"; latency: 200ms; percentile: p95; window: 30d}
+}
+
+decisions: {
+  private-paas: "Reach the API, the database and the vault only through private endpoints" {
+    status: agreed
+    on: platform.net
+    owner: "Network team"
+    date: 2026-12-08
+    rationale: "Public network access is turned off on each service, so the only path is the workload network."
+    rule: private-dns
+  }
+  sql-auth: "Use the API's managed identity for SQL, with insert permission only" {
+    status: agreed
+    on: "operation:write-order"
+    owner: "Data platform"
+    date: 2026-12-08
+    rationale: "No database password is stored, and the identity can do only what an order needs."
+    rule: managed-sql
+  }
+  zones: "Run the gateway, the API and the database across availability zones" {
+    status: agreed
+    on: platform.api
+    owner: "Platform team"
+    date: 2026-12-10
+    rationale: "The loss of one zone must not stop orders. This does not cover the loss of the region."
+    rule: web-baseline
+  }
+  vault-exception: "Keep the trusted services exception on the vault firewall" {
+    status: agreed
+    on: "operation:read-certificate"
+    owner: "Security team"
+    date: 2026-12-10
+    rationale: "The gateway reads the certificate when it is created or updated, even when the vault has a private endpoint."
+    rule: gateway-vault-identity
+  }
+  public-entry: "Accept one public entry point for customers, behind the firewall" {
+    status: agreed
+    on: "operation:submit-order"
+    owner: "Security team"
+    date: 2026-12-08
+    rationale: "Customers order from the internet. The gateway is the only public address and inspects every request."
+    rule: sensitive-public
+  }
+  sql-backups: "Rely on the database's automated backups for the 15 minute recovery point" {
+    status: proposed
+    on: platform.db
+    owner: "Data platform"
+    rationale: "Point-in-time restore is built in. Long-term retention and a restore drill are not agreed yet."
+    rule: backup-target
+  }
+  waf-mode: "Run the web application firewall in Prevention mode from the first day" {
+    status: proposed
+    on: platform.net.gateway
+    owner: "Security team"
+    rationale: |md
+      Prevention blocks an attack before it reaches the API.
+      The alternative is to start in Detection and switch after tuning.
+    |
+  }
+}
+questions: {
+  region-loss: "Does the one hour recovery target cover the loss of West Europe?" {
+    on: platform.db
+    owner: "Business owner"
+    due: 2027-01-20
+  }
+  restore: "When was a restore last tested against the 15 minute recovery point?" {
+    on: platform.db
+    owner: "Data platform"
+    due: 2027-01-27
+    rule: restore
+  }
+  capacity: "How was 500 orders per second at 200 ms validated?" {
+    on: platform.api
+    owner: "Commerce team"
+    due: 2027-01-27
+    rule: capacity
+  }
+  ddos: "Is DDoS protection required on the network that holds the gateway?" {
+    on: platform.net
+    owner: "Network team"
+    due: 2027-01-20
+  }
+  sql-grants: "Who creates the database user for the API's identity?" {
+    status: answered
+    on: platform.db
+    answer: "The data platform team, in the release pipeline."
+    decision: sql-auth
+  }
+}
+assumptions: {
+  false-positives: "Firewall false positives stay low enough to block from the first day" {
+    owner: "Security team"
+    due: 2027-01-31
+    status: pending
+    decisions: waf-mode
+  }
+  zone-support: "West Europe offers availability zones for these service tiers" {
+    owner: "Platform team"
+    due: 2027-01-15
+    status: pending
+    decisions: zones
+  }
+}
+
+# @azweave {"version":1,"positions":{"user":[20,570],"auth":[900,-80],"platform.dns":[300,160],"platform.net.gateway":[300,570],"platform.net.sql-pe":[590,330],"platform.net.api-pe":[590,570],"platform.net.vault-pe":[590,810],"platform.db":[900,330],"platform.api":[900,570],"platform.vault":[900,810],"platform.insights":[1200,570],"platform.logs":[300,1040]}}
+# @story [{"mode":"all","ids":[],"title":"Contoso Orders","caption":"One public entry point. Everything behind it is reached privately.","notes":""},{"mode":"focus","ids":["user","auth","platform.net.gateway","platform.vault"],"title":"Receive an order","caption":"Customers sign in, then the gateway inspects each request before it goes further.","notes":""},{"mode":"focus","ids":["platform.net.gateway","platform.net.api-pe","platform.api","platform.net.sql-pe","platform.db"],"title":"Write the order privately","caption":"The API is reached through a private endpoint and writes to SQL through another, with its own identity.","notes":""},{"mode":"focus","ids":["platform.net","platform.dns","platform.net.vault-pe","platform.vault"],"title":"Keep names private","caption":"Private DNS zones linked to the network resolve each service to its private endpoint.","notes":""},{"mode":"focus","ids":["platform.net.gateway","platform.api","platform.insights","platform.logs"],"title":"Observe the request","caption":"Gateway logs and application traces arrive in one workspace.","notes":""},{"mode":"all","ids":[],"title":"Open questions","caption":"","openQuestions":true,"notes":""}]

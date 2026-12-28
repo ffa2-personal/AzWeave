@@ -1,6 +1,6 @@
 import './local-storage.js'
 import {latestAzWeaveVersion} from '../core/azweave.mjs'
-import orders from '../../examples/Orders platform.azweave'
+import orders from '../../examples/Orders platform (zone-redundant).azweave'
 import {openStore} from './store.mjs'
 import {createRun} from './actions.mjs'
 import {createDrafts} from './drafts.js'

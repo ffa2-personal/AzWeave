@@ -84,7 +84,7 @@ export async function checkStudio(browser){
     // A first visit opens the synthetic example and says where drafts live.
     await file('Orders platform.azweave')
     assert.equal(await status(),'Saved in this browser')
-    assert.equal(await stored(page,'Orders platform.azweave'),fs.readFileSync('examples/Orders platform.azweave','utf8'))
+    assert.equal(await stored(page,'Orders platform.azweave'),fs.readFileSync('examples/Orders platform (zone-redundant).azweave','utf8'))
     const notice=$('#draftNotice')
     await notice.filter({hasText:'AzWeave turns a customer conversation into a reviewable Azure recommendation. It is an independent project, not a Microsoft product. Your diagrams stay in this browser. Anyone using this browser profile can open them. Clearing site data removes them, and the browser may remove them if space runs low or you don’t visit for a while. Download a copy to keep one.'}).waitFor()
     // A search engine renders the page as a first visitor, so the title must still describe the site.
@@ -225,7 +225,7 @@ export async function checkStudio(browser){
     await $('#studioDialog .studioLink').filter({hasText:'Delete all drafts'}).click()
     await file('Orders platform.azweave')
     assert.equal(await stored(page,'Flow.d2'),undefined)
-    assert.equal(await stored(page,'Orders platform.azweave'),fs.readFileSync('examples/Orders platform.azweave','utf8'))
+    assert.equal(await stored(page,'Orders platform.azweave'),fs.readFileSync('examples/Orders platform (zone-redundant).azweave','utf8'))
 
     // Private text stays local: only plain reads of the app's own files.
     const own=new URL(url).origin

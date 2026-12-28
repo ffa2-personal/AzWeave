@@ -1,6 +1,6 @@
 # AW-51 · Revise a customer recommendation without losing agreements
 
-**Status — proposed.** Start with the [AW-50 handoff](AW-50-status.md#next-session-without-prior-context) and the [board](README.md#planned-work). The current task is observing a Solution Engineer rehearse with synthetic data. AW-51A–C describe subsequent product work. D, E and G are comparisons. F is a later evidence extension. Claim one ID at a time. Follow the [shared rules](README.md#rules-for-every-spec).
+**Status — proposed.** Start with the [AW-50 handoff](AW-50-status.md#next-session-without-prior-context) and the [board](README.md#planned-work). The current task is observing a Solution Engineer rehearse with synthetic data. AW-51A–C are the next product work after AW-50, ahead of further canvas enhancements, because they keep decisions, their reasons and their tests correct when a customer changes an answer. See the [product direction](../ROADMAP.md#product-direction). D, E and G are comparisons. F is a later evidence extension. Claim one ID at a time. Follow the [shared rules](README.md#rules-for-every-spec).
 
 ## Worked example
 

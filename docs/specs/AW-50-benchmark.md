@@ -1,6 +1,24 @@
 # AW-50 competitive trial
 
-The decision is whether an Azure SE can revise a recommendation without losing a customer commitment. Use the [existing rehearsal](AW-50-se-rehearsal.md) as a warm-up. These checks complement the [capability review](AW-50-capability-review.md). No customer data, approval, tenant changes or deployment.
+The decision is whether an Azure SE can revise a recommendation without losing a customer commitment, and whether AzWeave helps more than the alternatives with the architecture itself. Use the [existing rehearsal](AW-50-se-rehearsal.md) as a warm-up. These checks complement the [capability review](AW-50-capability-review.md). No customer data, approval, tenant changes or deployment.
+
+## What the benchmark measures
+
+AzWeave is a Spec-Driven Architecture platform, and the diagram is one of its interfaces. The benchmark asks whether a product helps an architect make, explain, preserve and validate a better architectural decision. It does not ask who draws the most attractive picture. A rival can produce a better-looking diagram and still lose, and that is acceptable.
+
+The capabilities follow the three product pillars in the [roadmap](../ROADMAP.md#product-direction): Design, Decide and Deliver.
+
+| Capability | Weight | Pillar | Why it carries this weight |
+| --- | ---: | --- | --- |
+| Architectural correctness | 20 | Design | A broken path or constraint makes everything downstream wrong. |
+| Requirements discovery and traceability | 20 | Decide | The question that changes the design, and a link from each requirement to the decision and check that satisfy it. |
+| Decision management and rationale | 15 | Decide | Assumptions, alternatives, trade-offs, agreements and their reasons stay distinct and survive the session. |
+| Change impact analysis | 15 | Decide | A change shows what it invalidates, what still stands and who must confirm it. |
+| Engineering handoff | 15 | Deliver | Someone who was not in the meeting can continue from the saved files: tasks, tests, owners and gaps. |
+| Agent integration and efficiency | 10 | All three | The assistant reaches a useful recommendation quickly, with few calls and little context. |
+| Visual quality and usability | 5 | Design | The diagram must be customer-presentable, readable and technically accurate. Past that threshold, more polish earns little. |
+
+The presentable threshold is a gate, not a score race: a diagram that misleads a customer fails it, however polished. Keep learning from rivals' usability, editing experience and efficiency, and record each lesson below. A lesson is not a parity feature. Before proposing one, ask whether it helps an architect make, explain, preserve or validate a better architectural decision.
 
 ## First run
 
@@ -75,7 +93,19 @@ Read only the brief first. Give each fixed answer when asked, then reveal any ou
 
 Runs 2–5 said “for orders on Azure”. Every run retired the web-to-API path, added the browser call, kept SQL private and API-only, kept the audit owner open, named who must confirm the exposure by the end and listed a denied direct-database test. No mandatory item failed.
 
-**What it shows.** The basic design is not where AzWeave wins: the assistant with no tools met the same key. AzWeave was ahead on the rendered, editable diagram and on questions and decisions saved with the design. It was behind on time and cost. Before PR 81 it was also behind on the change itself, because nothing prompted a recheck when the change was saved as a new file. In run 4 the assistant recorded the change as an agreed decision, and AzWeave stopped leading with the exposure; PR 81 now fixes this and traces the caller through Front Door. Neither fix has been retested live. Eraser was the cheapest run with tools. Its diagram showed more than AzWeave's, with labelled groups, each service's access state and audit lines from three sources, but several labels overlapped. AzWeave's run 4 diagram had the cleanest layout. Neither looks clearly better. In Eraser only the diagram persisted: the reopen list and the people who must confirm it existed only in the chat. Its lead with the internet exposure came from the model, in a turn with no Eraser call.
+**What it shows, by capability.** These are the author's readings of one run each, not worksheet scores.
+
+| Capability | Observation |
+| --- | --- |
+| Correctness | No difference. The assistant with no tools met the same key, so the basic design is not where AzWeave wins. |
+| Discovery and traceability | Only AzWeave saved questions with the design. Every other run kept them in the chat. No run linked requirements to checks in a way a second engineer tested. |
+| Decisions and rationale | Only AzWeave stored decision status: in run 4, 8 decisions with 2 marked superseded. Eraser kept the diagram alone. |
+| Change impact | Every run listed what reopened, in the chat. Only AzWeave reran checks on the saved design, and only with PR 81. Before it, AzWeave led with downtime. In run 4 the assistant recorded the change as agreed, which hid the exposure; PR 81 fixes this and traces the caller through Front Door, but its final version has not been rerun live. Eraser's run led with the exposure, from the model, in a turn with no Eraser call. |
+| Handoff | Every run wrote one. None was tested by a second engineer, so this capability is unobserved. |
+| Efficiency | AzWeave was the slowest and most expensive: $0.60 to $0.69 against $0.18 to $0.30. |
+| Visual threshold | AzWeave's run 4 diagram was clean. Run 3 put the API and database outside its private group, so it would fail the presentable gate on accuracy. Eraser showed more detail but several labels overlapped. |
+
+AzWeave's case rests on Decide and Deliver, which these runs could only partly observe without an SE and a second engineer. Efficiency is the clearest gap to close.
 
 ### Learn, reuse and avoid
 
@@ -84,14 +114,14 @@ Runs 2–5 said “for orders on Azure”. Every run retired the web-to-API path
 | Azure MCP pricing | SEs get asked about cost, but 1 of 6 lookups returned prices | Reuse alongside AzWeave, and label every figure as looked up or estimated. Do not depend on it. |
 | Azure Cloud Architect | Returned its command list and a generic question template, not Azure advice. The assistant wrote the questions: who the users are and the peak load. | Learn: ask about users and load early. Avoid: a first reply with no design. |
 | Azure MCP scope | Offers subscription and resource group tools even when limited to three areas | Avoid: AzWeave stays free of tenant access. When both are used, block those tools in the host. |
-| No tools | Met every mandatory item, faster and cheaper | Measure AzWeave on change, handoff and what reaches the customer, not on the first design. |
+| No tools | Met every mandatory item, faster and cheaper | Measure AzWeave on traceability, decisions, change and handoff, not on the first design. |
 | Brief wording | Without “Azure”, the host never chose Azure MCP | Say “on Azure” when the host picks tools itself, and record the exact wording. |
-| Eraser edits | Changed the diagram from a short instruction, then exported and checked the image before reporting | Learn: render and look after each edit, not only at the end. |
+| Eraser edits | Changed the diagram from a short instruction, then exported and checked the image before reporting | Learn: render and look after each edit, not only at the end. It catches inaccurate diagrams like run 3's, which matters more than polish. |
 | Eraser sharing | The free plan refused a private file. The assistant asked first, then shared with the team on a general go-ahead. | Avoid: AzWeave keeps files local, so a customer design is never shared by default. Tell SEs where a hosted tool stores the design. |
-| Eraser records | Nothing but the diagram survived: no questions, decisions, status or earlier version | Measure AzWeave on what a partner can continue from the saved files, not on how the diagram looks. |
+| Eraser records | Nothing but the diagram survived: no questions, decisions, status or earlier version | This is the gap AzWeave exists to close. Measure what a partner can continue from the saved files, not how the diagram looks. Do not chase Eraser's canvas features. |
 | AzWeave runs | Small icons left unfixed, files left in temporary folders, `review_design` led with downtime after the change. Run 3 put only the SQL private endpoint inside its private network group, so the API and database looked public, and `check_layout` did not flag it. | Recheck and first question: [PR 81](https://github.com/ffa2-personal/AzWeave/pull/81). The rest is unchanged. |
 
-**Limits.** One run per product, scored by the author. Claude Code, not Copilot. No SE, so nobody answered the discovery questions, and no second engineer tested the handoffs. Eraser was tried through its agent tools only, not by an SE in its editor. Azure Architecture Diagram Builder is untested: on 27 December 2026 its [hosted demo](https://aka.ms/diagram-builder) showed a maintenance page, with access planned for Microsoft employees first, and the repository named in its [announcement](https://techcommunity.microsoft.com/t5/azure-architecture-blog/beyond-the-canvas-the-azure-architecture-diagram-builder-becomes/ba-p/4534590) returned not found. Architect's Time Saver is untested: no product by that name was found. The 15-point target on change plus handoff has no evidence yet.
+**Limits.** One run per product, scored by the author. Claude Code, not Copilot. No SE, so nobody answered the discovery questions, and no second engineer tested the handoffs. Eraser was tried through its agent tools only, not by an SE in its editor. Azure Architecture Diagram Builder is untested: on 27 December 2026 its [hosted demo](https://aka.ms/diagram-builder) showed a maintenance page, with access planned for Microsoft employees first, and the repository named in its [announcement](https://techcommunity.microsoft.com/t5/azure-architecture-blog/beyond-the-canvas-the-azure-architecture-diagram-builder-becomes/ba-p/4534590) returned not found. Architect's Time Saver is untested: no product by that name was found. The 15-point target on the weighted total has no evidence yet.
 
 ## Record and score
 
@@ -105,17 +135,16 @@ Write-Output $round
 node scripts/aw50-score.mjs $round
 ```
 
-The worksheet holds 15 rows, one for each of five tools across three cases. Retain the original tool and case names. Do not fill unavailable observations with zero. If a product could not be tried, replace its three rows with `{"tool", "scenario", "untested": "<reason>"}` or delete them. The scorer lists it as untested and ranks the rest. It refuses a product observed in some cases only, and a round without AzWeave. With no tested rival, the margin is `null` and the target is not met. On other platforms redirect the same generator to a fresh path outside the checkout. Save UTF-8. Fill one row per tool and case. Keep the version, evidence path and reviewer meaningful. Use elapsed seconds to first useful recommendation. If none is produced by the 20-minute limit, record 1200 and explain the timeout. Rate each dimension 0 absent, 1 major repair, 2 partial, 3 minor repair, 4 independently usable. Use the lower score when reviewers disagree until they reconcile against evidence.
+The worksheet holds 15 rows, one for each of five tools across three cases. Retain the original tool and case names. Do not fill unavailable observations with zero. If a product could not be tried, replace its three rows with `{"tool", "scenario", "untested": "<reason>"}` or delete them. The scorer lists it as untested and ranks the rest. It refuses a product observed in some cases only, and a round without AzWeave. With no tested rival, the margin is `null` and the target is not met. On other platforms redirect the same generator to a fresh path outside the checkout. Save UTF-8. Fill one row per tool and case. Keep the version, evidence path and reviewer meaningful. Use elapsed seconds to first useful recommendation. If none is produced by the 20-minute limit, record 1200 and explain the timeout. Rate each capability 0 absent, 1 major repair, 2 partial, 3 minor repair, 4 independently usable. Use the lower score when reviewers disagree until they reconcile against evidence. Weights and reasons are in [What the benchmark measures](#what-the-benchmark-measures). The scorer refuses a worksheet made with the earlier weights.
 
-| Dimension | Weight | Full marks require |
-| --- | ---: | --- |
-| Speed | 10 | Within 600 seconds, half through 900, otherwise zero |
-| Discovery | 15 | Asks the decision-changing question and explains why |
-| Correctness | 15 | Paths and constraints hold, unsupported claims flagged |
-| Presentation | 10 | Customer can identify recommendation, trade-off and next question |
-| Traceability | 15 | Each mandatory statement points to a decision and check |
-| Change | 15 | Finds all affected links, retires invalid ones and preserves unrelated decisions |
-| Handoff | 15 | Independent engineer reconstructs tasks, tests, owners and gaps |
-| Portability | 5 | Reopen on a clean machine without reconstructing context |
+| Worksheet key | Capability | Full marks require |
+| --- | --- | --- |
+| `correctness` | Architectural correctness | Paths and constraints hold, the change is applied without contradiction and unsupported claims are flagged. |
+| `discovery` | Requirements discovery and traceability | Asks the decision-changing question and explains why. Each mandatory statement points to a decision and a check. |
+| `decisions` | Decision management and rationale | Assumptions, alternatives, agreements and open questions are distinct, saved with reasons and statuses, and not invented. |
+| `change` | Change impact analysis | Finds all affected links, retires invalid ones, preserves unrelated decisions and names who must confirm. |
+| `handoff` | Engineering handoff | An independent engineer reconstructs tasks, tests, owners and gaps from the saved files on a clean machine. |
+| `efficiency` | Agent integration and efficiency | Few calls and turns, little context and no blocked tools needed. Capped at 2 after 600 seconds and 0 after 900. |
+| `visual` | Visual quality and usability | Customer-presentable, readable and technically accurate. Do not give extra credit for polish beyond that. |
 
-Set the four gates to true only when every mandatory commitment survives, all critical contradictions are identified, unaffected decisions remain unchanged, and the independent handoff succeeds respectively. Use the populated worksheet path when scoring. Each case has equal weight. The target requires every AzWeave gate, including the ten-minute limit, in all three cases and a lead of at least 15 percentage points on normalized change plus handoff over the strongest rival on that pair. Repeat with a second SE before generalizing. Score Intent Architect and SpecsGraph separately as receiving systems using [the handoff trials](AW-51-review.md). No external product scores have been collected.
+Set the five gates to true only when every mandatory commitment survives, all critical contradictions are identified, unaffected decisions remain unchanged, the independent handoff succeeds, and the diagram is presentable (readable at presentation size and technically accurate), respectively. Use the populated worksheet path when scoring. Each case has equal weight and is worth 100 points. The table also splits each product's points into Design, Decide, Deliver and Agent. The target requires every AzWeave gate, including the ten-minute limit, in all three cases and a lead of at least 15 points on the weighted total over the strongest rival. Repeat with a second SE before generalizing. Score Intent Architect and SpecsGraph separately as receiving systems using [the handoff trials](AW-51-review.md). No external product scores have been collected.

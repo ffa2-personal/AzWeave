@@ -38,14 +38,14 @@ Use the planned work table below for the next waves.
 
 ## Planned work
 
-Follow the [roadmap](../ROADMAP.md) for wave exit tests. The Wave 2A visual editors are on `main` through AW-45. AW-50 is in progress, ahead of Wave 2B. Defer new drawing and modeling work and AW-49 while validating the MCP meeting workflow. When starting a spec, add the branch to **In progress** in the status table. On completion move the row to the implemented index and record any remaining limitations above.
+Follow the [roadmap](../ROADMAP.md) for wave exit tests and the [product direction](../ROADMAP.md#product-direction). The Wave 2A visual editors are on `main` through AW-45. AW-50 is in progress, ahead of Wave 2B. AW-51A through AW-51C follow it and come before canvas enhancements such as AW-48. Defer new drawing and modeling work and AW-49 while validating the MCP meeting workflow. When starting a spec, add the branch to **In progress** in the status table. On completion move the row to the implemented index and record any remaining limitations above.
 
 | Wave | ID | Spec | Priority | Size | Depends on | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2C (active) | [AW-50](AW-50-guided-mcp.md) | Guided architecture and MCP context budgets | P0 | L | AW-34, AW-35, AW-47 for hosted handoff | Guide an SE from a brief to a recommendation with explicit assumptions and prioritized questions. |
-| After 2C | [AW-51A](AW-51-review.md#aw-51a) | Check a changed answer | P0 | M | AW-50 | Detect stale maps and obsolete paths. Surface mandatory findings even on a matching draft. |
-| After 2C | [AW-51B](AW-51-review.md#aw-51b) | Trace the impact | P0 | M | AW-51A | Explain which linked decisions, owners and tests to revisit. Preserve unrelated decisions. |
-| After 2C | [AW-51C](AW-51-review.md#aw-51c) | Compare views | P0 | M | AW-51B | Show one revision consistently without exposing private content. |
+| Next after 2C | [AW-51A](AW-51-review.md#aw-51a) | Check a changed answer | P0 | M | AW-50 | Detect stale maps and obsolete paths. Surface mandatory findings even on a matching draft. |
+| Next after 2C | [AW-51B](AW-51-review.md#aw-51b) | Trace the impact | P0 | M | AW-51A | Explain which linked decisions, owners and tests to revisit. Preserve unrelated decisions. |
+| Next after 2C | [AW-51C](AW-51-review.md#aw-51c) | Compare views | P0 | M | AW-51B | Show one revision consistently without exposing private content. |
 | Trial · scripted run done | [AW-51D](AW-51-review.md#aw-51d) | Azure MCP discovery | P0 | S | AW-50 web control | No adapter: Cloud Architect added a turn and no Azure advice. Failure cases and an SE run remain. |
 | Trial | [AW-51E](AW-51-review.md#aw-51e) | Studio usability | P1 | S | AW-50 | Record where an SE loses context and propose the smallest fix. |
 | After 2C | [AW-51F](AW-51-review.md#aw-51f) | Evidence gaps | P1 | M | AW-51B | Test one additional comparison at a time with freshness and provenance. |
@@ -180,6 +180,7 @@ and compare runs only on the same machine.
 
 Follow [AGENTS.md](../../AGENTS.md). In particular:
 
+0. **Product test.** State in the spec how the change helps an architect make, explain, preserve or validate a better architectural decision. A change that only makes diagrams look better than the [presentable threshold](../ROADMAP.md#product-direction) needs, or matches a feature of a diagramming product, waits behind work that passes this test.
 1. **Edit source modules**, not generated bundles. Shared logic goes in `src/core/` or `src/intelligence/` so the editor and MCP use the same code.
 2. **Language changes** go through `src/core/azweave.mjs`. Existing `.d2` files and v0.1 `.azweave` files must keep their meaning byte for byte. Add a regression test that proves it.
 3. **MCP contract changes**: register tools in `mcp.mjs` with the correct `readOnlyHint`, because read-only sessions must not register write tools. Writes go through `api()` in `src/server/store.mjs` with a revision. Update `docs/AGENT_GUIDE.md`, `docs/MCP.md` and `test/mcp.test.mjs`.

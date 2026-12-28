@@ -1,5 +1,24 @@
 # AzWeave roadmap
 
+## Product direction
+
+AzWeave is a Spec-Driven Architecture platform. The diagram is one of its interfaces, not the product. Its advantage should come from the quality of architectural decisions, the reasoning behind them, their traceability and their preservation through the engineering lifecycle. It is acceptable for a diagramming product to draw a more attractive picture.
+
+| Pillar | What it means |
+| --- | --- |
+| **Design** | Create accurate, understandable and technically sound architectures. |
+| **Decide** | Capture requirements, assumptions, alternatives, trade-offs, agreements and rationale. |
+| **Deliver** | Preserve architectural intent through engineering specifications, implementation and verification. |
+
+**The test for every proposed feature:** does this help an architect make, explain, preserve or validate a better architectural decision? If not, it waits, however good it would look.
+
+- **Architectural intelligence comes first.** Requirements, decisions, change impact, traceability and handoff are where AzWeave must lead. [AW-51A through AW-51C](specs/README.md#planned-work) come before further canvas enhancements.
+- **Diagramming has a threshold, not a race.** A diagram must be customer-presentable, readable and technically accurate. Past that, more visual polish is a lower priority. An inaccurate diagram is a correctness problem, not a styling one.
+- **Learn from diagramming products without copying them.** Keep studying Eraser and others for usability, editing experience and efficiency, and record the lessons in the [benchmark](specs/AW-50-benchmark.md#learn-reuse-and-avoid). Do not turn the roadmap into feature parity with them.
+- **Measure what matters.** The [competitive benchmark](specs/AW-50-benchmark.md#what-the-benchmark-measures) gives architectural correctness 20%, requirements discovery and traceability 20%, decisions and rationale 15%, change impact 15%, handoff 15%, agent efficiency 10% and visual quality 5%.
+
+The ambition is a better way to architect.
+
 **Wave 1 is on `main` for the Orders pilot.** Start with a brief, propose a design, show which dependencies need confirmation and capture the customer’s decisions. A delivery engineer should be able to trace an approved decision back to the requirement and forward to an implementation check.
 
 **[Wave 2A visual editing](#wave-2a--visual-editing) is on `main` through AW-45.** [MCP visual edits](MCP.md#visual-editing) cover all seven features. For future work, [choose Studio, MCP or both](specs/README.md#choosing-studio-mcp-or-both) based on the task. Try the database and class designers, advanced sequences, shared styles, grid layouts, saved views and scenarios. The [Studio interface guide](STUDIO_UI.md) describes keyboard access, responsive layouts and validation.
@@ -16,7 +35,7 @@ See the [AW-50 agent handoff](specs/AW-50-status.md) for current evidence and th
 2. Guide the conversation. Ask only questions that change the recommendation, explain defaults and keep a quick sketch available.
 3. Review the proposal. Surface blockers and the next customer question, then verify that a saved change carries through to Studio.
 
-Pause feature expansion while validating the current workflow with the [capability review scenarios](specs/AW-50-capability-review.md#decision-test). Use observed failures to decide what to change. Keep responses concise throughout. Defer new drawing and modeling features, the standalone health dashboard and the [CLI proposal](specs/AW-49-cli.md). Use existing Studio features for inspection, revision and presentation.
+Pause feature expansion while validating the current workflow with the [capability review scenarios](specs/AW-50-capability-review.md#decision-test). Use observed failures to decide what to change. Keep responses concise throughout. Defer new drawing and modeling features, the standalone health dashboard and the [CLI proposal](specs/AW-49-cli.md). After AW-50, [AW-51A through AW-51C](specs/AW-51-review.md) come before any further canvas enhancement. Use existing Studio features for inspection, revision and presentation.
 
 **Exit test.** Give an MCP assistant a web front end, API and SQL brief. A quick sketch proceeds without interruption and discloses assumptions. Guided design asks only questions that affect the design. The assistant surfaces outstanding review items even when layout passes. Open the saved design in Studio and verify its recorded questions and decisions. The SE can explain the recommendation and revise it without recording an assumption as an agreement. See the [meeting rehearsal](specs/AW-50-guided-mcp.md#meeting-rehearsal).
 
@@ -27,8 +46,8 @@ A Solution Engineer can leave a meeting with a convincing diagram that still ref
 | Order | Task and owner | Decision required to move on |
 | --- | --- | --- |
 | Active · AW-50 | A facilitator and an SE run the [web change](specs/AW-50-benchmark.md#web) in a real client. Capture the answer visible to the SE separately from tool output. | Record whether the SE caught the obsolete caller, the first useful question, preparation time and any manual repair in the [handoff](specs/AW-50-status.md). Apply the AW-50 exit test above. |
-| Proposed · AW-51A | A core contributor [replays the failure](specs/AW-51-review.md#aw-51a) and checks map freshness, forbidden paths and mandatory constraints separately. | A correct drawing can still be flagged for review. No change to existing save permissions. |
-| Proposed · AW-51B and C | Follow [one customer change](specs/AW-51-review.md#worked-example) through linked decisions and into customer and delivery views. | The recipient can identify what changed and why. Unrelated agreements survive and private context stays private. |
+| Next · AW-51A, ahead of canvas work | A core contributor [replays the failure](specs/AW-51-review.md#aw-51a) and checks map freshness, forbidden paths and mandatory constraints separately. | A correct drawing can still be flagged for review. No change to existing save permissions. |
+| Next · AW-51B and C, ahead of canvas work | Follow [one customer change](specs/AW-51-review.md#worked-example) through linked decisions and into customer and delivery views. | The recipient can identify what changed and why. Unrelated agreements survive and private context stays private. |
 | Evaluation only | Azure MCP for discovery [added no advice](specs/AW-51-review.md#aw-51d) in a scripted run. Eraser's agent tools met the web key but saved only the diagram. Try [Eraser's editor](specs/AW-51-review.md#aw-51e) for Studio usability and [delivery tools](specs/AW-51-review.md#aw-51g) for handoff. | Record a reproducible gap or a reason to keep the existing workflow. A trial does not authorize a runtime dependency. |
 
 Use the [board](specs/README.md#planned-work) to claim one task. AW-51 defines how changes affect existing findings. AW-24 owns the dashboard, AW-26 the what-if editor, AW-30 lifecycle and approvals, and AW-25 packaging. Keep those features in their existing waves. A successful customer proposal can end before any engineering handoff.

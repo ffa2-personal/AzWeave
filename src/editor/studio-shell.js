@@ -130,7 +130,7 @@ export function setupStudioShell(app){
   register('more','Studio menu',()=>menu('Studio menu',['directory','home','files','new','requirements','explore','present','view-guidance','explanations','export','settings','shortcuts','theme']),'Ellipsis')
   const brand=button(top,'AzWeave',exec('home'),null,'studioControl previewBrand')
   const logo=document.createElement('img')
-  logo.src='logo.svg';logo.alt=''
+  logo.src='logo.svg';logo.alt='';logo.width=40;logo.height=18
   brand.prepend(logo);brand.title='My diagrams'
   top.prepend(brand)
   const nav=add(top,'nav','studioControl previewNav')

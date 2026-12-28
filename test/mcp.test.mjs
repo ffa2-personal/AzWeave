@@ -1822,6 +1822,61 @@ test('AzWeave drafts and saved files retain semantics across MCP operations',asy
   assert.equal((await read('read_diagram',{name:plain})).text,'client -> b')
 })
 
+test('Mermaid and compiled D2 exports say which AzWeave records they leave out',async t=>{
+  const {dir,connect}=library(t),viewer=await connect('--read-only')
+  const call=client=>async(name,args={})=>{
+    const result=await client.callTool({name,arguments:args})
+    assert.ok(!result.isError,result.content[0].text)
+    return result.structuredContent
+  }
+  const read=call(viewer)
+  const name='Fabrikam Field Service.azweave'
+  const text=fs.readFileSync(join(import.meta.dirname,'fixtures','evaluation','roundtrip',name),'utf8')
+  const omitted={decisions:5,questions:3,assumptions:2,requirementLinks:'unknown'}
+  // What both exports returned before the counts were added: the chart of
+  // the compiled drawing, with the compiler's warnings in front.
+  const compiled=compileAzWeave(text),chart=await read('export_mermaid',{text:compiled.text,format:'d2'})
+  assert.deepEqual(Object.keys(chart),['text','warnings','idMap'])
+  const before={text:chart.text,idMap:chart.idMap,
+    warnings:[...compiled.warnings.map(w=>w.message??w),'Mermaid omits the AzWeave semantic model.',...chart.warnings]}
+
+  const exported=await read('export_mermaid',{text})
+  assert.deepEqual(exported.omitted,omitted)
+  assert.deepEqual(Object.keys(exported),['text','warnings','idMap','omitted'])
+  const {omitted:_,...carried}=exported
+  assert.deepEqual(carried,before)
+  assert.ok(exported.warnings.every(w=>!/\d+ (decision|question|assumption)/.test(w)))
+  assert.doesNotMatch(exported.text,/PRIVATE/)
+
+  const drawing=await read('compile_azweave',{text})
+  assert.deepEqual(drawing.omitted,omitted)
+  assert.match(drawing.notice,/keeps source comments and presenter notes verbatim/)
+  assert.equal(drawing.d2,compiled.text)
+  assert.match(drawing.d2,/PRIVATE-COMMENT/)
+  assert.match(drawing.d2,/PRIVATE-PRESENTER-NOTE/)
+  assert.equal(drawing.model.decisions.length,5)
+  assert.ok(drawing.warnings.every(w=>!/not included|verbatim/.test(w.message??w)))
+
+  // A design without records reports zero. Plain D2 has no records, so it reports nothing.
+  const none={decisions:0,questions:0,assumptions:0,requirementLinks:'unknown'}
+  const plain='api: API {service: azure.app-service}'
+  assert.deepEqual((await read('export_mermaid',{text:plain,format:'azweave'})).omitted,none)
+  assert.deepEqual((await read('compile_azweave',{text:plain})).omitted,none)
+  assert.deepEqual(await read('export_mermaid',{text:'a: A\nb: B\na -> b: Calls\n'}),
+    {text:'flowchart TD\n  a["A"]\n  b["B"]\n  a -->|"Calls"| b\n',warnings:['Mermaid uses automatic layout and simplified styling.'],idMap:{a:'a',b:'b'}})
+
+  const tools=(await viewer.listTools()).tools
+  assert.match(tools.find(t=>t.name==='export_mermaid').description,/omitted/)
+  assert.match(tools.find(t=>t.name==='compile_azweave').description,/omitted[\s\S]*notice/)
+  assert.deepEqual(fs.readdirSync(dir),[])
+
+  // A saved file reports the same counts, and exporting writes nothing.
+  const {revision}=await call(await connect())('create_diagram',{name,text})
+  const saved=await read('export_mermaid',{name})
+  assert.deepEqual(saved,exported)
+  assert.deepEqual(fs.readdirSync(dir),[name])
+  assert.equal((await read('read_diagram',{name})).revision,revision)
+})
 test('targeted writes address one parallel edge and carry inline targets through renames',async t=>{
   const {dir,connect}=library(t),client=await connect()
   const name='Parallel.azweave',edge={src:'api',dst:'db'}

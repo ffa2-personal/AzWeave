@@ -1,6 +1,6 @@
 # AW-52 · Specifications for confirmed gaps
 
-**Status — G4, G5, G7, G8 and G9 are implemented on `eval/architecture-benchmark`, with G2's redundancy rule. G1 is built on `gap/prohibited-connections`. The rest of G2, G3 and G6 are planned as [batch 2](#batch-2).** Each gap below was confirmed by an automated test in the [evaluation](AW-52-evaluation.md) and ranked in the [scorecard](AW-52-results.md#ranked-gaps). Each passes the product test: it helps an architect make, explain, preserve or validate a better architectural decision. Follow the [shared rules](README.md#rules-for-every-spec). Claim one at a time on the [board](README.md#planned-work).
+**Status — G1 and G4 to G9 are implemented on `eval/architecture-benchmark`, with G2's redundancy rule ([PR 82](https://github.com/ffa2-personal/AzWeave/pull/82)). The rest of G2, and G3, are planned as [wave B](#batch-2) and not started. [Follow-ups](#follow-ups-from-the-merged-gaps) record the owner's decisions of 27 December 2026.** Each gap below was confirmed by an automated test in the [evaluation](AW-52-evaluation.md) and ranked in the [scorecard](AW-52-results.md#ranked-gaps). Each passes the product test: it helps an architect make, explain, preserve or validate a better architectural decision. Follow the [shared rules](README.md#rules-for-every-spec). Claim one at a time on the [board](README.md#planned-work).
 
 **How to prove a fix.** Every gap names a row in an evaluation baseline. A fix changes that row's observed outcome. Update the `baseline.json` deliberately in the same change and say so in the pull request. Never edit a fixture to make it pass. The control rows must stay `clean`.
 
@@ -59,7 +59,7 @@ Decisions taken by the product owner on 27 December 2026:
 | G6 scope | A log only, as a sidecar beside each diagram, plus one read-only MCP tool. AW-30's manifest stays separate. |
 | Order | Two waves, each started from merged and verified code. |
 
-**Wave A, in parallel: G1 and G6.** They share no source files.
+**Wave A, done: G1 and G6.** Merged on 27 December 2026 (pull requests 90 and 91). They share no source files.
 
 | Unit | Files | Change | Baseline rows |
 | --- | --- | --- | --- |
@@ -80,6 +80,18 @@ G3 notes: change the progressive observer's rule for column `e` to count a retur
 **Not in batch 2:** AW-30's manifest (`Q15`), keeping earlier source text (`Q9`), connection labels in Spec Kit, and `rpo-redundancy` accepting `redundancy: none`.
 
 **How each unit is verified.** As in batch 1: a failing test first, the named baseline rows change and the controls stay clean, `npm run build` and `npm test`, a call to the changed tool through a real MCP server on an empty temporary library, and `npm run test:browser` with the matching parity scenario when `src/editor/` changes. Each unit opens a pull request against `eval/architecture-benchmark`. The coordinator reads the diff, test-merges onto the current branch and runs the full and browser suites before merging.
+
+### Follow-ups from the merged gaps
+
+Decided by the product owner on 27 December 2026. None is built.
+
+| # | Follow-up | Decision | Notes for the builder |
+| --- | --- | --- | --- |
+| F1 | A "no public connections" prohibition is violated by the public entry point as well as by internal calls | **Do not exclude the entry point silently. Ask, and suggest private ways in.** When a matched connection is an entry from outside the design, the finding asks how those callers will reach it and names the options, such as a site-to-site or point-to-site VPN, ExpressRoute and a private endpoint. | Phrase it as a question, not a verdict. Each option cites a Microsoft source in `src/intelligence/guidance-sources.mjs`. Internal matches keep the plain violation. Decide how an entry connection is recognised (a caller with no service, a person or an external boundary) and test both kinds. The check stays violated until the design changes or the requirement is revised. |
+| F2 | Studio saves on every change, so its save log grows quickly | **Coalesce.** | Merge consecutive Studio saves of one diagram by the same contributor within a short window into one line that keeps the first previous revision, the last new revision and a count. Never coalesce across a refused write, a different action or a different contributor. MCP saves stay one line each. Decide the window and record it. |
+| F3 | No Studio control to state a prohibition by hand | **Undecided.** | The owner is not sure it is needed. Until decided, a prohibition is written in the companion file or supplied through MCP. Revisit after a Solution Engineer has tried G1. |
+
+Also open from G1 and G6, with no decision yet: whether `evaluatorVersion` should change now that an existing companion with two contradictory agreed checks gets a conflict, and whether the contributor label should also be accepted per call so "who made each revision" becomes fully recoverable.
 
 ## G1
 

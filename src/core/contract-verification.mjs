@@ -49,7 +49,7 @@ function verifyResults(spec,report,model,inventory,approved){
   const checks=new Map(replay.results.map(c=>[c.id,c]))
   const observations=new Map(evaluateObservations(spec,model).results.map(r=>[r.id,r]))
   const linked=new Set(spec.links.map(link=>link.requirement+'\n'+targetKey(link.target)))
-  const applicable=new Set()
+  const applicable=new Set(),dated=new Set()
   for(const result of report.results){
     const {basis,id,requirement,outcome,target,gating}=result,r=requirements.get(requirement)
     requireThat(r&&outcomes.includes(outcome)&&gating===(r.priority==='mandatory'&&r.status==='agreed'),'invalid result')
@@ -59,6 +59,12 @@ function verifyResults(spec,report,model,inventory,approved){
       if(approved)requireThat(linked.has(requirement+'\n'+targetKey(target)),'unlinked check')
       checks.delete(id)
       if(outcome!=='not-applicable')applicable.add(requirement)
+    }else if(basis==='observation'&&(r.verification??'review')==='review'){
+      // Dated evidence for a review. The package carries no evidence, so the
+      // result is optional: at most one for a requirement, with nothing compared.
+      requireThat(id===requirement&&!dated.has(id)&&result.field==='evidence-expiry'&&result.op===null&&result.expected===null&&result.observed===null&&
+        outcome!=='violated'&&(outcome==='not-applicable')===(r.status==='retired'),'invalid evidence result')
+      dated.add(id)
     }else{
       const goal=observations.get(id)
       requireThat(basis==='observation'&&id===requirement&&goal&&same(target,goal.target)&&result.observed===null&&

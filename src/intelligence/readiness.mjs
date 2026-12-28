@@ -2,6 +2,8 @@
 // reviewer and the time of a baseline evaluation are separate from CI.
 // Only IDs and controlled codes travel to CI: even a JSON pointer or the
 // parser's error message can contain private input.
+import {datedField} from './evidence.mjs'
+
 export function exitDecisions(blockers,diagnostics){
   const invalid=diagnostics.length>0
   const failed=blockers.some(({code})=>['check-violated','evidence-violated','policy-conflict'].includes(code))
@@ -28,12 +30,13 @@ export function reviewReadiness({spec,model,index,report,diagnostics=[]}){
   report.diagnostics.forEach(problem)
   for(const {id} of report.conflicts??[])blockers.push({code:'policy-conflict',id})
   const checked=new Set()
-  for(const {id,requirement,gating,outcome,basis,evidenceRefs} of report.results){
+  for(const {id,requirement,gating,outcome,basis,field,evidenceRefs} of report.results){
     if(!gating)continue
     const observation=basis==='observation'
     if(!observation&&outcome!=='not-applicable')checked.add(requirement)
     if(outcome==='satisfied')continue
-    const code=observation?(outcome==='violated'?'evidence-violated':evidenceRefs.length?'evidence-unknown':'evidence-required'):
+    // Dated evidence for a review is optional, so one that does not stand is never a missing one.
+    const code=observation?(outcome==='violated'?'evidence-violated':evidenceRefs.length||field===datedField?'evidence-unknown':'evidence-required'):
       outcome==='violated'?'check-violated':'check-unknown'
     blockers.push({code,id,requirement})
   }

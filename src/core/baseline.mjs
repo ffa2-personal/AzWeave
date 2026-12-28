@@ -106,9 +106,16 @@ function assess({source,model,inventory,companion,parsed,checks,evaluate=false,e
   for(const {code,pointer,message} of observed?.diagnostics??[])block('invalid-evidence',pointer||'evidence',message,{problem:code})
   if(report||observed||policyDigests.length)result.report=reportEnvelope({designDigest,catalogRevision:design.catalogRevision,policyDigests:design.policyDigests,resolution,checks:report,observations:observed})
   result.evidenceDigests=observed?.evidenceDigests??[]
+  // Dated evidence for a review is an evaluation of observations too.
+  if(!observing&&observed?.results.length)result.scope=scopes[(declared.length?1:0)+2]
   for(const {id,verification='review',acceptance} of mandatory){
-    if(verification==='review')result.requirements.acceptance.push({requirement:id,criterion:acceptance})
-    else if(verification==='model'){
+    if(verification==='review'){
+      result.requirements.acceptance.push({requirement:id,criterion:acceptance})
+      // The reviewer accepts the criterion. Evidence supplied for it must be current, and none is needed.
+      const {outcome,reason}=observed?.results.find(found=>found.requirement===id)??{outcome:'satisfied'}
+      if(outcome!=='satisfied')block('evidence-unknown',id,
+        `Requirement ${id} is verified by review, and the evidence supplied for it does not stand. ${reason} It cannot be approved until that evidence is current for this design.`)
+    }else if(verification==='model'){
       if(!checked.has(id))block('check-required',id,`Requirement ${id} is verified by the model, but no applicable check result names it. Declare a check for it in the companion.`)
     }else if(verification==='observation'){
       // Only current evidence that meets the goal clears it. A satisfied model check never does.
@@ -202,7 +209,7 @@ export function approve(candidate,{reviewer,action,approvedAt,acceptances,inputs
   try{time=utcTime(approvedAt,'approvedAt')}catch(e){block('approval-time-required','approvedAt',e.message)}
   if(time&&current.evaluatedAt&&time<current.evaluatedAt)
     block('approval-time-required','approvedAt','Approval must be at or after the evaluation time.')
-  // A measurement may expire while the candidate is under review.
+  // A measurement, or dated evidence for a review, may expire while the candidate is under review.
   if(time)for(const result of current.report?.results??[]){
     if(result.basis!=='observation'||!result.gating||result.outcome!=='satisfied')continue
     if(!result.evidenceRefs.some(ref=>ref.state==='selected'&&(!ref.expiresAt||time<ref.expiresAt)))

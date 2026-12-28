@@ -279,11 +279,13 @@
       "defect": {
         "source": "d7.azweave",
         "spec": "d7-defect.spec.json",
+        "evidence": "d7-defect.evidence.json",
         "approve": true
       },
       "control": {
         "source": "d7.azweave",
         "spec": "d7-control.spec.json",
+        "evidence": "d7-control.evidence.json",
         "approve": true
       },
       "concerns": [
@@ -298,7 +300,7 @@
         }
       ],
       "notes": {
-        "missed": "Not expressible. Evidence with an expiry exists only for recovery-time observations. A security requirement is verified by review, its evidence is free text, and a named reviewer can approve it.",
+        "detected": "The report is supplied as a dated evidence record for the review-verified requirement, for the defect and the control alike. Past its expiry the requirement is unknown and approval is refused.",
         "missed+source": "The acceptance criterion and its dated report live in the companion, which the source-only checks never read."
       }
     },

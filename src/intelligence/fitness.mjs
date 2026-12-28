@@ -112,11 +112,20 @@ export const checkReport=(spec,model,inventory)=>spec?.checks?.length&&!spec.dia
 //   satisfied         current evidence meets the goal and every check is satisfied
 // Missing evidence blocks an agreed mandatory requirement too. `checks` lists
 // model results only.
+// A requirement verified by review may have dated evidence (evidence.mjs), and
+// then it stands on that as well as on its checks:
+//   unknown           the evidence is expired or for another design, or a check is unknown
+//   satisfied         the evidence is current and every check, if any, is satisfied
+// Current evidence never replaces the reviewer, and a review requirement that
+// no evidence record names stands exactly as above.
 export function verificationSummary(spec,results){
   if(!spec||spec.diagnostics?.length)return []
   return (spec.requirements??[]).map(record=>{
     const {id,verification='review'}=record,all=results.filter(result=>result.requirement===id),gating=gates(record)
     const own=all.filter(result=>result.basis!=='observation'),seen=verification==='observation'?all.find(result=>result.basis==='observation'):undefined
+    // Dated evidence that a record supplies for a review.
+    const dated=verification==='review'?all.find(result=>result.basis==='observation'):undefined
+    const current=dated?.outcome==='satisfied'&&`User-supplied evidence ${dated.evidenceRefs.filter(ref=>ref.state==='selected').map(ref=>ref.id).join(', ')} is current for this design. AzWeave did not open or attest it.`
     const named=outcome=>own.filter(result=>result.outcome===outcome).map(result=>result.id)
     const violated=named('violated'),unknown=named('unknown'),refs=seen?.evidenceRefs??[]
     const [status,reason]=record.status==='retired'?['not-applicable',`Requirement ${id} is retired.`]:
@@ -127,10 +136,13 @@ export function verificationSummary(spec,results){
         seen.outcome!=='satisfied'?['unknown',`${seen.reason} An unknown result is not a pass.`]:
         unknown.length?['unknown',`Unknown: ${unknown.join(', ')}. An unknown result is not a pass.`]:
         ['satisfied',`User-supplied evidence ${refs.filter(ref=>ref.state==='selected').map(ref=>ref.id).join(', ')} meets the goal. AzWeave did not take, fetch or attest the measurement.`]:
+      dated&&!['satisfied','not-applicable'].includes(dated.outcome)?['unknown',`${dated.reason} An unknown result is not a pass.`]:
       !own.length?verification==='model'?['missing-check',`Requirement ${id} is verified by model and has no check. Add at least one check that names it.`]:
+        current?['satisfied',`${current} Requirement ${id} is verified by review, which evidence does not replace.`]:
         ['not-checked',`Requirement ${id} has no check. It is verified by review.`]:
       unknown.length?['unknown',`Unknown: ${unknown.join(', ')}. An unknown result is not a pass.`]:
-      ['satisfied',verification==='model'?null:`The declared design satisfies each check. Requirement ${id} is verified by review, which a check does not replace.`]
+      ['satisfied',verification==='model'?null:current?`The declared design satisfies each check. ${current} Requirement ${id} is verified by review, which neither replaces.`:
+        `The declared design satisfies each check. Requirement ${id} is verified by review, which a check does not replace.`]
     return {requirement:id,method:verification,gating,status,blocking:gating&&['violated','unknown','missing-check','missing-evidence'].includes(status),checks:own.map(result=>result.id),reason}
   })
 }

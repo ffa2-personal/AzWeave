@@ -8,7 +8,7 @@ import {stem} from './formats.mjs'
 import {byStatus,targetLabel} from './records.mjs'
 import {parseSpec,targetNotice} from './architecture-spec.mjs'
 import {trace,coverageText,describe,connectionPairs,endpoints} from './traceability.mjs'
-import {architectureReport} from '../intelligence/evidence.mjs'
+import {architectureReport,datedField} from '../intelligence/evidence.mjs'
 import {verificationSummary} from '../intelligence/fitness.mjs'
 
 // Meanings as documented in docs/AZWEAVE.md. A key without one still gets a row.
@@ -60,8 +60,12 @@ function traceability(spec,{links,requirements,coverage,diagnostics},observation
   const linked=link=>`${describe(link.target)}${state(link)?` (${state(link)})`:''}`
   const rows=byStatus(spec.requirements.filter(r=>r.status!=='retired'),['agreed','proposed']).flatMap(([,items])=>items).map(r=>({...r,
     goal:r.goalRef&&`${r.goalRef}: ${goals.get(r.goalRef)}`,links:own.get(r.id).map(index=>linked(links[index])).join('\n')}))
-  const measured=(observations?.results??[]).filter(result=>result.outcome!=='not-applicable').map(({id,outcome,target,expected,observed,reason,evidenceRefs})=>{
+  const reviewed=(observations?.results??[]).some(result=>result.field===datedField&&result.outcome!=='not-applicable')
+  const measured=(observations?.results??[]).filter(result=>result.outcome!=='not-applicable').map(({id,outcome,field,target,expected,observed,reason,evidenceRefs})=>{
     const selected=evidenceRefs.filter(ref=>ref.state==='selected').map(ref=>code(ref.id)).join(', ')
+    // Dated evidence for a review: current or not, and never a statement that the requirement is met.
+    if(field===datedField)return `- ${code(id)}: dated evidence for a review, **${outcome==='satisfied'?'current':outcome}**. `+
+      [reason&&inline(reason),selected&&`User-supplied evidence ${selected}.`,'The reviewer still accepts the criterion.'].filter(Boolean).join(' ')
     return `- ${code(id)}: **${outcome}**. `+[expected!==null&&`Expected at most ${expected} ms (${target.goal}: ${inline(goals.get(target.goal))})${observed===null?'':`, observed ${observed} ms`}.`,
       reason&&inline(reason),selected&&`User-supplied evidence ${selected}.`].filter(Boolean).join(' ')
   })
@@ -72,7 +76,8 @@ function traceability(spec,{links,requirements,coverage,diagnostics},observation
     coverage.untraced.length&&`Not traced: ${coverage.untraced.map(code).join(', ')}`,
     diagnostics.length&&`Broken links:\n\n${diagnostics.map(d=>`- ${code(d.pointer)}: ${inline(d.message)}`).join('\n')}`,
     measured.length&&`Observations (user-supplied)${observations.asOf?` as of ${observations.asOf}`:''}:\n\n${measured.join('\n')}\n\n`+
-      'An observation is a measurement that someone supplied for one design digest. AzWeave did not take, fetch or attest it, and unknown is not a pass.']
+      'An observation is a measurement that someone supplied for one design digest. AzWeave did not take, fetch or attest it, and unknown is not a pass.'+
+      (reviewed?' Dated evidence for a requirement verified by review is a record that someone supplied: current says that it has not expired for this design, not that the requirement is met.':'')]
 }
 
 function policySummary(spec,{packs,exclusions,conflicts,results,designDigest}){

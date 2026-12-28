@@ -160,6 +160,8 @@ The shared check comes first in every step. Studio controls follow in the same c
 
 **Acceptance.** `D7-defect+spec` becomes `detected` and approval is refused. `D7-control+spec` stays `clean`. Evidence without dates behaves as today.
 
+**Status.** Built on `gap/reviewed-evidence-expiry`: a record without `measuredMs` is [dated evidence for a review](../AZWEAVE.md#dated-evidence-for-a-review), read by Studio, `evaluate_architecture`, readiness and baselines. The digest question is still open and today's behaviour is kept: evidence binds to the whole design digest, and a `mismatched` reason says that the design changed since the evidence was recorded. `evaluatorVersion` stays 1: no outcome changes for an existing input.
+
 **Out of scope.** New observation kinds. Querying live systems.
 
 ## G6

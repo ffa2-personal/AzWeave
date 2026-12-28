@@ -67,14 +67,14 @@
       "required": ["id", "requirement", "basis", "outcome", "gating", "target", "field", "op", "expected", "observed", "pointer", "reason", "evidenceRefs"],
       "additionalProperties": false,
       "properties": {
-        "id": {"type": "string", "description": "The check ID of a model result. The requirement ID of an observation result."},
+        "id": {"type": "string", "description": "The check ID of a model result. The requirement ID of an observation result, and of the result of dated evidence for a requirement verified by review."},
         "requirement": {"type": "string"},
         "basis": {"type": "string", "enum": ["model", "observation"]},
         "outcome": {"type": "string", "enum": ["satisfied", "violated", "unknown", "not-applicable"]},
         "gating": {"type": "boolean", "description": "True for an agreed mandatory requirement."},
         "target": {"type": "object", "description": "The node or connection a check reads, or {\"goal\": key} for an observation."},
-        "field": {"type": "string", "description": "The declared model field, or measuredMs."},
-        "op": {"type": "string", "enum": ["eq", "in", "lte"]},
+        "field": {"type": "string", "description": "The declared model field, or measuredMs. expiresAt for dated evidence of a requirement verified by review: nothing is compared, and satisfied says only that the evidence is current for this design."},
+        "op": {"type": ["string", "null"], "enum": ["eq", "in", "lte", null], "description": "Null for dated evidence of a requirement verified by review."},
         "expected": {"type": ["string", "array", "integer", "null"], "description": "What a check accepts, or the goal of an observation in milliseconds."},
         "observed": {"type": ["string", "integer", "null"], "description": "The declared value, or the selected measurement in milliseconds."},
         "pointer": {"type": ["string", "null"], "description": "Where the value or the goal is in the compiled model."},
@@ -92,9 +92,9 @@
       "properties": {
         "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
         "digest": {"$ref": "#/$defs/digest", "description": "SHA-256 of the canonical JSON of the record."},
-        "capturedAt": {"$ref": "#/$defs/time"},
+        "capturedAt": {"$ref": "#/$defs/optionalTime", "description": "Null only for dated evidence of a review that gives no capture time."},
         "expiresAt": {"$ref": "#/$defs/optionalTime"},
-        "measuredMs": {"type": "integer", "minimum": 0},
+        "measuredMs": {"type": ["integer", "null"], "minimum": 0, "description": "Null for dated evidence of a review, which carries no measurement."},
         "state": {"type": "string", "enum": ["selected", "expired", "tied", "superseded", "mismatched"], "description": "Only a selected record supplies the measurement. The others stay listed and never establish satisfaction."},
         "reason": {"type": ["string", "null"], "description": "Why the record was not selected."}
       }

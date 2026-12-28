@@ -568,6 +568,81 @@ test('the diff of two designs has a line for everything the design digest covers
     [`Setting catalogRevision: ${catalogRevision} → 00000000`,`Setting evaluatorVersion: ${evaluatorVersion} → ${evaluatorVersion+1}`])
 })
 
+test('a renamed component is reported as a probable rename, marked as inferred, and nothing else is',async()=>{
+  const {record}=sign(prepareBaseline(await inputs(decided)),await inputs(decided))
+  const renamed=decided.replace('db: "Orders database"','orders_db: "Orders database"').replace('api -> db:','api -> orders_db:')
+  const follow=spec=>spec.replaceAll('"dst":"db"','"dst":"orders_db"').replaceAll('"dst": "db"','"dst": "orders_db"')
+  const pair={from:'db',to:'orders_db',inferred:true,basis:'One removed and one added component have the same service and label, and no other component on either side does.'}
+  const line='Probably renamed service db → orders_db (inferred from the same service and label, not recorded)'
+  // The rename alone: one line, and the service and its connection are neither removed nor added.
+  const alone=verifyBaseline(record,await inputs(renamed,follow(linked)))
+  assert.equal(alone.designMatches,false)
+  assert.deepEqual(alone.diff.renamed,[pair])
+  assert.deepEqual(alone.diff.summary,[line,'Added link sql-private → connection api → orders_db [0]','Removed link sql-private → connection api → db [0]'])
+  assert.deepEqual(Object.keys(alone.diff.changes),['links'])
+  // Later edits to the renamed component do not hide it: a new field and a changed connection.
+  const later=renamed.replace('{service: azure.sql-database}','{service: azure.sql-database; redundancy: zone-redundant}').replace('private-endpoint','public')
+  const edited=verifyBaseline(record,await inputs(later,follow(linked)))
+  assert.deepEqual(edited.diff.renamed,[pair])
+  assert.deepEqual(edited.diff.summary.filter(text=>!/link/.test(text)),[line,'Connection api -> orders_db: connectivity private-endpoint → public',
+    'Service orders_db: redundancy added (zone-redundant)'])
+  assert.ok(!edited.diff.summary.some(text=>/^(Removed|Added) (service|shape|connection)/.test(text)))
+  assert.deepEqual(edited.diff.changes.services,{added:[],removed:[],changed:[{id:'orders_db',field:'redundancy',to:'zone-redundant'}]})
+  // The companion as the user still holds it: its links are named with the new ID to edit.
+  const stale=verifyBaseline(record,await inputs(renamed))
+  assert.deepEqual(stale.diff.summary,[line])
+  assert.deepEqual(stale.brokenReferences.map(found=>found.requirement),['sql-private'])
+  assert.deepEqual(stale.impact.targets.filter(found=>found.reason==='removed').map(found=>found.suggest),[{edge:{src:'api',dst:'orders_db',index:0}}])
+  // A successor's candidate words the change the same way and keeps the record's schema.
+  const successor=prepareBaseline(await inputs(renamed,follow(linked)),record)
+  assert.deepEqual(successor.diff,{summary:alone.diff.summary,changes:alone.diff.changes})
+  assert.deepEqual(invalid(successor,schema),[])
+
+  // Another service or another label is a removal and an addition.
+  for(const replaced of [renamed.replace('azure.sql-database','azure.cosmos-db'),renamed.replace('orders_db: "Orders database"','orders_db: "Order store"')]){
+    const {diff}=verifyBaseline(record,await inputs(replaced,follow(linked)))
+    assert.equal('renamed' in diff,false,replaced)
+    assert.ok(diff.summary.includes('Removed service db')&&diff.summary.includes('Added service orders_db'),replaced)
+    assert.ok(!diff.summary.some(text=>/renamed/i.test(text)),replaced)
+  }
+  // Two candidates on either side are never guessed between.
+  const twin='replica: "Orders database" {service: azure.sql-database}\n'
+  const two=verifyBaseline(record,await inputs(renamed+twin,follow(linked)))
+  assert.equal('renamed' in two.diff,false)
+  assert.ok(['Removed service db','Added service orders_db','Added service replica'].every(text=>two.diff.summary.includes(text)))
+  const pairRecord=sign(prepareBaseline(await inputs(decided+twin)),await inputs(decided+twin)).record
+  const one=verifyBaseline(pairRecord,await inputs(renamed,follow(linked)))
+  assert.equal('renamed' in one.diff,false)
+  assert.ok(['Removed service db','Removed service replica','Added service orders_db'].every(text=>one.diff.summary.includes(text)))
+
+  // A renamed group carries its children.
+  const grouped=`# azweave: 0.2
+net: "Network" {boundary: virtual-network
+  api: "Orders API" {service: azure.app-service}
+}
+db: "Orders database" {service: azure.sql-database}
+net.api -> db: "Insert order"
+`
+  const moved=grouped.replace('net: "Network"','vnet: "Network"').replace('net.api -> db','vnet.api -> db')
+  const [was,now]=[prepareBaseline(await inputs(grouped,null)).design,prepareBaseline(await inputs(moved,null)).design]
+  assert.deepEqual(diffDesigns(was,now),{summary:['Probably renamed boundary net → vnet (inferred from the same boundary and label, not recorded)'],changes:{}})
+})
+
+test('a comparison without a rename is exactly what it was',async()=>{
+  const {record}=sign(prepareBaseline(await inputs(decided)),await inputs(decided))
+  const same=verifyBaseline(record,await inputs(decided))
+  assert.deepEqual(same.diff,{summary:[],changes:{}})
+  assert.deepEqual(same.impact,{requirements:[],targets:[],edited:[]})
+  const replaced=decided.replace('db: "Orders database"','store: "Order store"').replace('api -> db:','api -> store:')
+  const {diff,impact}=verifyBaseline(record,await inputs(replaced))
+  assert.deepEqual(Object.keys(diff),['summary','changes'])
+  assert.deepEqual(diff.summary,['Added connection api -> store','Removed connection api -> db','Added service store','Removed service db'])
+  assert.deepEqual(diff.changes.services,{added:[{catalogId:'azure.sql-database',id:'store',resourceType:'Microsoft.Sql/servers/databases',service:'azure.sql-database'}],
+    removed:[{catalogId:'azure.sql-database',id:'db',resourceType:'Microsoft.Sql/servers/databases',service:'azure.sql-database'}],changed:[]})
+  assert.deepEqual(diff.changes.nodes,{added:[{id:'store',label:'Order store',parent:null}],removed:[{id:'db',label:'Orders database',parent:null}],changed:[]})
+  assert.deepEqual(impact.targets.map(({reason,suggest})=>[reason,suggest]),[['removed',undefined]])
+})
+
 test('the module bundles for the browser',async()=>{
   const {outputFiles:[bundle],warnings}=await build({entryPoints:[fileURLToPath(new URL('../src/core/baseline.mjs',import.meta.url))],bundle:true,minify:true,platform:'browser',format:'esm',write:false,logLevel:'silent'})
   assert.deepEqual(warnings,[])

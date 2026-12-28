@@ -1871,6 +1871,26 @@ test('targeted writes address one parallel edge and carry inline targets through
   assert.deepEqual(model.decisions[0].on,{node:'orders'})
   assert.deepEqual(model.questions[0].on,{src:'api',dst:'orders'})
   assert.deepEqual([model.questions[0].decision,model.decisions[0].title],['db','Keep db'])
+  // The supplied companion comes back with its node and connection targets on the
+  // new ID, as a proposal: the decision named db, the index and the file stay.
+  assert.deepEqual(renamed.companion.rewritten,['/links/0/target','/links/1/target'])
+  assert.deepEqual(renamed.companion.spec,{...spec,links:[{node:'orders'},{edge:{...indexed,dst:'orders'}},{node:'api'},{decision:'db'}].map(target=>({requirement:'private',target}))})
+  assert.equal(fs.readFileSync(companion,'utf8'),original)
+  const stale=await call('evaluate_architecture',{spec}),carried=await call('evaluate_architecture',{spec:renamed.companion.spec})
+  assert.deepEqual(stale.links.map(link=>link.resolved),[false,false,true,true])
+  assert.ok(carried.links.every(link=>link.resolved))
+  assert.deepEqual(carried.diagnostics,[])
+  // Companion text, here saved with a byte-order mark, comes back as an object with the same content, and checks follow too.
+  const text='\uFEFF'+JSON.stringify({...spec,checks:[{id:'region',requirement:'private',target:{node:'orders'},field:'region',op:'eq',expected:'westeurope'}],
+    links:[...spec.links.slice(2),{requirement:'private',target:{node:'orders'}}]})
+  const again=await call('rename_node',{revision:current,id:'orders',to:'store',spec:text})
+  assert.deepEqual(again.companion.rewritten,['/links/2/target','/checks/0/target'])
+  assert.deepEqual([again.companion.spec.links[2].target,again.companion.spec.checks[0].target],[{node:'store'},{node:'store'}])
+  // Without a companion nothing about one is returned.
+  const plain=await call('rename_node',{revision:again.revision,id:'store',to:'db'})
+  assert.deepEqual([plain.id,'impact' in plain,'companion' in plain],['db',false,false])
+  assert.deepEqual(fs.readdirSync(dir).filter(file=>file.endsWith('.spec.json')),['Parallel.spec.json'])
+  assert.equal(fs.readFileSync(companion,'utf8'),original)
 })
 
 test('record tools turn a finding into a question and a decision, in write sessions and under a revision check',async t=>{
@@ -2122,6 +2142,14 @@ test('baselines are prepared and verified read-only and approved only in a write
   const cut=await read('verify_baseline',{baseline:kept,text:text.replace(/^api -> db.*\n/m,''),spec})
   assert.deepEqual([cut.designMatches,cut.diff.summary,cut.impact.requirements,cut.brokenReferences.map(({code,pointer,requirement})=>[code,pointer,requirement])],
     [false,['Removed connection api -> db'],['sql-private'],[['missing-target','/links/0/target','sql-private']]])
+  // A renamed service is a probable rename, marked as inferred, not a removal and an addition.
+  const renamed=await read('verify_baseline',{baseline:first,text:text.replace(/^db:/m,'orders_db:').replace(/^api -> db:/m,'api -> orders_db:'),spec})
+  assert.deepEqual(renamed.diff.renamed.map(({from,to,inferred})=>[from,to,inferred]),[['db','orders_db',true]])
+  assert.match(renamed.diff.summary[0],/^Probably renamed service db → orders_db \(inferred/)
+  assert.ok(!renamed.diff.summary.some(line=>/^(Removed|Added) (service|connection)/.test(line)))
+  assert.deepEqual(renamed.impact.targets.filter(target=>target.reason==='removed').map(target=>target.suggest),[{edge:{src:'api',dst:'orders_db',index:0}}])
+  assert.match(readable.find(t=>t.name==='verify_baseline').description,/probable rename in diff\.renamed and the summary, marked inferred/)
+  assert.match(writable.find(t=>t.name==='rename_node').description,/companion\.spec[\s\S]+proposal[\s\S]+No companion file is read or written/)
   const same=await read('verify_baseline',{baseline:first,name,spec})
   assert.deepEqual([same.designMatches,same.sourceMatches,same.revision],[true,true,revision])
   // 3. A successor names the baseline it supersedes; the earlier record is only ever read.

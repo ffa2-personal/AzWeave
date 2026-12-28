@@ -128,7 +128,7 @@
         "evidence record state|restore-drill-1: selected → mismatched",
         "coverage|agreed mandatory requirements traced: 4/4 → 2/4"
       ],
-      "note": "68 of 76 source facts carried unchanged. Companion and evidence bundle are separate files that no edit rewrites. Evidence facts differing from the start: 0 after the move, 3 after the relabel (the design digest kept on the move and changed on the relabel, and the evidence record is bound to the digest), 8 after the rename. rename_node reported 3 affected requirements and 2 suggested link targets; with those applied by hand 8 of 8 links resolve. Shared edit core over MCP (apply_visual_edit, rename_node), not a browser session; the Studio browser walkthrough is untested here."
+      "note": "68 of 76 source facts carried unchanged. Companion and evidence bundle are separate files that no edit rewrites. Evidence facts differing from the start: 0 after the move, 3 after the relabel (the design digest kept on the move and changed on the relabel, and the evidence record is bound to the digest), 8 after the rename. rename_node reported 3 affected requirements and 2 suggested link targets, and returned the companion with 3 targets rewritten as a proposal; with that companion kept by the user 8 of 8 links resolve. Shared edit core over MCP (apply_visual_edit, rename_node), not a browser session; the Studio browser walkthrough is untested here."
     },
     {
       "suite": "roundtrip",

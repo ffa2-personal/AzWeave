@@ -354,7 +354,7 @@ The model lists each question as `{id, text, status, on, owner, due, answer, rul
 
 MCP `rename_node` and editor group moves update inline `on` values in both decisions and questions. For example, moving `db` into `cloud` changes `on: db` to `on: cloud.db` and `on: "api -> db"` to `on: "api -> cloud.db"`. Descendants follow their group, including when both endpoints move. Record IDs, `decision` and `supersedes` links, titles, answers, rationale and comments stay as written.
 
-If you change IDs by hand in Code, update the affected `on` values yourself. Review external [requirements companion](#requirements-companion) links separately after any rename or group move. In the editor, select the companion in **Requirements** and open **Changes**. Over MCP, include `spec` on `rename_node` to get affected requirements and suggested link targets.
+If you change IDs by hand in Code, update the affected `on` values yourself. Review external [requirements companion](#requirements-companion) links separately after any rename or group move. In the editor, select the companion in **Requirements** and open **Changes**. Over MCP, include `spec` on `rename_node` to get affected requirements, suggested link targets and the companion with its node and connection targets renamed, as a proposal to review and save. AzWeave does not write the companion file.
 
 ### From Review to a decision
 
@@ -465,7 +465,7 @@ When two revisions are compared, the links also say which requirements to review
 
 | Change | Requirements to review again |
 | --- | --- |
-| A linked node, connection, decision or question is removed, or one that was missing appears | Those linked to it. The link stays broken until you edit it. A rename that the comparison recognises is suggested, never applied. |
+| A linked node, connection, decision or question is removed, or one that was missing appears | Those linked to it. The link stays broken until you edit it. A rename that the comparison recognises is suggested, never applied. MCP `rename_node` returns the supplied companion with the new targets for you to save. |
 | A linked connection gains, loses or changes `authentication`, `connectivity` or `protocol`, or changes its arrow | Those linked to it |
 | A linked service or boundary gains, loses or changes a declared field, such as `redundancy` or `region` | Those linked to it |
 | A linked decision or question changes status or any other field | Those linked to it |
@@ -665,7 +665,7 @@ In **Deliver → Baseline & approval**, with the companion, any [policy packs](#
 3. Choose **Submit for review**. Tick each acceptance criterion the reviewer accepts, enter the reviewer's name and the approval time, and choose **Approve baseline**.
 4. Choose **Export approved baseline** and keep the downloaded `<stem>.baseline-<digest>.json`. The record exists only in the open dialog until it is exported.
 
-To review a later revision, choose **Select previous baseline file**. The tab shows whether the design still matches that baseline, the changes since, the linked requirements to review again and the links that no longer resolve. Approving the new candidate records the earlier `baselineDigest` in `supersedes`. The earlier file is read once and is never changed.
+To review a later revision, choose **Select previous baseline file**. The tab shows whether the design still matches that baseline, the changes since, the linked requirements to review again and the links that no longer resolve. A component renamed since the baseline is listed as a probable rename when exactly one removed and one added component share the same service and label. The line says it is inferred, because nothing records a rename; confirm it before relying on it. Approving the new candidate records the earlier `baselineDigest` in `supersedes`. The earlier file is read once and is never changed.
 
 | Blocker | Action |
 | --- | --- |

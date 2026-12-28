@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "records": [
+    {
+      "id": "restore-drill-1",
+      "requirement": "restore-orders",
+      "designDigest": "<revision 1 design digest, filled in at run time from prepare_baseline>",
+      "method": "Synthetic geo-restore drill in a test subscription",
+      "sourceRef": "NW-OPS-112 (fictional)",
+      "capturedAt": "2026-12-01T10:00:00Z",
+      "expiresAt": "2027-06-01T00:00:00Z",
+      "measuredMs": 7200000
+    }
+  ]
+}

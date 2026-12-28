@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    {"id": "sql-private", "statement": "The work order API must reach SQL over a private endpoint.", "kind": "constraint", "priority": "mandatory", "status": "agreed", "acceptance": "The save connection declares private-endpoint.", "owner": "Customer network team", "verification": "model"},
+    {"id": "api-region", "statement": "The work order API runs in West Europe.", "kind": "constraint", "priority": "mandatory", "status": "agreed", "acceptance": "The API declares westeurope.", "owner": "Platform team", "verification": "model", "goalRef": "data-residency"},
+    {"id": "restore-time", "statement": "Restore the work order database within the agreed recovery time.", "kind": "quality", "priority": "mandatory", "status": "agreed", "acceptance": "A restore drill finishes within the recovery-time goal.", "owner": "Data platform team", "verification": "observation", "goalRef": "recovery-time"},
+    {"id": "no-passwords", "statement": "No stored database passwords in the field apps release.", "kind": "principle", "priority": "mandatory", "status": "agreed", "acceptance": "An agreed decision records managed identity for SQL.", "owner": "Data platform team", "verification": "review"},
+    {"id": "job-speed", "statement": "A technician sees a completed job confirmed quickly.", "kind": "quality", "priority": "recommended", "status": "agreed", "acceptance": "Completing a job meets the scoped latency target.", "goalRef": "objective:complete-speed"},
+    {"id": "photo-private", "statement": "Job photos are not reachable from the public internet.", "kind": "constraint", "priority": "recommended", "status": "proposed", "owner": "Customer network team"},
+    {"id": "fax-export", "statement": "Export work orders by fax.", "kind": "functional", "priority": "optional", "status": "retired"}
+  ],
+  "links": [
+    {"requirement": "sql-private", "target": {"edge": {"src": "azure.app.api", "dst": "azure.stores.db", "index": 0}}},
+    {"requirement": "api-region", "target": {"node": "azure.app.api"}},
+    {"requirement": "restore-time", "target": {"node": "azure.stores.db"}},
+    {"requirement": "no-passwords", "target": {"decision": "sql-auth"}},
+    {"requirement": "no-passwords", "target": {"question": "sql-grants"}},
+    {"requirement": "job-speed", "target": {"node": "azure.app.api"}},
+    {"requirement": "photo-private", "target": {"decision": "photo-access"}},
+    {"requirement": "photo-private", "target": {"question": "photo-network"}}
+  ],
+  "checks": [
+    {"id": "sql-path", "requirement": "sql-private", "target": {"edge": {"src": "azure.app.api", "dst": "azure.stores.db", "index": 0}}, "field": "connectivity", "op": "eq", "expected": "private-endpoint"},
+    {"id": "api-in-region", "requirement": "api-region", "target": {"node": "azure.app.api"}, "field": "region", "op": "in", "expected": ["westeurope", "northeurope"]}
+  ],
+  "blockingQuestions": ["duplicate-dispatch"]
+}

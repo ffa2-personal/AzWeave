@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "records": [
+    {
+      "id": "restore-drill-1",
+      "requirement": "restore-time",
+      "designDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+      "method": "PRIVATE-EVIDENCE-METHOD: synthetic restore drill in the fictional test subscription",
+      "sourceRef": "FAB-OPS-0042",
+      "capturedAt": "2026-12-14T10:00:00Z",
+      "expiresAt": "2027-06-01T00:00:00Z",
+      "measuredMs": 2400000
+    }
+  ]
+}

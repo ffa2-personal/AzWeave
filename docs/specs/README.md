@@ -8,7 +8,7 @@ The [SDA track and worked example](SDA.md) connect customer requirements to deci
 
 ## Status
 
-**Active work · [AW-50 agent handoff](AW-50-status.md)**. Start here for the checkpoint, decisions, remaining risks, reproducible checks and next client rehearsal.
+**Active work · [AW-50 agent handoff](AW-50-status.md)**. The [AW-52 scorecard](AW-52-results.md) ranks the gaps measured on 27 December 2026. Start here for the checkpoint, decisions, remaining risks, reproducible checks and next client rehearsal.
 
 Update this table when a spec starts or lands. Claim a spec by setting **In progress** with the branch name before starting, so parallel agents don't overlap.
 
@@ -46,6 +46,9 @@ Follow the [roadmap](../ROADMAP.md) for wave exit tests and the [product directi
 | Next after 2C | [AW-51A](AW-51-review.md#aw-51a) | Check a changed answer | P0 | M | AW-50 | Detect stale maps and obsolete paths. Surface mandatory findings even on a matching draft. |
 | Next after 2C | [AW-51B](AW-51-review.md#aw-51b) | Trace the impact | P0 | M | AW-51A | Explain which linked decisions, owners and tests to revisit. Preserve unrelated decisions. |
 | Next after 2C | [AW-51C](AW-51-review.md#aw-51c) | Compare views | P0 | M | AW-51B | Show one revision consistently without exposing private content. |
+| Evaluation · automated suites done | [AW-52](AW-52-evaluation.md) | Architecture evaluation | P0 | L | AW-50 benchmark | Measure change handling, defect detection, history, round trips and scoring on synthetic fixtures. [Scorecard](AW-52-results.md). Live suites need an approved budget. |
+| Next after 2C | [AW-52 G1–G4](AW-52-gaps.md) | Prohibited connections, contradicted decisions, assumptions and reopening, questions already answered | P0 | S–M each | AW-51A, AW-51B | Close the four confirmed gaps where a defective or changed design reads as clean. |
+| After AW-51B | [AW-52 G5–G9](AW-52-gaps.md) | Reviewed-evidence expiry, history between approvals, renames, Spec Kit questions, export omissions | P1–P2 | S–L each | AW-51F, AW-30 | G8 is a defect fix and can go first. |
 | Trial · scripted run done | [AW-51D](AW-51-review.md#aw-51d) | Azure MCP discovery | P0 | S | AW-50 web control | No adapter: Cloud Architect added a turn and no Azure advice. Failure cases and an SE run remain. |
 | Trial | [AW-51E](AW-51-review.md#aw-51e) | Studio usability | P1 | S | AW-50 | Record where an SE loses context and propose the smallest fix. |
 | After 2C | [AW-51F](AW-51-review.md#aw-51f) | Evidence gaps | P1 | M | AW-51B | Test one additional comparison at a time with freshness and provenance. |

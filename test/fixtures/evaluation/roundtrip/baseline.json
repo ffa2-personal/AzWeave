@@ -1,0 +1,1522 @@
+{
+  "about": "Observed transition × property outcomes for the synthetic Fabrikam Field Service fixtures, written by scripts/evaluation/roundtrip.mjs. Observations, not targets: change deliberately when the product improves.",
+  "rows": [
+    {
+      "suite": "roundtrip",
+      "id": "T1.identifiers",
+      "transition": "T1 natural language → AzWeave",
+      "property": "identifiers",
+      "observed": "untested",
+      "lost": [],
+      "changed": [],
+      "note": "Needs a language model to write the source. No model is called in this evaluation and the step is not simulated."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T1.relationships",
+      "transition": "T1 natural language → AzWeave",
+      "property": "relationships",
+      "observed": "untested",
+      "lost": [],
+      "changed": [],
+      "note": "Needs a language model to write the source. No model is called in this evaluation and the step is not simulated."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T1.rationale",
+      "transition": "T1 natural language → AzWeave",
+      "property": "rationale",
+      "observed": "untested",
+      "lost": [],
+      "changed": [],
+      "note": "Needs a language model to write the source. No model is called in this evaluation and the step is not simulated."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T1.assumptions",
+      "transition": "T1 natural language → AzWeave",
+      "property": "assumptions",
+      "observed": "untested",
+      "lost": [],
+      "changed": [],
+      "note": "Needs a language model to write the source. No model is called in this evaluation and the step is not simulated."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T1.decisionStatus",
+      "transition": "T1 natural language → AzWeave",
+      "property": "decisionStatus",
+      "observed": "untested",
+      "lost": [],
+      "changed": [],
+      "note": "Needs a language model to write the source. No model is called in this evaluation and the step is not simulated."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T1.evidence",
+      "transition": "T1 natural language → AzWeave",
+      "property": "evidence",
+      "observed": "untested",
+      "lost": [],
+      "changed": [],
+      "note": "Needs a language model to write the source. No model is called in this evaluation and the step is not simulated."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T2.identifiers",
+      "transition": "T2 AzWeave → Studio visual edits (shared core)",
+      "property": "identifiers",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "48 of 48 source facts carried unchanged (4 follow the requested rename). Move kept every ID; the moved component reads back at the requested position: true. The rename changed only azure.stores.db. No shared edit adds a connection: preview_visual_edit answered \"MCP error -32602: Input validation error: Invalid arguments for tool preview_visual_edi…\", so an added connection is untested in T2 and exercised in T4. Shared edit core over MCP (apply_visual_edit, rename_node), not a browser session; the Studio browser walkthrough is untested here."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T2.relationships",
+      "transition": "T2 AzWeave → Studio visual edits (shared core)",
+      "property": "relationships",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "54 of 54 source facts carried unchanged (10 follow the requested rename). The one relabelled connection shows the new caption; decision, question, permission scope, reference and documentation targets followed the rename. Shared edit core over MCP (apply_visual_edit, rename_node), not a browser session; the Studio browser walkthrough is untested here."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T2.rationale",
+      "transition": "T2 AzWeave → Studio visual edits (shared core)",
+      "property": "rationale",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "6 of 6 source facts carried unchanged. Shared edit core over MCP (apply_visual_edit, rename_node), not a browser session; the Studio browser walkthrough is untested here."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T2.assumptions",
+      "transition": "T2 AzWeave → Studio visual edits (shared core)",
+      "property": "assumptions",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "2 of 2 source facts carried unchanged. Shared edit core over MCP (apply_visual_edit, rename_node), not a browser session; the Studio browser walkthrough is untested here."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T2.decisionStatus",
+      "transition": "T2 AzWeave → Studio visual edits (shared core)",
+      "property": "decisionStatus",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "8 of 8 source facts carried unchanged. Shared edit core over MCP (apply_visual_edit, rename_node), not a browser session; the Studio browser walkthrough is untested here."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T2.evidence",
+      "transition": "T2 AzWeave → Studio visual edits (shared core)",
+      "property": "evidence",
+      "observed": "changed",
+      "lost": [],
+      "changed": [
+        "link resolution|sql-private → connection azure.app.api -> azure.stores.db [0]: resolved → unresolved",
+        "link resolution|restore-time → node azure.stores.db: resolved → unresolved",
+        "check outcome|sql-path: satisfied → unknown",
+        "check observed value|sql-path: private-endpoint → none",
+        "observation outcome|restore-time: satisfied → unknown",
+        "observation measurement|restore-time: 2400000 → none",
+        "evidence record state|restore-drill-1: selected → mismatched",
+        "coverage|agreed mandatory requirements traced: 4/4 → 2/4"
+      ],
+      "note": "68 of 76 source facts carried unchanged. Companion and evidence bundle are separate files that no edit rewrites. Evidence facts differing from the start: 0 after the move, 3 after the relabel (the design digest kept on the move and changed on the relabel, and the evidence record is bound to the digest), 8 after the rename. rename_node reported 3 affected requirements and 2 suggested link targets; with those applied by hand 8 of 8 links resolve. Shared edit core over MCP (apply_visual_edit, rename_node), not a browser session; the Studio browser walkthrough is untested here."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T3.identifiers",
+      "transition": "T3 Studio → MCP (Studio link out, stamped copy back)",
+      "property": "identifiers",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "48 of 48 source facts carried unchanged. Added: decision (1): studio-added. A copy stamped for this file was refused against another file with identical contents (canSave false, save refused, other file unchanged true); a second return on the stale revision was both-changed and refused. Link decoded with the shared studio-link core; the Studio edit is applied to the decoded source and stamped as a Studio download, with no browser. Compare said studio-changed, canSave true; saved text equals the edited copy: true. The same return on the .d2 fixture: studio-changed, 0 identifiers and 0 relationships lost or changed, saved text equals the edited copy: true."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T3.relationships",
+      "transition": "T3 Studio → MCP (Studio link out, stamped copy back)",
+      "property": "relationships",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "54 of 54 source facts carried unchanged. Link decoded with the shared studio-link core; the Studio edit is applied to the decoded source and stamped as a Studio download, with no browser. Compare said studio-changed, canSave true; saved text equals the edited copy: true. The same return on the .d2 fixture: studio-changed, 0 identifiers and 0 relationships lost or changed, saved text equals the edited copy: true."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T3.rationale",
+      "transition": "T3 Studio → MCP (Studio link out, stamped copy back)",
+      "property": "rationale",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "6 of 6 source facts carried unchanged. Added: decision rationale (1): studio-added. Private source comment travels in the link: true; presenter note travels: true. Link decoded with the shared studio-link core; the Studio edit is applied to the decoded source and stamped as a Studio download, with no browser. Compare said studio-changed, canSave true; saved text equals the edited copy: true. The same return on the .d2 fixture: studio-changed, 0 identifiers and 0 relationships lost or changed, saved text equals the edited copy: true."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T3.assumptions",
+      "transition": "T3 Studio → MCP (Studio link out, stamped copy back)",
+      "property": "assumptions",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "2 of 2 source facts carried unchanged. Link decoded with the shared studio-link core; the Studio edit is applied to the decoded source and stamped as a Studio download, with no browser. Compare said studio-changed, canSave true; saved text equals the edited copy: true. The same return on the .d2 fixture: studio-changed, 0 identifiers and 0 relationships lost or changed, saved text equals the edited copy: true."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T3.decisionStatus",
+      "transition": "T3 Studio → MCP (Studio link out, stamped copy back)",
+      "property": "decisionStatus",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "8 of 8 source facts carried unchanged. Added: decision (1): studio-added. Link decoded with the shared studio-link core; the Studio edit is applied to the decoded source and stamped as a Studio download, with no browser. Compare said studio-changed, canSave true; saved text equals the edited copy: true. The same return on the .d2 fixture: studio-changed, 0 identifiers and 0 relationships lost or changed, saved text equals the edited copy: true."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T3.evidence",
+      "transition": "T3 Studio → MCP (Studio link out, stamped copy back)",
+      "property": "evidence",
+      "observed": "changed",
+      "lost": [],
+      "changed": [
+        "observation outcome|restore-time: satisfied → unknown",
+        "observation measurement|restore-time: 2400000 → none",
+        "evidence record state|restore-drill-1: selected → mismatched"
+      ],
+      "note": "73 of 76 source facts carried unchanged. The link carries name + text only: 0 of 7 companion requirement IDs and 0 of 1 evidence records travel. Attached documentation: 0 items by default, 3 when asked. The companion stays beside the saved file and is evaluated against the returned design; the evidence record is bound to the earlier design digest. Link decoded with the shared studio-link core; the Studio edit is applied to the decoded source and stamped as a Studio download, with no browser. Compare said studio-changed, canSave true; saved text equals the edited copy: true. The same return on the .d2 fixture: studio-changed, 0 identifiers and 0 relationships lost or changed, saved text equals the edited copy: true."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T4.identifiers",
+      "transition": "T4 MCP → revised architecture (revision-checked writes)",
+      "property": "identifiers",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "48 of 48 source facts carried unchanged (3 follow the requested rename). Added: connection (1): field.dispatcher -> azure.app.api [0] | operation (1): check-schedule | decision (1): retry-policy. 8 of 8 untouched decision, question and assumption records are byte-equal in the source. 5 of 181 source lines changed, all on the renamed node, the edited field or the edited record: true. set_field, rename_node, record_decision ×2, update_diagram in sequence. Stale revision refused for 6 of 6 writes tried (rename_node, record_decision, record_decision, update_diagram, set_field, apply_visual_edit)."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T4.relationships",
+      "transition": "T4 MCP → revised architecture (revision-checked writes)",
+      "property": "relationships",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "54 of 54 source facts carried unchanged (7 follow the requested rename). Added: connection endpoints (1): field.dispatcher -> azure.app.api [0] | connection label (1): field.dispatcher -> azure.app.api [0] | connection fields (1): field.dispatcher -> azure.app.api [0] | decision target (1): retry-policy. set_field, rename_node, record_decision ×2, update_diagram in sequence. Stale revision refused for 6 of 6 writes tried (rename_node, record_decision, record_decision, update_diagram, set_field, apply_visual_edit)."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T4.rationale",
+      "transition": "T4 MCP → revised architecture (revision-checked writes)",
+      "property": "rationale",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "6 of 6 source facts carried unchanged. Added: decision rationale (1): retry-policy. set_field, rename_node, record_decision ×2, update_diagram in sequence. Stale revision refused for 6 of 6 writes tried (rename_node, record_decision, record_decision, update_diagram, set_field, apply_visual_edit)."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T4.assumptions",
+      "transition": "T4 MCP → revised architecture (revision-checked writes)",
+      "property": "assumptions",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "2 of 2 source facts carried unchanged. set_field, rename_node, record_decision ×2, update_diagram in sequence. Stale revision refused for 6 of 6 writes tried (rename_node, record_decision, record_decision, update_diagram, set_field, apply_visual_edit)."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T4.decisionStatus",
+      "transition": "T4 MCP → revised architecture (revision-checked writes)",
+      "property": "decisionStatus",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "8 of 8 source facts carried unchanged. Added: decision (1): retry-policy. photo-access moved proposed → agreed as asked, with its rationale block left as written. set_field, rename_node, record_decision ×2, update_diagram in sequence. Stale revision refused for 6 of 6 writes tried (rename_node, record_decision, record_decision, update_diagram, set_field, apply_visual_edit)."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T4.evidence",
+      "transition": "T4 MCP → revised architecture (revision-checked writes)",
+      "property": "evidence",
+      "observed": "changed",
+      "lost": [],
+      "changed": [
+        "observation outcome|restore-time: satisfied → unknown",
+        "observation measurement|restore-time: 2400000 → none",
+        "evidence record state|restore-drill-1: selected → mismatched"
+      ],
+      "note": "73 of 76 source facts carried unchanged. Companion and evidence bundle are separate files that no write changes. rename_node reported 0 affected requirements for a node no link names. set_field, rename_node, record_decision ×2, update_diagram in sequence. Stale revision refused for 6 of 6 writes tried (rename_node, record_decision, record_decision, update_diagram, set_field, apply_visual_edit)."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T5.identifiers",
+      "transition": "T5 architecture → implementation contract",
+      "property": "identifiers",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "48 of 48 source facts carried unchanged. Draft contract (draft) built by build_contract and read back through verifyContract. An approved contract was not built: approval needs a named reviewer."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T5.relationships",
+      "transition": "T5 architecture → implementation contract",
+      "property": "relationships",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "54 of 54 source facts carried unchanged. Draft contract (draft) built by build_contract and read back through verifyContract. An approved contract was not built: approval needs a named reviewer."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T5.rationale",
+      "transition": "T5 architecture → implementation contract",
+      "property": "rationale",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "6 of 6 source facts carried unchanged. Draft contract (draft) built by build_contract and read back through verifyContract. An approved contract was not built: approval needs a named reviewer."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T5.assumptions",
+      "transition": "T5 architecture → implementation contract",
+      "property": "assumptions",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "2 of 2 source facts carried unchanged. Draft contract (draft) built by build_contract and read back through verifyContract. An approved contract was not built: approval needs a named reviewer."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T5.decisionStatus",
+      "transition": "T5 architecture → implementation contract",
+      "property": "decisionStatus",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "8 of 8 source facts carried unchanged. Draft contract (draft) built by build_contract and read back through verifyContract. An approved contract was not built: approval needs a named reviewer."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T5.evidence",
+      "transition": "T5 architecture → implementation contract",
+      "property": "evidence",
+      "observed": "lost",
+      "lost": [
+        "evidence record (1): restore-drill-1",
+        "evidence record state (1): restore-drill-1"
+      ],
+      "changed": [
+        "observation measurement|restore-time: 2400000 → none"
+      ],
+      "note": "73 of 76 source facts carried unchanged. By design the package excludes raw evidence: sentinels found in any entry: none of 6 planted (source comment, presenter note, evidence method, evidence reference, attached note, reference link). Draft contract (draft) built by build_contract and read back through verifyContract. An approved contract was not built: approval needs a named reviewer."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T6.identifiers",
+      "transition": "T6 implementation contract → Spec Kit",
+      "property": "identifiers",
+      "observed": "lost",
+      "lost": [
+        "component (3): azure.ingress; azure.stores; field"
+      ],
+      "changed": [
+        "plain text only, no structure: component (2): field.dispatcher; field.technician",
+        "plain text only, no structure: question (1): sql-grants"
+      ],
+      "note": "42 of 48 source facts carried unchanged. prepare_spec_kit_context on the draft contract: architecture-context.md, acceptance-checklist.md, mapping.json. One-way adapter; structured facts come from mapping.json and the record lines of the Markdown, everything else counts only as plain text."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T6.relationships",
+      "transition": "T6 implementation contract → Spec Kit",
+      "property": "relationships",
+      "observed": "lost",
+      "lost": [
+        "nesting (5): azure.ingress; azure.stores; field; field.dispatcher; field.technician",
+        "connection label (9): field.technician -> azure.ingress.gateway [0]; field.dispatcher -> azure.ingress.gateway [0]; azure.ingress.gateway -> azure.app.api [0]; azure.app.api -> azure.stores.db [0]; azure.app.api -> azure.stores.db [1]; azure.app.api -> azure.app.bus [0]; azure.app.bus -> azure.app.scheduler [0]; azure.app.scheduler -> azure.stores.db [0]; azure.app.api -> azure.stores.files [0]",
+        "question target (1): sql-grants",
+        "question settled by (1): sql-grants"
+      ],
+      "changed": [],
+      "note": "38 of 54 source facts carried unchanged. prepare_spec_kit_context on the draft contract: architecture-context.md, acceptance-checklist.md, mapping.json. One-way adapter; structured facts come from mapping.json and the record lines of the Markdown, everything else counts only as plain text."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T6.rationale",
+      "transition": "T6 implementation contract → Spec Kit",
+      "property": "rationale",
+      "observed": "lost",
+      "lost": [
+        "question answer (1): sql-grants"
+      ],
+      "changed": [],
+      "note": "5 of 6 source facts carried unchanged. prepare_spec_kit_context on the draft contract: architecture-context.md, acceptance-checklist.md, mapping.json. One-way adapter; structured facts come from mapping.json and the record lines of the Markdown, everything else counts only as plain text."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T6.assumptions",
+      "transition": "T6 implementation contract → Spec Kit",
+      "property": "assumptions",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "2 of 2 source facts carried unchanged. prepare_spec_kit_context on the draft contract: architecture-context.md, acceptance-checklist.md, mapping.json. One-way adapter; structured facts come from mapping.json and the record lines of the Markdown, everything else counts only as plain text."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T6.decisionStatus",
+      "transition": "T6 implementation contract → Spec Kit",
+      "property": "decisionStatus",
+      "observed": "lost",
+      "lost": [
+        "question (1): sql-grants"
+      ],
+      "changed": [],
+      "note": "7 of 8 source facts carried unchanged. prepare_spec_kit_context on the draft contract: architecture-context.md, acceptance-checklist.md, mapping.json. One-way adapter; structured facts come from mapping.json and the record lines of the Markdown, everything else counts only as plain text."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T6.evidence",
+      "transition": "T6 implementation contract → Spec Kit",
+      "property": "evidence",
+      "observed": "lost",
+      "lost": [
+        "requirement kind (5): api-region; job-speed; no-passwords; restore-time; sql-private",
+        "link resolution (8): api-region → node azure.app.api; job-speed → node azure.app.api; no-passwords → decision sql-auth; no-passwords → question sql-grants; photo-private → decision photo-access; photo-private → question photo-network; restore-time → node azure.stores.db; sql-private → connection azure.app.api -> azure.stores.db [0]",
+        "check observed value (2): api-in-region; sql-path",
+        "observation measurement (1): restore-time",
+        "coverage (1): agreed mandatory requirements traced"
+      ],
+      "changed": [],
+      "note": "57 of 74 source facts carried unchanged. prepare_spec_kit_context on the draft contract: architecture-context.md, acceptance-checklist.md, mapping.json. One-way adapter; structured facts come from mapping.json and the record lines of the Markdown, everything else counts only as plain text."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T7.identifiers",
+      "transition": "T7 revised requirements → updated engineering mappings",
+      "property": "identifiers",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "12 of 12 source facts carried unchanged. Removed requirement fax-export in the new mapping: \"removed\". Companion revised (one acceptance reworded, one check tightened, one requirement retired, one removed, one added), contract rebuilt, Spec Kit context prepared with the earlier mapping.json holding task and test references."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T7.relationships",
+      "transition": "T7 revised requirements → updated engineering mappings",
+      "property": "relationships",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "7 of 7 source facts carried unchanged. Companion revised (one acceptance reworded, one check tightened, one requirement retired, one removed, one added), contract rebuilt, Spec Kit context prepared with the earlier mapping.json holding task and test references."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T7.rationale",
+      "transition": "T7 revised requirements → updated engineering mappings",
+      "property": "rationale",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "5 of 5 source facts carried unchanged. Companion revised (one acceptance reworded, one check tightened, one requirement retired, one removed, one added), contract rebuilt, Spec Kit context prepared with the earlier mapping.json holding task and test references."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T7.assumptions",
+      "transition": "T7 revised requirements → updated engineering mappings",
+      "property": "assumptions",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "2 of 2 source facts carried unchanged. Companion revised (one acceptance reworded, one check tightened, one requirement retired, one removed, one added), contract rebuilt, Spec Kit context prepared with the earlier mapping.json holding task and test references."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T7.decisionStatus",
+      "transition": "T7 revised requirements → updated engineering mappings",
+      "property": "decisionStatus",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "14 of 14 source facts carried unchanged. Review flags: api-region=changed; fax-export=removed; job-speed=changed; sql-private=changed. Companion revised (one acceptance reworded, one check tightened, one requirement retired, one removed, one added), contract rebuilt, Spec Kit context prepared with the earlier mapping.json holding task and test references."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T7.evidence",
+      "transition": "T7 revised requirements → updated engineering mappings",
+      "property": "evidence",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "16 of 16 source facts carried unchanged. The earlier contract alone still verifies as intact (true); it is refused only against the new trusted digest (true). Observation restore-time at export: satisfied → unknown, because the evidence record names the earlier design digest. Companion revised (one acceptance reworded, one check tightened, one requirement retired, one removed, one added), contract rebuilt, Spec Kit context prepared with the earlier mapping.json holding task and test references."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8a.identifiers",
+      "transition": "T8a AzWeave → Mermaid export",
+      "property": "identifiers",
+      "observed": "lost",
+      "lost": [
+        "operation (9): submit-update; assign-job; forward-request; write-order; read-order; publish-dispatch; deliver-dispatch; update-schedule; store-photo",
+        "asset (2): work-order; technician-location",
+        "journey (3): complete-job; queued-job; dispatch",
+        "objective (2): complete-speed; api-speed",
+        "decision (5): sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question (3): photo-network; duplicate-dispatch; sql-grants",
+        "assumption (2): pilot-size; peak-events"
+      ],
+      "changed": [
+        "identifiers rewritten (20): field.technician → field_technician; field.dispatcher → field_dispatcher; azure.ingress → azure_ingress; azure.ingress.gateway → azure_ingress_gateway; azure.app → azure_app; azure.app.api → azure_app_api; azure.app.scheduler → azure_app_scheduler; azure.app.bus → azure_app_bus; azure.stores → azure_stores; azure.stores.db → azure_stores_db; azure.stores.files → azure_stores_files; field.technician -> azure.ingress.gateway [0] → field_technician -> azure_ingress_gateway [0]; field.dispatcher -> azure.ingress.gateway [0] → field_dispatcher -> azure_ingress_gateway [0]; azure.ingress.gateway -> azure.app.api [0] → azure_ingress_gateway -> azure_app_api [0]; azure.app.api -> azure.stores.db [0] → azure_app_api -> azure_stores_db [0]; azure.app.api -> azure.stores.db [1] → azure_app_api -> azure_stores_db [1]; azure.app.api -> azure.app.bus [0] → azure_app_api -> azure_app_bus [0]; azure.app.bus -> azure.app.scheduler [0] → azure_app_bus -> azure_app_scheduler [0]; azure.app.scheduler -> azure.stores.db [0] → azure_app_scheduler -> azure_stores_db [0]; azure.app.api -> azure.stores.files [0] → azure_app_api -> azure_stores_files [0]"
+      ],
+      "note": "22 of 48 source facts carried unchanged. export_mermaid warnings: Mermaid omits the AzWeave semantic model. | Icons use portable text labels and local icon comments. | Only the base diagram is exported. Boards, scenes and presenter notes are omitted. | Mermaid uses automatic layout and simplified styling."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8a.relationships",
+      "transition": "T8a AzWeave → Mermaid export",
+      "property": "relationships",
+      "observed": "lost",
+      "lost": [
+        "connection fields (9): field.technician -> azure.ingress.gateway [0]; field.dispatcher -> azure.ingress.gateway [0]; azure.ingress.gateway -> azure.app.api [0]; azure.app.api -> azure.stores.db [0]; azure.app.api -> azure.stores.db [1]; azure.app.api -> azure.app.bus [0]; azure.app.bus -> azure.app.scheduler [0]; azure.app.scheduler -> azure.stores.db [0]; azure.app.api -> azure.stores.files [0]",
+        "journey steps (3): complete-job; queued-job; dispatch",
+        "objective scope (2): complete-speed; api-speed",
+        "decision target (4): sql-auth; photo-access; direct-dispatch; event-buffer",
+        "decision supersedes (1): event-buffer",
+        "question target (3): photo-network; duplicate-dispatch; sql-grants",
+        "question settled by (1): sql-grants"
+      ],
+      "changed": [
+        "38 facts are keyed by rewritten identifiers (listed under identifiers)"
+      ],
+      "note": "31 of 54 source facts carried unchanged. export_mermaid warnings: Mermaid omits the AzWeave semantic model. | Icons use portable text labels and local icon comments. | Only the base diagram is exported. Boards, scenes and presenter notes are omitted. | Mermaid uses automatic layout and simplified styling."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8a.rationale",
+      "transition": "T8a AzWeave → Mermaid export",
+      "property": "rationale",
+      "observed": "not-carried",
+      "lost": [
+        "decision rationale (5): sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question answer (1): sql-grants"
+      ],
+      "changed": [],
+      "note": "The target has no place for this. None of the 6 source values appears in it, even as plain text. export_mermaid warnings: Mermaid omits the AzWeave semantic model. | Icons use portable text labels and local icon comments. | Only the base diagram is exported. Boards, scenes and presenter notes are omitted. | Mermaid uses automatic layout and simplified styling."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8a.assumptions",
+      "transition": "T8a AzWeave → Mermaid export",
+      "property": "assumptions",
+      "observed": "not-carried",
+      "lost": [
+        "assumption (2): pilot-size; peak-events"
+      ],
+      "changed": [],
+      "note": "The target has no place for this. None of the 2 source values appears in it, even as plain text. export_mermaid warnings: Mermaid omits the AzWeave semantic model. | Icons use portable text labels and local icon comments. | Only the base diagram is exported. Boards, scenes and presenter notes are omitted. | Mermaid uses automatic layout and simplified styling."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8a.decisionStatus",
+      "transition": "T8a AzWeave → Mermaid export",
+      "property": "decisionStatus",
+      "observed": "not-carried",
+      "lost": [
+        "decision (5): sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question (3): photo-network; duplicate-dispatch; sql-grants"
+      ],
+      "changed": [],
+      "note": "The target has no place for this. None of the 8 source values appears in it, even as plain text. export_mermaid warnings: Mermaid omits the AzWeave semantic model. | Icons use portable text labels and local icon comments. | Only the base diagram is exported. Boards, scenes and presenter notes are omitted. | Mermaid uses automatic layout and simplified styling."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8a.evidence",
+      "transition": "T8a AzWeave → Mermaid export",
+      "property": "evidence",
+      "observed": "not-carried",
+      "lost": [
+        "requirement statement (7): sql-private; api-region; restore-time; no-passwords; job-speed; photo-private; fax-export",
+        "requirement kind (7): sql-private; api-region; restore-time; no-passwords; job-speed; photo-private; fax-export",
+        "requirement priority (7): sql-private; api-region; restore-time; no-passwords; job-speed; photo-private; fax-export",
+        "requirement status (7): sql-private; api-region; restore-time; no-passwords; job-speed; photo-private; fax-export",
+        "requirement verification (7): sql-private; api-region; restore-time; no-passwords; job-speed; photo-private; fax-export",
+        "requirement acceptance (5): sql-private; api-region; restore-time; no-passwords; job-speed",
+        "requirement owner (5): sql-private; api-region; restore-time; no-passwords; photo-private",
+        "requirement goalRef (3): api-region; restore-time; job-speed",
+        "requirement link (8): sql-private → connection azure.app.api -> azure.stores.db [0]; api-region → node azure.app.api; restore-time → node azure.stores.db; no-passwords → decision sql-auth; no-passwords → question sql-grants; job-speed → node azure.app.api; photo-private → decision photo-access; photo-private → question photo-network",
+        "link resolution (8): sql-private → connection azure.app.api -> azure.stores.db [0]; api-region → node azure.app.api; restore-time → node azure.stores.db; no-passwords → decision sql-auth; no-passwords → question sql-grants; job-speed → node azure.app.api; photo-private → decision photo-access; photo-private → question photo-network",
+        "check definition (2): sql-path; api-in-region",
+        "check outcome (2): api-in-region; sql-path",
+        "check observed value (2): api-in-region; sql-path",
+        "observation outcome (1): restore-time",
+        "observation measurement (1): restore-time",
+        "evidence record (1): restore-drill-1",
+        "evidence record state (1): restore-drill-1",
+        "coverage (1): agreed mandatory requirements traced",
+        "blocking question (1): duplicate-dispatch"
+      ],
+      "changed": [],
+      "note": "The target has no place for this. None of the 76 source values appears in it, even as plain text. export_mermaid warnings: Mermaid omits the AzWeave semantic model. | Icons use portable text labels and local icon comments. | Only the base diagram is exported. Boards, scenes and presenter notes are omitted. | Mermaid uses automatic layout and simplified styling."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8b.identifiers",
+      "transition": "T8b D2 → Mermaid export",
+      "property": "identifiers",
+      "observed": "changed",
+      "lost": [],
+      "changed": [
+        "identifiers rewritten (20): field.technician → field_technician; field.dispatcher → field_dispatcher; azure.ingress → azure_ingress; azure.ingress.gateway → azure_ingress_gateway; azure.app → azure_app; azure.app.api → azure_app_api; azure.app.scheduler → azure_app_scheduler; azure.app.bus → azure_app_bus; azure.stores → azure_stores; azure.stores.db → azure_stores_db; azure.stores.files → azure_stores_files; field.technician -> azure.ingress.gateway [0] → field_technician -> azure_ingress_gateway [0]; field.dispatcher -> azure.ingress.gateway [0] → field_dispatcher -> azure_ingress_gateway [0]; azure.ingress.gateway -> azure.app.api [0] → azure_ingress_gateway -> azure_app_api [0]; azure.app.api -> azure.stores.db [0] → azure_app_api -> azure_stores_db [0]; azure.app.api -> azure.stores.db [1] → azure_app_api -> azure_stores_db [1]; azure.app.api -> azure.app.bus [0] → azure_app_api -> azure_app_bus [0]; azure.app.bus -> azure.app.scheduler [0] → azure_app_bus -> azure_app_scheduler [0]; azure.app.scheduler -> azure.stores.db [0] → azure_app_scheduler -> azure_stores_db [0]; azure.app.api -> azure.stores.files [0] → azure_app_api -> azure_stores_files [0]"
+      ],
+      "note": "22 of 22 source facts carried unchanged. export_mermaid warnings: Icons use portable text labels and local icon comments. | Mermaid uses automatic layout and simplified styling."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8b.relationships",
+      "transition": "T8b D2 → Mermaid export",
+      "property": "relationships",
+      "observed": "changed",
+      "lost": [],
+      "changed": [
+        "29 facts are keyed by rewritten identifiers (listed under identifiers)"
+      ],
+      "note": "31 of 31 source facts carried unchanged. export_mermaid warnings: Icons use portable text labels and local icon comments. | Mermaid uses automatic layout and simplified styling."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8b.rationale",
+      "transition": "T8b D2 → Mermaid export",
+      "property": "rationale",
+      "observed": "not-carried",
+      "lost": [],
+      "changed": [],
+      "note": "The source format has no place for this, so there was nothing to carry. export_mermaid warnings: Icons use portable text labels and local icon comments. | Mermaid uses automatic layout and simplified styling."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8b.assumptions",
+      "transition": "T8b D2 → Mermaid export",
+      "property": "assumptions",
+      "observed": "not-carried",
+      "lost": [],
+      "changed": [],
+      "note": "The source format has no place for this, so there was nothing to carry. export_mermaid warnings: Icons use portable text labels and local icon comments. | Mermaid uses automatic layout and simplified styling."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8b.decisionStatus",
+      "transition": "T8b D2 → Mermaid export",
+      "property": "decisionStatus",
+      "observed": "not-carried",
+      "lost": [],
+      "changed": [],
+      "note": "The source format has no place for this, so there was nothing to carry. export_mermaid warnings: Icons use portable text labels and local icon comments. | Mermaid uses automatic layout and simplified styling."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8b.evidence",
+      "transition": "T8b D2 → Mermaid export",
+      "property": "evidence",
+      "observed": "not-carried",
+      "lost": [],
+      "changed": [],
+      "note": "The source format has no place for this, so there was nothing to carry. export_mermaid warnings: Icons use portable text labels and local icon comments. | Mermaid uses automatic layout and simplified styling."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8c.identifiers",
+      "transition": "T8c Mermaid → D2 import",
+      "property": "identifiers",
+      "observed": "changed",
+      "lost": [],
+      "changed": [
+        "identifiers rewritten (19): technician → field.technician; dispatcher → field.dispatcher; app → azure.app; api → azure.app.api; bus → azure.app.bus; scheduler → azure.app.scheduler; stores → azure.stores; db → azure.stores.db; files → azure.stores.files; gateway → azure.gateway; technician -> gateway [0] → field.technician -> azure.gateway [0]; dispatcher -> gateway [0] → field.dispatcher -> azure.gateway [0]; gateway -> api [0] → azure.gateway -> azure.app.api [0]; api -> db [0] → azure.app.api -> azure.stores.db [0]; api -> db [1] → azure.app.api -> azure.stores.db [1]; api -> bus [0] → azure.app.api -> azure.app.bus [0]; bus -> scheduler [0] → azure.app.bus -> azure.app.scheduler [0]; scheduler -> db [0] → azure.app.scheduler -> azure.stores.db [0]; api -> files [0] → azure.app.api -> azure.stores.files [0]"
+      ],
+      "note": "21 of 21 source facts carried unchanged. convert_mermaid warnings: none. Import always yields D2; there is no direct Mermaid → AzWeave conversion."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8c.relationships",
+      "transition": "T8c Mermaid → D2 import",
+      "property": "relationships",
+      "observed": "changed",
+      "lost": [],
+      "changed": [
+        "28 facts are keyed by rewritten identifiers (listed under identifiers)"
+      ],
+      "note": "30 of 30 source facts carried unchanged. convert_mermaid warnings: none. Import always yields D2; there is no direct Mermaid → AzWeave conversion."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8c.rationale",
+      "transition": "T8c Mermaid → D2 import",
+      "property": "rationale",
+      "observed": "not-carried",
+      "lost": [],
+      "changed": [],
+      "note": "The source format has no place for this, so there was nothing to carry. convert_mermaid warnings: none. Import always yields D2; there is no direct Mermaid → AzWeave conversion."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8c.assumptions",
+      "transition": "T8c Mermaid → D2 import",
+      "property": "assumptions",
+      "observed": "not-carried",
+      "lost": [],
+      "changed": [],
+      "note": "The source format has no place for this, so there was nothing to carry. convert_mermaid warnings: none. Import always yields D2; there is no direct Mermaid → AzWeave conversion."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8c.decisionStatus",
+      "transition": "T8c Mermaid → D2 import",
+      "property": "decisionStatus",
+      "observed": "not-carried",
+      "lost": [],
+      "changed": [],
+      "note": "The source format has no place for this, so there was nothing to carry. convert_mermaid warnings: none. Import always yields D2; there is no direct Mermaid → AzWeave conversion."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8c.evidence",
+      "transition": "T8c Mermaid → D2 import",
+      "property": "evidence",
+      "observed": "not-carried",
+      "lost": [],
+      "changed": [],
+      "note": "The source format has no place for this, so there was nothing to carry. convert_mermaid warnings: none. Import always yields D2; there is no direct Mermaid → AzWeave conversion."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8d.identifiers",
+      "transition": "T8d AzWeave → Mermaid → D2 → AzWeave full circle",
+      "property": "identifiers",
+      "observed": "lost",
+      "lost": [
+        "operation (9): submit-update; assign-job; forward-request; write-order; read-order; publish-dispatch; deliver-dispatch; update-schedule; store-photo",
+        "asset (2): work-order; technician-location",
+        "journey (3): complete-job; queued-job; dispatch",
+        "objective (2): complete-speed; api-speed",
+        "decision (5): sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question (3): photo-network; duplicate-dispatch; sql-grants",
+        "assumption (2): pilot-size; peak-events"
+      ],
+      "changed": [
+        "identifiers rewritten (20): field.technician → field.field_technician; field.dispatcher → field.field_dispatcher; azure.ingress → azure.azure_ingress; azure.ingress.gateway → azure.azure_ingress.azure_ingress_gateway; azure.app → azure.azure_app; azure.app.api → azure.azure_app.azure_app_api; azure.app.scheduler → azure.azure_app.azure_app_scheduler; azure.app.bus → azure.azure_app.azure_app_bus; azure.stores → azure.azure_stores; azure.stores.db → azure.azure_stores.azure_stores_db; azure.stores.files → azure.azure_stores.azure_stores_files; field.technician -> azure.ingress.gateway [0] → field.field_technician -> azure.azure_ingress.azure_ingress_gateway [0]; field.dispatcher -> azure.ingress.gateway [0] → field.field_dispatcher -> azure.azure_ingress.azure_ingress_gateway [0]; azure.ingress.gateway -> azure.app.api [0] → azure.azure_ingress.azure_ingress_gateway -> azure.azure_app.azure_app_api [0]; azure.app.api -> azure.stores.db [0] → azure.azure_app.azure_app_api -> azure.azure_stores.azure_stores_db [0]; azure.app.api -> azure.stores.db [1] → azure.azure_app.azure_app_api -> azure.azure_stores.azure_stores_db [1]; azure.app.api -> azure.app.bus [0] → azure.azure_app.azure_app_api -> azure.azure_app.azure_app_bus [0]; azure.app.bus -> azure.app.scheduler [0] → azure.azure_app.azure_app_bus -> azure.azure_app.azure_app_scheduler [0]; azure.app.scheduler -> azure.stores.db [0] → azure.azure_app.azure_app_scheduler -> azure.azure_stores.azure_stores_db [0]; azure.app.api -> azure.stores.files [0] → azure.azure_app.azure_app_api -> azure.azure_stores.azure_stores_files [0]"
+      ],
+      "note": "22 of 48 source facts carried unchanged. export_mermaid, convert_mermaid, then the Workshop copy (migrate_azweave + create_diagram workshopFrom): created. The original companion against the returned design: not evaluated, the companion no longer reads against this design (broken-goal-ref, unknown-question)."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8d.relationships",
+      "transition": "T8d AzWeave → Mermaid → D2 → AzWeave full circle",
+      "property": "relationships",
+      "observed": "lost",
+      "lost": [
+        "journey steps (3): complete-job; queued-job; dispatch",
+        "objective scope (2): complete-speed; api-speed",
+        "decision target (4): sql-auth; photo-access; direct-dispatch; event-buffer",
+        "decision supersedes (1): event-buffer",
+        "question target (3): photo-network; duplicate-dispatch; sql-grants",
+        "question settled by (1): sql-grants"
+      ],
+      "changed": [
+        "connection fields|field.field_technician -> azure.azure_ingress.azure_ingress_gateway [0]: {\"arrow\":\"->\",\"authentication\":\"entra-id\",\"data\":\"confidential\",\"encryption\":\"TLS 1.2\",… → {\"arrow\":\"->\"}",
+        "connection fields|field.field_dispatcher -> azure.azure_ingress.azure_ingress_gateway [0]: {\"arrow\":\"->\",\"authentication\":\"entra-id\",\"operation\":\"assign-job\",\"protocol\":\"HTTPS\"} → {\"arrow\":\"->\"}",
+        "connection fields|azure.azure_ingress.azure_ingress_gateway -> azure.azure_app.azure_app_api [0]: {\"arrow\":\"->\",\"authentication\":\"managed-identity\",\"connectivity\":\"vnet-integration\",\"op… → {\"arrow\":\"->\"}",
+        "connection fields|azure.azure_app.azure_app_api -> azure.azure_stores.azure_stores_db [0]: {\"action\":\"insert\",\"arrow\":\"->\",\"authentication\":\"managed-identity\",\"connectivity\":\"pri… → {\"arrow\":\"->\"}",
+        "connection fields|azure.azure_app.azure_app_api -> azure.azure_stores.azure_stores_db [1]: {\"action\":\"select\",\"arrow\":\"->\",\"authentication\":\"managed-identity\",\"connectivity\":\"pri… → {\"arrow\":\"->\"}",
+        "connection fields|azure.azure_app.azure_app_api -> azure.azure_app.azure_app_bus [0]: {\"arrow\":\"->\",\"delivery\":\"at-least-once\",\"interaction\":\"event\",\"operation\":\"publish-dis… → {\"arrow\":\"->\"}",
+        "connection fields|azure.azure_app.azure_app_bus -> azure.azure_app.azure_app_scheduler [0]: {\"arrow\":\"->\",\"delivery\":\"at-least-once\",\"interaction\":\"event\",\"operation\":\"deliver-dis… → {\"arrow\":\"->\"}",
+        "connection fields|azure.azure_app.azure_app_scheduler -> azure.azure_stores.azure_stores_db [0]: {\"arrow\":\"->\",\"authentication\":\"managed-identity\",\"connectivity\":\"private-endpoint\",\"op… → {\"arrow\":\"->\"}",
+        "connection fields|azure.azure_app.azure_app_api -> azure.azure_stores.azure_stores_files [0]: {\"arrow\":\"->\",\"authentication\":\"sas\",\"connectivity\":\"public\",\"operation\":\"store-photo\",… → {\"arrow\":\"->\"}",
+        "38 facts are keyed by rewritten identifiers (listed under identifiers)"
+      ],
+      "note": "31 of 54 source facts carried unchanged. export_mermaid, convert_mermaid, then the Workshop copy (migrate_azweave + create_diagram workshopFrom): created. The original companion against the returned design: not evaluated, the companion no longer reads against this design (broken-goal-ref, unknown-question)."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8d.rationale",
+      "transition": "T8d AzWeave → Mermaid → D2 → AzWeave full circle",
+      "property": "rationale",
+      "observed": "lost",
+      "lost": [
+        "decision rationale (5): sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question answer (1): sql-grants"
+      ],
+      "changed": [],
+      "note": "0 of 6 source facts carried unchanged. export_mermaid, convert_mermaid, then the Workshop copy (migrate_azweave + create_diagram workshopFrom): created. The original companion against the returned design: not evaluated, the companion no longer reads against this design (broken-goal-ref, unknown-question)."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8d.assumptions",
+      "transition": "T8d AzWeave → Mermaid → D2 → AzWeave full circle",
+      "property": "assumptions",
+      "observed": "lost",
+      "lost": [
+        "assumption (2): pilot-size; peak-events"
+      ],
+      "changed": [],
+      "note": "0 of 2 source facts carried unchanged. export_mermaid, convert_mermaid, then the Workshop copy (migrate_azweave + create_diagram workshopFrom): created. The original companion against the returned design: not evaluated, the companion no longer reads against this design (broken-goal-ref, unknown-question)."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8d.decisionStatus",
+      "transition": "T8d AzWeave → Mermaid → D2 → AzWeave full circle",
+      "property": "decisionStatus",
+      "observed": "lost",
+      "lost": [
+        "decision (5): sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question (3): photo-network; duplicate-dispatch; sql-grants"
+      ],
+      "changed": [],
+      "note": "0 of 8 source facts carried unchanged. export_mermaid, convert_mermaid, then the Workshop copy (migrate_azweave + create_diagram workshopFrom): created. The original companion against the returned design: not evaluated, the companion no longer reads against this design (broken-goal-ref, unknown-question)."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T8d.evidence",
+      "transition": "T8d AzWeave → Mermaid → D2 → AzWeave full circle",
+      "property": "evidence",
+      "observed": "lost",
+      "lost": [
+        "requirement link (8): sql-private → connection azure.app.api -> azure.stores.db [0]; api-region → node azure.app.api; restore-time → node azure.stores.db; no-passwords → decision sql-auth; no-passwords → question sql-grants; job-speed → node azure.app.api; photo-private → decision photo-access; photo-private → question photo-network",
+        "link resolution (8): sql-private → connection azure.app.api -> azure.stores.db [0]; api-region → node azure.app.api; restore-time → node azure.stores.db; no-passwords → decision sql-auth; no-passwords → question sql-grants; job-speed → node azure.app.api; photo-private → decision photo-access; photo-private → question photo-network",
+        "check outcome (2): api-in-region; sql-path",
+        "check observed value (2): api-in-region; sql-path",
+        "observation outcome (1): restore-time",
+        "observation measurement (1): restore-time",
+        "evidence record state (1): restore-drill-1",
+        "coverage (1): agreed mandatory requirements traced"
+      ],
+      "changed": [],
+      "note": "52 of 76 source facts carried unchanged. export_mermaid, convert_mermaid, then the Workshop copy (migrate_azweave + create_diagram workshopFrom): created. The original companion against the returned design: not evaluated, the companion no longer reads against this design (broken-goal-ref, unknown-question)."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T9a.identifiers",
+      "transition": "T9a AzWeave → compiled D2",
+      "property": "identifiers",
+      "observed": "lost",
+      "lost": [
+        "operation (9): submit-update; assign-job; forward-request; write-order; read-order; publish-dispatch; deliver-dispatch; update-schedule; store-photo",
+        "asset (2): work-order; technician-location",
+        "journey (3): complete-job; queued-job; dispatch",
+        "objective (2): complete-speed; api-speed",
+        "decision (5): sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question (3): photo-network; duplicate-dispatch; sql-grants",
+        "assumption (2): pilot-size; peak-events"
+      ],
+      "changed": [],
+      "note": "22 of 48 source facts carried unchanged. compile_azweave d2 output, read back with validate_d2."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T9a.relationships",
+      "transition": "T9a AzWeave → compiled D2",
+      "property": "relationships",
+      "observed": "lost",
+      "lost": [
+        "connection fields (9): field.technician -> azure.ingress.gateway [0]; field.dispatcher -> azure.ingress.gateway [0]; azure.ingress.gateway -> azure.app.api [0]; azure.app.api -> azure.stores.db [0]; azure.app.api -> azure.stores.db [1]; azure.app.api -> azure.app.bus [0]; azure.app.bus -> azure.app.scheduler [0]; azure.app.scheduler -> azure.stores.db [0]; azure.app.api -> azure.stores.files [0]",
+        "journey steps (3): complete-job; queued-job; dispatch",
+        "objective scope (2): complete-speed; api-speed",
+        "decision target (4): sql-auth; photo-access; direct-dispatch; event-buffer",
+        "decision supersedes (1): event-buffer",
+        "question target (3): photo-network; duplicate-dispatch; sql-grants",
+        "question settled by (1): sql-grants"
+      ],
+      "changed": [],
+      "note": "31 of 54 source facts carried unchanged. compile_azweave d2 output, read back with validate_d2."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T9a.rationale",
+      "transition": "T9a AzWeave → compiled D2",
+      "property": "rationale",
+      "observed": "not-carried",
+      "lost": [
+        "decision rationale (5): sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question answer (1): sql-grants"
+      ],
+      "changed": [],
+      "note": "The target has no place for this. None of the 6 source values appears in it, even as plain text. compile_azweave d2 output, read back with validate_d2."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T9a.assumptions",
+      "transition": "T9a AzWeave → compiled D2",
+      "property": "assumptions",
+      "observed": "not-carried",
+      "lost": [
+        "assumption (2): pilot-size; peak-events"
+      ],
+      "changed": [],
+      "note": "The target has no place for this. None of the 2 source values appears in it, even as plain text. compile_azweave d2 output, read back with validate_d2."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T9a.decisionStatus",
+      "transition": "T9a AzWeave → compiled D2",
+      "property": "decisionStatus",
+      "observed": "not-carried",
+      "lost": [
+        "decision (5): sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question (3): photo-network; duplicate-dispatch; sql-grants"
+      ],
+      "changed": [],
+      "note": "The target has no place for this. None of the 8 source values appears in it, even as plain text. compile_azweave d2 output, read back with validate_d2."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T9a.evidence",
+      "transition": "T9a AzWeave → compiled D2",
+      "property": "evidence",
+      "observed": "not-carried",
+      "lost": [
+        "requirement statement (7): sql-private; api-region; restore-time; no-passwords; job-speed; photo-private; fax-export",
+        "requirement kind (7): sql-private; api-region; restore-time; no-passwords; job-speed; photo-private; fax-export",
+        "requirement priority (7): sql-private; api-region; restore-time; no-passwords; job-speed; photo-private; fax-export",
+        "requirement status (7): sql-private; api-region; restore-time; no-passwords; job-speed; photo-private; fax-export",
+        "requirement verification (7): sql-private; api-region; restore-time; no-passwords; job-speed; photo-private; fax-export",
+        "requirement acceptance (5): sql-private; api-region; restore-time; no-passwords; job-speed",
+        "requirement owner (5): sql-private; api-region; restore-time; no-passwords; photo-private",
+        "requirement goalRef (3): api-region; restore-time; job-speed",
+        "requirement link (8): sql-private → connection azure.app.api -> azure.stores.db [0]; api-region → node azure.app.api; restore-time → node azure.stores.db; no-passwords → decision sql-auth; no-passwords → question sql-grants; job-speed → node azure.app.api; photo-private → decision photo-access; photo-private → question photo-network",
+        "link resolution (8): sql-private → connection azure.app.api -> azure.stores.db [0]; api-region → node azure.app.api; restore-time → node azure.stores.db; no-passwords → decision sql-auth; no-passwords → question sql-grants; job-speed → node azure.app.api; photo-private → decision photo-access; photo-private → question photo-network",
+        "check definition (2): sql-path; api-in-region",
+        "check outcome (2): api-in-region; sql-path",
+        "check observed value (2): api-in-region; sql-path",
+        "observation outcome (1): restore-time",
+        "observation measurement (1): restore-time",
+        "evidence record (1): restore-drill-1",
+        "evidence record state (1): restore-drill-1",
+        "coverage (1): agreed mandatory requirements traced",
+        "blocking question (1): duplicate-dispatch"
+      ],
+      "changed": [],
+      "note": "The target has no place for this. None of the 76 source values appears in it, even as plain text. compile_azweave d2 output, read back with validate_d2."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T9b.identifiers",
+      "transition": "T9b D2 → AzWeave Workshop copy",
+      "property": "identifiers",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "22 of 22 source facts carried unchanged. migrate_azweave preview then create_diagram workshopFrom: created with prefix \"# azweave: 0.7\\n# @routing engine\\n\"; the original .d2 is unchanged: true. Decision, assumption and question text written as D2 comments travels as comments: true."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T9b.relationships",
+      "transition": "T9b D2 → AzWeave Workshop copy",
+      "property": "relationships",
+      "observed": "preserved",
+      "lost": [],
+      "changed": [],
+      "note": "31 of 31 source facts carried unchanged. Added: connection fields (9): field.technician -> azure.ingress.gateway [0]; field.dispatcher -> azure.ingress.gateway [0]; azure.ingress.gateway -> azure.app.api [0]; azure.app.api -> azure.stores.db [0]; azure.app.api -> azure.stores.db [1]; azure.app.api -> azure.app.bus [0]; azure.app.bus -> azure.app.scheduler [0]; azure.app.scheduler -> azure.stores.db [0]; azure.app.api -> azure.stores.files [0]. migrate_azweave preview then create_diagram workshopFrom: created with prefix \"# azweave: 0.7\\n# @routing engine\\n\"; the original .d2 is unchanged: true. Decision, assumption and question text written as D2 comments travels as comments: true."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T9b.rationale",
+      "transition": "T9b D2 → AzWeave Workshop copy",
+      "property": "rationale",
+      "observed": "not-carried",
+      "lost": [],
+      "changed": [],
+      "note": "The source format has no place for this, so there was nothing to carry. migrate_azweave preview then create_diagram workshopFrom: created with prefix \"# azweave: 0.7\\n# @routing engine\\n\"; the original .d2 is unchanged: true. Decision, assumption and question text written as D2 comments travels as comments: true."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T9b.assumptions",
+      "transition": "T9b D2 → AzWeave Workshop copy",
+      "property": "assumptions",
+      "observed": "not-carried",
+      "lost": [],
+      "changed": [],
+      "note": "The source format has no place for this, so there was nothing to carry. migrate_azweave preview then create_diagram workshopFrom: created with prefix \"# azweave: 0.7\\n# @routing engine\\n\"; the original .d2 is unchanged: true. Decision, assumption and question text written as D2 comments travels as comments: true."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T9b.decisionStatus",
+      "transition": "T9b D2 → AzWeave Workshop copy",
+      "property": "decisionStatus",
+      "observed": "not-carried",
+      "lost": [],
+      "changed": [],
+      "note": "The source format has no place for this, so there was nothing to carry. migrate_azweave preview then create_diagram workshopFrom: created with prefix \"# azweave: 0.7\\n# @routing engine\\n\"; the original .d2 is unchanged: true. Decision, assumption and question text written as D2 comments travels as comments: true."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T9b.evidence",
+      "transition": "T9b D2 → AzWeave Workshop copy",
+      "property": "evidence",
+      "observed": "not-carried",
+      "lost": [],
+      "changed": [],
+      "note": "The source format has no place for this, so there was nothing to carry. migrate_azweave preview then create_diagram workshopFrom: created with prefix \"# azweave: 0.7\\n# @routing engine\\n\"; the original .d2 is unchanged: true. Decision, assumption and question text written as D2 comments travels as comments: true."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T9c.identifiers",
+      "transition": "T9c AzWeave → compiled D2 → Workshop copy → AzWeave full circle",
+      "property": "identifiers",
+      "observed": "lost",
+      "lost": [
+        "operation (9): submit-update; assign-job; forward-request; write-order; read-order; publish-dispatch; deliver-dispatch; update-schedule; store-photo",
+        "asset (2): work-order; technician-location",
+        "journey (3): complete-job; queued-job; dispatch",
+        "objective (2): complete-speed; api-speed",
+        "decision (5): sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question (3): photo-network; duplicate-dispatch; sql-grants",
+        "assumption (2): pilot-size; peak-events"
+      ],
+      "changed": [],
+      "note": "22 of 48 source facts carried unchanged. Workshop copy of the compiled D2 as compiled: blocked — This D2 already contains an AzWeave header. Review the source before copying.; with the header comment removed by hand: accepted. The original companion against the returned design: not evaluated, the companion no longer reads against this design (broken-goal-ref, unknown-question)."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T9c.relationships",
+      "transition": "T9c AzWeave → compiled D2 → Workshop copy → AzWeave full circle",
+      "property": "relationships",
+      "observed": "lost",
+      "lost": [
+        "journey steps (3): complete-job; queued-job; dispatch",
+        "objective scope (2): complete-speed; api-speed",
+        "decision target (4): sql-auth; photo-access; direct-dispatch; event-buffer",
+        "decision supersedes (1): event-buffer",
+        "question target (3): photo-network; duplicate-dispatch; sql-grants",
+        "question settled by (1): sql-grants"
+      ],
+      "changed": [
+        "connection fields|field.technician -> azure.ingress.gateway [0]: {\"arrow\":\"->\",\"authentication\":\"entra-id\",\"data\":\"confidential\",\"encryption\":\"TLS 1.2\",… → {\"arrow\":\"->\"}",
+        "connection fields|field.dispatcher -> azure.ingress.gateway [0]: {\"arrow\":\"->\",\"authentication\":\"entra-id\",\"operation\":\"assign-job\",\"protocol\":\"HTTPS\"} → {\"arrow\":\"->\"}",
+        "connection fields|azure.ingress.gateway -> azure.app.api [0]: {\"arrow\":\"->\",\"authentication\":\"managed-identity\",\"connectivity\":\"vnet-integration\",\"op… → {\"arrow\":\"->\"}",
+        "connection fields|azure.app.api -> azure.stores.db [0]: {\"action\":\"insert\",\"arrow\":\"->\",\"authentication\":\"managed-identity\",\"connectivity\":\"pri… → {\"arrow\":\"->\"}",
+        "connection fields|azure.app.api -> azure.stores.db [1]: {\"action\":\"select\",\"arrow\":\"->\",\"authentication\":\"managed-identity\",\"connectivity\":\"pri… → {\"arrow\":\"->\"}",
+        "connection fields|azure.app.api -> azure.app.bus [0]: {\"arrow\":\"->\",\"delivery\":\"at-least-once\",\"interaction\":\"event\",\"operation\":\"publish-dis… → {\"arrow\":\"->\"}",
+        "connection fields|azure.app.bus -> azure.app.scheduler [0]: {\"arrow\":\"->\",\"delivery\":\"at-least-once\",\"interaction\":\"event\",\"operation\":\"deliver-dis… → {\"arrow\":\"->\"}",
+        "connection fields|azure.app.scheduler -> azure.stores.db [0]: {\"arrow\":\"->\",\"authentication\":\"managed-identity\",\"connectivity\":\"private-endpoint\",\"op… → {\"arrow\":\"->\"}",
+        "connection fields|azure.app.api -> azure.stores.files [0]: {\"arrow\":\"->\",\"authentication\":\"sas\",\"connectivity\":\"public\",\"operation\":\"store-photo\",… → {\"arrow\":\"->\"}"
+      ],
+      "note": "31 of 54 source facts carried unchanged. Workshop copy of the compiled D2 as compiled: blocked — This D2 already contains an AzWeave header. Review the source before copying.; with the header comment removed by hand: accepted. The original companion against the returned design: not evaluated, the companion no longer reads against this design (broken-goal-ref, unknown-question)."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T9c.rationale",
+      "transition": "T9c AzWeave → compiled D2 → Workshop copy → AzWeave full circle",
+      "property": "rationale",
+      "observed": "lost",
+      "lost": [
+        "decision rationale (5): sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question answer (1): sql-grants"
+      ],
+      "changed": [],
+      "note": "0 of 6 source facts carried unchanged. Workshop copy of the compiled D2 as compiled: blocked — This D2 already contains an AzWeave header. Review the source before copying.; with the header comment removed by hand: accepted. The original companion against the returned design: not evaluated, the companion no longer reads against this design (broken-goal-ref, unknown-question)."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T9c.assumptions",
+      "transition": "T9c AzWeave → compiled D2 → Workshop copy → AzWeave full circle",
+      "property": "assumptions",
+      "observed": "lost",
+      "lost": [
+        "assumption (2): pilot-size; peak-events"
+      ],
+      "changed": [],
+      "note": "0 of 2 source facts carried unchanged. Workshop copy of the compiled D2 as compiled: blocked — This D2 already contains an AzWeave header. Review the source before copying.; with the header comment removed by hand: accepted. The original companion against the returned design: not evaluated, the companion no longer reads against this design (broken-goal-ref, unknown-question)."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T9c.decisionStatus",
+      "transition": "T9c AzWeave → compiled D2 → Workshop copy → AzWeave full circle",
+      "property": "decisionStatus",
+      "observed": "lost",
+      "lost": [
+        "decision (5): sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question (3): photo-network; duplicate-dispatch; sql-grants"
+      ],
+      "changed": [],
+      "note": "0 of 8 source facts carried unchanged. Workshop copy of the compiled D2 as compiled: blocked — This D2 already contains an AzWeave header. Review the source before copying.; with the header comment removed by hand: accepted. The original companion against the returned design: not evaluated, the companion no longer reads against this design (broken-goal-ref, unknown-question)."
+    },
+    {
+      "suite": "roundtrip",
+      "id": "T9c.evidence",
+      "transition": "T9c AzWeave → compiled D2 → Workshop copy → AzWeave full circle",
+      "property": "evidence",
+      "observed": "lost",
+      "lost": [
+        "requirement link (8): sql-private → connection azure.app.api -> azure.stores.db [0]; api-region → node azure.app.api; restore-time → node azure.stores.db; no-passwords → decision sql-auth; no-passwords → question sql-grants; job-speed → node azure.app.api; photo-private → decision photo-access; photo-private → question photo-network",
+        "link resolution (8): sql-private → connection azure.app.api -> azure.stores.db [0]; api-region → node azure.app.api; restore-time → node azure.stores.db; no-passwords → decision sql-auth; no-passwords → question sql-grants; job-speed → node azure.app.api; photo-private → decision photo-access; photo-private → question photo-network",
+        "check outcome (2): api-in-region; sql-path",
+        "check observed value (2): api-in-region; sql-path",
+        "observation outcome (1): restore-time",
+        "observation measurement (1): restore-time",
+        "evidence record state (1): restore-drill-1",
+        "coverage (1): agreed mandatory requirements traced"
+      ],
+      "changed": [],
+      "note": "52 of 76 source facts carried unchanged. Workshop copy of the compiled D2 as compiled: blocked — This D2 already contains an AzWeave header. Review the source before copying.; with the header comment removed by hand: accepted. The original companion against the returned design: not evaluated, the companion no longer reads against this design (broken-goal-ref, unknown-question)."
+    }
+  ],
+  "explicitLosses": {
+    "T8": {
+      "AzWeave → Mermaid export": [
+        "operation: 9 of 9 lost — submit-update; assign-job; forward-request; write-order; read-order; publish-dispatch; deliver-dispatch; update-schedule; store-photo",
+        "asset: 2 of 2 lost — work-order; technician-location",
+        "journey: 3 of 3 lost — complete-job; queued-job; dispatch",
+        "objective: 2 of 2 lost — complete-speed; api-speed",
+        "decision: 5 of 5 lost — sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question: 3 of 3 lost — photo-network; duplicate-dispatch; sql-grants",
+        "assumption: 2 of 2 lost — pilot-size; peak-events",
+        "identifiers rewritten: 20 — field.technician → field_technician; field.dispatcher → field_dispatcher; azure.ingress → azure_ingress; azure.ingress.gateway → azure_ingress_gateway; azure.app → azure_app; azure.app.api → azure_app_api; azure.app.scheduler → azure_app_scheduler; azure.app.bus → azure_app_bus; azure.stores → azure_stores; azure.stores.db → azure_stores_db; azure.stores.files → azure_stores_files; field.technician -> azure.ingress.gateway [0] → field_technician -> azure_ingress_gateway [0]; field.dispatcher -> azure.ingress.gateway [0] → field_dispatcher -> azure_ingress_gateway [0]; azure.ingress.gateway -> azure.app.api [0] → azure_ingress_gateway -> azure_app_api [0]; azure.app.api -> azure.stores.db [0] → azure_app_api -> azure_stores_db [0]; azure.app.api -> azure.stores.db [1] → azure_app_api -> azure_stores_db [1]; azure.app.api -> azure.app.bus [0] → azure_app_api -> azure_app_bus [0]; azure.app.bus -> azure.app.scheduler [0] → azure_app_bus -> azure_app_scheduler [0]; azure.app.scheduler -> azure.stores.db [0] → azure_app_scheduler -> azure_stores_db [0]; azure.app.api -> azure.stores.files [0] → azure_app_api -> azure_stores_files [0]",
+        "connection fields: 9 of 9 lost — field.technician -> azure.ingress.gateway [0]; field.dispatcher -> azure.ingress.gateway [0]; azure.ingress.gateway -> azure.app.api [0]; azure.app.api -> azure.stores.db [0]; azure.app.api -> azure.stores.db [1]; azure.app.api -> azure.app.bus [0]; azure.app.bus -> azure.app.scheduler [0]; azure.app.scheduler -> azure.stores.db [0]; azure.app.api -> azure.stores.files [0]",
+        "journey steps: 3 of 3 lost — complete-job; queued-job; dispatch",
+        "objective scope: 2 of 2 lost — complete-speed; api-speed",
+        "decision target: 4 of 4 lost — sql-auth; photo-access; direct-dispatch; event-buffer",
+        "decision supersedes: 1 of 1 lost — event-buffer",
+        "question target: 3 of 3 lost — photo-network; duplicate-dispatch; sql-grants",
+        "question settled by: 1 of 1 lost — sql-grants",
+        "decision rationale: 5 of 5 lost — sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question answer: 1 of 1 lost — sql-grants",
+        "assumption: 2 of 2 lost — pilot-size; peak-events",
+        "decision: 5 of 5 lost — sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question: 3 of 3 lost — photo-network; duplicate-dispatch; sql-grants",
+        "requirement statement: 7 of 7 lost — sql-private; api-region; restore-time; no-passwords; job-speed; photo-private; fax-export",
+        "requirement kind: 7 of 7 lost — sql-private; api-region; restore-time; no-passwords; job-speed; photo-private; fax-export",
+        "requirement priority: 7 of 7 lost — sql-private; api-region; restore-time; no-passwords; job-speed; photo-private; fax-export",
+        "requirement status: 7 of 7 lost — sql-private; api-region; restore-time; no-passwords; job-speed; photo-private; fax-export",
+        "requirement verification: 7 of 7 lost — sql-private; api-region; restore-time; no-passwords; job-speed; photo-private; fax-export",
+        "requirement acceptance: 5 of 5 lost — sql-private; api-region; restore-time; no-passwords; job-speed",
+        "requirement owner: 5 of 5 lost — sql-private; api-region; restore-time; no-passwords; photo-private",
+        "requirement goalRef: 3 of 3 lost — api-region; restore-time; job-speed",
+        "requirement link: 8 of 8 lost — sql-private → connection azure.app.api -> azure.stores.db [0]; api-region → node azure.app.api; restore-time → node azure.stores.db; no-passwords → decision sql-auth; no-passwords → question sql-grants; job-speed → node azure.app.api; photo-private → decision photo-access; photo-private → question photo-network",
+        "link resolution: 8 of 8 lost — sql-private → connection azure.app.api -> azure.stores.db [0]; api-region → node azure.app.api; restore-time → node azure.stores.db; no-passwords → decision sql-auth; no-passwords → question sql-grants; job-speed → node azure.app.api; photo-private → decision photo-access; photo-private → question photo-network",
+        "check definition: 2 of 2 lost — sql-path; api-in-region",
+        "check outcome: 2 of 2 lost — api-in-region; sql-path",
+        "check observed value: 2 of 2 lost — api-in-region; sql-path",
+        "observation outcome: 1 of 1 lost — restore-time",
+        "observation measurement: 1 of 1 lost — restore-time",
+        "evidence record: 1 of 1 lost — restore-drill-1",
+        "evidence record state: 1 of 1 lost — restore-drill-1",
+        "coverage: 1 of 1 lost — agreed mandatory requirements traced",
+        "blocking question: 1 of 1 lost — duplicate-dispatch",
+        "service fields: 6 of 6 lost — azure.ingress.gateway; azure.app.api; azure.app.scheduler; azure.app.bus; azure.stores.db; azure.stores.files",
+        "boundary fields: 2 of 2 lost — azure; azure.app",
+        "workload goal: 5 of 5 lost — availability; recovery-time; recovery-point; data-residency; latency",
+        "data asset: 2 of 2 lost — work-order; technician-location",
+        "decision title: 5 of 5 lost — sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question text: 3 of 3 lost — photo-network; duplicate-dispatch; sql-grants",
+        "source comment: 2 of 2 lost — 1; 2",
+        "story scene: 1 of 1 lost — Fabrikam Field Service",
+        "presenter note: 1 of 1 lost — Fabrikam Field Service",
+        "manual position: 2 of 2 lost — field.technician; field.dispatcher",
+        "editor setting: 1 of 1 lost — layout"
+      ],
+      "D2 → Mermaid export": [
+        "identifiers rewritten: 20 — field.technician → field_technician; field.dispatcher → field_dispatcher; azure.ingress → azure_ingress; azure.ingress.gateway → azure_ingress_gateway; azure.app → azure_app; azure.app.api → azure_app_api; azure.app.scheduler → azure_app_scheduler; azure.app.bus → azure_app_bus; azure.stores → azure_stores; azure.stores.db → azure_stores_db; azure.stores.files → azure_stores_files; field.technician -> azure.ingress.gateway [0] → field_technician -> azure_ingress_gateway [0]; field.dispatcher -> azure.ingress.gateway [0] → field_dispatcher -> azure_ingress_gateway [0]; azure.ingress.gateway -> azure.app.api [0] → azure_ingress_gateway -> azure_app_api [0]; azure.app.api -> azure.stores.db [0] → azure_app_api -> azure_stores_db [0]; azure.app.api -> azure.stores.db [1] → azure_app_api -> azure_stores_db [1]; azure.app.api -> azure.app.bus [0] → azure_app_api -> azure_app_bus [0]; azure.app.bus -> azure.app.scheduler [0] → azure_app_bus -> azure_app_scheduler [0]; azure.app.scheduler -> azure.stores.db [0] → azure_app_scheduler -> azure_stores_db [0]; azure.app.api -> azure.stores.files [0] → azure_app_api -> azure_stores_files [0]",
+        "source comment: 6 of 6 lost — 1; 2; 3; 4; 5; 6",
+        "manual position: 2 of 2 lost — field.technician; field.dispatcher",
+        "editor setting: 1 of 1 lost — layout"
+      ],
+      "Mermaid → D2 import": [
+        "identifiers rewritten: 19 — technician → field.technician; dispatcher → field.dispatcher; app → azure.app; api → azure.app.api; bus → azure.app.bus; scheduler → azure.app.scheduler; stores → azure.stores; db → azure.stores.db; files → azure.stores.files; gateway → azure.gateway; technician -> gateway [0] → field.technician -> azure.gateway [0]; dispatcher -> gateway [0] → field.dispatcher -> azure.gateway [0]; gateway -> api [0] → azure.gateway -> azure.app.api [0]; api -> db [0] → azure.app.api -> azure.stores.db [0]; api -> db [1] → azure.app.api -> azure.stores.db [1]; api -> bus [0] → azure.app.api -> azure.app.bus [0]; bus -> scheduler [0] → azure.app.bus -> azure.app.scheduler [0]; scheduler -> db [0] → azure.app.scheduler -> azure.stores.db [0]; api -> files [0] → azure.app.api -> azure.stores.files [0]",
+        "source comment: 2 of 2 lost — 1; 2"
+      ],
+      "AzWeave → Mermaid → D2 → AzWeave": [
+        "operation: 9 of 9 lost — submit-update; assign-job; forward-request; write-order; read-order; publish-dispatch; deliver-dispatch; update-schedule; store-photo",
+        "asset: 2 of 2 lost — work-order; technician-location",
+        "journey: 3 of 3 lost — complete-job; queued-job; dispatch",
+        "objective: 2 of 2 lost — complete-speed; api-speed",
+        "decision: 5 of 5 lost — sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question: 3 of 3 lost — photo-network; duplicate-dispatch; sql-grants",
+        "assumption: 2 of 2 lost — pilot-size; peak-events",
+        "identifiers rewritten: 20 — field.technician → field.field_technician; field.dispatcher → field.field_dispatcher; azure.ingress → azure.azure_ingress; azure.ingress.gateway → azure.azure_ingress.azure_ingress_gateway; azure.app → azure.azure_app; azure.app.api → azure.azure_app.azure_app_api; azure.app.scheduler → azure.azure_app.azure_app_scheduler; azure.app.bus → azure.azure_app.azure_app_bus; azure.stores → azure.azure_stores; azure.stores.db → azure.azure_stores.azure_stores_db; azure.stores.files → azure.azure_stores.azure_stores_files; field.technician -> azure.ingress.gateway [0] → field.field_technician -> azure.azure_ingress.azure_ingress_gateway [0]; field.dispatcher -> azure.ingress.gateway [0] → field.field_dispatcher -> azure.azure_ingress.azure_ingress_gateway [0]; azure.ingress.gateway -> azure.app.api [0] → azure.azure_ingress.azure_ingress_gateway -> azure.azure_app.azure_app_api [0]; azure.app.api -> azure.stores.db [0] → azure.azure_app.azure_app_api -> azure.azure_stores.azure_stores_db [0]; azure.app.api -> azure.stores.db [1] → azure.azure_app.azure_app_api -> azure.azure_stores.azure_stores_db [1]; azure.app.api -> azure.app.bus [0] → azure.azure_app.azure_app_api -> azure.azure_app.azure_app_bus [0]; azure.app.bus -> azure.app.scheduler [0] → azure.azure_app.azure_app_bus -> azure.azure_app.azure_app_scheduler [0]; azure.app.scheduler -> azure.stores.db [0] → azure.azure_app.azure_app_scheduler -> azure.azure_stores.azure_stores_db [0]; azure.app.api -> azure.stores.files [0] → azure.azure_app.azure_app_api -> azure.azure_stores.azure_stores_files [0]",
+        "connection fields: 9 of 9 changed — field.field_technician -> azure.azure_ingress.azure_ingress_gateway [0]: {\"arrow\":\"->\",\"authentication\":\"entra-id\",\"data\":\"confidential\",\"encryption\":\"TLS 1.2\",… → {\"arrow\":\"->\"}; field.field_dispatcher -> azure.azure_ingress.azure_ingress_gateway [0]: {\"arrow\":\"->\",\"authentication\":\"entra-id\",\"operation\":\"assign-job\",\"protocol\":\"HTTPS\"} → {\"arrow\":\"->\"}; azure.azure_ingress.azure_ingress_gateway -> azure.azure_app.azure_app_api [0]: {\"arrow\":\"->\",\"authentication\":\"managed-identity\",\"connectivity\":\"vnet-integration\",\"op… → {\"arrow\":\"->\"}; azure.azure_app.azure_app_api -> azure.azure_stores.azure_stores_db [0]: {\"action\":\"insert\",\"arrow\":\"->\",\"authentication\":\"managed-identity\",\"connectivity\":\"pri… → {\"arrow\":\"->\"}; azure.azure_app.azure_app_api -> azure.azure_stores.azure_stores_db [1]: {\"action\":\"select\",\"arrow\":\"->\",\"authentication\":\"managed-identity\",\"connectivity\":\"pri… → {\"arrow\":\"->\"}; azure.azure_app.azure_app_api -> azure.azure_app.azure_app_bus [0]: {\"arrow\":\"->\",\"delivery\":\"at-least-once\",\"interaction\":\"event\",\"operation\":\"publish-dis… → {\"arrow\":\"->\"}; azure.azure_app.azure_app_bus -> azure.azure_app.azure_app_scheduler [0]: {\"arrow\":\"->\",\"delivery\":\"at-least-once\",\"interaction\":\"event\",\"operation\":\"deliver-dis… → {\"arrow\":\"->\"}; azure.azure_app.azure_app_scheduler -> azure.azure_stores.azure_stores_db [0]: {\"arrow\":\"->\",\"authentication\":\"managed-identity\",\"connectivity\":\"private-endpoint\",\"op… → {\"arrow\":\"->\"}; azure.azure_app.azure_app_api -> azure.azure_stores.azure_stores_files [0]: {\"arrow\":\"->\",\"authentication\":\"sas\",\"connectivity\":\"public\",\"operation\":\"store-photo\",… → {\"arrow\":\"->\"}",
+        "journey steps: 3 of 3 lost — complete-job; queued-job; dispatch",
+        "objective scope: 2 of 2 lost — complete-speed; api-speed",
+        "decision target: 4 of 4 lost — sql-auth; photo-access; direct-dispatch; event-buffer",
+        "decision supersedes: 1 of 1 lost — event-buffer",
+        "question target: 3 of 3 lost — photo-network; duplicate-dispatch; sql-grants",
+        "question settled by: 1 of 1 lost — sql-grants",
+        "decision rationale: 5 of 5 lost — sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question answer: 1 of 1 lost — sql-grants",
+        "assumption: 2 of 2 lost — pilot-size; peak-events",
+        "decision: 5 of 5 lost — sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question: 3 of 3 lost — photo-network; duplicate-dispatch; sql-grants",
+        "requirement link: 8 of 8 lost — sql-private → connection azure.app.api -> azure.stores.db [0]; api-region → node azure.app.api; restore-time → node azure.stores.db; no-passwords → decision sql-auth; no-passwords → question sql-grants; job-speed → node azure.app.api; photo-private → decision photo-access; photo-private → question photo-network",
+        "link resolution: 8 of 8 lost — sql-private → connection azure.app.api -> azure.stores.db [0]; api-region → node azure.app.api; restore-time → node azure.stores.db; no-passwords → decision sql-auth; no-passwords → question sql-grants; job-speed → node azure.app.api; photo-private → decision photo-access; photo-private → question photo-network",
+        "check outcome: 2 of 2 lost — api-in-region; sql-path",
+        "check observed value: 2 of 2 lost — api-in-region; sql-path",
+        "observation outcome: 1 of 1 lost — restore-time",
+        "observation measurement: 1 of 1 lost — restore-time",
+        "evidence record state: 1 of 1 lost — restore-drill-1",
+        "coverage: 1 of 1 lost — agreed mandatory requirements traced",
+        "service fields: 6 of 6 lost — azure.ingress.gateway; azure.app.api; azure.app.scheduler; azure.app.bus; azure.stores.db; azure.stores.files",
+        "boundary fields: 2 of 2 lost — azure; azure.app",
+        "workload goal: 5 of 5 lost — availability; recovery-time; recovery-point; data-residency; latency",
+        "data asset: 2 of 2 lost — work-order; technician-location",
+        "decision title: 5 of 5 lost — sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question text: 3 of 3 lost — photo-network; duplicate-dispatch; sql-grants",
+        "source comment: 2 of 2 lost — 1; 2",
+        "story scene: 1 of 1 lost — Fabrikam Field Service",
+        "presenter note: 1 of 1 lost — Fabrikam Field Service",
+        "manual position: 2 of 2 lost — field.technician; field.dispatcher",
+        "editor setting: 1 of 1 lost — layout"
+      ]
+    },
+    "T9": {
+      "AzWeave → compiled D2": [
+        "operation: 9 of 9 lost — submit-update; assign-job; forward-request; write-order; read-order; publish-dispatch; deliver-dispatch; update-schedule; store-photo",
+        "asset: 2 of 2 lost — work-order; technician-location",
+        "journey: 3 of 3 lost — complete-job; queued-job; dispatch",
+        "objective: 2 of 2 lost — complete-speed; api-speed",
+        "decision: 5 of 5 lost — sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question: 3 of 3 lost — photo-network; duplicate-dispatch; sql-grants",
+        "assumption: 2 of 2 lost — pilot-size; peak-events",
+        "connection fields: 9 of 9 lost — field.technician -> azure.ingress.gateway [0]; field.dispatcher -> azure.ingress.gateway [0]; azure.ingress.gateway -> azure.app.api [0]; azure.app.api -> azure.stores.db [0]; azure.app.api -> azure.stores.db [1]; azure.app.api -> azure.app.bus [0]; azure.app.bus -> azure.app.scheduler [0]; azure.app.scheduler -> azure.stores.db [0]; azure.app.api -> azure.stores.files [0]",
+        "journey steps: 3 of 3 lost — complete-job; queued-job; dispatch",
+        "objective scope: 2 of 2 lost — complete-speed; api-speed",
+        "decision target: 4 of 4 lost — sql-auth; photo-access; direct-dispatch; event-buffer",
+        "decision supersedes: 1 of 1 lost — event-buffer",
+        "question target: 3 of 3 lost — photo-network; duplicate-dispatch; sql-grants",
+        "question settled by: 1 of 1 lost — sql-grants",
+        "decision rationale: 5 of 5 lost — sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question answer: 1 of 1 lost — sql-grants",
+        "assumption: 2 of 2 lost — pilot-size; peak-events",
+        "decision: 5 of 5 lost — sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question: 3 of 3 lost — photo-network; duplicate-dispatch; sql-grants",
+        "requirement statement: 7 of 7 lost — sql-private; api-region; restore-time; no-passwords; job-speed; photo-private; fax-export",
+        "requirement kind: 7 of 7 lost — sql-private; api-region; restore-time; no-passwords; job-speed; photo-private; fax-export",
+        "requirement priority: 7 of 7 lost — sql-private; api-region; restore-time; no-passwords; job-speed; photo-private; fax-export",
+        "requirement status: 7 of 7 lost — sql-private; api-region; restore-time; no-passwords; job-speed; photo-private; fax-export",
+        "requirement verification: 7 of 7 lost — sql-private; api-region; restore-time; no-passwords; job-speed; photo-private; fax-export",
+        "requirement acceptance: 5 of 5 lost — sql-private; api-region; restore-time; no-passwords; job-speed",
+        "requirement owner: 5 of 5 lost — sql-private; api-region; restore-time; no-passwords; photo-private",
+        "requirement goalRef: 3 of 3 lost — api-region; restore-time; job-speed",
+        "requirement link: 8 of 8 lost — sql-private → connection azure.app.api -> azure.stores.db [0]; api-region → node azure.app.api; restore-time → node azure.stores.db; no-passwords → decision sql-auth; no-passwords → question sql-grants; job-speed → node azure.app.api; photo-private → decision photo-access; photo-private → question photo-network",
+        "link resolution: 8 of 8 lost — sql-private → connection azure.app.api -> azure.stores.db [0]; api-region → node azure.app.api; restore-time → node azure.stores.db; no-passwords → decision sql-auth; no-passwords → question sql-grants; job-speed → node azure.app.api; photo-private → decision photo-access; photo-private → question photo-network",
+        "check definition: 2 of 2 lost — sql-path; api-in-region",
+        "check outcome: 2 of 2 lost — api-in-region; sql-path",
+        "check observed value: 2 of 2 lost — api-in-region; sql-path",
+        "observation outcome: 1 of 1 lost — restore-time",
+        "observation measurement: 1 of 1 lost — restore-time",
+        "evidence record: 1 of 1 lost — restore-drill-1",
+        "evidence record state: 1 of 1 lost — restore-drill-1",
+        "coverage: 1 of 1 lost — agreed mandatory requirements traced",
+        "blocking question: 1 of 1 lost — duplicate-dispatch",
+        "service fields: 6 of 6 lost — azure.ingress.gateway; azure.app.api; azure.app.scheduler; azure.app.bus; azure.stores.db; azure.stores.files",
+        "boundary fields: 2 of 2 lost — azure; azure.app",
+        "workload goal: 5 of 5 lost — availability; recovery-time; recovery-point; data-residency; latency",
+        "data asset: 2 of 2 lost — work-order; technician-location",
+        "decision title: 5 of 5 lost — sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question text: 3 of 3 lost — photo-network; duplicate-dispatch; sql-grants"
+      ],
+      "D2 → AzWeave Workshop copy": [],
+      "AzWeave → compiled D2 → Workshop copy → AzWeave": [
+        "operation: 9 of 9 lost — submit-update; assign-job; forward-request; write-order; read-order; publish-dispatch; deliver-dispatch; update-schedule; store-photo",
+        "asset: 2 of 2 lost — work-order; technician-location",
+        "journey: 3 of 3 lost — complete-job; queued-job; dispatch",
+        "objective: 2 of 2 lost — complete-speed; api-speed",
+        "decision: 5 of 5 lost — sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question: 3 of 3 lost — photo-network; duplicate-dispatch; sql-grants",
+        "assumption: 2 of 2 lost — pilot-size; peak-events",
+        "connection fields: 9 of 9 changed — field.technician -> azure.ingress.gateway [0]: {\"arrow\":\"->\",\"authentication\":\"entra-id\",\"data\":\"confidential\",\"encryption\":\"TLS 1.2\",… → {\"arrow\":\"->\"}; field.dispatcher -> azure.ingress.gateway [0]: {\"arrow\":\"->\",\"authentication\":\"entra-id\",\"operation\":\"assign-job\",\"protocol\":\"HTTPS\"} → {\"arrow\":\"->\"}; azure.ingress.gateway -> azure.app.api [0]: {\"arrow\":\"->\",\"authentication\":\"managed-identity\",\"connectivity\":\"vnet-integration\",\"op… → {\"arrow\":\"->\"}; azure.app.api -> azure.stores.db [0]: {\"action\":\"insert\",\"arrow\":\"->\",\"authentication\":\"managed-identity\",\"connectivity\":\"pri… → {\"arrow\":\"->\"}; azure.app.api -> azure.stores.db [1]: {\"action\":\"select\",\"arrow\":\"->\",\"authentication\":\"managed-identity\",\"connectivity\":\"pri… → {\"arrow\":\"->\"}; azure.app.api -> azure.app.bus [0]: {\"arrow\":\"->\",\"delivery\":\"at-least-once\",\"interaction\":\"event\",\"operation\":\"publish-dis… → {\"arrow\":\"->\"}; azure.app.bus -> azure.app.scheduler [0]: {\"arrow\":\"->\",\"delivery\":\"at-least-once\",\"interaction\":\"event\",\"operation\":\"deliver-dis… → {\"arrow\":\"->\"}; azure.app.scheduler -> azure.stores.db [0]: {\"arrow\":\"->\",\"authentication\":\"managed-identity\",\"connectivity\":\"private-endpoint\",\"op… → {\"arrow\":\"->\"}; azure.app.api -> azure.stores.files [0]: {\"arrow\":\"->\",\"authentication\":\"sas\",\"connectivity\":\"public\",\"operation\":\"store-photo\",… → {\"arrow\":\"->\"}",
+        "journey steps: 3 of 3 lost — complete-job; queued-job; dispatch",
+        "objective scope: 2 of 2 lost — complete-speed; api-speed",
+        "decision target: 4 of 4 lost — sql-auth; photo-access; direct-dispatch; event-buffer",
+        "decision supersedes: 1 of 1 lost — event-buffer",
+        "question target: 3 of 3 lost — photo-network; duplicate-dispatch; sql-grants",
+        "question settled by: 1 of 1 lost — sql-grants",
+        "decision rationale: 5 of 5 lost — sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question answer: 1 of 1 lost — sql-grants",
+        "assumption: 2 of 2 lost — pilot-size; peak-events",
+        "decision: 5 of 5 lost — sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question: 3 of 3 lost — photo-network; duplicate-dispatch; sql-grants",
+        "requirement link: 8 of 8 lost — sql-private → connection azure.app.api -> azure.stores.db [0]; api-region → node azure.app.api; restore-time → node azure.stores.db; no-passwords → decision sql-auth; no-passwords → question sql-grants; job-speed → node azure.app.api; photo-private → decision photo-access; photo-private → question photo-network",
+        "link resolution: 8 of 8 lost — sql-private → connection azure.app.api -> azure.stores.db [0]; api-region → node azure.app.api; restore-time → node azure.stores.db; no-passwords → decision sql-auth; no-passwords → question sql-grants; job-speed → node azure.app.api; photo-private → decision photo-access; photo-private → question photo-network",
+        "check outcome: 2 of 2 lost — api-in-region; sql-path",
+        "check observed value: 2 of 2 lost — api-in-region; sql-path",
+        "observation outcome: 1 of 1 lost — restore-time",
+        "observation measurement: 1 of 1 lost — restore-time",
+        "evidence record state: 1 of 1 lost — restore-drill-1",
+        "coverage: 1 of 1 lost — agreed mandatory requirements traced",
+        "service fields: 6 of 6 lost — azure.ingress.gateway; azure.app.api; azure.app.scheduler; azure.app.bus; azure.stores.db; azure.stores.files",
+        "boundary fields: 2 of 2 lost — azure; azure.app",
+        "workload goal: 5 of 5 lost — availability; recovery-time; recovery-point; data-residency; latency",
+        "data asset: 2 of 2 lost — work-order; technician-location",
+        "decision title: 5 of 5 lost — sql-auth; photo-access; direct-dispatch; event-buffer; second-region",
+        "question text: 3 of 3 lost — photo-network; duplicate-dispatch; sql-grants"
+      ],
+      "what a .d2 file cannot hold (tool answers on the .d2 fixture)": [
+        "record_decision: refused: Decision and question records require an .azweave file.",
+        "record_question: refused: Decision and question records require an .azweave file.",
+        "set_field: refused: Semantic field edits require an .azweave file. Use update_diagram for .d2.",
+        "evaluate_architecture: refused: evaluate_architecture reads .azweave sources. For inline text pass \"format\":\"azweave\"; …",
+        "set_journey: refused: Journeys require an .azweave file.",
+        "set_intent: refused: Intent edits require an .azweave file."
+      ],
+      "what a .d2 file can hold": [
+        "components and nesting: 22 identifiers",
+        "labels and icons: 19 values",
+        "comments, reference links and manual positions: 9 values",
+        "attached documentation companion: supported"
+      ]
+    }
+  },
+  "details": [
+    {
+      "transition": "T2",
+      "fact": "manual positions",
+      "before": 2,
+      "after": 8,
+      "attachedDocumentationResolved": 3,
+      "lostExtras": [],
+      "detail": {
+        "identifiers": {
+          "lost": 0,
+          "changed": 0
+        },
+        "relationships": {
+          "lost": 0,
+          "changed": 0
+        },
+        "rationale": {
+          "lost": 0,
+          "changed": 0
+        },
+        "assumptions": {
+          "lost": 0,
+          "changed": 0
+        },
+        "decisionStatus": {
+          "lost": 0,
+          "changed": 0
+        },
+        "evidence": {
+          "lost": 0,
+          "changed": 8
+        }
+      }
+    },
+    {
+      "transition": "T3",
+      "travels": {
+        "payloadKeys": [
+          "name",
+          "text"
+        ],
+        "sourceVerbatim": true,
+        "companionRequirementIds": 0,
+        "evidenceRecordIds": 0,
+        "privateComment": true,
+        "presenterNote": true,
+        "documentationByDefault": 0,
+        "documentationWhenAsked": 3
+      },
+      "d2Variant": {
+        "state": "studio-changed",
+        "identifiersLost": 0,
+        "relationshipsLost": 0,
+        "relationshipsChanged": 0,
+        "savedEqualsEdited": true
+      },
+      "documentationAfterSave": [
+        "db-runbook resolved true",
+        "save-sql resolved true",
+        "photo-pair resolved true"
+      ],
+      "unresolvedDocumentationReported": []
+    },
+    {
+      "transition": "T4",
+      "steps": [
+        {
+          "tool": "rename_node",
+          "staleRefused": true,
+          "unchangedAfterRefusal": true
+        },
+        {
+          "tool": "record_decision",
+          "staleRefused": true,
+          "unchangedAfterRefusal": true
+        },
+        {
+          "tool": "record_decision",
+          "staleRefused": true,
+          "unchangedAfterRefusal": true
+        },
+        {
+          "tool": "update_diagram",
+          "staleRefused": true,
+          "unchangedAfterRefusal": true
+        },
+        {
+          "tool": "set_field",
+          "staleRefused": true,
+          "unchangedAfterRefusal": true
+        },
+        {
+          "tool": "apply_visual_edit",
+          "staleRefused": true,
+          "unchangedAfterRefusal": true
+        }
+      ],
+      "changedSourceLines": [
+        "    bus: \"Dispatch events\" {service: azure.service-bus; region: westeurope}",
+        "    files: \"Job photos\" {service: azure.storage-account; region: westeurope}",
+        "azure.app.api -> azure.app.bus: \"Publish dispatch event\" {operation: publish-dispatch; interaction: event; delivery: at-least-once}",
+        "azure.app.bus -> azure.app.scheduler: \"Deliver dispatch event\" {operation: deliver-dispatch; interaction: event; delivery: at-least-once}",
+        "    on: azure.app.bus"
+      ],
+      "recordsByteEqual": "8/8",
+      "lostExtras": [],
+      "changedExtras": []
+    },
+    {
+      "transition": "T5",
+      "lossList": [
+        "observation measurement: 1 of 1 changed — restore-time: 2400000 → none",
+        "evidence record: 1 of 1 lost — restore-drill-1",
+        "evidence record state: 1 of 1 lost — restore-drill-1",
+        "icon: 6 of 6 lost — azure.ingress.gateway; azure.app.api; azure.app.scheduler; azure.app.bus; azure.stores.db; azure.stores.files",
+        "service fields: 6 of 6 changed — azure.ingress.gateway: {\"catalogId\":\"azure.api-management\",\"icon\":\"azure:api-management-services\",\"owner\":\"Pla… → {\"catalogId\":\"azure.api-management\",\"owner\":\"Platform team\",\"region\":\"westeurope\",\"reso…; azure.app.api: {\"catalogId\":\"azure.app-service\",\"environment\":\"prod\",\"icon\":\"azure:app-services\",\"iden… → {\"catalogId\":\"azure.app-service\",\"environment\":\"prod\",\"identity\":\"system-assigned\",\"own…; azure.app.scheduler: {\"catalogId\":\"azure.functions\",\"icon\":\"azure:function-apps\",\"identity\":\"system-assigned… → {\"catalogId\":\"azure.functions\",\"identity\":\"system-assigned\",\"region\":\"westeurope\",\"reso…; azure.app.bus: {\"catalogId\":\"azure.service-bus\",\"icon\":\"azure:azure-service-bus\",\"region\":\"westeurope\"… → {\"catalogId\":\"azure.service-bus\",\"region\":\"westeurope\",\"resourceType\":\"Microsoft.Servic…; azure.stores.db: {\"catalogId\":\"azure.sql-database\",\"icon\":\"azure:sql-database\",\"redundancy\":\"zone-redund… → {\"catalogId\":\"azure.sql-database\",\"redundancy\":\"zone-redundant\",\"region\":\"westeurope\",\"…; azure.stores.files: {\"catalogId\":\"azure.storage-account\",\"icon\":\"azure:storage-accounts\",\"region\":\"westeuro… → {\"catalogId\":\"azure.storage-account\",\"region\":\"westeurope\",\"resourceType\":\"Microsoft.St…",
+        "source comment: 2 of 2 lost — 1; 2",
+        "reference link: 1 of 1 lost — Fictional data platform standard",
+        "story scene: 1 of 1 lost — Fabrikam Field Service",
+        "presenter note: 1 of 1 lost — Fabrikam Field Service",
+        "manual position: 2 of 2 lost — field.technician; field.dispatcher",
+        "editor setting: 1 of 1 lost — layout"
+      ],
+      "privateSentinelsInContract": []
+    },
+    {
+      "transition": "T6",
+      "lossList": [
+        "component: 5 of 13 lost (2 still readable as plain text) — azure.ingress; azure.stores; field; field.dispatcher; field.technician",
+        "question: 1 of 3 lost (1 still readable as plain text) — sql-grants",
+        "nesting: 5 of 13 lost — azure.ingress; azure.stores; field; field.dispatcher; field.technician",
+        "connection label: 9 of 9 lost — field.technician -> azure.ingress.gateway [0]; field.dispatcher -> azure.ingress.gateway [0]; azure.ingress.gateway -> azure.app.api [0]; azure.app.api -> azure.stores.db [0]; azure.app.api -> azure.stores.db [1]; azure.app.api -> azure.app.bus [0]; azure.app.bus -> azure.app.scheduler [0]; azure.app.scheduler -> azure.stores.db [0]; azure.app.api -> azure.stores.files [0]",
+        "question target: 1 of 3 lost — sql-grants",
+        "question settled by: 1 of 1 lost — sql-grants",
+        "question answer: 1 of 1 lost — sql-grants",
+        "question: 1 of 3 lost — sql-grants",
+        "requirement kind: 5 of 7 lost — api-region; job-speed; no-passwords; restore-time; sql-private",
+        "link resolution: 8 of 8 lost — api-region → node azure.app.api; job-speed → node azure.app.api; no-passwords → decision sql-auth; no-passwords → question sql-grants; photo-private → decision photo-access; photo-private → question photo-network; restore-time → node azure.stores.db; sql-private → connection azure.app.api -> azure.stores.db [0]",
+        "check observed value: 2 of 2 lost — api-in-region; sql-path",
+        "observation measurement: 1 of 1 lost — restore-time",
+        "coverage: 1 of 1 lost — agreed mandatory requirements traced",
+        "component label: 13 of 13 lost — azure; azure.app; azure.app.api; azure.app.bus; azure.app.scheduler; azure.ingress; azure.ingress.gateway; azure.stores; azure.stores.db; azure.stores.files; field; field.dispatcher; field.technician",
+        "question text: 1 of 3 lost — sql-grants"
+      ]
+    },
+    {
+      "transition": "T7",
+      "reviewFlags": [
+        {
+          "id": "api-region",
+          "review": "changed",
+          "tasks": [
+            "T015"
+          ],
+          "tests": [
+            "tests/region.test.ts"
+          ],
+          "missing": []
+        },
+        {
+          "id": "fax-export",
+          "review": "removed",
+          "tasks": [],
+          "tests": [],
+          "missing": []
+        },
+        {
+          "id": "job-speed",
+          "review": "changed",
+          "tasks": [
+            "T020"
+          ],
+          "tests": [
+            "tests/latency.test.ts"
+          ],
+          "missing": []
+        },
+        {
+          "id": "no-passwords",
+          "review": null,
+          "tasks": [
+            "T016"
+          ],
+          "tests": [
+            "tests/identity.test.ts"
+          ],
+          "missing": []
+        },
+        {
+          "id": "photo-private",
+          "review": null,
+          "tasks": [],
+          "tests": [],
+          "missing": []
+        },
+        {
+          "id": "photo-retention",
+          "review": null,
+          "tasks": [],
+          "tests": [],
+          "missing": [
+            "tasks",
+            "tests"
+          ]
+        },
+        {
+          "id": "restore-time",
+          "review": null,
+          "tasks": [],
+          "tests": [],
+          "missing": [
+            "tasks",
+            "tests"
+          ]
+        },
+        {
+          "id": "sql-private",
+          "review": "changed",
+          "tasks": [
+            "T014"
+          ],
+          "tests": [
+            "tests/sql-private.test.ts"
+          ],
+          "missing": []
+        }
+      ],
+      "staleContract": {
+        "verifiesAlone": true,
+        "refusedWithNewDigest": true,
+        "message": "Invalid implementation contract: contract digest mismatch."
+      }
+    },
+    {
+      "transition": "T9",
+      "compiledD2KeepsPrivateText": {
+        "sourceComment": true,
+        "presenterNote": true
+      },
+      "route": "as compiled: blocked — This D2 already contains an AzWeave header. Review the source before copying.; with the header comment removed by hand: accepted"
+    }
+  ]
+}

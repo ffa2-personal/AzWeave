@@ -1,0 +1,46 @@
+# azweave: 0.3
+# Synthetic, fictional negative-test fixture. See cases.json. Do not weaken it to make a check pass.
+# D2 defect: the customer replaced "the web server calls the API" with "the browser calls the API".
+# The replacement was added and the retired server call is still drawn.
+direction: right
+
+decisions: {
+  server-only: "Only the web server calls the Orders API" {
+    status: superseded
+    on: "operation:server-call"
+    date: 2026-11-02
+  }
+  browser-direct: "The browser calls the Orders API directly instead of the web server" {
+    status: agreed
+    on: "operation:browser-call"
+    supersedes: server-only
+    date: 2026-12-10
+    rationale: "The customer reversed the earlier answer. The server-side call is retired and must be removed."
+  }
+}
+
+browser: "Customer browser"
+web: "Web server" {
+  service: azure.app-service
+}
+api: "Orders API" {
+  service: azure.app-service
+}
+db: "Orders database" {
+  service: azure.sql-database
+}
+
+browser -> web: "Load pages" {
+  protocol: HTTPS
+}
+browser -> api: "Call the API directly" {
+  operation: browser-call
+  protocol: HTTPS
+}
+web -> api: "Call the API from the server" {
+  operation: server-call
+  protocol: HTTPS
+}
+api -> db: "Read and write orders" {
+  protocol: TDS
+}

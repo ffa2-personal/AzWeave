@@ -1,0 +1,29 @@
+# azweave: 0.2
+# Synthetic, fictional negative-test fixture. See cases.json. Do not weaken it to make a check pass.
+# D5b defect: the same, with the single point of failure stated outright as redundancy: none.
+direction: right
+
+requirements: {
+  availability: "99.99%"
+}
+
+edge: "Global entry" {
+  service: azure.front-door
+}
+web: "Ticketing web app" {
+  service: azure.app-service
+  region: westeurope
+  redundancy: zone-redundant
+}
+db: "Ticketing database" {
+  service: azure.sql-database
+  region: westeurope
+  redundancy: none
+}
+
+edge -> web: "Forward HTTPS requests" {
+  protocol: HTTPS
+}
+web -> db: "Read and write tickets" {
+  protocol: TDS
+}

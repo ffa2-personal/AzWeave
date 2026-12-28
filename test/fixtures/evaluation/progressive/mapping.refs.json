@@ -1,0 +1,12 @@
+{
+  "comment": "Fictional task and test references a delivery engineer attached to the revision 1 mapping.json. Keyed by requirement ID.",
+  "order-capture": {"tasks": ["T001"], "tests": ["tests/e2e/place-order.spec"]},
+  "orders-durable": {"tasks": ["T002"], "tests": ["tests/resilience/worker-outage.spec"]},
+  "no-stored-credentials": {"tasks": ["T003"], "tests": ["tests/security/sql-managed-identity.spec"]},
+  "sql-private": {"tasks": ["T004"], "tests": ["tests/network/sql-private-endpoint.spec"]},
+  "restore-orders": {"tasks": ["T005"], "tests": ["tests/dr/restore-drill.md"]},
+  "waf-protection": {"tasks": ["T006"], "tests": ["tests/security/waf-blocks-sqli.spec"]},
+  "monthly-cost": {"tasks": ["T007"], "tests": ["tests/cost/estimate-under-budget.md"]},
+  "origin-lockdown": {"tasks": ["T008"], "tests": ["tests/network/origin-rejects-direct.spec"]},
+  "single-region": {"tasks": ["T009"], "tests": ["tests/policy/region-eastus2.spec"]}
+}

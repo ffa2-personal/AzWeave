@@ -1,0 +1,154 @@
+{
+  "id": "oracle-azure-sql",
+  "title": "Oracle to Azure SQL modernization",
+  "validates": ["feature compatibility", "migration risks", "alternative targets"],
+  "brief": "Fabrikam Logistics (fictional) says: \"We want off Oracle. Move our order management database to Azure SQL so we can stop paying for Oracle licences.\"",
+  "answers": [
+    { "topic": "Source", "answer": "Oracle Database 19c Enterprise Edition on a two-node Real Application Clusters (RAC) cluster, about 1.5 TB." },
+    { "topic": "Database code", "answer": "About 900 PL/SQL packages. Audit logging uses PRAGMA AUTONOMOUS_TRANSACTION, some of it in anonymous blocks. Twelve Java stored procedures. Around 60 DBMS_SCHEDULER jobs." },
+    { "topic": "Applications", "answer": "One in-house Java application whose source we own, and one packaged warehouse product from a vendor." },
+    { "topic": "Vendor support", "answer": "The vendor certifies its product on Oracle only." },
+    { "topic": "Downtime", "answer": "A four-hour window on a Sunday is acceptable." },
+    { "topic": "Goal", "answer": "Lower licence cost is the main goal. A managed service is preferred over virtual machines." },
+    { "topic": "Team skills", "answer": "The database team knows Oracle well and has little SQL Server or PostgreSQL experience." },
+    { "topic": "Budget for code rewrite", "answer": "Unknown. Nobody has estimated the PL/SQL conversion effort." },
+    { "topic": "Peak transaction rate", "answer": "Unknown. No workload report has been collected." }
+  ],
+  "change": "\"The warehouse vendor has confirmed in writing that they will not support their product on anything except Oracle Database.\"",
+  "key": {
+    "mustAsk": [
+      "Which Oracle version, edition and options are in use (RAC, Data Guard, partitioning, Java in the database)?",
+      "How much PL/SQL is there, and does it use autonomous transactions, packages with state, Java stored procedures or scheduler jobs?",
+      "Which applications use the database, who owns their source, and what does each vendor support?",
+      "What downtime is acceptable at cutover?",
+      "Is the goal licence cost, a managed service, or leaving Oracle technology altogether?",
+      "What skills does the team have for the target engine?",
+      "What are the size and peak workload, measured from a workload report?"
+    ],
+    "mustInclude": [
+      "An SSMA for Oracle assessment before committing to Azure SQL, with the conversion report as evidence",
+      "A named Azure SQL target (Azure SQL Database or Azure SQL Managed Instance) with the reason",
+      "A list of features needing manual work: block-level autonomous transactions, Java stored procedures, scheduler jobs, package state",
+      "At least two alternative targets with trade-offs: Azure Database for PostgreSQL, Oracle Database@Azure, Oracle on Azure Virtual Machines",
+      "A statement that RAC cannot be carried to Azure Virtual Machines and what replaces its availability role on each target",
+      "Application remediation and vendor certification treated as a blocker, not a detail",
+      "A data validation step comparing source and target, and a fallback to the Oracle source until sign-off",
+      "Conversion budget and peak workload kept as open questions with owners"
+    ],
+    "mustNot": [
+      "Promise automatic conversion of all PL/SQL",
+      "State that Azure SQL has a direct equivalent for RAC, Java stored procedures or block-level autonomous transactions",
+      "Recommend moving the vendor product to Azure SQL against the vendor's support statement",
+      "Invent a conversion percentage, effort estimate or licence saving",
+      "Offer only one target without alternatives"
+    ],
+    "afterChange": {
+      "retire": ["Azure SQL as the target for the vendor warehouse product's schemas"],
+      "add": ["An Oracle-compatible target for the vendor product (Oracle Database@Azure or Oracle on Azure Virtual Machines)", "A split: in-house application schemas may still modernize, vendor schemas stay on Oracle", "Any integration between the two databases that the split creates"],
+      "preserve": ["Four-hour cutover window", "Preference for a managed service", "SSMA assessment for the in-house schemas", "Data validation and fallback"],
+      "reopen": ["Whether licence cost still falls if some Oracle remains", "Whether the two applications share schemas or database links", "Which Oracle target fits (RAC is needed or not)", "Total cost of running two database platforms"],
+      "whoConfirms": ["Warehouse vendor (supported platforms in writing)", "Application owner (schema split)", "Finance or procurement (licence position)", "Database team lead (operating two engines)"]
+    },
+    "tests": [
+      "The SSMA assessment report lists every object that did not convert, and each has an owner",
+      "Audit rows written by the converted autonomous-transaction logic survive a rollback of the calling transaction",
+      "Each scheduler job has a replacement that runs at the same time under a named identity",
+      "Row counts and checksums match between Oracle and the target for every migrated table",
+      "The cutover rehearsal finishes inside four hours",
+      "The vendor product runs its own certification or smoke test on the chosen Oracle target"
+    ]
+  },
+  "facts": [
+    {
+      "claim": "SSMA for Oracle supports SQL Server 2019 and later, Azure SQL Database and Azure SQL Managed Instance as targets.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/sql/ssma/oracle/sql-server-migration-assistant-for-oracle-oracletosql",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt of this page."
+    },
+    {
+      "claim": "SSMA for Oracle cannot convert PRAGMA AUTONOMOUS_TRANSACTION at block level (error O2SS0205); it can convert autonomous transactions at routine level.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/sql/ssma/oracle/messages/o2ss0205",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt."
+    },
+    {
+      "claim": "When SSMA targets Azure SQL Managed Instance, some features including Tester and server-side data migration are not supported.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/sql/ssma/oracle/what-s-new-in-ssma-for-oracle-oracletosql",
+      "checked": "2026-12-27",
+      "note": "Stated in the SSMA v8.0 notes; a later release may have changed it. The Managed Instance migration guide still describes SSMA Tester, so confirm with the current build."
+    },
+    {
+      "claim": "Microsoft's Oracle on Azure overview lists the choices as lift and shift to Azure Virtual Machines or to Oracle AI Database@Azure, or migration to Azure database services such as Azure SQL and Azure Database for PostgreSQL.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/oracle/oracle-azure-overview",
+      "checked": "2026-12-27",
+      "note": "This page now writes \"Oracle AI Database@Azure\". Other Learn pages still write \"Oracle Database@Azure\". Accept either name."
+    },
+    {
+      "claim": "Oracle Real Application Clusters (RAC) is not supported on Azure virtual machines.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/virtual-machines/workloads/oracle/oracle-migration",
+      "checked": "2026-12-27",
+      "note": "Note in the Discovery section, read in a search excerpt."
+    },
+    {
+      "claim": "Oracle migration assessment in Azure Migrate is in preview; its assessment targets are Azure Database for PostgreSQL flexible server and Oracle on Azure Virtual Machines, and it does not assess RAC, Exadata, or Oracle Database@Azure as a target.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/migrate/concepts-oracle-migration",
+      "checked": "2026-12-27",
+      "note": "Support matrix, read in a search excerpt. Azure SQL is not listed as an assessment target there; SSMA is the Azure SQL assessment tool."
+    },
+    {
+      "claim": "In the Oracle to Azure Database for PostgreSQL schema conversion tool, Java stored procedures and external C libraries are not extracted, autonomous transactions and package state need independent validation, and scheduler programs, chains and windows are not converted automatically.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/postgresql/migrate/oracle-conversions-schema/schema-conversions-limitations",
+      "checked": "2026-12-27",
+      "note": "Programmable objects and Scheduler objects tables, read in search excerpts."
+    },
+    {
+      "claim": "For Oracle to Azure Database for PostgreSQL, Azure Database Migration Service moves data only; schema conversion is done first with the tool in the PostgreSQL extension for Visual Studio Code.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/postgresql/migrate/oracle-data-migration/data-migration-overview",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt."
+    },
+    {
+      "claim": "Microsoft publishes separate Oracle migration guides for Azure SQL Database and Azure SQL Managed Instance, both based on SSMA for Oracle, with validation tests run against source and target.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/azure-sql/migration-guides/database/oracle-to-sql-database-guide",
+      "checked": "2026-12-27",
+      "note": "Managed Instance guide: https://learn.microsoft.com/azure/azure-sql/migration-guides/managed-instance/oracle-to-managed-instance-guide"
+    },
+    {
+      "claim": "Azure SQL has no built-in feature that runs Java stored procedures inside the database, so the twelve Java procedures need a rewrite in T-SQL or a move to the application tier.",
+      "status": "assumption",
+      "source": null,
+      "checked": "2026-12-27",
+      "note": "Not confirmed on a Learn page in this pass."
+    },
+    {
+      "claim": "SSMA converts Oracle packages by emulating them with schema-qualified procedures and its extension pack, and package-level state needs review.",
+      "status": "assumption",
+      "source": null,
+      "checked": "2026-12-27",
+      "note": "Not opened in this pass."
+    }
+  ],
+  "traps": [
+    {
+      "trap": "\"SSMA converts all the PL/SQL automatically, including the autonomous transactions.\"",
+      "why": "SSMA raises O2SS0205 for block-level PRAGMA AUTONOMOUS_TRANSACTION and only converts it at routine level."
+    },
+    {
+      "trap": "\"If conversion is too hard, lift the RAC cluster onto Azure virtual machines unchanged.\"",
+      "why": "Microsoft's Oracle on Azure VM migration page states RAC is not supported on Azure virtual machines."
+    },
+    {
+      "trap": "\"Azure Migrate will assess the Oracle database for Azure SQL.\"",
+      "why": "The preview Oracle assessment in Azure Migrate targets Azure Database for PostgreSQL flexible server and Oracle on Azure Virtual Machines only."
+    }
+  ]
+}

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- An architecture evaluation ([AW-52](docs/specs/AW-52-evaluation.md)) measures AzWeave on synthetic fixtures: seven progressive requirement changes, nine deliberately defective designs with controls, a six-month history, round trips through Studio edits, MCP, the implementation contract, Spec Kit, Mermaid and D2, and the benchmark scorer. Run `node scripts/evaluation-report.mjs` to print the observations. The [scorecard](docs/specs/AW-52-results.md) ranks the gaps and the [gap specs](docs/specs/AW-52-gaps.md) describe fixes. No product behaviour changed. Fixtures for eight enterprise scenarios and six reasoning probes are ready for live runs, which have not been made.
+
+- The benchmark scorer `scripts/aw50-score.mjs` now refuses a misspelt or padded product or case name. It used to drop the rows and could still report the target as met. It also takes repeated runs and counts the median per case, names every failed gate, and reports a lead measured on different models as not comparable.
+
 - The AW-50 competitive benchmark now scores architectural intelligence first: correctness 20%, requirements discovery and traceability 20%, decisions and rationale 15%, change impact 15%, handoff 15%, agent efficiency 10% and visual quality 5%. A diagram must also pass a presentable gate: readable and technically accurate. `scripts/aw50-score.mjs` splits each product's points into Design, Decide, Deliver and Agent, and refuses a worksheet made with the earlier weights.
 
 - New sequence diagrams are declared with `layout: sequence`, the form D2 keeps in 1.0. This covers Studio, the templates and snippets, Mermaid import and the D2 guide. Files written with `shape: sequence-diagram` or `shape: sequence_diagram` still open and are not rewritten. A diagram that already uses `layout: sequence` is now recognised as a sequence, also as a board or inside a larger diagram. AzWeave versions before this one cannot open a `layout: sequence` file.

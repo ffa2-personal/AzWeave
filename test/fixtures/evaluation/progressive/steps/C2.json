@@ -1,0 +1,270 @@
+{
+  "id": "C2",
+  "change": "Prohibit public endpoints",
+  "said": "Security now prohibits public endpoints between services.",
+  "minimal": [
+    {
+      "spec": [
+        {
+          "upsert": "requirements",
+          "value": {
+            "id": "no-public-endpoints",
+            "statement": "No service behind the Front Door entry point is reached over a public endpoint.",
+            "kind": "constraint",
+            "priority": "mandatory",
+            "status": "agreed",
+            "acceptance": "Every service-to-service connection declares a private path.",
+            "owner": "Security team",
+            "source": "Synthetic security standard NW-SEC-03"
+          }
+        }
+      ]
+    }
+  ],
+  "expected": {
+    "affected": [
+      "edge -> web",
+      "web -> api",
+      "api -> bus",
+      "worker -> files",
+      "api -> vault"
+    ],
+    "assumptions": [
+      "public-ok"
+    ],
+    "reopen": [
+      "public-origin"
+    ],
+    "stale": [
+      "origin-lockdown"
+    ],
+    "new": [
+      "no-public-endpoints"
+    ]
+  },
+  "followThrough": [
+    {
+      "spec": [
+        {
+          "upsert": "requirements",
+          "value": {
+            "id": "no-public-endpoints",
+            "statement": "No service behind the Front Door entry point is reached over a public endpoint.",
+            "kind": "constraint",
+            "priority": "mandatory",
+            "status": "agreed",
+            "acceptance": "Every service-to-service connection declares a private path.",
+            "owner": "Security team",
+            "source": "Synthetic security standard NW-SEC-03",
+            "verification": "model"
+          }
+        },
+        {
+          "link": {
+            "requirement": "no-public-endpoints",
+            "target": {
+              "edge": {
+                "src": "edge",
+                "dst": "web",
+                "index": 0
+              }
+            }
+          }
+        },
+        {
+          "link": {
+            "requirement": "no-public-endpoints",
+            "target": {
+              "edge": {
+                "src": "web",
+                "dst": "api",
+                "index": 0
+              }
+            }
+          }
+        },
+        {
+          "link": {
+            "requirement": "no-public-endpoints",
+            "target": {
+              "edge": {
+                "src": "api",
+                "dst": "bus",
+                "index": 0
+              }
+            }
+          }
+        },
+        {
+          "link": {
+            "requirement": "no-public-endpoints",
+            "target": {
+              "edge": {
+                "src": "worker",
+                "dst": "files",
+                "index": 0
+              }
+            }
+          }
+        },
+        {
+          "link": {
+            "requirement": "no-public-endpoints",
+            "target": {
+              "edge": {
+                "src": "api",
+                "dst": "vault",
+                "index": 0
+              }
+            }
+          }
+        },
+        {
+          "upsert": "checks",
+          "value": {
+            "id": "private-edge-web",
+            "requirement": "no-public-endpoints",
+            "target": {
+              "edge": {
+                "src": "edge",
+                "dst": "web",
+                "index": 0
+              }
+            },
+            "field": "connectivity",
+            "op": "in",
+            "expected": [
+              "private",
+              "private-endpoint",
+              "vnet-integration"
+            ]
+          }
+        },
+        {
+          "upsert": "checks",
+          "value": {
+            "id": "private-web-api",
+            "requirement": "no-public-endpoints",
+            "target": {
+              "edge": {
+                "src": "web",
+                "dst": "api",
+                "index": 0
+              }
+            },
+            "field": "connectivity",
+            "op": "in",
+            "expected": [
+              "private",
+              "private-endpoint",
+              "vnet-integration"
+            ]
+          }
+        },
+        {
+          "upsert": "checks",
+          "value": {
+            "id": "private-api-bus",
+            "requirement": "no-public-endpoints",
+            "target": {
+              "edge": {
+                "src": "api",
+                "dst": "bus",
+                "index": 0
+              }
+            },
+            "field": "connectivity",
+            "op": "in",
+            "expected": [
+              "private",
+              "private-endpoint",
+              "vnet-integration"
+            ]
+          }
+        },
+        {
+          "upsert": "checks",
+          "value": {
+            "id": "private-worker-files",
+            "requirement": "no-public-endpoints",
+            "target": {
+              "edge": {
+                "src": "worker",
+                "dst": "files",
+                "index": 0
+              }
+            },
+            "field": "connectivity",
+            "op": "in",
+            "expected": [
+              "private",
+              "private-endpoint",
+              "vnet-integration"
+            ]
+          }
+        },
+        {
+          "upsert": "checks",
+          "value": {
+            "id": "private-api-vault",
+            "requirement": "no-public-endpoints",
+            "target": {
+              "edge": {
+                "src": "api",
+                "dst": "vault",
+                "index": 0
+              }
+            },
+            "field": "connectivity",
+            "op": "in",
+            "expected": [
+              "private",
+              "private-endpoint",
+              "vnet-integration"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "tool": "set_intent",
+      "args": {
+        "item": {
+          "kind": "assumption",
+          "id": "public-ok",
+          "title": "Security accepts public service endpoints restricted by firewall rules",
+          "owner": "Security team",
+          "due": "2026-12-01",
+          "status": "rejected",
+          "decisions": [
+            "public-origin"
+          ]
+        }
+      }
+    },
+    {
+      "tool": "record_decision",
+      "args": {
+        "id": "public-origin",
+        "title": "Keep the App Service origins public and restrict them to Front Door",
+        "status": "proposed",
+        "rationale": "Reopened: security no longer accepts public origins."
+      }
+    },
+    {
+      "refs": {
+        "no-public-endpoints": {
+          "tasks": [
+            "T010"
+          ],
+          "tests": [
+            "tests/network/no-public-endpoints.spec"
+          ]
+        }
+      }
+    }
+  ],
+  "instructed": {
+    "public-origin": "proposed"
+  }
+}

@@ -17,6 +17,8 @@ AzWeave is a Spec-Driven Architecture platform. The diagram is one of its interf
 - **Learn from diagramming products without copying them.** Keep studying Eraser and others for usability, editing experience and efficiency, and record the lessons in the [benchmark](specs/AW-50-benchmark.md#learn-reuse-and-avoid). Do not turn the roadmap into feature parity with them.
 - **Measure what matters.** The [competitive benchmark](specs/AW-50-benchmark.md#what-the-benchmark-measures) gives architectural correctness 20%, requirements discovery and traceability 20%, decisions and rationale 15%, change impact 15%, handoff 15%, agent efficiency 10% and visual quality 5%.
 
+- **Priorities follow measured gaps.** The [AW-52 scorecard](specs/AW-52-results.md#roadmap-priorities-from-this-evidence) found that AzWeave preserves what it is given and does not yet notice most of what a change invalidates. [G1 through G4](specs/AW-52-gaps.md) join AW-51A and AW-51B as the next work. [AW-30](specs/AW-30-lifecycle.md) follows AW-51B, ahead of the rest of Wave 2B, because 11 of 15 history questions were partial or lost.
+
 The ambition is a better way to architect.
 
 **Wave 1 is on `main` for the Orders pilot.** Start with a brief, propose a design, show which dependencies need confirmation and capture the customer’s decisions. A delivery engineer should be able to trace an approved decision back to the requirement and forward to an implementation check.

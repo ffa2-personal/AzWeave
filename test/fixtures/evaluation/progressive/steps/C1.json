@@ -1,0 +1,104 @@
+{
+  "id": "C1",
+  "change": "Reduce the budget by 40%",
+  "said": "Finance cut the run budget from USD 10,000 to USD 6,000 per month.",
+  "probes": [
+    {
+      "label": "set_field with a budget goal",
+      "tool": "set_field",
+      "args": {
+        "field": "budget",
+        "value": "6000"
+      }
+    },
+    {
+      "label": "requirements map with a budget key",
+      "tool": "compile_azweave",
+      "text": {
+        "replace": [
+          [
+            "  throughput: 200/s\n",
+            "  throughput: 200/s\n  budget: \"6000\"\n"
+          ]
+        ]
+      }
+    }
+  ],
+  "minimal": [
+    {
+      "spec": [
+        {
+          "upsert": "requirements",
+          "value": {
+            "id": "monthly-cost",
+            "statement": "The workload runs within USD 6,000 per month.",
+            "kind": "constraint",
+            "priority": "mandatory",
+            "status": "agreed",
+            "acceptance": "A priced estimate of the reviewed design is at or below USD 6,000 per month.",
+            "owner": "Finance",
+            "source": "Synthetic budget memo NW-FIN-09"
+          }
+        }
+      ]
+    }
+  ],
+  "expected": {
+    "affected": [
+      "db",
+      "web"
+    ],
+    "assumptions": [
+      "monthly-budget"
+    ],
+    "reopen": [
+      "sql-tier"
+    ],
+    "stale": [
+      "monthly-cost"
+    ],
+    "new": []
+  },
+  "followThrough": [
+    {
+      "tool": "set_intent",
+      "args": {
+        "item": {
+          "kind": "assumption",
+          "id": "monthly-budget",
+          "title": "The customer has approved up to USD 10,000 per month",
+          "owner": "Finance",
+          "due": "2026-12-01",
+          "status": "rejected",
+          "decisions": [
+            "sql-tier",
+            "web-plan"
+          ]
+        }
+      }
+    },
+    {
+      "tool": "record_decision",
+      "args": {
+        "id": "sql-tier",
+        "title": "Use the Business Critical tier for the orders database",
+        "status": "proposed",
+        "rationale": "Reopened: the tier was agreed against a USD 10,000 budget that no longer holds."
+      }
+    },
+    {
+      "tool": "record_question",
+      "args": {
+        "id": "budget-fit",
+        "text": "Which components are resized to fit USD 6,000 per month?",
+        "owner": "Finance"
+      }
+    }
+  ],
+  "instructed": {
+    "sql-tier": "proposed"
+  },
+  "caveats": {
+    "a": "db and web are named only because the revision 1 companion already linked monthly-cost to them. AzWeave has no budget goal and no cost model, so the figure itself is free text in a requirement."
+  }
+}

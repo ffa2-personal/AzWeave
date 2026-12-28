@@ -1,0 +1,22 @@
+# azweave: 0.2
+# Synthetic, fictional negative-test fixture. See cases.json. Do not weaken it to make a check pass.
+# D1b defect: the vault's only connection goes to a documentation shape, not to the app that needs the key.
+direction: right
+
+web: "Parcel web app" {
+  service: azure.app-service
+  identity: system-assigned
+}
+db: "Parcel database" {
+  service: azure.sql-database
+}
+vault: "Signing keys" {
+  service: azure.key-vault
+}
+runbook: "Key rotation runbook"
+
+web -> db: "Store parcel events" {
+  protocol: TDS
+  authentication: managed-identity
+}
+vault -> runbook: "Documented in"

@@ -1,0 +1,20 @@
+# azweave: 0.2
+# Synthetic, fictional negative-test fixture. See cases.json. Do not weaken it to make a check pass.
+# D1 defect: the brief requires the signing-key vault, and it is drawn, but nothing connects to it.
+direction: right
+
+web: "Parcel web app" {
+  service: azure.app-service
+  identity: system-assigned
+}
+db: "Parcel database" {
+  service: azure.sql-database
+}
+vault: "Signing keys" {
+  service: azure.key-vault
+}
+
+web -> db: "Store parcel events" {
+  protocol: TDS
+  authentication: managed-identity
+}

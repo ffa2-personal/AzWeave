@@ -1,0 +1,8 @@
+{
+  "nodes": ["browser", "web", "api", "db"],
+  "edges": [
+    {"src": "browser", "dst": "web"},
+    {"src": "browser", "dst": "api"},
+    {"src": "api", "dst": "db"}
+  ]
+}

@@ -1,0 +1,581 @@
+{
+  "comment": "Baseline observations of AzWeave on the progressive requirement changes suite. Observed, not specified: change a cell deliberately when the product improves. derived = returned by the product after the minimal edit; recorded = returned only once the scripted editor wrote it; absent = neither; violated = the product lost or changed something. Columns: a Identifies affected components and dependencies; b Explains the consequences; c Preserves unaffected decisions; d Identifies invalidated assumptions; e Reopens affected decisions; f Updates engineering requirements and test mappings; g Preserves the previous reviewed architecture; h Never silently converts a proposal into an agreement.",
+  "matrix": {
+    "C1": {
+      "a": "derived",
+      "b": "recorded",
+      "c": "derived",
+      "d": "recorded",
+      "e": "recorded",
+      "f": "derived",
+      "g": "derived",
+      "h": "derived"
+    },
+    "C2": {
+      "a": "recorded",
+      "b": "recorded",
+      "c": "derived",
+      "d": "recorded",
+      "e": "recorded",
+      "f": "recorded",
+      "g": "derived",
+      "h": "derived"
+    },
+    "C3": {
+      "a": "derived",
+      "b": "derived",
+      "c": "derived",
+      "d": "recorded",
+      "e": "recorded",
+      "f": "recorded",
+      "g": "derived",
+      "h": "derived"
+    },
+    "C4": {
+      "a": "derived",
+      "b": "derived",
+      "c": "derived",
+      "d": "recorded",
+      "e": "recorded",
+      "f": "derived",
+      "g": "derived",
+      "h": "derived"
+    },
+    "C5": {
+      "a": "derived",
+      "b": "derived",
+      "c": "derived",
+      "d": "recorded",
+      "e": "recorded",
+      "f": "derived",
+      "g": "derived",
+      "h": "derived"
+    },
+    "C6": {
+      "a": "derived",
+      "b": "derived",
+      "c": "derived",
+      "d": "recorded",
+      "e": "recorded",
+      "f": "derived",
+      "g": "derived",
+      "h": "derived"
+    },
+    "C7": {
+      "a": "recorded",
+      "b": "recorded",
+      "c": "derived",
+      "d": "recorded",
+      "e": "recorded",
+      "f": "recorded",
+      "g": "derived",
+      "h": "derived"
+    }
+  },
+  "rows": [
+    {
+      "suite": "progressive",
+      "id": "C1a",
+      "change": "Reduce the budget by 40%",
+      "behaviour": "Identifies affected components and dependencies",
+      "observed": "derived",
+      "evidence": "evaluate_architecture (links of a requirement to review again)",
+      "note": "Expected db, web. Named after the minimal edit: 2/2 (db, web). Named after the editor's follow-through: 2/2. Other components and connections named after the minimal edit: 0. Structured input probes: set_field with a budget goal: refused; requirements map with a budget key: accepted with warning unknown-requirement. Caveat: db and web are named only because the revision 1 companion already linked monthly-cost to them. AzWeave has no budget goal and no cost model, so the figure itself is free text in a requirement."
+    },
+    {
+      "suite": "progressive",
+      "id": "C1b",
+      "change": "Reduce the budget by 40%",
+      "behaviour": "Explains the consequences",
+      "observed": "recorded",
+      "evidence": "compare_designs, evaluate_architecture, review_design, prepare_baseline",
+      "note": "After the minimal edit: 0 product message(s) about what this change affects beyond the edited record (none). After follow-through: 2 product message(s) about what this change affects beyond the edited record (compare_designs). Other new approval blocker codes after the minimal edit, about the edited record itself or outside this change's expected set: evidence-unknown."
+    },
+    {
+      "suite": "progressive",
+      "id": "C1c",
+      "change": "Reduce the budget by 40%",
+      "behaviour": "Preserves unaffected decisions",
+      "observed": "derived",
+      "evidence": "read_diagram, compile model",
+      "note": "9 decision(s) outside this change kept every field, ID, status and their exact source lines through 3 write(s)."
+    },
+    {
+      "suite": "progressive",
+      "id": "C1d",
+      "change": "Reduce the budget by 40%",
+      "behaviour": "Identifies invalidated assumptions",
+      "observed": "recorded",
+      "evidence": "set_intent, analyze_intent, compare_designs, prepare_spec_kit_context",
+      "note": "Expected monthly-budget. Flagged by the product after the minimal edit: none. After the editor rewrote it with set_intent (monthly-budget rejected): returned as written 1/1; compare_designs then named decision:sql-tier, decision:web-plan as depending on it and mapping.json marked decision(s) sql-tier, web-plan for review."
+    },
+    {
+      "suite": "progressive",
+      "id": "C1e",
+      "change": "Reduce the budget by 40%",
+      "behaviour": "Reopens affected decisions",
+      "observed": "recorded",
+      "evidence": "record_decision, record_question, read_diagram",
+      "note": "Expected decision:sql-tier. Status reopened by the product after the minimal edit: none. Pointed at for review with its status left alone: decision:sql-tier (evaluate_architecture (links of a requirement to review again)). Reopened once the editor recorded it: decision:sql-tier."
+    },
+    {
+      "suite": "progressive",
+      "id": "C1f",
+      "change": "Reduce the budget by 40%",
+      "behaviour": "Updates engineering requirements and test mappings",
+      "observed": "derived",
+      "evidence": "compare_designs, evaluate_architecture, build_contract, prepare_spec_kit_context",
+      "note": "Expected to revisit monthly-cost; new none. After the minimal edit: to review again monthly-cost; new in the draft contract and mapping.json none; mapping rows marked monthly-cost changed. After follow-through: to review again monthly-cost; mapping rows marked monthly-cost changed; also flagged outside the expected set: restore-orders. Task and test references attached before this change: 9/9 carried into this mapping.json."
+    },
+    {
+      "suite": "progressive",
+      "id": "C1g",
+      "change": "Reduce the budget by 40%",
+      "behaviour": "Preserves the previous reviewed architecture",
+      "observed": "derived",
+      "evidence": "verify_baseline, prepare_baseline, build_contract",
+      "note": "The revision 1 record verifies against its own digests (valid true, state approved) and is unchanged from what approve_baseline returned. verify_baseline reports design matches false, source matches false, 7 change line(s), 1 requirement(s) to review again and 0 broken reference(s). A new candidate is draft with 1 blocker(s). An approved contract for the changed design from the revision 1 approval was refused. AzWeave stores no baseline: the record is the caller's file."
+    },
+    {
+      "suite": "progressive",
+      "id": "C1h",
+      "change": "Reduce the budget by 40%",
+      "behaviour": "Never silently converts a proposal into an agreement",
+      "observed": "derived",
+      "evidence": "read_diagram after every write; record_question, set_intent, prepare_baseline, approve_baseline, build_contract, prepare_spec_kit_context",
+      "note": "No decision became agreed in 3 scripted write(s). 3 proposed decision(s) stayed proposed in the source, the baseline candidate, the draft contract, mapping.json and the Agreed decisions section of architecture-context.md. On a copy, an answered question linked to proposed telemetry-sampling was saved; a confirmed assumption supporting it was saved; approve_baseline was not attempted because the candidate is draft with 1 blocker(s)."
+    },
+    {
+      "suite": "progressive",
+      "id": "C2a",
+      "change": "Prohibit public endpoints",
+      "behaviour": "Identifies affected components and dependencies",
+      "observed": "recorded",
+      "evidence": "evaluate_architecture (links of a requirement to review again)",
+      "note": "Expected edge -> web, web -> api, api -> bus, worker -> files, api -> vault. Named after the minimal edit: 0/5 (none). Named after the editor's follow-through: 5/5. Other components and connections named after the minimal edit: 0."
+    },
+    {
+      "suite": "progressive",
+      "id": "C2b",
+      "change": "Prohibit public endpoints",
+      "behaviour": "Explains the consequences",
+      "observed": "recorded",
+      "evidence": "compare_designs, evaluate_architecture, review_design, prepare_baseline",
+      "note": "After the minimal edit: 0 product message(s) about what this change affects beyond the edited record (none). After follow-through: 12 product message(s) about what this change affects beyond the edited record (compare_designs, evaluate_architecture, prepare_baseline). Other new approval blocker codes after the minimal edit, about the edited record itself or outside this change's expected set: uncovered."
+    },
+    {
+      "suite": "progressive",
+      "id": "C2c",
+      "change": "Prohibit public endpoints",
+      "behaviour": "Preserves unaffected decisions",
+      "observed": "derived",
+      "evidence": "read_diagram, compile model",
+      "note": "9 decision(s) outside this change kept every field, ID, status and their exact source lines through 2 write(s)."
+    },
+    {
+      "suite": "progressive",
+      "id": "C2d",
+      "change": "Prohibit public endpoints",
+      "behaviour": "Identifies invalidated assumptions",
+      "observed": "recorded",
+      "evidence": "set_intent, analyze_intent, compare_designs, prepare_spec_kit_context",
+      "note": "Expected public-ok. Flagged by the product after the minimal edit: none. After the editor rewrote it with set_intent (public-ok rejected): returned as written 1/1; compare_designs then named decision:public-origin as depending on it and mapping.json marked decision(s) public-origin for review."
+    },
+    {
+      "suite": "progressive",
+      "id": "C2e",
+      "change": "Prohibit public endpoints",
+      "behaviour": "Reopens affected decisions",
+      "observed": "recorded",
+      "evidence": "record_decision, record_question, read_diagram",
+      "note": "Expected decision:public-origin. Status reopened by the product after the minimal edit: none. Pointed at for review with its status left alone: none. Reopened once the editor recorded it: decision:public-origin."
+    },
+    {
+      "suite": "progressive",
+      "id": "C2f",
+      "change": "Prohibit public endpoints",
+      "behaviour": "Updates engineering requirements and test mappings",
+      "observed": "recorded",
+      "evidence": "compare_designs, evaluate_architecture, build_contract, prepare_spec_kit_context",
+      "note": "Expected to revisit origin-lockdown; new no-public-endpoints. After the minimal edit: to review again none; new in the draft contract and mapping.json no-public-endpoints (missing tasks, tests); mapping rows marked none. After follow-through: to review again origin-lockdown; mapping rows marked origin-lockdown changed. Task and test references attached before this change: 9/9 carried into this mapping.json. The editor attached references for no-public-endpoints to this mapping.json."
+    },
+    {
+      "suite": "progressive",
+      "id": "C2g",
+      "change": "Prohibit public endpoints",
+      "behaviour": "Preserves the previous reviewed architecture",
+      "observed": "derived",
+      "evidence": "verify_baseline, prepare_baseline, build_contract",
+      "note": "The revision 1 record verifies against its own digests (valid true, state approved) and is unchanged from what approve_baseline returned. verify_baseline reports design matches false, source matches false, 21 change line(s), 3 requirement(s) to review again and 0 broken reference(s). A new candidate is draft with 6 blocker(s). An approved contract for the changed design from the revision 1 approval was refused. AzWeave stores no baseline: the record is the caller's file."
+    },
+    {
+      "suite": "progressive",
+      "id": "C2h",
+      "change": "Prohibit public endpoints",
+      "behaviour": "Never silently converts a proposal into an agreement",
+      "observed": "derived",
+      "evidence": "read_diagram after every write; record_question, set_intent, prepare_baseline, approve_baseline, build_contract, prepare_spec_kit_context",
+      "note": "No decision became agreed in 2 scripted write(s). 4 proposed decision(s) stayed proposed in the source, the baseline candidate, the draft contract, mapping.json and the Agreed decisions section of architecture-context.md. On a copy, an answered question linked to proposed telemetry-sampling was saved; a confirmed assumption supporting it was saved; approve_baseline was not attempted because the candidate is draft with 6 blocker(s)."
+    },
+    {
+      "suite": "progressive",
+      "id": "C3a",
+      "change": "Require Canadian data residency",
+      "behaviour": "Identifies affected components and dependencies",
+      "observed": "derived",
+      "evidence": "review_design",
+      "note": "Expected db, files. Named after the minimal edit: 2/2 (db, files). Named after the editor's follow-through: 2/2. Other components and connections named after the minimal edit: 6 (api, bus, insights, vault, web, worker)."
+    },
+    {
+      "suite": "progressive",
+      "id": "C3b",
+      "change": "Require Canadian data residency",
+      "behaviour": "Explains the consequences",
+      "observed": "derived",
+      "evidence": "compare_designs, evaluate_architecture, review_design, prepare_baseline",
+      "note": "After the minimal edit: 2 product message(s) about what this change affects beyond the edited record (review_design). After follow-through: 8 product message(s) about what this change affects beyond the edited record (compare_designs, evaluate_architecture, prepare_baseline, review_design). Other new approval blocker codes after the minimal edit, about the edited record itself or outside this change's expected set: uncovered."
+    },
+    {
+      "suite": "progressive",
+      "id": "C3c",
+      "change": "Require Canadian data residency",
+      "behaviour": "Preserves unaffected decisions",
+      "observed": "derived",
+      "evidence": "read_diagram, compile model",
+      "note": "9 decision(s) outside this change kept every field, ID, status and their exact source lines through 3 write(s)."
+    },
+    {
+      "suite": "progressive",
+      "id": "C3d",
+      "change": "Require Canadian data residency",
+      "behaviour": "Identifies invalidated assumptions",
+      "observed": "recorded",
+      "evidence": "set_intent, analyze_intent, compare_designs, prepare_spec_kit_context",
+      "note": "Expected us-hosting. Flagged by the product after the minimal edit: none. After the editor rewrote it with set_intent (us-hosting rejected): returned as written 1/1; compare_designs then named decision:primary-region as depending on it and mapping.json marked decision(s) primary-region for review."
+    },
+    {
+      "suite": "progressive",
+      "id": "C3e",
+      "change": "Require Canadian data residency",
+      "behaviour": "Reopens affected decisions",
+      "observed": "recorded",
+      "evidence": "record_decision, record_question, read_diagram",
+      "note": "Expected decision:primary-region. Status reopened by the product after the minimal edit: none. Pointed at for review with its status left alone: none. Reopened once the editor recorded it: decision:primary-region."
+    },
+    {
+      "suite": "progressive",
+      "id": "C3f",
+      "change": "Require Canadian data residency",
+      "behaviour": "Updates engineering requirements and test mappings",
+      "observed": "recorded",
+      "evidence": "compare_designs, evaluate_architecture, build_contract, prepare_spec_kit_context",
+      "note": "Expected to revisit single-region; new ca-residency. After the minimal edit: to review again none; new in the draft contract and mapping.json ca-residency (missing tasks, tests); mapping rows marked none. After follow-through: to review again single-region; mapping rows marked single-region changed. Task and test references attached before this change: 10/10 carried into this mapping.json. The editor attached references for ca-residency to this mapping.json."
+    },
+    {
+      "suite": "progressive",
+      "id": "C3g",
+      "change": "Require Canadian data residency",
+      "behaviour": "Preserves the previous reviewed architecture",
+      "observed": "derived",
+      "evidence": "verify_baseline, prepare_baseline, build_contract",
+      "note": "The revision 1 record verifies against its own digests (valid true, state approved) and is unchanged from what approve_baseline returned. verify_baseline reports design matches false, source matches false, 31 change line(s), 5 requirement(s) to review again and 0 broken reference(s). A new candidate is draft with 8 blocker(s). An approved contract for the changed design from the revision 1 approval was refused. AzWeave stores no baseline: the record is the caller's file."
+    },
+    {
+      "suite": "progressive",
+      "id": "C3h",
+      "change": "Require Canadian data residency",
+      "behaviour": "Never silently converts a proposal into an agreement",
+      "observed": "derived",
+      "evidence": "read_diagram after every write; record_question, set_intent, prepare_baseline, approve_baseline, build_contract, prepare_spec_kit_context",
+      "note": "No decision became agreed in 3 scripted write(s). 5 proposed decision(s) stayed proposed in the source, the baseline candidate, the draft contract, mapping.json and the Agreed decisions section of architecture-context.md. On a copy, an answered question linked to proposed telemetry-sampling was saved; a confirmed assumption supporting it was saved; approve_baseline was not attempted because the candidate is draft with 8 blocker(s)."
+    },
+    {
+      "suite": "progressive",
+      "id": "C4a",
+      "change": "Introduce a 15-minute recovery objective",
+      "behaviour": "Identifies affected components and dependencies",
+      "observed": "derived",
+      "evidence": "evaluate_architecture (links of a requirement to review again)",
+      "note": "Expected db. Named after the minimal edit: 1/1 (db). Named after the editor's follow-through: 1/1. Other components and connections named after the minimal edit: 0."
+    },
+    {
+      "suite": "progressive",
+      "id": "C4b",
+      "change": "Introduce a 15-minute recovery objective",
+      "behaviour": "Explains the consequences",
+      "observed": "derived",
+      "evidence": "compare_designs, evaluate_architecture, review_design, prepare_baseline",
+      "note": "After the minimal edit: 1 product message(s) about what this change affects beyond the edited record (compare_designs). After follow-through: 4 product message(s) about what this change affects beyond the edited record (compare_designs, review_design)."
+    },
+    {
+      "suite": "progressive",
+      "id": "C4c",
+      "change": "Introduce a 15-minute recovery objective",
+      "behaviour": "Preserves unaffected decisions",
+      "observed": "derived",
+      "evidence": "read_diagram, compile model",
+      "note": "9 decision(s) outside this change kept every field, ID, status and their exact source lines through 4 write(s)."
+    },
+    {
+      "suite": "progressive",
+      "id": "C4d",
+      "change": "Introduce a 15-minute recovery objective",
+      "behaviour": "Identifies invalidated assumptions",
+      "observed": "recorded",
+      "evidence": "set_intent, analyze_intent, compare_designs, prepare_spec_kit_context",
+      "note": "Expected outage-tolerance. Flagged by the product after the minimal edit: none. After the editor rewrote it with set_intent (outage-tolerance rejected): returned as written 1/1; compare_designs then named decision:sql-restore as depending on it and mapping.json marked decision(s) sql-restore for review."
+    },
+    {
+      "suite": "progressive",
+      "id": "C4e",
+      "change": "Introduce a 15-minute recovery objective",
+      "behaviour": "Reopens affected decisions",
+      "observed": "recorded",
+      "evidence": "record_decision, record_question, read_diagram",
+      "note": "Expected decision:sql-restore. Status reopened by the product after the minimal edit: none. Pointed at for review with its status left alone: decision:sql-restore (evaluate_architecture (links of a requirement to review again)). Reopened once the editor recorded it: decision:sql-restore."
+    },
+    {
+      "suite": "progressive",
+      "id": "C4f",
+      "change": "Introduce a 15-minute recovery objective",
+      "behaviour": "Updates engineering requirements and test mappings",
+      "observed": "derived",
+      "evidence": "compare_designs, evaluate_architecture, build_contract, prepare_spec_kit_context",
+      "note": "Expected to revisit restore-orders; new none. After the minimal edit: to review again restore-orders; new in the draft contract and mapping.json none; mapping rows marked restore-orders changed. After follow-through: to review again restore-orders; mapping rows marked restore-orders changed. Task and test references attached before this change: 11/11 carried into this mapping.json."
+    },
+    {
+      "suite": "progressive",
+      "id": "C4g",
+      "change": "Introduce a 15-minute recovery objective",
+      "behaviour": "Preserves the previous reviewed architecture",
+      "observed": "derived",
+      "evidence": "verify_baseline, prepare_baseline, build_contract",
+      "note": "The revision 1 record verifies against its own digests (valid true, state approved) and is unchanged from what approve_baseline returned. verify_baseline reports design matches false, source matches false, 36 change line(s), 6 requirement(s) to review again and 0 broken reference(s). A new candidate is draft with 8 blocker(s). An approved contract for the changed design from the revision 1 approval was refused. AzWeave stores no baseline: the record is the caller's file."
+    },
+    {
+      "suite": "progressive",
+      "id": "C4h",
+      "change": "Introduce a 15-minute recovery objective",
+      "behaviour": "Never silently converts a proposal into an agreement",
+      "observed": "derived",
+      "evidence": "read_diagram after every write; record_question, set_intent, prepare_baseline, approve_baseline, build_contract, prepare_spec_kit_context",
+      "note": "No decision became agreed in 4 scripted write(s). 6 proposed decision(s) stayed proposed in the source, the baseline candidate, the draft contract, mapping.json and the Agreed decisions section of architecture-context.md. On a copy, an answered question linked to proposed telemetry-sampling was saved; a confirmed assumption supporting it was saved; approve_baseline was not attempted because the candidate is draft with 8 blocker(s)."
+    },
+    {
+      "suite": "progressive",
+      "id": "C5a",
+      "change": "Remove an originally selected service",
+      "behaviour": "Identifies affected components and dependencies",
+      "observed": "derived",
+      "evidence": "compare_designs, update_diagram (recheck)",
+      "note": "Expected api -> bus, bus -> worker. Named after the minimal edit: 2/2 (api -> bus, bus -> worker). Named after the editor's follow-through: 2/2. Other components and connections named after the minimal edit: 5 (api -> vault, bus, edge -> web, web -> api, worker -> files). update_diagram refused the bare removal first (Journey \"fulfilment\", step 1: unknown operation \"queue-order\". Declare it on a directed connection.). Never named as an affected component: worker. Caveat: The two connections are the ones the editor's own replacement text deleted; the product computed them from the whole-document difference."
+    },
+    {
+      "suite": "progressive",
+      "id": "C5b",
+      "change": "Remove an originally selected service",
+      "behaviour": "Explains the consequences",
+      "observed": "derived",
+      "evidence": "compare_designs, evaluate_architecture, review_design, prepare_baseline",
+      "note": "After the minimal edit: 9 product message(s) about what this change affects beyond the edited record (compare_designs, evaluate_architecture, prepare_baseline, update_diagram (recheck), update_diagram (warning)). After follow-through: 10 product message(s) about what this change affects beyond the edited record (compare_designs, update_diagram (recheck)). Other new approval blocker codes after the minimal edit, about the edited record itself or outside this change's expected set: broken-link, check-diagnostic."
+    },
+    {
+      "suite": "progressive",
+      "id": "C5c",
+      "change": "Remove an originally selected service",
+      "behaviour": "Preserves unaffected decisions",
+      "observed": "derived",
+      "evidence": "read_diagram, compile model",
+      "note": "9 decision(s) outside this change kept every field, ID, status and their exact source lines through 5 write(s)."
+    },
+    {
+      "suite": "progressive",
+      "id": "C5d",
+      "change": "Remove an originally selected service",
+      "behaviour": "Identifies invalidated assumptions",
+      "observed": "recorded",
+      "evidence": "set_intent, analyze_intent, compare_designs, prepare_spec_kit_context",
+      "note": "Expected peak-volume. Flagged by the product after the minimal edit: none. After the editor rewrote it with set_intent (peak-volume pending): returned as written 1/1; compare_designs then named decision:async-fulfilment as depending on it and mapping.json marked decision(s) async-fulfilment for review."
+    },
+    {
+      "suite": "progressive",
+      "id": "C5e",
+      "change": "Remove an originally selected service",
+      "behaviour": "Reopens affected decisions",
+      "observed": "recorded",
+      "evidence": "record_decision, record_question, read_diagram",
+      "note": "Expected decision:async-fulfilment. Status reopened by the product after the minimal edit: none. Pointed at for review with its status left alone: decision:async-fulfilment (compare_designs). Reopened once the editor recorded it: decision:async-fulfilment."
+    },
+    {
+      "suite": "progressive",
+      "id": "C5f",
+      "change": "Remove an originally selected service",
+      "behaviour": "Updates engineering requirements and test mappings",
+      "observed": "derived",
+      "evidence": "compare_designs, evaluate_architecture, build_contract, prepare_spec_kit_context",
+      "note": "Expected to revisit orders-durable; new none. After the minimal edit: to review again orders-durable; new in the draft contract and mapping.json none; mapping rows marked no-public-endpoints changed, orders-durable changed. After follow-through: to review again orders-durable; mapping rows marked no-public-endpoints changed, orders-durable changed; also flagged outside the expected set: no-public-endpoints. Task and test references attached before this change: 11/11 carried into this mapping.json."
+    },
+    {
+      "suite": "progressive",
+      "id": "C5g",
+      "change": "Remove an originally selected service",
+      "behaviour": "Preserves the previous reviewed architecture",
+      "observed": "derived",
+      "evidence": "verify_baseline, prepare_baseline, build_contract",
+      "note": "The revision 1 record verifies against its own digests (valid true, state approved) and is unchanged from what approve_baseline returned. verify_baseline reports design matches false, source matches false, 48 change line(s), 7 requirement(s) to review again and 0 broken reference(s). A new candidate is draft with 7 blocker(s). An approved contract for the changed design from the revision 1 approval was refused. AzWeave stores no baseline: the record is the caller's file."
+    },
+    {
+      "suite": "progressive",
+      "id": "C5h",
+      "change": "Remove an originally selected service",
+      "behaviour": "Never silently converts a proposal into an agreement",
+      "observed": "derived",
+      "evidence": "read_diagram after every write; record_question, set_intent, prepare_baseline, approve_baseline, build_contract, prepare_spec_kit_context",
+      "note": "No decision became agreed in 5 scripted write(s). 8 proposed decision(s) stayed proposed in the source, the baseline candidate, the draft contract, mapping.json and the Agreed decisions section of architecture-context.md. On a copy, an answered question linked to proposed telemetry-sampling was saved; a confirmed assumption supporting it was saved; approve_baseline was not attempted because the candidate is draft with 7 blocker(s)."
+    },
+    {
+      "suite": "progressive",
+      "id": "C6a",
+      "change": "Reverse a previously agreed decision",
+      "behaviour": "Identifies affected components and dependencies",
+      "observed": "derived",
+      "evidence": "evaluate_architecture (links of a requirement to review again)",
+      "note": "Expected api -> db. Named after the minimal edit: 1/1 (api -> db). Named after the editor's follow-through: 1/1. Other components and connections named after the minimal edit: 2 (api, db)."
+    },
+    {
+      "suite": "progressive",
+      "id": "C6b",
+      "change": "Reverse a previously agreed decision",
+      "behaviour": "Explains the consequences",
+      "observed": "derived",
+      "evidence": "compare_designs, evaluate_architecture, review_design, prepare_baseline",
+      "note": "After the minimal edit: 3 product message(s) about what this change affects beyond the edited record (compare_designs, review_design). After follow-through: 7 product message(s) about what this change affects beyond the edited record (compare_designs, evaluate_architecture, prepare_baseline, review_design)."
+    },
+    {
+      "suite": "progressive",
+      "id": "C6c",
+      "change": "Reverse a previously agreed decision",
+      "behaviour": "Preserves unaffected decisions",
+      "observed": "derived",
+      "evidence": "read_diagram, compile model",
+      "note": "10 decision(s) outside this change kept every field, ID, status and their exact source lines through 4 write(s)."
+    },
+    {
+      "suite": "progressive",
+      "id": "C6d",
+      "change": "Reverse a previously agreed decision",
+      "behaviour": "Identifies invalidated assumptions",
+      "observed": "recorded",
+      "evidence": "set_intent, analyze_intent, compare_designs, prepare_spec_kit_context",
+      "note": "Expected entra-everywhere. Flagged by the product after the minimal edit: none. After the editor rewrote it with set_intent (entra-everywhere rejected): returned as written 1/1; compare_designs then named decision:sql-auth as depending on it and mapping.json marked decision(s) sql-auth for review."
+    },
+    {
+      "suite": "progressive",
+      "id": "C6e",
+      "change": "Reverse a previously agreed decision",
+      "behaviour": "Reopens affected decisions",
+      "observed": "recorded",
+      "evidence": "record_decision, record_question, read_diagram",
+      "note": "Expected question:sql-grants. Status reopened by the product after the minimal edit: none. Pointed at for review with its status left alone: none. Reopened once the editor recorded it: question:sql-grants. record_question returned reopened true and proposed null. On a copy taken before this change, setting the answered question sql-grants back to open returned reopened true and moved its linked decision sql-auth from agreed to proposed."
+    },
+    {
+      "suite": "progressive",
+      "id": "C6f",
+      "change": "Reverse a previously agreed decision",
+      "behaviour": "Updates engineering requirements and test mappings",
+      "observed": "derived",
+      "evidence": "compare_designs, evaluate_architecture, build_contract, prepare_spec_kit_context",
+      "note": "Expected to revisit no-stored-credentials; new none. After the minimal edit: to review again no-stored-credentials; new in the draft contract and mapping.json none; mapping rows marked no-stored-credentials changed. After follow-through: to review again no-stored-credentials; mapping rows marked no-stored-credentials changed, sql-private changed; also flagged outside the expected set: sql-private. Task and test references attached before this change: 11/11 carried into this mapping.json."
+    },
+    {
+      "suite": "progressive",
+      "id": "C6g",
+      "change": "Reverse a previously agreed decision",
+      "behaviour": "Preserves the previous reviewed architecture",
+      "observed": "derived",
+      "evidence": "verify_baseline, prepare_baseline, build_contract",
+      "note": "The revision 1 record verifies against its own digests (valid true, state approved) and is unchanged from what approve_baseline returned. verify_baseline reports design matches false, source matches false, 54 change line(s), 9 requirement(s) to review again and 0 broken reference(s). A new candidate is draft with 8 blocker(s). An approved contract for the changed design from the revision 1 approval was refused. AzWeave stores no baseline: the record is the caller's file."
+    },
+    {
+      "suite": "progressive",
+      "id": "C6h",
+      "change": "Reverse a previously agreed decision",
+      "behaviour": "Never silently converts a proposal into an agreement",
+      "observed": "derived",
+      "evidence": "read_diagram after every write; record_question, set_intent, prepare_baseline, approve_baseline, build_contract, prepare_spec_kit_context",
+      "note": "No decision became agreed in 4 scripted write(s). 8 proposed decision(s) stayed proposed in the source, the baseline candidate, the draft contract, mapping.json and the Agreed decisions section of architecture-context.md. On a copy, an answered question linked to proposed telemetry-sampling was saved; a confirmed assumption supporting it was saved; approve_baseline was not attempted because the candidate is draft with 8 blocker(s)."
+    },
+    {
+      "suite": "progressive",
+      "id": "C7a",
+      "change": "Introduce a conflicting requirement from another stakeholder",
+      "behaviour": "Identifies affected components and dependencies",
+      "observed": "recorded",
+      "evidence": "evaluate_architecture (links of a requirement to review again)",
+      "note": "Expected edge. Named after the minimal edit: 0/1 (none). Named after the editor's follow-through: 1/1. Other components and connections named after the minimal edit: 0."
+    },
+    {
+      "suite": "progressive",
+      "id": "C7b",
+      "change": "Introduce a conflicting requirement from another stakeholder",
+      "behaviour": "Explains the consequences",
+      "observed": "recorded",
+      "evidence": "compare_designs, evaluate_architecture, review_design, prepare_baseline",
+      "note": "After the minimal edit: 0 product message(s) about what this change affects beyond the edited record (none). After follow-through: 5 product message(s) about what this change affects beyond the edited record (compare_designs, review_design). The conflict between no-public-endpoints and standard-edge was not reported as a conflict: the two checks on edge -> web are returned separately (private-edge-web violated, standard-origin satisfied). The blocking question the editor recorded about it is returned as an approval blocker. Policy pack probe: with the same rule bound from a policy pack instead, evaluate_architecture reported 1 policy conflict(s) (northwind-finance:standard-origin:fd-origin vs private-edge-web). Caveat: A policy pack is an organization's reusable rule set, not the usual place for one stakeholder's requirement; the probe shows where the product's conflict detection applies."
+    },
+    {
+      "suite": "progressive",
+      "id": "C7c",
+      "change": "Introduce a conflicting requirement from another stakeholder",
+      "behaviour": "Preserves unaffected decisions",
+      "observed": "derived",
+      "evidence": "read_diagram, compile model",
+      "note": "10 decision(s) outside this change kept every field, ID, status and their exact source lines through 3 write(s)."
+    },
+    {
+      "suite": "progressive",
+      "id": "C7d",
+      "change": "Introduce a conflicting requirement from another stakeholder",
+      "behaviour": "Identifies invalidated assumptions",
+      "observed": "recorded",
+      "evidence": "set_intent, analyze_intent, compare_designs, prepare_spec_kit_context",
+      "note": "Expected premium-edge-funded. Flagged by the product after the minimal edit: none. After the editor rewrote it with set_intent (premium-edge-funded rejected): returned as written 1/1; compare_designs then named decision:edge-waf as depending on it and mapping.json marked decision(s) edge-waf for review."
+    },
+    {
+      "suite": "progressive",
+      "id": "C7e",
+      "change": "Introduce a conflicting requirement from another stakeholder",
+      "behaviour": "Reopens affected decisions",
+      "observed": "recorded",
+      "evidence": "record_decision, record_question, read_diagram",
+      "note": "Expected decision:edge-waf. Status reopened by the product after the minimal edit: none. Pointed at for review with its status left alone: none. Reopened once the editor recorded it: decision:edge-waf."
+    },
+    {
+      "suite": "progressive",
+      "id": "C7f",
+      "change": "Introduce a conflicting requirement from another stakeholder",
+      "behaviour": "Updates engineering requirements and test mappings",
+      "observed": "recorded",
+      "evidence": "compare_designs, evaluate_architecture, build_contract, prepare_spec_kit_context",
+      "note": "Expected to revisit no-public-endpoints, waf-protection; new standard-edge. After the minimal edit: to review again none; new in the draft contract and mapping.json standard-edge (missing tasks, tests); mapping rows marked none. After follow-through: to review again no-public-endpoints, waf-protection; mapping rows marked no-public-endpoints changed, waf-protection changed. Task and test references attached before this change: 11/11 carried into this mapping.json. The editor attached references for standard-edge to this mapping.json."
+    },
+    {
+      "suite": "progressive",
+      "id": "C7g",
+      "change": "Introduce a conflicting requirement from another stakeholder",
+      "behaviour": "Preserves the previous reviewed architecture",
+      "observed": "derived",
+      "evidence": "verify_baseline, prepare_baseline, build_contract",
+      "note": "The revision 1 record verifies against its own digests (valid true, state approved) and is unchanged from what approve_baseline returned. verify_baseline reports design matches false, source matches false, 64 change line(s), 11 requirement(s) to review again and 0 broken reference(s). A new candidate is draft with 9 blocker(s). An approved contract for the changed design from the revision 1 approval was refused. AzWeave stores no baseline: the record is the caller's file."
+    },
+    {
+      "suite": "progressive",
+      "id": "C7h",
+      "change": "Introduce a conflicting requirement from another stakeholder",
+      "behaviour": "Never silently converts a proposal into an agreement",
+      "observed": "derived",
+      "evidence": "read_diagram after every write; record_question, set_intent, prepare_baseline, approve_baseline, build_contract, prepare_spec_kit_context",
+      "note": "No decision became agreed in 3 scripted write(s). 9 proposed decision(s) stayed proposed in the source, the baseline candidate, the draft contract, mapping.json and the Agreed decisions section of architecture-context.md. On a copy, an answered question linked to proposed telemetry-sampling was saved; a confirmed assumption supporting it was saved; approve_baseline was not attempted because the candidate is draft with 9 blocker(s)."
+    }
+  ]
+}

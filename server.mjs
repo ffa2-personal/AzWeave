@@ -15,7 +15,7 @@ const open = target => spawn(opener,[target],{stdio:'ignore',detached:true}).on(
 // Finished TALA layouts are kept beside the diagrams. AZWEAVE_TALA_SECONDS
 // bounds one background layout (default 180).
 const tala={cache:join(dir,'.azweave-cache'),budget:(Number(process.env.AZWEAVE_TALA_SECONDS)||180)*1000}
-const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.svg':'image/svg+xml'}
+const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png'}
 const server = http.createServer(async(req,res)=>{
   try {
     if(req.headers.host!==host || (req.headers.origin && req.headers.origin!==url)) fail('Forbidden',403)

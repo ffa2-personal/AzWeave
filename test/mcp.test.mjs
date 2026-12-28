@@ -2672,7 +2672,7 @@ test('a tool call with an argument the tool does not define is refused, naming i
   await refused('set_interaction',{...edit,edge:{src:'orders',dst:'stock',operation:'check-stock'}},
     /Unknown argument "operation" \(accepted: src, dst, index\) at edge/)
   await refused('set_story',{name,revision,scenes:[{title:'One',speaker:'me'}]},/Unknown argument "speaker" \(accepted: title, caption, [^)]+\) at scenes\[0\]/)
-  await refused('create_diagram',{name:'New.d2',text:'a -> b',overwrite:true},/Unknown argument "overwrite" \(accepted: name, text, expectedNodes, expectedEdges, workshopFrom\)/)
+  await refused('create_diagram',{name:'New.d2',text:'a -> b',overwrite:true},/Unknown argument "overwrite" \(accepted: name, text, expectedNodes, expectedEdges, revises, workshopFrom\)/)
   assert.equal(fs.readFileSync(path,'utf8'),before)
   assert.deepEqual(fs.readdirSync(dir).sort(),[name,other].sort())
   // Read-only tools follow the same rule, in the fixed parts of their arguments.

@@ -48,7 +48,7 @@ import {runD2} from './src/core/d2-engine.mjs'
 import {visualEdit} from './src/core/visual-schema.mjs'
 import {inspectVisual,previewVisual,renderVisual,checkLayout} from './src/core/visual-edits.mjs'
 import {review} from './src/intelligence/intelligence.mjs'
-import {summarize,oneFinding} from './src/intelligence/priorities.mjs'
+import {summarize,oneFinding,raisedByChange} from './src/intelligence/priorities.mjs'
 import {guidance} from './src/intelligence/guidance.mjs'
 import {findServices,profile} from './src/intelligence/services.mjs'
 import {searchResources} from './src/intelligence/azure-resources.mjs'
@@ -138,19 +138,23 @@ async function mapped({expectedNodes,expectedEdges,...args}){
   const report=expectedNodes||expectedEdges||checked.model?.services.length?{coverage,...(coverageNote&&{coverageNote})}:{}
   return {args,report}
 }
-async function create(input){
+async function create({revises,...input}){
   const {args,report}=await mapped(input)
-  return {...await(args.workshopFrom?workshopCopy({...args.workshopFrom,to:args.name,text:args.text}):write('create',args)),...report,path:join(dir,args.name)}
+  // Compare first, so a wrong name or a failed comparison saves nothing.
+  const again=revises&&await recheck({name:revises,text:api('read',{name:revises}).text},args,report)
+  // Asked only for a design with services or a map: a plain drawing has no checks to repeat.
+  const others=!revises&&!args.workshopFrom&&report.coverage&&filenames().length>0
+  const result={...await(args.workshopFrom?workshopCopy({...args.workshopFrom,to:args.name,text:args.text}):write('create',args)),...report,path:join(dir,args.name)}
+  return {...result,...again,...(others&&{revisionNote:'If this file revises a saved design, checks of that design do not cover it. Call compare_designs with the saved name as before and this name as after, run check_layout and review_design on this file, and ask the customer first about what changed. Next time pass revises.'})}
 }
-// An assistant that replaces a design rarely reviews it again. Say so when the
-// architecture changed, and stay quiet for labels, layout and styling.
-async function replace(input){
-  const {args,report}=await mapped(input)
-  const saved=api('read',args),format=sourceFormat(args.name)
-  const [before,after]=await Promise.all([inspect(saved.text,{format}).catch(()=>null),inspect(args.text,{format})])
-  const result={...await write('save',args,after),...report}
+// An assistant that changes a design rarely reviews it again, whether it replaces
+// the file or saves the change under a new name. Say so when the architecture
+// changed, and stay quiet for labels, layout and styling.
+async function recheck(earlier,{name,text},report){
+  const read=doc=>inspect(doc.text,{format:sourceFormat(doc.name)})
   // A file broken outside AzWeave has nothing to compare with, but can be repaired.
-  if(!before)return result
+  const [before,after]=await Promise.all([read(earlier).catch(()=>null),read({name,text})])
+  if(!before)return {}
   const compare=list=>{
     const [old,now]=[before,after].map(d=>new Set(list(d)))
     return {added:[...now].filter(x=>!old.has(x)),removed:[...old].filter(x=>!now.has(x))}
@@ -159,8 +163,16 @@ async function replace(input){
   const connections=compare(d=>d.edges.map(e=>e.src+' -> '+e.dst))
   const kinds=new Map(before.model?.services.map(x=>[x.id,x.type+'|'+x.catalogId]))
   const services=(after.model?.services??[]).filter(x=>kinds.has(x.id)&&kinds.get(x.id)!==x.type+'|'+x.catalogId).map(x=>x.id)
-  if(![components.added,components.removed,connections.added,connections.removed,services].some(x=>x.length))return result
-  return {...result,recheck:{components,connections,services,next:`The architecture changed, so earlier checks no longer apply. ${report.coverage==='matched'?'':`Refresh the dependency map from the latest answers and run ${format==='azweave'?'compile_azweave':'validate_d2'} with its expectedNodes and expectedEdges, or tell the user the connections were not checked against a dependency map. `}Run check_layout and review_design unless you already did on this exact draft. Tell the user which assumptions you withdrew, the most important open issue and how many remain. Only what the customer confirmed is agreed.`}}
+  if(![components.added,components.removed,connections.added,connections.removed,services].some(x=>x.length))return {}
+  const [old,now]=await Promise.all([earlier,{name,text}].map(doc=>review(doc.text,{format:sourceFormat(doc.name)})))
+  const ask=raisedByChange({before:{...before,review:old},after:{...after,review:now},components,connections,services})
+  const compiler=sourceFormat(name)==='azweave'?'compile_azweave':'validate_d2'
+  return {recheck:{components,connections,services,...(ask&&{ask}),next:`The architecture changed, so earlier checks no longer apply. ${report.coverage==='matched'?'':`Refresh the dependency map from the latest answers and run ${compiler} with its expectedNodes and expectedEdges, or tell the user the connections were not checked against a dependency map. `}Run check_layout and review_design unless you already did on this exact draft. Tell the user which assumptions you withdrew, ${ask?"then what to ask the customer first: ask above, because this change raised it, before review_design's own ask. Say":'the most important open issue and'} how many remain. Only what the customer confirmed is agreed.`}}
+}
+async function replace(input){
+  const {args,report}=await mapped(input)
+  const again=await recheck({name:args.name,text:api('read',args).text},args,report)
+  return {...await write('save',args),...report,...again}
 }
 // Extra content blocks for a tool result, kept out of its JSON.
 const attached=new WeakMap()
@@ -675,7 +687,7 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
     {query:z.string().trim().min(1),family:z.enum(['azure','fabric','foundry','power','entra']).optional(),limit:z.number().int().min(1).max(100).default(20)},true,({query,family,limit})=>{
       return searchIcons(query,family).slice(0,limit).map(({title,code,family})=>({title,icon:code,family,learn:profile(code)?.learn??learnUrl(title),d2:`icon: "${code}"`}))
     })
-  tool('create_diagram','Compile then create a new local .d2 or .azweave file exclusively. Pass the required components and connections from your dependency map as expectedNodes and expectedEdges; the file is not created if one is missing. Returns path, the full location to tell the user. Keep it out of diagrams and anything shared. For Workshop adoption pass the exact migrate_azweave text and workshopFrom with the original D2 name and revision.',{name,...draft,workshopFrom:z.object({name,revision}).optional()},false,create)
+  tool('create_diagram','Compile then create a new local .d2 or .azweave file exclusively. Pass the required components and connections from your dependency map as expectedNodes and expectedEdges; the file is not created if one is missing. When the file changes a saved design and you keep the earlier version, pass its name as revises; if the result has recheck, follow its next step. Returns path, the full location to tell the user. Keep it out of diagrams and anything shared. For Workshop adoption pass the exact migrate_azweave text and workshopFrom with the original D2 name and revision.',{name,...draft,revises:name.optional().describe('Saved design this file changes, such as after a new customer answer.'),workshopFrom:z.object({name,revision}).optional()},false,create)
   tool('update_diagram','Compile and replace a complete D2 or AzWeave document using the last read revision. Keep unrelated source and metadata. When a new answer changes components, connections or services, refresh the dependency map, call compare_designs with the saved name as before and the draft text as after, show the user the summary and ask before saving, unless they already asked you to save this change. Permission to save is not customer agreement: keep your own design choices proposed. Pass the required components and connections from that map as expectedNodes and expectedEdges; the save is refused if one is missing. If the result has recheck, follow its next step.',
     {name,...draft,revision},false,replace)
   tool('add_reference','Append a valid HTTP(S) reference to the diagram or an existing dotted node ID. Does not visit the site.',

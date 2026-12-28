@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import {readFileSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
-// A move, a new note, service or connection, or a removal on a large TALA
-// diagram that is already arranged keeps that arrangement: no new layout runs,
+// A move, a new note, service or connection, a removal, a new label or a new
+// size on a large TALA diagram that is already arranged keeps that
+// arrangement: no new layout runs,
 // and the drawing is back within a few seconds. Prints the timings so a
 // regression is visible in the log.
 const kinds=[
@@ -185,6 +186,27 @@ export async function checkLargeEdits(browser,base,dir,{report=console.log,limit
       await timed('connect',()=>$('#drawing g[data-id="zone2.s5"]').locator('text').first().click({force:true}))
       assert.match(readFileSync(path,'utf8'),/^zone0\.s1 -> zone2\.s5$/m,'the connection is saved')
       await shot?.(page,ext+'-added')
+
+      // Relabel and resize a service from the inspector. It may then overlap
+      // its neighbours; nothing moves to make room.
+      await page.keyboard.press('Escape')
+      await $('button[data-tool=select]').click()
+      const pick=async id=>{
+        await $(`#drawing g[data-id="${id}"] > .shape`).first().click({force:true})
+        await page.waitForFunction(id=>document.querySelector(`#drawing g[data-id="${id}"]`)?.classList.contains('selected'),id,{timeout:5000})
+      }
+      await pick('zone1.s2')
+      await $('#inspectorBody').getByRole('button',{name:'Edit label'}).click()
+      await $('#studioDialog textarea').fill('Orders API with a much longer name')
+      await timed('relabel',()=>$('#studioDialog button.primary').filter({hasText:'Save label'}).click())
+      assert.match(readFileSync(path,'utf8'),/s2: (?:"Orders API with a much longer name"|Orders API with a much longer name) \{/,'the label is saved')
+      await pick('zone1.s3')
+      await $('#inspectorBody input[data-size=width]').fill('260')
+      await $('#inspectorBody input[data-size=height]').fill('120')
+      await timed('resize',()=>$('#inspectorBody [data-size=apply]').click())
+      const resized=await $('#drawing g[data-id="zone1.s3"]').evaluate(g=>[g.d2Shape.width,g.d2Shape.height])
+      assert.deepEqual(resized,[260,120],'the service takes the size entered')
+      await shot?.(page,ext+'-changed')
 
       // Reapply layout says what it discards and asks first.
       await tools()

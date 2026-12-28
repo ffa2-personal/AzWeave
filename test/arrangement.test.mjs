@@ -8,6 +8,8 @@ import {pin,pins} from '../src/core/d2-source.mjs'
 import {preview} from '../src/server/preview.mjs'
 import {largeDiagram} from '../scripts/browser-large-edits.mjs'
 import {inspect,inspectTopology} from '../src/core/inspect.mjs'
+import {previewVisual} from '../src/core/visual-edits.mjs'
+import {carry} from '../src/core/renames.mjs'
 
 after(disposeD2)
 // The positions Studio writes after a drag: every shape that is not a group.
@@ -18,6 +20,11 @@ const drawing=({svg,shapes,edges,routing})=>({svg,shapes,edges,routing})
 // Every connector's path as drawn.
 const paths=({svg})=>[...svg.matchAll(/<path d="([^"]+)"[^>]*class="connection /g)].map(m=>m[1])
 const note='markdown_block: |md\n  ## Business objective\n|'
+const add=(text,lines,positions={})=>pin(text.replace(/\n# @azweave /,`\n${lines}\n# @azweave `),{...pins(text),...positions})
+const box=(result,id)=>{
+  const s=result.shapes.find(s=>s.id===id)
+  return [s.pos,s.width,s.height]
+}
 
 for(const format of ['azweave','d2']){
   test(`a move on an arranged ${format} TALA diagram draws exactly what TALA would, without arranging again`,async()=>{
@@ -67,9 +74,13 @@ test('an edit that a kept arrangement cannot show is arranged again',async()=>{
   assert.equal(await reused(moved),true)
   // Not every shape has a position yet: TALA places the rest.
   assert.equal(await reused(pin(text,{'zone0.s0':[0,0]})),false)
-  // A changed label or a set size changes TALA's sizes and label positions.
-  assert.equal(await reused(moved.replace('Service 1.2','Renamed service')),false)
-  assert.equal(await reused(moved.replace('s1: Service 1.2 {','s1: Service 1.2 {width: 300; ')),false)
+  // Only TALA can size a person.
+  const people=text+'customer: Customer {shape: person}\ncustomer -> zone0.s0\n',shown=await runD2({text:people,arrangement:true})
+  const person=pinAll(people,shown)
+  assert.equal((await runD2({text:person,arrangement:true,candidates:[shown.arrangement]})).arrangement.reused,true)
+  assert.equal((await runD2({text:person.replace('Customer {','Customer of the bank {'),arrangement:true,candidates:[shown.arrangement]})).arrangement.reused,undefined)
+  // A changed icon is arranged again.
+  assert.equal(await reused(moved.replace('icon: "azure:function-apps"','icon: "azure:key-vaults"')),false)
   // ELK stretches a shape for its connectors, so a service added together
   // with a connection has a size only TALA can tell.
   const service=pin(moved.replace(/\n# @azweave /,'\nextra: Extra {icon: "azure:key-vaults"}\nextra -> zone0.s0\n# @azweave '),{...pins(moved),extra:[0,0]})
@@ -80,11 +91,6 @@ test('an edit that a kept arrangement cannot show is arranged again',async()=>{
   assert.equal((await runD2({text:'# @layout elk\n'+moved,arrangement:true,candidates})).arrangement,undefined)
 })
 
-const add=(text,lines,positions={})=>pin(text.replace(/\n# @azweave /,`\n${lines}\n# @azweave `),{...pins(text),...positions})
-const box=(result,id)=>{
-  const s=result.shapes.find(s=>s.id===id)
-  return [s.pos,s.width,s.height]
-}
 for(const format of ['azweave','d2']){
   test(`a service dropped on a pinned ${format} TALA diagram takes TALA's size, and nothing else moves`,async()=>{
     const semantic=format==='azweave',icon=semantic?'service: azure.cosmos-db':'icon: "azure:azure-cosmos-db"'
@@ -141,6 +147,71 @@ for(const format of ['azweave','d2']){
     const second=await runD2({text:linked,sourceFormat:format,arrangement:true,candidates:[first.arrangement]})
     assert.equal(second.arrangement.reused,true)
     assert.deepEqual(second.shapes.map(s=>[s.id,s.pos,s.width,s.height]),first.shapes.map(s=>[s.id,s.pos,s.width,s.height]))
+  })
+}
+
+// The shapes that are not groups, with their boxes.
+const leaves=result=>result.shapes.filter(s=>!result.shapes.some(o=>o.id.startsWith(s.id+'.'))).map(s=>[s.id,...box(result,s.id)])
+const others=(result,id)=>leaves(result).filter(([other])=>other!==id)
+for(const format of ['azweave','d2']){
+  test(`a resize on a pinned ${format} TALA diagram takes TALA's size, keeps its place and moves nothing else`,async()=>{
+    const text=largeDiagram(format==='azweave',2,4)
+    const arranged=await runD2({text,sourceFormat:format,arrangement:true})
+    const moved=pinAll(text,arranged)
+    const before=await runD2({text:moved,sourceFormat:format,arrangement:true,candidates:[arranged.arrangement]})
+    let shown=before,current=moved
+    // Both sides, then the width alone, whose height TALA works out, then the automatic size again.
+    for(const action of [{width:240,height:120},{width:260},{op:'reset'}]){
+      const step=JSON.stringify(action)
+      const draft=await previewVisual({text:current,format},{kind:'size',id:'zone0.s1',action})
+      const result=await runD2({text:draft.text,sourceFormat:format,arrangement:true,candidates:[shown.arrangement]})
+      assert.equal(result.arrangement.reused,true,step)
+      const [pos,width,height]=box(result,'zone0.s1')
+      assert.deepEqual([width,height],box(await runD2({text:draft.text,sourceFormat:format}),'zone0.s1').slice(1),step)
+      assert.deepEqual(pos,box(before,'zone0.s1')[0],step)
+      // The size Studio reports is the size drawn.
+      assert.deepEqual(draft.size,{width,height},step)
+      if(action.width)assert.equal(width,action.width,step)
+      if(action.height)assert.equal(height,action.height,step)
+      // Other shapes stay as shown, even where the resized one now overlaps them.
+      assert.deepEqual(others(result,'zone0.s1'),others(before,'zone0.s1'),step)
+      const zone=result.shapes.find(s=>s.id==='zone0')
+      assert.ok(zone.pos.x+zone.width>=pos.x+width+32&&zone.pos.y+zone.height>=pos.y+height+32,`${step}: zone0 fits the service`)
+      shown=result
+      current=draft.text
+    }
+  })
+
+  test(`a relabelled service on a pinned ${format} TALA diagram takes TALA's size and moves nothing else`,async()=>{
+    const text=largeDiagram(format==='azweave',2,4)
+    const arranged=await runD2({text,sourceFormat:format,arrangement:true})
+    const moved=pinAll(text,arranged)
+    const before=await runD2({text:moved,sourceFormat:format,arrangement:true,candidates:[arranged.arrangement]})
+    for(const label of ['A much longer name for this service','Fn','"Two\\nlines"']){
+      const relabelled=moved.replace('Service 1.2',label)
+      const result=await runD2({text:relabelled,sourceFormat:format,arrangement:true,candidates:[before.arrangement]})
+      assert.equal(result.arrangement.reused,true,label)
+      assert.deepEqual(box(result,'zone0.s1').slice(1),box(await runD2({text:relabelled,sourceFormat:format}),'zone0.s1').slice(1),label)
+      assert.deepEqual(box(result,'zone0.s1')[0],box(before,'zone0.s1')[0],label)
+      assert.deepEqual(others(result,'zone0.s1'),others(before,'zone0.s1'),label)
+      assert.match(result.arrangement.shapes['zone0.s1'].labelPosition,/^OUTSIDE_/,label)
+    }
+  })
+
+  test(`a renamed ID on a pinned ${format} TALA diagram keeps its shape and connectors`,async()=>{
+    const text=largeDiagram(format==='azweave',2,4)
+    const arranged=await runD2({text,sourceFormat:format,arrangement:true})
+    const moved=pinAll(text,arranged)
+    const before=await runD2({text:moved,sourceFormat:format,arrangement:true,candidates:[arranged.arrangement]})
+    // rename_node moves the key, its children, connections and positions.
+    for(const [id,to] of [['zone0.s1','orders'],['zone1','data']]){
+      const {text:renamed}=await runD2({text:moved,sourceFormat:format,move:{ids:[id],rename:to}})
+      const result=await runD2({text:renamed,sourceFormat:format,arrangement:true,candidates:[before.arrangement]})
+      assert.equal(result.arrangement.reused,true,id)
+      const rename=old=>carry([{from:id,to:id.slice(0,id.lastIndexOf('.')+1)+to}],old)
+      assert.deepEqual(result.shapes.map(s=>[s.id,...box(result,s.id)]),before.shapes.map(s=>[rename(s.id),...box(before,s.id)]),id)
+      assert.deepEqual(paths(result),paths(before),id)
+    }
   })
 }
 

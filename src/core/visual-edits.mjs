@@ -6,7 +6,7 @@ import {blockInventory,planBlock} from './content-blocks.mjs'
 import {planRemoval,planConnectionRemoval} from './component-edits.mjs'
 import {planSize} from './sizing.mjs'
 import {runD2} from './d2-engine.mjs'
-import {pins as manualPins} from './d2-source.mjs'
+import {pins as manualPins,layoutOf} from './d2-source.mjs'
 import {layoutIssues} from './layout-check.mjs'
 import {readDesign,planEntity,verifyDesign,addRelationship,removeRelationship} from './designers.mjs'
 import {parseSequence,verifySequence,editSequence} from './sequence.mjs'
@@ -19,8 +19,8 @@ import {readStory} from './story-source.mjs'
 function graphOf(result){
   return {nodes:new Map(result.shapes.map(n=>[n.id,n])),edges:result.edges,model:result.model}
 }
-const compile=(text,format,boards=false,fast=false)=>fast?
-  runD2({text,sourceFormat:format,includeMembers:true,check:true,previewLayout:'elk'}).catch(()=>compile(text,format)):
+const compile=(text,format,boards=false,fast=false,talaSizes=false)=>fast?
+  runD2({text,sourceFormat:format,includeMembers:true,check:true,previewLayout:'elk',talaSizes}).catch(()=>compile(text,format)):
   runD2({text,sourceFormat:format,includeMembers:true,check:!boards,boardDetails:boards})
 const children=(result,id)=>result.shapes.filter(s=>s.id.startsWith(id+'.')&&s.id.slice(0,s.id.lastIndexOf('.'))===id).map(s=>s.id)
 const memberInfo=uml=>({name,type,visibility,constraint})=>({name,type,...(uml?{visibility}:{constraint})})
@@ -311,13 +311,19 @@ export async function previewVisual({text,format,revision},edit){
   const {op,position}=edit.action||{}
   const fast=['content','explanation'].includes(edit.kind)&&!(op==='create'&&!position&&Object.keys(manualPins(text)).length)||
     ['component','connection'].includes(edit.kind)&&op==='remove'
-  const before=await compile(text,format,boards,fast)
+  // A resize reads where shapes are, which every manual position fixes, and
+  // their sizes, which ELK gives as TALA would (arrangement.mjs).
+  const sized=edit.kind==='size'&&layoutOf(text)==='tala'&&Object.keys(manualPins(text)).length>0
+  let before=await compile(text,format,boards,fast||sized,sized)
+  if(sized&&before.layout==='elk'&&before.shapes.some(s=>!before.shapes.some(o=>o.id.startsWith(s.id+'.'))&&!Object.hasOwn(manualPins(text),s.id)))
+    before=await compile(text,format,boards)
+  const quick=fast||before.layout!==layoutOf(text)
   const {code:planned,verify,adjust,warnings=[],...details}=plan(text,before,edit)
-  let code=planned,after=await compile(code,format,boards,fast)
+  let code=planned,after=await compile(code,format,boards,quick,sized)
   const adjusted=adjust?.(after)
   if(adjusted){
     code=adjusted
-    after=await compile(code,format,boards)
+    after=await compile(code,format,boards,quick,sized)
   }
   const checked=verify?.(after)
   if(edit.kind==='size')details.size=checked.size

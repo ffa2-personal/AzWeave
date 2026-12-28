@@ -19,7 +19,7 @@ import {linkWarnings} from './links.mjs'
 import {smallText} from './legibility.mjs'
 import {sizePeople,sizePeopleOnce} from './person-size.mjs'
 import {deprecations} from './d2-deprecations.mjs'
-import {captureArrangement,keepArrangement} from './arrangement.mjs'
+import {captureArrangement,keepArrangement,talaSizes} from './arrangement.mjs'
 
 // Each D2 instance has its own WASM worker. A check (or the two sides of a
 // comparison) must never sit in front of the next editor render.
@@ -88,7 +88,8 @@ export async function inspectD2(text,sourceFormat,architecture){
 // routingBudget: the router's search steps for the whole file.
 // arrangement: also return the TALA arrangement the drawing was made from.
 // candidates: earlier TALA arrangements to draw a fully pinned edit on.
-async function compile(engine,{text,format=false,check=false,move,nodeLabel,sourceFormat='d2',includeD2=false,compare=false,previewLayout,baseOnly=false,routingBudget=fileBudget,includeMembers=false,boardDetails=false,arrangement=false,candidates}){
+// talaSizes: with previewLayout 'elk' on a TALA diagram, give each leaf TALA's box.
+async function compile(engine,{text,format=false,check=false,move,nodeLabel,sourceFormat='d2',includeD2=false,compare=false,previewLayout,baseOnly=false,routingBudget=fileBudget,includeMembers=false,boardDetails=false,arrangement=false,candidates,talaSizes:asTala=false}){
   if(typeof text!=='string')throw Error('D2 source is required.')
   const semantic=sourceFormat==='azweave'
   const compiled=semantic?compileAzWeave(text):null
@@ -106,7 +107,8 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
       }
       return {text:result}
     }
-    const layout=previewLayout==='elk'?'elk':layoutOf(text)
+    // A move or rename reads keys and connections, never where shapes are.
+    const layout=previewLayout==='elk'||move?'elk':layoutOf(text)
     // A fully pinned edit can keep an earlier TALA arrangement; see arrangement.mjs.
     let kept=null,quick=null
     if(layout==='tala'&&candidates?.length&&!check&&!nodeLabel&&!move&&!compare&&Object.keys(pins(text)).length){
@@ -146,6 +148,7 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
       return {text:remapExplanations(remapViews(remapPorts(code,diagram.connections,updated.connections,to),to),to),nodeMoves}
     }
     if(!once&&!kept)({diagram,renderOptions,graph}=await sizePeople(engine,d2,{layout,pad:32},first))
+    if(asTala&&layout==='elk'&&layoutOf(text)==='tala')talaSizes({diagram,graph})
     if(arrangement&&layout==='tala')extra.arrangement={...captureArrangement({diagram,graph}),...kept?{reused:true}:{}}
     extra.warnings.push(...linkWarnings(diagram,graph.ast),...await deprecations(engine,d2,!semantic))
     const positions=pins(text)

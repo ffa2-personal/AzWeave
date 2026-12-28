@@ -1,5 +1,7 @@
 import {sourceFormat} from '../core/formats.mjs'
 import {editLabel} from './node-label.js'
+import {d2Positions} from './d2-view.js'
+import {pin} from '../core/d2-source.mjs'
 import {journeysForOperation} from './studio-journeys.js'
 import {isolateHistory} from '@codemirror/commands'
 import {setField} from '../core/azweave-edit.mjs'
@@ -117,6 +119,9 @@ export function setupInspector({source,api,current,editor,visual,openView,openBo
     if(next===code)return
     editor.dispatch({changes:{from:0,to:code.length,insert:next},annotations:isolateHistory.of('full')})
   }
+  // A new label keeps every shape where it is on screen, as an edit on the
+  // canvas does, so the arrangement is kept. Reapply layout arranges again.
+  const relabel=next=>commit(svg?.d2&&!svg.d2.sequence&&!svg.querySelector('[data-lane]')?pin(next,d2Positions(svg)):next)
   function editConnection(edge=selected){
     if(!edge?.src||!svg||svg.d2.sequence||!svg.d2.edges.includes(edge))return
     const file=current(),original=code
@@ -307,7 +312,7 @@ export function setupInspector({source,api,current,editor,visual,openView,openBo
     add(caption,'h2','',title)
     add(caption,'small','',block?contentTools.title(block):edge?'Connection':serviceName(service)||image?.title||(n.group?'Boundary':'Node'))
     if(!edge&&!n.group&&!svg.d2.sequence&&!['sql_table','sql-table','class'].includes(n.type))
-      tool(entity,'Edit label',()=>editLabel(n,{dialog,api,source,current,commit}),'Pencil')
+      tool(entity,'Edit label',()=>editLabel(n,{dialog,api,source,current,commit:relabel}),'Pencil')
     const tabs=add(body,'div','inspectorTabs')
     for(const [key,label] of [['properties','Properties'],['connections',edge?'Endpoints':'Connections']]){
       const btn=button(tabs,label,()=>{
@@ -340,7 +345,7 @@ export function setupInspector({source,api,current,editor,visual,openView,openBo
     const board=svg.d2.boardLinks.get(n.id)
     if(board)link(piece,'Open board',pageTitle(svg.d2,board),()=>openBoard(board),'ArrowRight')
     if(block){
-      contentTools.controls(piece,n,block,()=>editLabel(n,{dialog,api,source,current,commit}))
+      contentTools.controls(piece,n,block,()=>editLabel(n,{dialog,api,source,current,commit:relabel}))
     }else if(edge){
       add(piece,'p','pathLabel',connectionLabel(n,name))
       if(!svg.d2.sequence)link(piece,'Edit connection label',n.label||'Add a label',()=>editConnection(n),'Pencil')

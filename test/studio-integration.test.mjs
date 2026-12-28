@@ -50,11 +50,14 @@ test('Studio dry runs validate drafts without saving or adopting an imported fil
   assert.equal(plan.revision,revision)
   assert.deepEqual(plan.blockers,[])
   assert.equal(plan.text,plan.prefix+text)
-  assert.deepEqual(readdirSync(dir),[name])
+  // The create left the diagram and its save log. Previews add nothing.
+  const log=file=>readFileSync(join(dir,file+'.history.jsonl'),'utf8').trim().split('\n').map(line=>JSON.parse(line))
+  assert.deepEqual(readdirSync(dir),[name,name+'.history.jsonl'])
+  assert.deepEqual(log(name).map(e=>[e.event,e.action,e.contributor]),[['created','studio',null]])
   await request('workshopCopy',{name,to},409)
   await request('workshopCopy',{name,to,revision,text:'changed'},400)
   await request('create',{name:to,text:plan.text,workshopFrom:{name,revision}},400)
-  assert.deepEqual(readdirSync(dir),[name])
+  assert.deepEqual(readdirSync(dir),[name,name+'.history.jsonl'])
   const update=await request('save',{name,revision,text:draft.text})
   await request('workshopCopy',{name,to,revision},409)
   const original=readFileSync(join(dir,name))
@@ -70,7 +73,11 @@ test('Studio dry runs validate drafts without saving or adopting an imported fil
   assert.deepEqual(readFileSync(join(dir,name)),original)
   assert.deepEqual(readFileSync(join(dir,name+'.docs.json')),documentation)
   assert.equal(readFileSync(join(dir,to),'utf8'),checked.text)
-  assert.deepEqual(readdirSync(dir).sort(),['Orphan.azweave.docs.json',name,name+'.docs.json',to])
+  assert.deepEqual(readdirSync(dir).sort(),['Orphan.azweave.docs.json',name,name+'.docs.json',name+'.history.jsonl',to,to+'.history.jsonl'])
+  // Studio's save and the refused copy of the stale revision are in the original's log; the copy starts its own.
+  assert.deepEqual(log(name).map(e=>[e.event,e.action]),[['created','studio'],['saved','studio']])
+  assert.deepEqual(log(to).map(e=>[e.event,e.action,e.copiedFrom,e.summary]),[['created','studio',source,`Workshop copy of "${name}"`]])
+  assert.ok(!log(to).concat(log(name)).some(e=>JSON.stringify(e).includes('Agenda')))
 })
 
 test('read-only Studio can prepare proposals and Workshop copies without writing',async t=>{

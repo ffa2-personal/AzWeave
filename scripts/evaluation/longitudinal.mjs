@@ -21,11 +21,13 @@ const fixture=name=>fs.readFileSync(join(fixtures,name),'utf8')
 const timeline=await import(pathToFileURL(join(fixtures,'timeline.mjs')).href)
 const {diagram,kept,steps,contributors,readAt}=timeline
 
-// One MCP server process per session, all on the same isolated library.
-async function connect(dir,...flags){
+// One MCP server process per session, all on the same isolated library. A
+// session may carry a contributor label, the way a user sets one: in the
+// environment the server is started with.
+async function connect(dir,{flags=[],contributor}={}){
   const client=new Client({name:'longitudinal-evaluation',version:'1'})
-  // No inherited AZWEAVE_DIR: the server may only ever see the temporary folder.
-  const env={AZWEAVE_DIR:dir}
+  // No inherited AZWEAVE_DIR or label: the server may only ever see the temporary folder.
+  const env={AZWEAVE_DIR:dir,...(contributor&&{AZWEAVE_CONTRIBUTOR:contributor})}
   for(const key of ['PATH','Path','SystemRoot','TEMP','TMP','HOME','USERPROFILE'])if(process.env[key])env[key]=process.env[key]
   await client.connect(new StdioClientTransport({command:process.execPath,args:[join(root,'mcp.mjs'),...flags],env,cwd:root,stderr:'ignore'}))
   // Returns what the server returned, including a refusal.
@@ -45,7 +47,7 @@ export async function replay(dir){
   const keep=(name,value)=>fs.writeFileSync(path(name),typeof value==='string'?value:JSON.stringify(value,null,2)+'\n')
   const read=name=>fs.readFileSync(path(name),'utf8')
   const session=async by=>{
-    if(!sessions.has(by))sessions.set(by,{...await connect(dir),revision:null})
+    if(!sessions.has(by))sessions.set(by,{...await connect(dir,{contributor:contributors[by].name}),revision:null})
     return sessions.get(by)
   }
   const must=(step,result)=>{
@@ -142,7 +144,7 @@ export async function replay(dir){
 // What a new architect has: the folder, and a read-only session on it. Nothing
 // is taken from the replay's memory, so baselines are found by reading the folder.
 export async function gather(dir){
-  const reader=await connect(dir,'--read-only'),editor=await connect(dir)
+  const reader=await connect(dir,{flags:['--read-only']}),editor=await connect(dir)
   try{
     const files=fs.readdirSync(dir).sort()
     const text=name=>fs.existsSync(join(dir,name))?fs.readFileSync(join(dir,name),'utf8'):null
@@ -158,6 +160,8 @@ export async function gather(dir){
       source:await reader.call('read_diagram',{name:diagram}),
       inspect:await reader.call('inspect_diagram',{name:diagram}),
       documentation:await reader.call('list_documentation',{name:diagram}),
+      // The save log, as the read tool returns it.
+      history:await reader.call('diagram_history',{name:diagram,limit:500}),
       review:await reader.call('review_design',{name:diagram,detail:'summary'}),
       summary:await reader.call('design_summary',{name:diagram,spec,evidence,asOf:readAt}),
       evaluated:await reader.call('evaluate_architecture',{name:diagram,spec,evidence,asOf:readAt}),
@@ -191,6 +195,8 @@ function classify(facts,extra=''){
 }
 const fact=(need,kind,via,found,caveat)=>({need,kind,via,found:!!found,...(caveat&&{caveat})})
 const stepOf=id=>steps.find(step=>step.id===id)
+// The saved revisions the save log lists, as the read tool returned them.
+const saves=c=>(c.history?.entries??[]).filter(e=>e.event==='created'||e.event==='saved')
 const nameOf=by=>contributors[by].name
 
 // Each probe reads the gathered context `c`. `truth` is the replay's own record
@@ -206,7 +212,9 @@ const probes=[
       fact('why it was removed','note','inspect_diagram model.questions (answer of '+(reason?.id??'a question')+')',reason,
         'only if the author writes it; the answered question still points at the removed node and nothing links it to the removal'),
       fact('the date of the removal','record','',found(removal.date)),
-      fact('who removed it','record','',found(nameOf(removal.by)))],bracket)
+      // The label on the log entry of the revision that removed it, not a name found anywhere.
+      fact('who removed it','record','diagram_history (contributor of the removing revision, unverified)',found(nameOf(removal.by))||
+        saves(c).some(e=>e.revision===truth.log.find(entry=>entry.id===removal.id).revision&&e.contributor?.label===nameOf(removal.by)))],bracket)
   }],
   ['Q2','Which decision superseded which, and why?',c=>{
     const decisions=c.inspect.model.decisions??[],next=decisions.find(d=>d.supersedes),old=decisions.find(d=>d.id===next?.supersedes)
@@ -293,9 +301,10 @@ const probes=[
     const approved=earlier.filter(h=>c.baselines.some(b=>b.record.sourceDigests.architecture===h.revision))
     return classify([
       fact('the source text of revision 3','record','',Object.values(c.texts).some(text=>text===third.text)||c.source.text===third.text),
-      fact('any trace of revision 3 (its revision hash)','record','',found(third.revision)),
-      fact('a list of earlier revisions','record','',c.files.filter(name=>/\.azweave/i.test(name)).length>1||Object.keys(c.source).some(key=>/history|revisions|previous/i.test(key)))],
-      `The replay saved ${truth.history.length} revisions. The folder holds one .azweave file and read_diagram returns only the current text. ${approved.length} of the ${earlier.length} earlier revisions are identifiable by a baseline's source digest, as a normalized design without source text; revision 3 is not one of them.`)
+      fact('any trace of revision 3 (its revision hash)','record','diagram_history (revision)',found(third.revision)||saves(c).some(e=>e.revision===third.revision)),
+      fact('a list of earlier revisions','record','diagram_history (entries)',c.files.filter(name=>/\.azweave$/i.test(name)).length>1||Object.keys(c.source).some(key=>/history|revisions|previous/i.test(key))||
+        earlier.every(h=>saves(c).some(e=>e.revision===h.revision)))],
+      `The replay saved ${truth.history.length} revisions. The folder holds one .azweave file and read_diagram returns only the current text. ${approved.length} of the ${earlier.length} earlier revisions are identifiable by a baseline's source digest, as a normalized design without source text; revision 3 is not one of them. diagram_history lists ${saves(c).length} saved revisions by hash; it holds no source text, so none of them can be read back.`)
   }],
   ['Q10','Who approved each baseline, and when?',c=>{
     const all=(test)=>c.baselines.length>0&&c.baselines.every(test)
@@ -318,34 +327,41 @@ const probes=[
       `Open at approval: ${c.baselines.map(b=>`${b.record.approval.approvedAt.slice(0,10)} [${b.record.questions.open.join(', ')}]`).join(', ')}. A question has owner and due, and no field for the answer's date or author; between approvals its state is not kept.`)
   }],
   ['Q12','Who made each revision: which person or assistant session, through Studio or MCP?',(c,truth,found)=>{
-    const outputs=JSON.stringify([c.source,c.inspect,c.listed,c.documentation,c.summary,c.evaluated,c.verified])
+    const outputs=JSON.stringify([c.source,c.inspect,c.listed,c.documentation,c.summary,c.evaluated,c.verified,c.history])
+    const labelled=saves(c).filter(e=>e.contributor),studio=saves(c).filter(e=>e.action==='save_studio_copy'||e.action==='studio')
     const named=Object.values(contributors).filter(({name})=>found(name)||outputs.includes(name))
     const authorFields=Object.entries(c.writeFields).filter(([,fields])=>fields.some(field=>/author|contributor|editor|session|^by$|modifiedBy/i.test(field)))
     return classify([
-      fact('the contributor of any revision','record','',named.length),
-      fact('an author, session or client field in what the read tools return','record','',/"(author|contributor|editor|modifiedBy|updatedBy|session|client)"/i.test(outputs)),
-      fact('whether a change came back from Studio','record','',/@origin/.test(c.source.text)||found('@origin')),
+      fact('the contributor of any revision','record','diagram_history (contributor, unverified)',named.length),
+      fact('an author, session or client field in what the read tools return','record','diagram_history (contributor, client)',/"(author|contributor|editor|modifiedBy|updatedBy|session|client)"/i.test(outputs)),
+      fact('whether a change came back from Studio','record','diagram_history (action)',/@origin/.test(c.source.text)||found('@origin')||studio.length),
       fact('a write tool argument for the author of an edit','record','',authorFields.length)],
-      `${Object.keys(c.writeFields).length} write tools were listed and ${authorFields.length} of them take an author, contributor or session. People appear only as decision and question owners (${[...new Set([...c.inspect.model.decisions,...c.inspect.model.questions].map(r=>r.owner).filter(Boolean))].join(', ')}) and as baseline reviewers, which name who owns or approved something, not who edited the file.`)
+      `${Object.keys(c.writeFields).length} write tools were listed and ${authorFields.length} of them take an author, contributor or session. diagram_history returned ${saves(c).length} saved revisions, ${labelled.length} with a contributor label (${[...new Set(labelled.map(e=>e.contributor.label))].join(', ')}) and ${studio.length} saved from a Studio copy. A label is typed once for a session, in the environment its server starts with, and is not verified. Apart from the log, people appear only as decision and question owners (${[...new Set([...c.inspect.model.decisions,...c.inspect.model.questions].map(r=>r.owner).filter(Boolean))].join(', ')}) and as baseline reviewers, which name who owns or approved something, not who edited the file.`)
   }],
   ['Q13','When was each change made?',(c,truth,found)=>{
     const dates=[...new Set(truth.log.filter(entry=>entry.revision).map(entry=>entry.date))]
     const seen=dates.filter(date=>found(date)),decisionDates=new Set(c.inspect.model.decisions.map(d=>d.date))
     const outputs=JSON.stringify([c.source,c.inspect,c.listed,c.documentation])
+    const timed=truth.history.filter(h=>saves(c).some(e=>e.revision===h.revision&&!Number.isNaN(Date.parse(e.time))))
     return classify([
-      fact('a time for each saved revision','record','',/"(savedAt|updatedAt|modifiedAt|createdAt|timestamp|mtime)"/i.test(outputs)),
+      fact('a time for each saved revision','record','diagram_history (time)',/"(savedAt|updatedAt|modifiedAt|createdAt|timestamp|mtime)"/i.test(outputs)||
+        (truth.history.length>0&&timed.length===truth.history.length)),
       fact('the dates of some changes','note','inspect_diagram model.decisions (date)',seen.length,
         `only if the author writes it; ${seen.length} of ${dates.length} change dates appear anywhere in the folder, ${seen.filter(d=>decisionDates.has(d)).length} of them as a decision date`)],
-      `Approval and evaluation times (${c.baselines.map(b=>b.record.approval.approvedAt.slice(0,10)).join(', ')}), evidence times and snapshot times are kept in their own records. No read tool returned a save time for the diagram.`)
+      `Approval and evaluation times (${c.baselines.map(b=>b.record.approval.approvedAt.slice(0,10)).join(', ')}), evidence times and snapshot times are kept in their own records. ${timed.length?`diagram_history returned the time of ${timed.length} of the ${truth.history.length} saved revisions, read from the clock of the machine that saved; the replay runs in one sitting, so these are not the simulated dates.`:'No read tool returned a save time for the diagram.'}`)
   }],
   ['Q14','A session was interrupted after a refused write. What was it about to change, and was anything lost?',(c,truth)=>{
     const refused=truth.log.find(entry=>entry.do==='stale'),intent=stepOf(refused.id).args
     const expected=name=>name===diagram||Object.values(kept).includes(name)||/\.baseline-[0-9a-f]+\.json$/.test(name)
     const portal=c.inspect.model.services.find(s=>s.id===intent.node)
+    const logged=(c.history.entries??[]).filter(e=>e.event==='refused')
     return classify([
-      fact('a trace of the refused write (journal, conflict copy or log)','record','',c.files.some(name=>!expected(name))),
+      fact('a trace of the refused write (journal, conflict copy or log)','record','diagram_history (event refused, held, current)',
+        logged.length||c.files.some(name=>!expected(name)&&!name.endsWith('.history.jsonl'))),
       fact('the change the interrupted session intended','record','',portal?.[intent.field]===intent.value||/portal[^\n]*identity/.test(c.source.text))],
-      `The write was refused with "${refused.message}" and the saved file was left as the other contributor wrote it. The next session read that file and carried on; nothing tells it that an edit to ${intent.node} was pending.`)
+      `The write was refused with "${refused.message}" and the saved file was left as the other contributor wrote it. `+(logged.length
+        ?`diagram_history records ${logged.length} refused write: ${logged.map(e=>`${e.action} by ${e.contributor?.label??'an unnamed session'} ("${e.summary}")`).join('; ')}. The log names the tool and the IDs it addressed. It keeps no content, so the value the session meant to set is not recoverable.`
+        :`The next session read that file and carried on; nothing tells it that an edit to ${intent.node} was pending.`))
   }],
   ['Q15','Can the new architect find the companion, baselines, evidence, contract and snapshots through the product?',c=>{
     const others=c.files.filter(name=>name!==diagram)
@@ -363,8 +379,9 @@ export async function run(){
   const dir=fs.mkdtempSync(join(tmpdir(),'azweave-longitudinal-'))
   try{
     const truth=await replay(dir),context=await gather(dir)
-    // Does this text appear anywhere in the persisted files?
-    const found=needle=>Object.values(context.texts).some(text=>text.includes(needle))
+    // Does this text appear anywhere in the persisted files? The save log counts
+    // only through the read tool that returns it, so its file is left out here.
+    const found=needle=>Object.entries(context.texts).some(([name,text])=>!name.endsWith('.history.jsonl')&&text.includes(needle))
     const rows=probes.map(([id,question,probe])=>({suite:'longitudinal',id,question,...probe(context,truth,found)}))
     return {log:truth.log,files:context.files,rows}
   }finally{fs.rmSync(dir,{recursive:true,force:true})}

@@ -8,7 +8,7 @@ Read the [evaluation spec](AW-52-evaluation.md) for the method. Reproduce every 
 
 Does an architect using AzWeave make better, more defensible decisions, and leave an architecture others can reliably continue?
 
-**Part of it is answered.** What AzWeave is given, it keeps: across seven changes and three editable round trips, no decision, status, identifier or rationale was lost or silently changed. It does not yet notice most of what a change invalidates, several checks cannot tell a defective design from a correct one, and it keeps no history between approvals. Whether this adds up to better decisions than an experienced architect with a general assistant is **not answered**: that needs the live suites.
+**Part of it is answered.** What AzWeave is given, it keeps: across seven changes and three editable round trips, no decision, status, identifier or rationale was lost or silently changed. It does not yet notice most of what a change invalidates, several checks cannot tell a defective design from a correct one, and between approvals it keeps a log of saves without the earlier text. Whether this adds up to better decisions than an experienced architect with a general assistant is **not answered**: that needs the live suites.
 
 ## Status of every claim
 
@@ -31,7 +31,7 @@ Does an architect using AzWeave make better, more defensible decisions, and leav
 | Silent approval or agreement changes | 0 | 0 across seven changes and one approval | Observed. Met |
 | Independent handoff requirements recovered | ≥ 95% | — | Untested. Needs suite 5 |
 | Critical information lost in supported round trips | 0 | 0 in Studio edits, the Studio return and MCP revisions. Mermaid and D2 export carry no records. | Observed. Met for editable round trips |
-| Reduction in manual reconstruction effort | ≥ 30% | No control arm. 5 of 15 questions fully recoverable, 7 partly, 3 lost. | Baseline only |
+| Reduction in manual reconstruction effort | ≥ 30% | No control arm. 5 of 15 questions fully recoverable, 10 partly, none lost since [G6](AW-52-gaps.md#g6). | Baseline only |
 | Advantage on change and handoff | ≥ 15 points | — | Untested. No rival has been scored |
 
 Calibration notes. "Contradictions detected" should count only findings that tell a defect from its control, which gives 7 of 9 since G4 and G5, and gave 4 before. "Round trips" should name the supported editable transitions, because Mermaid and D2 are picture formats by design. "Reconstruction effort" needs the suite 5 control arm before it has a baseline.
@@ -81,10 +81,15 @@ Observed. 43 steps, 20 saved revisions, 4 contributors, 2 approved baselines, on
 | Result | Questions |
 | --- | --- |
 | Recoverable (5) | Which decision superseded which and why. The design at last approval and what changed since. Whether a rename carried its history (reported as a probable rename, marked as inferred, since [G7](AW-52-gaps.md#g7)). Which evidence expired and what it weakens. Who approved each baseline and when. |
-| Partial (7) | Why a component was removed (no date or author). Agreed decisions the diagram no longer reflects. Whether a divergence was accepted. Customer priority then and now. How each question was answered. When each change was made. Finding the companion files. |
-| Lost (3) | What an earlier revision looked like. Who made each revision. What an interrupted session intended. |
+| Partial (10) | Why a component was removed (no date). Agreed decisions the diagram no longer reflects. Whether a divergence was accepted. Customer priority then and now. How each question was answered. When each change was made. Finding the companion files. Since [G6](AW-52-gaps.md#g6): what an earlier revision looked like, who made each revision, and what an interrupted session intended. |
+| Lost (0) | None since G6. Before it: what an earlier revision looked like, who made each revision, what an interrupted session intended. |
 
-- The store keeps one file per diagram with no author, time or history. Two of 19 earlier revisions are identifiable, through a baseline digest.
+- Since G6 the store keeps a save log beside each diagram, read with `diagram_history`: every saved revision with its time, tool and a typed contributor label, and each refused write. It keeps no source text. The three questions that were lost are now partial, each for a stated reason:
+  - **Who made each revision (`Q12`).** All 20 revisions carry a label and the Studio return is marked. The label is set once per session in `AZWEAVE_CONTRIBUTOR`, so the probe's fourth fact, a write tool argument for the author, is still missing.
+  - **What an interrupted session intended (`Q14`).** The refusal is logged with its tool and the node and field it addressed. The value it meant to set is not kept, by the owner's decision.
+  - **What an earlier revision looked like (`Q9`).** Every revision is listed by hash. None can be read back.
+- **When each change was made (`Q13`)** stays partial: a time is now recorded for all 20 revisions, but the suite scores a question as partial whenever one of its facts depends on what an author chose to write, and the decision dates still do. The times are the saving machine's clock, so the replay records the day it ran, not the simulated dates.
+- Two of 19 earlier revisions are identifiable as a normalized design, through a baseline digest.
 - The recoverable answers depend on files the user keeps beside the diagram. The product neither lists them nor opens one by name.
 - An agreed `zone-redundant` decision stood beside `redundancy: none` on the API with 0 conflicts reported. The November approval went through while a decision and a question pointed at a removed component.
 
@@ -166,7 +171,7 @@ Ranked by benchmark weight, then by whether the outcome is unsafe (a wrong desig
 | 3 | A change never flags the assumptions it invalidates and never proposes reopening a decision | Suite 3, columns d and e, all seven changes | Change, decisions | [AW-51B](AW-51-review.md#aw-51b), widened by [G3](AW-52-gaps.md#g3) |
 | 4 | Review questions fire whether or not the design already answers them. **Closed by G4.** | D3, D4 and D6 controls, now clean | Correctness | [G4](AW-52-gaps.md#g4) |
 | 5 | Any edit marks all evidence mismatched. Evidence expiry covered recovery time only until [G5](AW-52-gaps.md#g5), which reads it for review-verified requirements too | D7, now detected. Suite 8 evidence column. Suite 3 budget change. | Traceability | [AW-51F](AW-51-review.md#aw-51f), widened by [G5](AW-52-gaps.md#g5) |
-| 6 | No history, author or time between approvals. Companion files are neither listed nor found by name. | Suite 6 Q1, Q9, Q11 to Q15 | Handoff | [AW-30](AW-30-lifecycle.md), widened by [G6](AW-52-gaps.md#g6) |
+| 6 | No history, author or time between approvals: **narrowed by G6**, which logs each save and refusal without source text. Companion files are neither listed nor found by name. | Suite 6 Q1, Q9, Q11 to Q15 | Handoff | [AW-30](AW-30-lifecycle.md), widened by [G6](AW-52-gaps.md#g6) |
 | 7 | A rename does not carry the companion, and reads as a removal plus an addition against a baseline. Closed by G7: Q4 is now recoverable. | Suite 8 rename. Suite 6 Q4. | Traceability, handoff | [G7](AW-52-gaps.md#g7) |
 | 8 | Fixed. Spec Kit dropped an answered question that its mapping still targets | Suite 8, contract to Spec Kit | Handoff | [G8](AW-52-gaps.md#g8) |
 | 9 | Dependency rules cover two cases, and a map the assistant wrote can agree with a wrong design | D8. [AW-50 handoff](AW-50-status.md) | Correctness | [AW-35](AW-35-dependencies.md) coverage, [AW-51A](AW-51-review.md#aw-51a) provenance. No new spec. |

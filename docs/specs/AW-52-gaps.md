@@ -211,6 +211,17 @@ G3 notes: change the progressive observer's rule for column `e` to count a retur
 
 **Out of scope.** Real-time collaboration. Identity verification.
 
+**Built in batch 2: the log and one read tool.** See [save history](../AZWEAVE.md#save-history). The owner chose a log only, so no source text is kept and the manifest stays with AW-30.
+
+| Row | Was | Now | Why not `recoverable` |
+| --- | --- | --- | --- |
+| `Q12` | lost | partial | The contributor label is set once per session in `AZWEAVE_CONTRIBUTOR`. The probe also asks for a write tool argument for the author, and no tool takes one. |
+| `Q13` | partial | partial | A time is recorded for every revision. The suite scores a question as partial when one fact depends on what an author wrote, and the decision dates do. |
+| `Q14` | lost | partial | The refusal is logged with the tool and the IDs it addressed. Its content is not kept. |
+| `Q9` | lost | partial | A side effect: the log lists every revision by hash. No revision can be read back without source retention. |
+
+`Q15` is unchanged and still needs the manifest. Not built: a Studio view of the history, a log in the hosted Studio's browser store, and coalescing of Studio's frequent saves.
+
 ## G7
 
 **P1 · Carry a rename into the records that depend on it.**

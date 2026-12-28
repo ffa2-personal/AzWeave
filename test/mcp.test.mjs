@@ -1604,7 +1604,8 @@ test('local assistant can edit a diagram without overwriting concurrent changes'
   const exported=await viewer.callTool({name:'export_mermaid',arguments:{name}})
   assert.match(exported.structuredContent.text,/flowchart LR/)
   assert.ok(!exported.structuredContent.text.includes('Private'))
-  assert.deepEqual(fs.readdirSync(dir).sort(),[name,legacy])
+  // The save log is the only file the writes above added beside the diagram.
+  assert.deepEqual(fs.readdirSync(dir).sort(),[name,name+'.history.jsonl',legacy])
   assert.equal(fs.readFileSync(join(dir,legacy),'utf8'),original)
   assert.equal((await call('convert_mermaid',{name:legacy,text:original})).isError,true)
   assert.equal((await call('validate_d2',{text:'A: {'})).isError,true)
@@ -1917,7 +1918,7 @@ test('Mermaid and compiled D2 exports say which AzWeave records they leave out',
   const {revision}=await call(await connect())('create_diagram',{name,text})
   const saved=await read('export_mermaid',{name})
   assert.deepEqual(saved,exported)
-  assert.deepEqual(fs.readdirSync(dir),[name])
+  assert.deepEqual(fs.readdirSync(dir),[name,name+'.history.jsonl'])
   assert.equal((await read('read_diagram',{name})).revision,revision)
 })
 test('targeted writes address one parallel edge and carry inline targets through renames',async t=>{

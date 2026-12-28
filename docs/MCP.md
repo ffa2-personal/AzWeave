@@ -178,6 +178,7 @@ These tools accept a `policies?` argument beside `spec`, an array of [inline pol
 | `list_diagrams` | `{}` | `items`, the `.d2` and `.azweave` filenames, and `folder`, the full path of the library |
 | `get_node_label` | `name`, `id` | Visible base node label as `format`, `content`, `language` and `revision`. Available read-only. |
 | `read_diagram` | `name` | Exact source including notes, references, revision |
+| `diagram_history` | `name`, `limit?` (1–500, default 50) | The [save log](#save-history): `revision`, `total`, `returned` and `entries`, oldest first, the most recent `limit` of them. Available read-only. |
 | `inspect_diagram` | `name` | Compiled inventory, warnings, revision and (for AzWeave) `model`, without the whole source |
 | `inspect_visual` | `name` or `text`, `format?`, `fullLabels?` | [Studio editing inventory](#visual-editing) and saved revision. Labels and code over 200 characters are cut, with `labelLength` or `contentLength`, unless `fullLabels` is true. Read-only. |
 | `preview_visual_edit` | `name` or `text`, `format?`, `edit` | Validated source, effects, IDs and warnings. Read-only. |
@@ -262,6 +263,24 @@ Use `get_node_label` with the exact dotted ID from `inspect_diagram`. Pass the r
 ```
 
 Send raw content up to 32,768 characters without D2 delimiters. Choose `text`, `markdown` or `code`. Only code takes a required `language` from the tool schema. Outputs use `null` for plain text language and `markdown` for Markdown. Removing a label leaves an explicit empty caption. Use source editing for special shapes, complex quoted keys or conflicting overrides. Snippets are displayed without execution.
+
+## Save history
+
+`diagram_history` returns the [save log](AZWEAVE.md#save-history) of a saved `.d2` or `.azweave` file. It is read-only, works in `--read-only` sessions and never creates or changes a file.
+
+```json
+{"name":"Orders API.azweave","limit":20}
+```
+
+Each entry has `time` (UTC), `event` (`created`, `saved`, `renamed` or `refused`), `action` (the tool that wrote, or `studio`), `contributor`, `client` and a one-line `summary` that names IDs only. A saved revision has `previous` and `revision`. A refused write has `held`, the revision the caller sent, and `current`. A Workshop copy's first entry has `copiedFrom` with the original name and revision.
+
+- **Labels are unverified.** `contributor` is `{"label": "...", "verified": false}`: the name typed in `AZWEAVE_CONTRIBUTOR` when that session's server was started, or `null` when none was set. `client` is the name and version the MCP client reported. Report both as stated, not as identity. To label your own saves, add the variable to the server's `env` beside `AZWEAVE_DIR`. No tool takes a contributor argument.
+- **Bounded.** The result holds the most recent `limit` entries and `total`. A log longer than 4 MiB is read from its end and says so in `truncated`. Lines that are not log entries are skipped and counted in `unreadable`.
+- **No content.** The log holds no source text, diff or refused content. An earlier revision cannot be read back, and a refused write shows the tool and the IDs it addressed, not the value it meant to set.
+- **Empty.** A diagram saved before logging began returns `total: 0` with a `message`. Its log starts with the next save.
+- **Write results.** A write tool's result is unchanged. Only when a save succeeded but its log line could not be written does the result carry `historyWarning`. `create_diagram` is refused with `History already exists for this name` when a log is left from a diagram removed outside AzWeave.
+
+A write refused with `Revision conflict` is logged, so a later session can see that an edit was pending and what it addressed.
 
 ## Attached documentation
 

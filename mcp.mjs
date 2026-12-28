@@ -11,6 +11,7 @@ import {strictArguments} from './src/server/tool-arguments.mjs'
 import {z} from 'zod'
 import {documentation} from './src/server/documentation.mjs'
 import {api,dir,readOnly} from './src/server/store.mjs'
+import {writer,describeCall} from './src/server/history.mjs'
 import {drawings,drawingSource} from './src/core/diagram-templates.mjs'
 import {snippets,starters} from './src/core/d2-source.mjs'
 import {appendRef,references,learnUrl} from './src/core/references.mjs'
@@ -122,8 +123,9 @@ async function write(action,args,inspected){
     const invalid=warnings.find(w=>['missing_scene_node','missing_board','missing_view'].includes(w.code))
     if(invalid)throw Error(`${invalid.message} ${invalid.id}`)
   }
-  const {revision}=api(action,args)
-  return {name:args.name,revision,shapes:shapes.length,connections:edges.length,warnings}
+  // historyWarning is present only when the save stands but its history line could not be written.
+  const {revision,historyWarning}=api(action,args)
+  return {name:args.name,revision,shapes:shapes.length,connections:edges.length,warnings,...(historyWarning&&{historyWarning})}
 }
 // Assistants skip a separate map check but always save, so check the map here.
 async function mapped({expectedNodes,expectedEdges,...args}){
@@ -323,12 +325,15 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
     // Every tool refuses arguments it does not define; see tool-arguments.mjs.
     server.registerTool(id,{description,inputSchema:strictArguments(z.object(inputSchema)),annotations:{
       readOnlyHint,destructiveHint:['update_diagram','set_story','remove_journey','remove_documentation','remove_objective','remove_intent','apply_visual_edit','save_studio_copy'].includes(id),openWorldHint:id==='open_in_studio',idempotentHint:readOnlyHint&&id!=='open_in_studio'
-    }},async args=>{
+    }},args=>writer.run(readOnlyHint?undefined:saveContext(id,args),async()=>{
       try{
         const data=await fn(args)
         return {content:[{type:'text',text:JSON.stringify(data)},...(attached.get(data)??[])],structuredContent:Array.isArray(data)?{items:data}:data}
       }
       catch(e){
+        // A tool that found the stale revision itself still leaves the refusal in the save log.
+        if(e.status===409&&!e.recorded&&!readOnlyHint&&!id.endsWith('_documentation')&&typeof args.revision==='string')
+          try{api('refused',{name:args.name,revision:args.revision})}catch{}
         const message=e.code==='ENOENT'&&e.diagram?'Diagram not found.':e.code==='EEXIST'?'Name already in use.':
           e.code==='ENOENT'?'A local AzWeave file is missing. Run npm run build in the AzWeave folder, then retry.':
           e.code?'Could not access the local diagram.':e.status===409&&id.endsWith('_documentation')?'Revision conflict. Read list_documentation again and merge before retrying.':
@@ -340,7 +345,12 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
         }
         return {isError:true,content:[{type:'text',text:message}]}
       }
-    })
+    }))
+  }
+  // What the save log records about a write: the tool, the IDs it addressed and the client's own name.
+  function saveContext(id,args){
+    const client=server.server.getClientVersion()
+    return {action:id,summary:describeCall(id,args),client:client?[client.name,client.version].filter(Boolean).join(' '):null}
   }
   tool('get_agent_guide','Start here. No args returns the short workflow and whether this session is read-only. Supply topic for one section, query for a ranked search or topic "all" for the full guide.',
     {topic:z.enum(['all',...guideSections.index.map(t=>t.topic)]).optional(),query:z.string().trim().min(1).max(200).optional()},true,
@@ -656,6 +666,11 @@ Group by owner when known. Distinguish a service or boundary owner from an assig
     const doc=api('read',args)
     return {...doc,references:references(doc.text).map(({title,url,node})=>({title,url,node}))}
   })
+  tool('diagram_history','Read the save log of a .d2 or .azweave file: one entry per saved revision and per write refused for a stale revision, oldest first. Each has time (UTC), event (created, saved, renamed or refused), action (the tool, or studio), previous and revision, or held and current for a refusal, and a one-line summary naming IDs only. Returns the most recent entries with total. contributor is a label typed by whoever started that session (AZWEAVE_CONTRIBUTOR) and client is the name the client reported: neither is verified, and null means none was given. The log holds no source text, so an earlier revision or the content of a refused write cannot be read back. Empty for a diagram saved before logging began. No writes.',
+    {name,limit:z.number().int().min(1).max(500).optional().describe('Most recent entries to return. Default 50.')},true,({name,limit})=>{
+      const log=api('readHistory',{name,limit})
+      return {name,...log,...(!log.total&&{message:'No history is recorded for this diagram yet. A log starts with its next save.'})}
+    })
   tool('search_icons','Find exact local Microsoft icon codes by name, ID or alias such as AKS, APIM or OneLake. Learn links when available.',
     {query:z.string().trim().min(1),family:z.enum(['azure','fabric','foundry','power','entra']).optional(),limit:z.number().int().min(1).max(100).default(20)},true,({query,family,limit})=>{
       return searchIcons(query,family).slice(0,limit).map(({title,code,family})=>({title,icon:code,family,learn:profile(code)?.learn??learnUrl(title),d2:`icon: "${code}"`}))

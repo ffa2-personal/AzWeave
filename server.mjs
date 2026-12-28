@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import {join, extname} from 'node:path'
 import {spawn} from 'node:child_process'
 import {api,dir,fail} from './src/server/store.mjs'
+import {writer} from './src/server/history.mjs'
 import {latestAzWeaveVersion} from './src/core/azweave.mjs'
 import {setupInfo,install,testLocal} from './src/server/assistant-setup.mjs'
 
@@ -16,7 +17,8 @@ const open = target => spawn(opener,[target],{stdio:'ignore',detached:true}).on(
 // bounds one background layout (default 180).
 const tala={cache:join(dir,'.azweave-cache'),budget:(Number(process.env.AZWEAVE_TALA_SECONDS)||180)*1000}
 const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png'}
-const server = http.createServer(async(req,res)=>{
+// Every save made here is recorded in the save log as coming from Studio.
+const server = http.createServer((req,res)=>writer.run({action:'studio'},async()=>{
   try {
     if(req.headers.host!==host || (req.headers.origin && req.headers.origin!==url)) fail('Forbidden',403)
     res.setHeader('Content-Security-Policy',`default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'`)
@@ -108,7 +110,7 @@ const server = http.createServer(async(req,res)=>{
     res.statusCode=e.status||400
     res.end(e.code==='EEXIST'?'Name already in use.':e.message)
   }
-})
+}))
 const launch=process.argv.includes('--open')
 server.on('error',async e=>{
   if(e.code==='EADDRINUSE' && launch && (await fetch(url)).headers.get('x-azweave')) return open(url)

@@ -393,6 +393,19 @@ The v1 companion lives next to its diagram, for example `Orders.d2.docs.json` or
 
 Documentation saves immediately with its own revision. Diagram Undo does not revert a note edit or deletion. See [MCP documentation tools](MCP.md#attached-documentation) for item fields and revision checks.
 
+## Save history
+
+The local library keeps a log of each diagram's saves in a file beside it, for example `Orders.azweave.history.jsonl`. It answers who saved a revision, when, through which tool, and whether a write was refused. It is a log only: it holds no source text, so an earlier revision cannot be read back from it.
+
+- **One line per saved revision.** Each line has the UTC time, the event (`created`, `saved`, `renamed` or `refused`), the action (the MCP tool, or `studio` for the local Studio), the previous and new revision, and a one-line summary. The summary names the tool and the IDs it addressed, never a value, a label or a note. Saving unchanged text adds no line.
+- **Refused writes.** A write refused for a stale revision is logged with the revision the caller held and the current one. The content of the refused write is not kept.
+- **Contributor.** Set `AZWEAVE_CONTRIBUTOR` in the environment of the MCP server or the local Studio to label that session's saves, for example `AZWEAVE_CONTRIBUTOR=Avery Chen`. It is a name as typed, and nothing verifies it. Without it the contributor is `null`. The MCP client's own name and version are recorded as `client`, also unverified.
+- **Lifecycle.** The log is private library content. It is not listed with the diagrams and is never part of a Studio link, an export, a Workshop copy or an offline viewer. It moves when the diagram is renamed in the library and is removed when the diagram is deleted. A copy starts its own log; a Workshop copy's first line names the file and revision it was copied from. A new diagram is refused a name that still has a log from a diagram removed outside AzWeave: delete or move that log first. If you move files outside AzWeave, keep the names aligned.
+- **Existing libraries.** A diagram without a log opens and saves as before and gains one with its next save. Reading never creates the file.
+- **If the log cannot be written.** The save still stands. The log never blocks or undoes a save. An MCP write result then carries `historyWarning`; the local Studio does not show the warning yet.
+
+Read it with the read-only MCP tool [`diagram_history`](MCP.md#save-history). Anyone with library access can read the file. Studio does not show the history yet, and the hosted Studio at azweave.com, which keeps diagrams in the browser, does not keep one.
+
 ## Requirements companion
 
 The goals above stay in the source. Customer requirements that need an identity, an owner and an acceptance criterion go in a separate JSON file kept beside it, named `<stem>.spec.json`, together with [links](#links) to the parts of the design that address them and [checks](#checks) on what the design declares. What only a test can show is supplied as [evidence](#evidence) in a file of its own. The source compiles the same with or without one. See [Orders API.spec.json](../examples/Orders%20API.spec.json), the checked pair [Orders API private.azweave](../examples/Orders%20API%20private.azweave) and [Orders API private.spec.json](../examples/Orders%20API%20private.spec.json), the [schema](../schemas/architecture-spec-v1.schema.json) and the [delivery track](specs/SDA.md).

@@ -44,6 +44,7 @@
     "convert_mermaid",
     "export_mermaid",
     "read_diagram",
+    "diagram_history",
     "search_icons",
     "get_node_label"
   ],

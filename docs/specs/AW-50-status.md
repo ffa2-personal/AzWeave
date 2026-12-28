@@ -30,7 +30,7 @@ Run `git status -sb`, `git worktree list` and `git log -1 --oneline`. Check untr
 
 - Prioritize the Azure Solution Engineer's customer conversation. Defer new drawing and modeling features, the standalone dashboard and AW-49 CLI work.
 - [Choose the interface per task](README.md#choosing-studio-mcp-or-both). MCP guides discovery, research and revision. Studio supports manual design, inspection and presentation. Share validation and protect handoffs. The duplicated proposal form was removed deliberately. The original Orders starter stays.
-- Keep all 68 tools available subject to permissions. The proposed 15-tool starting set is an experiment. Only two of eight modeled paths fit without more discovery. Never make a missing specialist tool a reason to overwrite a file or bypass a read-only session.
+- Keep all 69 tools available subject to permissions. The proposed 15-tool starting set is an experiment. Only two of eight modeled paths fit without more discovery. Never make a missing specialist tool a reason to overwrite a file or bypass a read-only session.
 - Keep all work local unless directed otherwise. Use fictional examples and isolated temporary `AZWEAVE_DIR` folders. Never use the private library or publish Studio links as test evidence.
 
 ## What works and what remains open

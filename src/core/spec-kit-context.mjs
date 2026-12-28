@@ -145,7 +145,8 @@ function details({requirement:r,plan,results},row){
   if(r.owner)lines.push(`Owner: ${r.owner}`)
   if(plan.goal)lines.push(`Goal: ${plan.goal.name} = ${plan.goal.value}`)
   for(const {id,target,field,op,expected} of plan.checks)
-    lines.push(`Check ${id}: ${describe(target)} · ${field} ${op} ${JSON.stringify(expected)}`)
+    lines.push(op==='absent'?`Check ${id}: ${describe(target)} must not exist`:op==='none'?`Check ${id}: no connection may declare ${field} ${JSON.stringify(expected)}`:
+      `Check ${id}: ${describe(target)} · ${field} ${op} ${JSON.stringify(expected)}`)
   // Dated evidence for a review is current or not: it never says the requirement is met.
   for(const {basis,id,field,outcome,reason} of results)
     lines.push(basis==='observation'&&field==='evidence-expiry'?`User-supplied dated evidence for the review at export: ${outcome==='satisfied'?'current':outcome}${reason?' · '+reason:''}`:

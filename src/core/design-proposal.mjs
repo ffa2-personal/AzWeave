@@ -4,6 +4,7 @@ import {inspect} from './inspect.mjs'
 import {runD2} from './d2-engine.mjs'
 import {layoutIssues} from './layout-check.mjs'
 import {trace,describe} from './traceability.mjs'
+import {joins} from './records.mjs'
 import {upsertRecord} from './azweave-records.mjs'
 import {setField} from './azweave-edit.mjs'
 import {compileAzWeave} from './azweave.mjs'
@@ -18,10 +19,15 @@ const seed='# azweave: 0.2\n# @layout elk\ndirection: right\napi: "Orders API" {
 
 
 const label=z.string().trim().min(1).max(1024)
+const edge=z.strictObject({src:label,dst:label})
+// retiredEdges are connections a person said must no longer exist (AW-52 G1).
+// Their ends need not be expected nodes, and an edge the map does not list is
+// never taken as retired.
 export const proposalInput=z.strictObject({
   map:z.strictObject({
     nodes:z.array(label).min(1).max(500),
-    edges:z.array(z.strictObject({src:label,dst:label})).max(1000)
+    edges:z.array(edge).max(1000),
+    retiredEdges:z.array(edge).max(1000).optional().describe('Connections that must no longer exist, as the user stated them. A draft that still has one is not ready to create. Never derive this from an edge the map omits.')
   }).optional(),
   assumptions:z.array(label).max(100).optional(),
   choices:z.array(z.strictObject({
@@ -41,6 +47,9 @@ export async function designProposal(args){
     if(map.edges.some(e=>!ids.has(e.src)||!ids.has(e.dst)))throw Error('Include both endpoints in map.nodes.')
     if(new Set(map.edges.map(e=>JSON.stringify(e))).size!==map.edges.length)
       throw Error('Supply each required connection once. Parallel connection counts are not supported.')
+    const retired=(map.retiredEdges??[]).map(e=>JSON.stringify(e)),required=new Set(map.edges.map(e=>JSON.stringify(e)))
+    if(new Set(retired).size!==retired.length)throw Error('Supply each retired connection once.')
+    if(retired.some(e=>required.has(e)))throw Error('A connection cannot be both required and retired. List it in map.edges or in map.retiredEdges.')
   }
   const rank={high:0,medium:1,low:2}
   const unresolved=choices.filter(c=>!c.answer).sort((a,b)=>rank[a.priority]-rank[b.priority])
@@ -54,15 +63,18 @@ export async function designProposal(args){
   if(!map)gaps.push('No independent dependency map. Topology coverage is unknown.')
   const context={assumptions,choices,questions,unresolved,mode,map:map??null,gaps,
     limits:['Topology checks required IDs and connections only. Identity, network access and deployment remain unverified.']}
+  if(map?.retiredEdges)context.limits=['Topology checks required IDs and connections, and the retired connections the map lists. A connection the map does not list is neither required nor retired. Identity, network access and deployment remain unverified.']
   if(text===undefined){
     gaps.push('Supply a candidate to check topology and requirement links.')
     return {...context,coverage:'unknown',canCreate:false,companion,requirements:parsed.requirements,
       errors:[],checks:null}
   }
   const options={format:'azweave',expectedNodes:map?.nodes??[],expectedEdges:map?.edges??[]}
-  const result=await checkCandidate({text,companion,options,errors:[]})
+  const result=await checkCandidate({text,companion,options,errors:[],retired:map?.retiredEdges})
+  // A retired connection that is still drawn is its own finding, apart from a missing required one.
   const coverage=!map||result.boards?'unknown':result.warnings.some(w=>
-    ['missing_expected_node','missing_expected_edge'].includes(w.code))?'missing':'matched'
+    ['missing_expected_node','missing_expected_edge'].includes(w.code))?'missing':
+    result.warnings.some(w=>w.code==='retired_edge_present')?'retired-present':'matched'
   const {boards,...report}=result
   return {...context,...report,coverage,canCreate:report.canCreate&&coverage==='matched'}
 }
@@ -122,13 +134,17 @@ async function ordersProposal({spec,text,clarifications=[],retainClarifications=
   return {...result,map,assumptions,clarifications,retained,source:sources.appSql}
 }
 
-async function checkCandidate({text,companion,options,errors,orders=false}){
+async function checkCandidate({text,companion,options,errors,orders=false,retired=[]}){
   const {shapes,edges,model,boards,warnings}=await inspect(text,options)
+  for(const {src,dst} of retired){
+    const drawn=edges.filter(e=>joins(e,src,dst)).map(e=>e.id)
+    if(drawn.length)warnings.push({code:'retired_edge_present',id:`${src} -> ${dst}`,message:`Retired connection is still in the draft: ${drawn.join(', ')}. Remove it, or take it off map.retiredEdges if it is wanted after all.`})
+  }
   if(orders&&(model.version!=='0.2'||boards.length))errors.push('Use a base-view AzWeave v0.2 draft without boards.')
   if(!orders&&boards.length)errors.push('Only base designs without boards are supported.')
   if(orders)for(const [id,service] of Object.entries(map.nodes))
     if(!model.services.some(s=>s.id===id&&s.catalogId===service))errors.push('Expected '+service+' at '+id)
-  for(const w of warnings)if(/^(missing_|unmatched-|unsupported-scope)/.test(w.code))errors.push(w.id+' · '+w.message)
+  for(const w of warnings)if(/^(missing_|unmatched-|unsupported-scope|retired_edge_present$)/.test(w.code))errors.push(w.id+' · '+w.message)
   const {findings,dependencies}=await review(text,options)
   const {issues}=layoutIssues(await runD2({text,sourceFormat:'azweave',baseOnly:true}),text)
   const {resolution,checks}=architectureReport(parseSpec(companion,model),model,{shapes,edges})

@@ -2,8 +2,9 @@
 // against the compiled model (docs/specs/SDA-04-fitness-functions.md). Pure and
 // deterministic. A result says what the design declares, never what is
 // deployed, and decisions, questions and Review guidance never change one.
-import {trace,targetKey,describe} from '../core/traceability.mjs'
-import {checkOps,checkable,vocabulary} from '../core/architecture-spec.mjs'
+import {trace,targetKey,describe,connectionPairs,pairKey} from '../core/traceability.mjs'
+import {joins} from '../core/records.mjs'
+import {checkOps,checkable,vocabulary,prohibitionOps} from '../core/architecture-spec.mjs'
 import {regionName} from './regions.mjs'
 import {policyCheckId} from './policy-packs.mjs'
 
@@ -22,6 +23,14 @@ const gates=record=>record?.status==='agreed'&&record.priority==='mandatory'
 // information. `observed` is the declared value and `pointer` its place in the
 // model, or the record that lacks it. unknown is never a pass: it means the
 // model could not answer, with the reason.
+// A prohibition (op absent or none) reads no link, because a connection that
+// is rightly absent has nothing to link to. It is violated while a connection
+// it prohibits is in the design, and its result alone carries `matches`: every
+// such connection as {id, src, dst, index}, the ID being that of the rendered
+// edge. absent is unknown while an end it names is not a shape of the base
+// diagram, since a misspelt or renamed end would otherwise pass for ever. none
+// is unknown while no connection declares the value but one declares no
+// recognized value of the field: what is not declared is not known to differ.
 export function evaluateChecks(spec,model,inventory){
   const diagnostics=[]
   const report=(code,pointer,message)=>{diagnostics.push({code,pointer,message})}
@@ -43,6 +52,8 @@ export function evaluateChecks(spec,model,inventory){
     const record=records.get(requirement),[kind,value]=Object.entries(target)[0]
     const result={id,requirement,basis:'model',outcome:'unknown',gating:gates(record),target,field,op,expected,observed:null,pointer:null,reason:null}
     const end=(outcome,reason=null)=>Object.assign(result,{outcome,reason})
+    // A prohibition has its keys whatever its outcome: no field or expected value is null, never left out.
+    if(prohibitionOps.includes(op))Object.assign(result,{field:field??null,expected:expected??null,matches:[]})
     // Report a structural error at the check and keep it from passing.
     const broken=(code,pointer,message,reason=message)=>{
       report(code,at+pointer,message)
@@ -50,6 +61,13 @@ export function evaluateChecks(spec,model,inventory){
     }
     if(!record)return broken('unknown-requirement','/requirement',`No requirement "${requirement}" in the companion.`)
     if(record.status==='retired')return end('not-applicable',`Requirement ${requirement} is retired.`)
+    if(prohibitionOps.includes(op)){
+      const supported=op==='absent'?kind==='edge'&&[value?.src,value?.dst].every(id=>typeof id==='string'&&id.trim())&&(value.index==null||Number.isSafeInteger(value.index)&&value.index>=0):
+        kind==='connections'&&value==='all'&&checkable.edge.includes(field)&&typeof expected==='string'&&!!expected.trim()
+      if(!supported)return broken('unsupported-check','',`Check ${id} is not supported. absent names {"edge": {"src", "dst"}} and none reads ${checkable.edge.join(', ')} on {"connections": "all"}.`)
+      if(board!=null)return end('unknown',boardReason(board))
+      return op==='absent'?absent(result,value,record,model,inventory,end):none(result,field,expected,record,model,inventory,end)
+    }
     // A hand-built check gets the validation parseSpec makes.
     if(!checkOps.includes(op)||!Object.hasOwn(checkable,kind)||!checkable[kind].includes(field))
       return broken('unsupported-check','',`Check ${id} is not supported. Compare ${checkable.node.join(', ')} on a node or ${checkable.edge.join(', ')} on a connection, with ${checkOps.join(' or ')}.`)
@@ -59,7 +77,7 @@ export function evaluateChecks(spec,model,inventory){
       const message=messages.get(link.pointer+'/target')??`${what} could not be resolved.`
       return broken(link.problem,'/target',message,'Broken reference. '+message)
     }
-    if(board!=null)return end('unknown',`Checks read the base diagram only. The board ${typeof board==='string'?board:[board.kind,board.name].filter(Boolean).join(' ')} has no model of its own and cannot inherit a base result.`)
+    if(board!=null)return end('unknown',boardReason(board))
     let holder
     if(kind==='edge'){
       // Never pick one of several parallel connections when the pairing is not settled.
@@ -87,6 +105,53 @@ export function evaluateChecks(spec,model,inventory){
     return values.includes(observed)?end('satisfied'):end('violated',`${what} declares ${field} ${observed}, not ${values.length>1?'one of ':''}${values.join(', ')}.`)
   })
   return {results:results.sort(byId),diagnostics}
+}
+
+const boardReason=board=>`Checks read the base diagram only. The board ${typeof board==='string'?board:[board.kind,board.name].filter(Boolean).join(' ')} has no model of its own and cannot inherit a base result.`
+const plural=(count,word)=>`${count} ${word}${count===1?'':'s'}`
+const named=({src,dst,index})=>`${src} → ${dst} [${index}]`
+const owned=({id,owner})=>`Requirement ${id}${owner?` (${owner})`:''}`
+// Without an index every rendered connection that carries src → dst is prohibited, and <-> and --
+// carry both directions. With one, it is the connection a link or a comparison names with the same
+// src, dst and index: the position among those declared from src to dst (traceability.mjs).
+function prohibited(inventory,model,src,dst,index){
+  if(index==null)return (inventory?.edges??[]).filter(edge=>joins(edge,src,dst)).map(edge=>({id:edge.id,src,dst,index:Number(/\[(\d+)\]$/.exec(edge.id??'')?.[1]??0)}))
+  const edge=connectionPairs(inventory?.edges??[],model?.connections??[]).get(pairKey(src,dst))?.members[index]
+  return edge?[{id:edge.id,src,dst,index}]:[]
+}
+
+function absent(result,{src,dst,index},record,model,inventory,end){
+  const shapes=new Set((inventory?.shapes??[]).map(shape=>shape.id)),gone=[src,dst].filter(id=>!shapes.has(id))
+  if(gone.length)
+    return end('unknown',`${gone.join(' and ')} ${gone.length>1?'are':'is'} not in the base diagram, so the prohibition on connection ${src} → ${dst} cannot be read. If an end was renamed, edit the check. If it was removed, retire the requirement or remove the check.`)
+  result.matches=prohibited(inventory,model,src,dst,index)
+  if(!result.matches.length)return end('satisfied')
+  return end('violated',`${owned(record)} prohibits ${index==null?`a connection ${src} → ${dst}`:`connection ${src} → ${dst} [${index}]`}, and the design has ${result.matches.map(match=>match.id??named(match)).join(', ')}.`)
+}
+
+function none(result,field,expected,record,model,inventory,end){
+  const undeclared=[]
+  for(const {members,found,matched} of connectionPairs(inventory?.edges??[],model?.connections??[]).values()){
+    const [{connection:{src,dst}={}}={}]=found
+    found.forEach(({connection},index)=>{
+      const value=connection[field],match={id:matched?members[index].id:null,src,dst,index}
+      if(value===expected)result.matches.push(match)
+      else if(typeof value!=='string'||!value.trim()||(Object.hasOwn(vocabulary,field)&&!vocabulary[field].includes(value)))undeclared.push(named(match))
+    })
+    // A connection that is drawn and not declared has no fields at all.
+    for(const edge of members.slice(found.length))undeclared.push(edge.id)
+  }
+  const byPlace=(a,b)=>pairKey(a.src,a.dst)<pairKey(b.src,b.dst)?-1:pairKey(a.src,a.dst)>pairKey(b.src,b.dst)?1:a.index-b.index
+  result.matches.sort(byPlace)
+  if(result.matches.length){
+    result.observed=expected
+    return end('violated',`${owned(record)} prohibits ${field} ${expected}, and ${plural(result.matches.length,'connection')} ${result.matches.length>1?'declare':'declares'} it: ${result.matches.map(match=>match.id??named(match)).join(', ')}.`)
+  }
+  if(undeclared.length){
+    undeclared.sort()
+    return end('unknown',`No connection declares ${field} ${expected}, but ${plural(undeclared.length,'connection')} ${undeclared.length>1?'declare':'declares'} no recognized ${field}, so ${undeclared.length>1?'they are':'it is'} not known to differ: ${undeclared.slice(0,10).join(', ')}${undeclared.length>10?` and ${undeclared.length-10} more`:''}.`)
+  }
+  return end('satisfied')
 }
 
 // The check report a baseline records (src/core/baseline.mjs), evaluated here

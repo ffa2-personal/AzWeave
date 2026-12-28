@@ -601,6 +601,55 @@ test('general proposals prioritize unanswered choices without writing or default
   assert.deepEqual(fs.readdirSync(dir),before)
 })
 
+test('AW-52 G1: a read-only session reports a prohibited connection, a retired edge and a conflict between plain checks',async t=>{
+  const {connect,dir}=library(t),client=await connect('--read-only')
+  const fixtures=join(import.meta.dirname,'fixtures','evaluation','negative'),read=file=>fs.readFileSync(join(fixtures,file),'utf8')
+  const spec=JSON.parse(read('d2.spec.json')),map=JSON.parse(read('d2.map.json')),evaluatedAt='2026-12-27T09:00:00Z'
+  const call=async(name,args)=>{
+    const result=await client.callTool({name,arguments:args})
+    assert.equal(result.isError,undefined,result.content[0].text)
+    return result.structuredContent
+  }
+  const before=fs.readdirSync(dir)
+  // The retired call is still drawn: violated by name, not ready, not approvable and not ready to create.
+  const defect={text:read('d2-defect.azweave'),format:'azweave'}
+  const kept=await call('evaluate_architecture',{...defect,spec})
+  assert.deepEqual(kept.checks.results.map(({id,op,outcome,matches})=>[id,op,outcome,matches]),[['no-server-call','absent','violated',[{id:'(web -> api)[0]',src:'web',dst:'api',index:0}]]])
+  assert.match(kept.checks.results[0].reason,/prohibits a connection web → api, and the design has \(web -> api\)\[0\]/)
+  assert.deepEqual([kept.readiness.status,kept.readiness.blockers,kept.diagnostics],['incomplete',[{code:'check-violated',id:'no-server-call',requirement:'api-callers'}],[]])
+  const refused=await call('prepare_baseline',{...defect,spec,evaluatedAt,submit:true})
+  assert.deepEqual([refused.state,refused.blockers.map(blocker=>blocker.code)],['draft',['check-violated']])
+  assert.match(refused.blockers[0].message,/web → api/)
+  const stale=await call('propose_design',{spec,text:defect.text,proposal:{map}})
+  assert.deepEqual([stale.coverage,stale.canCreate,stale.warnings.map(({code,id})=>[code,id])],['retired-present',false,[['retired_edge_present','web -> api']]])
+  // The same companion and map on the control: satisfied without a link to the absent connection, and clean.
+  const control={text:read('d2-control.azweave'),format:'azweave'}
+  const gone=await call('evaluate_architecture',{...control,spec})
+  assert.deepEqual([gone.checks.results.map(({outcome,matches,reason})=>[outcome,matches,reason]),gone.checks.diagnostics,gone.diagnostics,gone.readiness.status,Object.hasOwn(gone.report,'conflicts')],
+    [[['satisfied',[],null]],[],[],'ready',false])
+  const candidate=await call('prepare_baseline',{...control,spec,evaluatedAt,submit:true})
+  assert.deepEqual([candidate.state,candidate.blockers],['in-review',[]])
+  const fresh=await call('propose_design',{spec,text:control.text,proposal:{map}})
+  assert.deepEqual([fresh.coverage,fresh.canCreate,fresh.errors],['matched',true,[]])
+  // Two stakeholders ask for opposite values on one connection: one conflict with both requirements and owners.
+  const sql={edge:{src:'api',dst:'db',index:0}},ask=(id,owner)=>({id,statement:`Statement of ${id}.`,kind:'constraint',priority:'mandatory',status:'agreed',acceptance:'Stated.',owner,verification:'model'})
+  const opposed={schemaVersion:1,requirements:[ask('sql-private','Security team'),ask('sql-open','Finance')],links:['sql-private','sql-open'].map(requirement=>({requirement,target:sql})),
+    checks:[{id:'private-path',requirement:'sql-private',target:sql,field:'connectivity',op:'eq',expected:'private-endpoint'},{id:'public-path',requirement:'sql-open',target:sql,field:'connectivity',op:'eq',expected:'public'}]}
+  const torn=await call('evaluate_architecture',{...control,spec:opposed})
+  assert.deepEqual(torn.report.conflicts.map(({id,checks,requirements})=>[id,checks,requirements]),
+    [['private-path, public-path',['private-path','public-path'],[{id:'sql-open',owner:'Finance'},{id:'sql-private',owner:'Security team'}]]])
+  assert.match(torn.report.conflicts[0].message,/^Conflict: .*Requirements sql-open \(Finance\) and sql-private \(Security team\) cannot both hold/)
+  assert.ok(torn.readiness.blockers.some(({code,id})=>code==='policy-conflict'&&id==='private-path, public-path'))
+  assert.match(torn.scope,/Conflicting checks block approval\.$/)
+  assert.ok((await call('prepare_baseline',{...control,spec:opposed,evaluatedAt,submit:true})).blockers.some(({code,message})=>code==='policy-conflict'&&/Finance/.test(message)))
+  // The descriptions say so, and nothing was written.
+  const tools=new Map((await client.listTools()).tools.map(tool=>[tool.name,tool.description]))
+  assert.match(tools.get('evaluate_architecture'),/op absent .* or none .* is a prohibition/)
+  assert.match(tools.get('propose_design'),/retiredEdges/)
+  assert.match(tools.get('prepare_baseline'),/prohibition \(op absent or none\)/)
+  assert.deepEqual(fs.readdirSync(dir),before)
+})
+
 test('read-only Orders proposal and review use the same dependency evidence without creating files',async t=>{
   const {connect,dir}=library(t),client=await connect('--read-only')
   const spec=fs.readFileSync(join(import.meta.dirname,'../examples/Orders API.spec.json'),'utf8')

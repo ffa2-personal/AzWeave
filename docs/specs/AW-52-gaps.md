@@ -1,6 +1,6 @@
 # AW-52 · Specifications for confirmed gaps
 
-**Status — G4, G5, G7, G8 and G9 are implemented on `eval/architecture-benchmark`, with G2's redundancy rule. G1, the rest of G2, G3 and G6 are planned as [batch 2](#batch-2).** Each gap below was confirmed by an automated test in the [evaluation](AW-52-evaluation.md) and ranked in the [scorecard](AW-52-results.md#ranked-gaps). Each passes the product test: it helps an architect make, explain, preserve or validate a better architectural decision. Follow the [shared rules](README.md#rules-for-every-spec). Claim one at a time on the [board](README.md#planned-work).
+**Status — G4, G5, G7, G8 and G9 are implemented on `eval/architecture-benchmark`, with G2's redundancy rule. G1 is built on `gap/prohibited-connections`. The rest of G2, G3 and G6 are planned as [batch 2](#batch-2).** Each gap below was confirmed by an automated test in the [evaluation](AW-52-evaluation.md) and ranked in the [scorecard](AW-52-results.md#ranked-gaps). Each passes the product test: it helps an architect make, explain, preserve or validate a better architectural decision. Follow the [shared rules](README.md#rules-for-every-spec). Claim one at a time on the [board](README.md#planned-work).
 
 **How to prove a fix.** Every gap names a row in an evaluation baseline. A fix changes that row's observed outcome. Update the `baseline.json` deliberately in the same change and say so in the pull request. Never edit a fixture to make it pass. The control rows must stay `clean`.
 
@@ -103,6 +103,14 @@ G3 notes: change the progressive observer's rule for column `e` to count a retur
 - With the requirement alone, `C2a` names the five public connections.
 - `C7` reports one conflict for plain checks.
 - A map without retired edges behaves as today. An absent prohibition is never reported as satisfied.
+
+**Status.** Built on `gap/prohibited-connections`, as optional additions to the version 1 companion and map. See [prohibitions](../AZWEAVE.md#prohibitions) and [conflicting checks](../AZWEAVE.md#conflicting-checks).
+
+- **Inputs.** A check with `"op": "absent"` on `{"edge": {"src", "dst"}}`, and one with `"op": "none"` on `{"connections": "all"}` with a connection field and one value. `proposal.map.retiredEdges` beside the required edges. A prohibition takes no link to its target, so a satisfied one is never a broken link.
+- **Unknown, not clean.** `absent` is unknown while an end it names is not in the diagram. `none` is unknown while no connection declares the value but one declares no recognized value.
+- **Conflicts.** One conflict per set of checks that cannot all hold, with both requirements and owners, in `report.conflicts` and blocking as `policy-conflict` without a pack. This is the one result that changes for an existing input: a companion that already held two contradictory plain checks of agreed requirements now shows the conflict and the blocker. A check of a proposed requirement never causes one, so it stays information. `evaluatorVersion` stays 1, as the [board](README.md#status) says until a release has produced baselines.
+- **Rows.** Negative `D2-defect+spec` and `D2-defect+map` are `detected` and the controls stay `clean`. Progressive `C2a` and `C7b` are `derived`, and `C2b` moved to `derived` with them, because the violated prohibition is a product message about the connections. `C2f` and `C7a` did not move: naming the other requirement linked to a matched connection, or the component behind a connection in conflict, is an impact path, which is G3. The Canadian residency change also shows two conflicts between the old and the new region checks, which the earlier run returned as separate results.
+- **Not built.** `review_design` takes no companion, so these findings reach it only through `evaluate_architecture`, readiness and `prepare_baseline`. Studio shows the findings in Requirements and has no control to add a prohibition by hand: the companion is still edited as a file. A `none` check cannot be scoped to connections between services, so a public entry point keeps it violated.
 
 **Out of scope.** Inferring intent from free text. Network reachability analysis.
 

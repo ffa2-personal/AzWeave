@@ -17,6 +17,19 @@
             "owner": "Security team",
             "source": "Synthetic security standard NW-SEC-03"
           }
+        },
+        {
+          "upsert": "checks",
+          "value": {
+            "id": "no-public-connections",
+            "requirement": "no-public-endpoints",
+            "target": {
+              "connections": "all"
+            },
+            "field": "connectivity",
+            "op": "none",
+            "expected": "public"
+          }
         }
       ]
     }

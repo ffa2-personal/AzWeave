@@ -103,7 +103,7 @@ function companionSignals({text,shapes,edges,model},fixture,{asOf,reviewer}){
 async function mapSignals({text},fixture){
   const signals=[]
   const {coverage,canCreate,warnings,errors}=await designProposal({spec:fixture.spec?json(fixture.spec):emptySpec,text,proposal:{map:json(fixture.map)}})
-  for(const w of warnings)if(w.code.startsWith('missing_expected_'))signals.push(signal('proposal',w.code,{text:w.id+' '+w.message}))
+  for(const w of warnings)if(w.code.startsWith('missing_expected_')||w.code==='retired_edge_present')signals.push(signal('proposal',w.code,{text:w.id+' '+w.message}))
   for(const e of errors)if(!warnings.some(w=>e===w.id+' · '+w.message))signals.push(signal('proposal','error',{text:e}))
   if(coverage!=='matched')signals.push(signal('proposal','coverage-'+coverage))
   return {signals,facts:[`Map coverage ${coverage}, canCreate ${canCreate}.`]}

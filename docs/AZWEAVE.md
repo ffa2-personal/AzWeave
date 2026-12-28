@@ -501,7 +501,7 @@ An optional `checks` array states what a requirement expects of one declared fie
 | `requirement` | Required. The `id` of a requirement in this file. |
 | `target` | Required. `{"node": id}` or `{"edge": {"src", "dst", "index"}}`, written as in a link. `links` must hold a link from the same requirement to the same target. A decision or a question can be linked but not checked. |
 | `field` | Required. On a node: `region` or `identity`. On a connection: `connectivity`, `authentication` or `protocol`. |
-| `op` | Required. `eq` or `in`. |
+| `op` | Required. `eq` or `in`. `absent` and `none` state a [prohibition](#prohibitions) and take other fields. |
 | `expected` | Required. One string for `eq`. An array of one or more different strings for `in`. |
 
 A comparison is exact and case-sensitive: `eq` holds when the declared value is `expected`, and `in` when it is one of the listed values. Only these values are compared:
@@ -535,7 +535,7 @@ A check reads only what the `.azweave` source declares on the base diagram: the 
 
 | Diagnostic | Action |
 | --- | --- |
-| `invalid-operator` | Use `eq` or `in`. |
+| `invalid-operator` | Use `eq` or `in`, or `absent` or `none` for a [prohibition](#prohibitions). |
 | `unsupported-field` | The field cannot be checked on that kind of target. Use `region` or `identity` on a node and `connectivity`, `authentication` or `protocol` on a connection. |
 | `unsupported-target` | A decision or a question has no field to compare. Check a node or a connection. |
 | `invalid-expected` | Give `eq` one string and `in` an array of different strings, none blank. A `protocol` has no spaces. |
@@ -545,6 +545,38 @@ A check reads only what the `.azweave` source declares on the base diagram: the 
 | `missing-target` at `/checks/…/target` | The target is not in the base diagram. The check is `unknown` and its link is reported as well. |
 
 These are problems in the companion, except the last: until they are corrected, nothing is evaluated.
+
+#### Prohibitions
+
+A comparison says what a connection must declare. A prohibition says what the design must not hold, such as a call the customer retired or a public path that security ruled out. State it only when a person said so. Nothing is ever taken as prohibited because a diagram or a map leaves it out.
+
+```json
+"checks": [
+  {"id": "no-server-call", "requirement": "api-callers", "target": {"edge": {"src": "web", "dst": "api"}}, "op": "absent"},
+  {"id": "no-public", "requirement": "no-public-endpoints", "target": {"connections": "all"}, "field": "connectivity", "op": "none", "expected": "public"}
+]
+```
+
+| `op` | Fields | Violated | Satisfied | Unknown |
+| --- | --- | --- | --- | --- |
+| `absent` | `id`, `requirement`, `target` and `op`. The target is `{"edge": {"src", "dst"}}`. No `field` and no `expected`. | While a connection runs from `src` to `dst`. One drawn both ways, with `<->` or `--`, counts. The reverse direction alone does not. | Both shapes are in the base diagram and no such connection is. | `src` or `dst` is not a shape of the base diagram. A misspelt or renamed ID would otherwise pass for ever, so edit the check after a rename and retire the requirement when the component is gone. |
+| `none` | All six. The target is `{"connections": "all"}`, `field` is `connectivity`, `authentication` or `protocol`, and `expected` is one string from the vocabulary above. | While any connection declares that value. | Every connection declares another recognized value of the field. | No connection declares the value, but one declares no recognized value of the field. What is not declared is not known to differ. **Unknown is not a pass.** |
+
+- **No link to the target.** A comparison needs a link from its requirement to its target. A prohibition does not, and must not have one: a link to a connection that is rightly absent would be reported as broken. Trace the requirement through its own links, for example to the decision that retired the call.
+- **Every match is listed.** The result of a prohibition carries `matches`: each connection it found, with the ID of the drawn connection, `src`, `dst` and `index`. Requirements shows them as `found …`, and the reason names them.
+- **One connection of several.** Add `"index"` to an `absent` target to prohibit only the connection at that position among those from `src` to `dst`. Without it every one is prohibited.
+- **Scope.** `none` reads every connection of the base diagram, including one from a user or an external system. It cannot be limited to connections between services yet, so a design with a public entry point keeps a `none` check on `public` violated.
+- A prohibition gates, blocks [review readiness](#checks) and blocks a [baseline](#baselines) exactly as a comparison does, through `check-violated` and `check-unknown`. A policy pack rule cannot state one.
+
+#### Conflicting checks
+
+Checks that cannot all hold, whatever the design declares, are reported once as a conflict, and the conflict blocks approval as `policy-conflict`. No policy pack is needed:
+
+- Two or more comparisons of one field on one node or connection allow no common value, such as `eq private-endpoint` from security and `eq public` from finance.
+- A `none` check prohibits every value that the comparisons on a connection still allow.
+- An `absent` check prohibits a connection that a comparison reads a field of.
+
+A conflict between the checks of the companion names each requirement with its `owner`, or says that no owner is recorded, so the reviewer sees whose constraints disagree. Each check is still evaluated on its own. Only the checks of agreed requirements take part, whatever their priority, because the contradiction is in what was agreed and not in the design. A proposed requirement is not yet asked for: its check is shown for information, as before, and disagreeing with it is not a conflict. A conflict that involves a bound policy rule is reported as before, where only a retired requirement is left out.
 
 ### Policy packs
 
@@ -699,7 +731,7 @@ To review a later revision, choose **Select previous baseline file**. The tab sh
 | --- | --- |
 | `invalid-companion` | The companion has a problem at the given pointer. Correct it; nothing is evaluated from a companion that did not read cleanly. |
 | `invalid-policy` | Correct the pack, binding or exclusion at the pointer. Check the selected versions and digests. |
-| `policy-conflict` | The named checks have no allowed value in common. Review the constraints with the policy owners. |
+| `policy-conflict` | The named checks cannot all hold: they have no allowed value in common, or one [prohibits](#conflicting-checks) what another needs. The message names the requirements and their owners when the checks are the companion's own. Review the constraints with the requirement or policy owners. |
 | `broken-link` | A link does not resolve. Edit the link or restore its target. |
 | `uncovered` | An agreed mandatory requirement has no resolved node, connection or agreed decision. Link it. |
 | `blocking-question` | A question listed in `blockingQuestions` is not answered. Record its answer in the source. |

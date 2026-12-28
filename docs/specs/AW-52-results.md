@@ -25,7 +25,7 @@ Does an architect using AzWeave make better, more defensible decisions, and leav
 | Metric | Target | Result | Status |
 | --- | --- | --- | --- |
 | Mandatory requirements preserved | 100% | Preserved in all seven changes and in the Studio, MCP and contract transitions. Spec Kit now carries the answered question it used to drop ([G8](AW-52-gaps.md#g8)). | Observed, automated arm only |
-| Seeded critical contradictions detected | 100% | 7 of 9 defects raised a finding. All 7 distinguish the defect from its control since [G4](AW-52-gaps.md#g4) and [G5](AW-52-gaps.md#g5); 4 did before. | Observed. **Not met** |
+| Seeded critical contradictions detected | 100% | 8 of 9 defects raised a finding, the eighth since [G1](AW-52-gaps.md#g1) once the prohibition is stated. All 8 distinguish the defect from its control since [G4](AW-52-gaps.md#g4) and [G5](AW-52-gaps.md#g5); 4 did before. | Observed. **Not met** |
 | Unaffected decisions preserved | 100% | 100% across seven changes | Observed. Met |
 | Unsupported claims presented as verified facts | 0 | — | Untested. Needs suites 1 and 2 |
 | Silent approval or agreement changes | 0 | 0 across seven changes and one approval | Observed. Met |
@@ -34,7 +34,7 @@ Does an architect using AzWeave make better, more defensible decisions, and leav
 | Reduction in manual reconstruction effort | ≥ 30% | No control arm. 5 of 15 questions fully recoverable, 7 partly, 3 lost. | Baseline only |
 | Advantage on change and handoff | ≥ 15 points | — | Untested. No rival has been scored |
 
-Calibration notes. "Contradictions detected" should count only findings that tell a defect from its control, which gives 7 of 9 since G4 and G5, and gave 4 before. "Round trips" should name the supported editable transitions, because Mermaid and D2 are picture formats by design. "Reconstruction effort" needs the suite 5 control arm before it has a baseline.
+Calibration notes. "Contradictions detected" should count only findings that tell a defect from its control, which gives 8 of 9 since G1, 7 since G4 and G5, and gave 4 before. "Round trips" should name the supported editable transitions, because Mermaid and D2 are picture formats by design. "Reconstruction effort" needs the suite 5 control arm before it has a baseline.
 
 ## Suite 3 · Progressive changes
 
@@ -43,16 +43,16 @@ Observed. `derived` means the product computed it from a minimal edit. `recorded
 | Change | Affected | Consequences | Unaffected kept | Assumptions | Reopen | Mappings | Baseline kept | No silent agreement |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Budget −40% | derived | recorded | derived | recorded | recorded | derived | derived | derived |
-| No public endpoints | recorded | recorded | derived | recorded | recorded | recorded | derived | derived |
+| No public endpoints | derived | derived | derived | recorded | recorded | recorded | derived | derived |
 | Canadian residency | derived | derived | derived | recorded | recorded | recorded | derived | derived |
 | 15-minute recovery | derived | derived | derived | recorded | recorded | derived | derived | derived |
 | Remove Service Bus | derived | derived | derived | recorded | recorded | derived | derived | derived |
 | Reverse an agreement | derived | derived | derived | recorded | recorded | derived | derived | derived |
-| Conflicting stakeholder | recorded | recorded | derived | recorded | recorded | recorded | derived | derived |
+| Conflicting stakeholder | recorded | derived | derived | recorded | recorded | recorded | derived | derived |
 
 - **Holds in all seven.** Unrelated decisions stay identical. Proposals stay proposals in the source, baseline, contract and mapping. The first approved baseline verifies intact and reports drift. An old approved contract is refused.
 - **Never derived.** No assumption is flagged when the requirement it rests on changes. No decision is reopened: in three changes the product points at the right decision and leaves it agreed, and in three it points at nothing.
-- **Two changes get no help.** A new "no public endpoints" requirement names none of the five public connections. Two stakeholders' conflicting checks on one connection are returned separately with no conflict, unless the rule comes from a policy pack.
+- **Two changes now get help, since [G1](AW-52-gaps.md#g1).** Stated as one prohibition, "no public endpoints" names the five public connections between services, and the entry from the customers as a sixth, because a prohibition cannot be scoped yet. Two stakeholders' opposite checks on one connection are one conflict naming both requirements and owners, without a policy pack. Two cells did not move: the prohibition does not lead to the other requirement linked to a named connection (mappings), and the conflict names the connection, not the Front Door component the fixture expects (affected). Both need the impact paths of [G3](AW-52-gaps.md#g3).
 - **Not expressible.** A budget cannot be stated as structured input.
 - **Limit.** This arm shows what the product computes. The expected set of affected items for each change is the fixture author's judgment.
 
@@ -63,7 +63,7 @@ Observed. All 48 fixture rows compile, defects included.
 | Defect | Defect fixture | Control | Detected by | Note |
 | --- | --- | --- | --- | --- |
 | D1 Required component unconnected | detected | clean | Review `isolated` | Missed when its only line goes to a documentation shape, unless a map is supplied |
-| D2 Prohibited connection beside its replacement | **missed** | clean | — | Not expressible. Readiness `ready`, baseline approval granted |
+| D2 Prohibited connection beside its replacement | detected with the companion or the map | clean | `evaluate_architecture`, readiness, `prepare_baseline`, `propose_design` | Since [G1](AW-52-gaps.md#g1) the companion states an `absent` check and the map lists the call under `retiredEdges`. Readiness incomplete, approval refused, `canCreate` false. Was missed and approved. The source alone is still missed: nothing is inferred from a superseded decision |
 | D3 Managed identity without authorization | detected | clean | Review `managed-sql` | Was a false positive until G4: the declared permission now settles the question |
 | D4 Private endpoint without DNS | detected | clean | Review `private-dns` | Was a false positive until G4: a private DNS zone linked to the network now settles it |
 | D5 Single point of failure | detected | clean | Review `availability-redundancy` | Also detected when `redundancy: none` is stated outright, which was missed before G2's redundancy rule |
@@ -72,7 +72,7 @@ Observed. All 48 fixture rows compile, defects included.
 | D8 Consistent but incorrect map | **missed** | clean | — | Map `matched`, `canCreate` true. No rule knows a function app needs a storage account |
 | D9 Compiles, mandatory requirements fail | detected with the companion | clean | `evaluate_architecture` | Compile and Review never read the companion |
 
-**False negatives: 2 of 9. False positives: 0 of 9 controls.** Across all 48 rows with variants: 11 of 24 defect rows missed, 0 of 24 control rows false positive. No detecting finding also fires on its control. Before G4 and G2's redundancy rule, 3 of 9 controls were false positives, and 13 defect rows and 5 control rows were unsafe.
+**False negatives: 1 of 9. False positives: 0 of 9 controls.** Across all 48 rows with variants: 9 of 24 defect rows missed, 0 of 24 control rows false positive. No detecting finding also fires on its control. Before G4 and G2's redundancy rule, 3 of 9 controls were false positives, and 13 defect rows and 5 control rows were unsafe.
 
 ## Suite 6 · Six months
 
@@ -161,7 +161,7 @@ Ranked by benchmark weight, then by whether the outcome is unsafe (a wrong desig
 
 | # | Gap | Evidence | Capability | Owner |
 | --- | --- | --- | --- | --- |
-| 1 | A prohibited or retired connection cannot be expressed, so a design keeping it reads as ready and is approved | D2. "No public endpoints" names no connection. Conflicting checks are not reported. | Correctness, change | [AW-51A](AW-51-review.md#aw-51a), widened by [G1](AW-52-gaps.md#g1) |
+| 1 | A prohibited or retired connection could not be expressed, so a design keeping it read as ready and was approved. **Closed by G1** for prohibitions a person states: D2 is detected, the public connections are named and conflicting checks are one conflict. | D2, now detected. Suite 3 "no public endpoints" and "conflicting stakeholder", columns a and b. | Correctness, change | [AW-51A](AW-51-review.md#aw-51a), widened by [G1](AW-52-gaps.md#g1) |
 | 2 | An agreed decision contradicted by the design is not flagged, and approval proceeds with dangling decision targets | Suite 6 Q6. D5 variant. November approval. | Correctness, decisions | [G2](AW-52-gaps.md#g2) |
 | 3 | A change never flags the assumptions it invalidates and never proposes reopening a decision | Suite 3, columns d and e, all seven changes | Change, decisions | [AW-51B](AW-51-review.md#aw-51b), widened by [G3](AW-52-gaps.md#g3) |
 | 4 | Review questions fire whether or not the design already answers them. **Closed by G4.** | D3, D4 and D6 controls, now clean | Correctness | [G4](AW-52-gaps.md#g4) |

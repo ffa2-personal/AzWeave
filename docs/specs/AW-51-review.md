@@ -15,7 +15,7 @@ An Azure Solution Engineer (SE) is revising an orders proposal in a customer mee
 
 **Expected customer explanation** — “The browser will call the API directly. The diagram still allows the web server to call it. Remove that path and ask security which browser origins are allowed. Private SQL access is unchanged. We still need an audit owner.”
 
-**What exists today.** [The replay](AW-50-benchmark.md#reproduce-the-controls) holds the new statement fixed and varies the graph and map. The proposal checks required nodes and edges against a supplied map. It has no field for a retired edge or reviewed revision. The separate Orders probe tests a public SQL path and an uncovered owner. The worked example combines these concerns for future testing. It is not a report of a single completed customer session.
+**What exists today.** [The replay](AW-50-benchmark.md#reproduce-the-controls) holds the new statement fixed and varies the graph and map. The proposal checks required nodes and edges against a supplied map. Since [AW-52 G1](AW-52-gaps.md#g1) the map takes optional `retiredEdges`. It has no field for a reviewed revision. The separate Orders probe tests a public SQL path and an uncovered owner. The worked example combines these concerns for future testing. It is not a report of a single completed customer session.
 
 ## AW-51A
 

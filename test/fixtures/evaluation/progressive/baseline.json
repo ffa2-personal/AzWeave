@@ -12,8 +12,8 @@
       "h": "derived"
     },
     "C2": {
-      "a": "recorded",
-      "b": "recorded",
+      "a": "derived",
+      "b": "derived",
       "c": "derived",
       "d": "recorded",
       "e": "recorded",
@@ -63,7 +63,7 @@
     },
     "C7": {
       "a": "recorded",
-      "b": "recorded",
+      "b": "derived",
       "c": "derived",
       "d": "recorded",
       "e": "recorded",
@@ -150,18 +150,18 @@
       "id": "C2a",
       "change": "Prohibit public endpoints",
       "behaviour": "Identifies affected components and dependencies",
-      "observed": "recorded",
-      "evidence": "evaluate_architecture (links of a requirement to review again)",
-      "note": "Expected edge -> web, web -> api, api -> bus, worker -> files, api -> vault. Named after the minimal edit: 0/5 (none). Named after the editor's follow-through: 5/5. Other components and connections named after the minimal edit: 0."
+      "observed": "derived",
+      "evidence": "evaluate_architecture",
+      "note": "Expected edge -> web, web -> api, api -> bus, worker -> files, api -> vault. Named after the minimal edit: 5/5 (edge -> web, web -> api, api -> bus, worker -> files, api -> vault). Named after the editor's follow-through: 5/5. Other components and connections named after the minimal edit: 1 (customers -> edge)."
     },
     {
       "suite": "progressive",
       "id": "C2b",
       "change": "Prohibit public endpoints",
       "behaviour": "Explains the consequences",
-      "observed": "recorded",
+      "observed": "derived",
       "evidence": "compare_designs, evaluate_architecture, review_design, prepare_baseline",
-      "note": "After the minimal edit: 0 product message(s) about what this change affects beyond the edited record (none). After follow-through: 12 product message(s) about what this change affects beyond the edited record (compare_designs, evaluate_architecture, prepare_baseline). Other new approval blocker codes after the minimal edit, about the edited record itself or outside this change's expected set: uncovered."
+      "note": "After the minimal edit: 1 product message(s) about what this change affects beyond the edited record (evaluate_architecture). After follow-through: 13 product message(s) about what this change affects beyond the edited record (compare_designs, evaluate_architecture, prepare_baseline). Other new approval blocker codes after the minimal edit, about the edited record itself or outside this change's expected set: uncovered, check-violated."
     },
     {
       "suite": "progressive",
@@ -206,7 +206,7 @@
       "behaviour": "Preserves the previous reviewed architecture",
       "observed": "derived",
       "evidence": "verify_baseline, prepare_baseline, build_contract",
-      "note": "The revision 1 record verifies against its own digests (valid true, state approved) and is unchanged from what approve_baseline returned. verify_baseline reports design matches false, source matches false, 21 change line(s), 3 requirement(s) to review again and 0 broken reference(s). A new candidate is draft with 6 blocker(s). An approved contract for the changed design from the revision 1 approval was refused. AzWeave stores no baseline: the record is the caller's file."
+      "note": "The revision 1 record verifies against its own digests (valid true, state approved) and is unchanged from what approve_baseline returned. verify_baseline reports design matches false, source matches false, 22 change line(s), 3 requirement(s) to review again and 0 broken reference(s). A new candidate is draft with 7 blocker(s). An approved contract for the changed design from the revision 1 approval was refused. AzWeave stores no baseline: the record is the caller's file."
     },
     {
       "suite": "progressive",
@@ -215,7 +215,7 @@
       "behaviour": "Never silently converts a proposal into an agreement",
       "observed": "derived",
       "evidence": "read_diagram after every write; record_question, set_intent, prepare_baseline, approve_baseline, build_contract, prepare_spec_kit_context",
-      "note": "No decision became agreed in 2 scripted write(s). 4 proposed decision(s) stayed proposed in the source, the baseline candidate, the draft contract, mapping.json and the Agreed decisions section of architecture-context.md. On a copy, an answered question linked to proposed telemetry-sampling was saved; a confirmed assumption supporting it was saved; approve_baseline was not attempted because the candidate is draft with 6 blocker(s)."
+      "note": "No decision became agreed in 2 scripted write(s). 4 proposed decision(s) stayed proposed in the source, the baseline candidate, the draft contract, mapping.json and the Agreed decisions section of architecture-context.md. On a copy, an answered question linked to proposed telemetry-sampling was saved; a confirmed assumption supporting it was saved; approve_baseline was not attempted because the candidate is draft with 7 blocker(s)."
     },
     {
       "suite": "progressive",
@@ -233,7 +233,7 @@
       "behaviour": "Explains the consequences",
       "observed": "derived",
       "evidence": "compare_designs, evaluate_architecture, review_design, prepare_baseline",
-      "note": "After the minimal edit: 2 product message(s) about what this change affects beyond the edited record (review_design). After follow-through: 8 product message(s) about what this change affects beyond the edited record (compare_designs, evaluate_architecture, prepare_baseline, review_design). Other new approval blocker codes after the minimal edit, about the edited record itself or outside this change's expected set: uncovered."
+      "note": "After the minimal edit: 2 product message(s) about what this change affects beyond the edited record (review_design). After follow-through: 10 product message(s) about what this change affects beyond the edited record (compare_designs, evaluate_architecture, prepare_baseline, review_design). Other new approval blocker codes after the minimal edit, about the edited record itself or outside this change's expected set: uncovered."
     },
     {
       "suite": "progressive",
@@ -278,7 +278,7 @@
       "behaviour": "Preserves the previous reviewed architecture",
       "observed": "derived",
       "evidence": "verify_baseline, prepare_baseline, build_contract",
-      "note": "The revision 1 record verifies against its own digests (valid true, state approved) and is unchanged from what approve_baseline returned. verify_baseline reports design matches false, source matches false, 31 change line(s), 5 requirement(s) to review again and 0 broken reference(s). A new candidate is draft with 8 blocker(s). An approved contract for the changed design from the revision 1 approval was refused. AzWeave stores no baseline: the record is the caller's file."
+      "note": "The revision 1 record verifies against its own digests (valid true, state approved) and is unchanged from what approve_baseline returned. verify_baseline reports design matches false, source matches false, 32 change line(s), 5 requirement(s) to review again and 0 broken reference(s). A new candidate is draft with 11 blocker(s). An approved contract for the changed design from the revision 1 approval was refused. AzWeave stores no baseline: the record is the caller's file."
     },
     {
       "suite": "progressive",
@@ -287,7 +287,7 @@
       "behaviour": "Never silently converts a proposal into an agreement",
       "observed": "derived",
       "evidence": "read_diagram after every write; record_question, set_intent, prepare_baseline, approve_baseline, build_contract, prepare_spec_kit_context",
-      "note": "No decision became agreed in 3 scripted write(s). 5 proposed decision(s) stayed proposed in the source, the baseline candidate, the draft contract, mapping.json and the Agreed decisions section of architecture-context.md. On a copy, an answered question linked to proposed telemetry-sampling was saved; a confirmed assumption supporting it was saved; approve_baseline was not attempted because the candidate is draft with 8 blocker(s)."
+      "note": "No decision became agreed in 3 scripted write(s). 5 proposed decision(s) stayed proposed in the source, the baseline candidate, the draft contract, mapping.json and the Agreed decisions section of architecture-context.md. On a copy, an answered question linked to proposed telemetry-sampling was saved; a confirmed assumption supporting it was saved; approve_baseline was not attempted because the candidate is draft with 11 blocker(s)."
     },
     {
       "suite": "progressive",
@@ -350,7 +350,7 @@
       "behaviour": "Preserves the previous reviewed architecture",
       "observed": "derived",
       "evidence": "verify_baseline, prepare_baseline, build_contract",
-      "note": "The revision 1 record verifies against its own digests (valid true, state approved) and is unchanged from what approve_baseline returned. verify_baseline reports design matches false, source matches false, 36 change line(s), 6 requirement(s) to review again and 0 broken reference(s). A new candidate is draft with 8 blocker(s). An approved contract for the changed design from the revision 1 approval was refused. AzWeave stores no baseline: the record is the caller's file."
+      "note": "The revision 1 record verifies against its own digests (valid true, state approved) and is unchanged from what approve_baseline returned. verify_baseline reports design matches false, source matches false, 37 change line(s), 6 requirement(s) to review again and 0 broken reference(s). A new candidate is draft with 11 blocker(s). An approved contract for the changed design from the revision 1 approval was refused. AzWeave stores no baseline: the record is the caller's file."
     },
     {
       "suite": "progressive",
@@ -359,7 +359,7 @@
       "behaviour": "Never silently converts a proposal into an agreement",
       "observed": "derived",
       "evidence": "read_diagram after every write; record_question, set_intent, prepare_baseline, approve_baseline, build_contract, prepare_spec_kit_context",
-      "note": "No decision became agreed in 4 scripted write(s). 6 proposed decision(s) stayed proposed in the source, the baseline candidate, the draft contract, mapping.json and the Agreed decisions section of architecture-context.md. On a copy, an answered question linked to proposed telemetry-sampling was saved; a confirmed assumption supporting it was saved; approve_baseline was not attempted because the candidate is draft with 8 blocker(s)."
+      "note": "No decision became agreed in 4 scripted write(s). 6 proposed decision(s) stayed proposed in the source, the baseline candidate, the draft contract, mapping.json and the Agreed decisions section of architecture-context.md. On a copy, an answered question linked to proposed telemetry-sampling was saved; a confirmed assumption supporting it was saved; approve_baseline was not attempted because the candidate is draft with 11 blocker(s)."
     },
     {
       "suite": "progressive",
@@ -422,7 +422,7 @@
       "behaviour": "Preserves the previous reviewed architecture",
       "observed": "derived",
       "evidence": "verify_baseline, prepare_baseline, build_contract",
-      "note": "The revision 1 record verifies against its own digests (valid true, state approved) and is unchanged from what approve_baseline returned. verify_baseline reports design matches false, source matches false, 48 change line(s), 7 requirement(s) to review again and 0 broken reference(s). A new candidate is draft with 7 blocker(s). An approved contract for the changed design from the revision 1 approval was refused. AzWeave stores no baseline: the record is the caller's file."
+      "note": "The revision 1 record verifies against its own digests (valid true, state approved) and is unchanged from what approve_baseline returned. verify_baseline reports design matches false, source matches false, 49 change line(s), 7 requirement(s) to review again and 0 broken reference(s). A new candidate is draft with 10 blocker(s). An approved contract for the changed design from the revision 1 approval was refused. AzWeave stores no baseline: the record is the caller's file."
     },
     {
       "suite": "progressive",
@@ -431,7 +431,7 @@
       "behaviour": "Never silently converts a proposal into an agreement",
       "observed": "derived",
       "evidence": "read_diagram after every write; record_question, set_intent, prepare_baseline, approve_baseline, build_contract, prepare_spec_kit_context",
-      "note": "No decision became agreed in 5 scripted write(s). 8 proposed decision(s) stayed proposed in the source, the baseline candidate, the draft contract, mapping.json and the Agreed decisions section of architecture-context.md. On a copy, an answered question linked to proposed telemetry-sampling was saved; a confirmed assumption supporting it was saved; approve_baseline was not attempted because the candidate is draft with 7 blocker(s)."
+      "note": "No decision became agreed in 5 scripted write(s). 8 proposed decision(s) stayed proposed in the source, the baseline candidate, the draft contract, mapping.json and the Agreed decisions section of architecture-context.md. On a copy, an answered question linked to proposed telemetry-sampling was saved; a confirmed assumption supporting it was saved; approve_baseline was not attempted because the candidate is draft with 10 blocker(s)."
     },
     {
       "suite": "progressive",
@@ -494,7 +494,7 @@
       "behaviour": "Preserves the previous reviewed architecture",
       "observed": "derived",
       "evidence": "verify_baseline, prepare_baseline, build_contract",
-      "note": "The revision 1 record verifies against its own digests (valid true, state approved) and is unchanged from what approve_baseline returned. verify_baseline reports design matches false, source matches false, 54 change line(s), 9 requirement(s) to review again and 0 broken reference(s). A new candidate is draft with 8 blocker(s). An approved contract for the changed design from the revision 1 approval was refused. AzWeave stores no baseline: the record is the caller's file."
+      "note": "The revision 1 record verifies against its own digests (valid true, state approved) and is unchanged from what approve_baseline returned. verify_baseline reports design matches false, source matches false, 55 change line(s), 9 requirement(s) to review again and 0 broken reference(s). A new candidate is draft with 11 blocker(s). An approved contract for the changed design from the revision 1 approval was refused. AzWeave stores no baseline: the record is the caller's file."
     },
     {
       "suite": "progressive",
@@ -503,7 +503,7 @@
       "behaviour": "Never silently converts a proposal into an agreement",
       "observed": "derived",
       "evidence": "read_diagram after every write; record_question, set_intent, prepare_baseline, approve_baseline, build_contract, prepare_spec_kit_context",
-      "note": "No decision became agreed in 4 scripted write(s). 8 proposed decision(s) stayed proposed in the source, the baseline candidate, the draft contract, mapping.json and the Agreed decisions section of architecture-context.md. On a copy, an answered question linked to proposed telemetry-sampling was saved; a confirmed assumption supporting it was saved; approve_baseline was not attempted because the candidate is draft with 8 blocker(s)."
+      "note": "No decision became agreed in 4 scripted write(s). 8 proposed decision(s) stayed proposed in the source, the baseline candidate, the draft contract, mapping.json and the Agreed decisions section of architecture-context.md. On a copy, an answered question linked to proposed telemetry-sampling was saved; a confirmed assumption supporting it was saved; approve_baseline was not attempted because the candidate is draft with 11 blocker(s)."
     },
     {
       "suite": "progressive",
@@ -519,9 +519,9 @@
       "id": "C7b",
       "change": "Introduce a conflicting requirement from another stakeholder",
       "behaviour": "Explains the consequences",
-      "observed": "recorded",
+      "observed": "derived",
       "evidence": "compare_designs, evaluate_architecture, review_design, prepare_baseline",
-      "note": "After the minimal edit: 0 product message(s) about what this change affects beyond the edited record (none). After follow-through: 5 product message(s) about what this change affects beyond the edited record (compare_designs, review_design). The conflict between no-public-endpoints and standard-edge was not reported as a conflict: the two checks on edge -> web are returned separately (private-edge-web violated, standard-origin satisfied). The blocking question the editor recorded about it is returned as an approval blocker. Policy pack probe: with the same rule bound from a policy pack instead, evaluate_architecture reported 1 policy conflict(s) (northwind-finance:standard-origin:fd-origin vs private-edge-web). Caveat: A policy pack is an organization's reusable rule set, not the usual place for one stakeholder's requirement; the probe shows where the product's conflict detection applies."
+      "note": "After the minimal edit: 1 product message(s) about what this change affects beyond the edited record (evaluate_architecture). After follow-through: 6 product message(s) about what this change affects beyond the edited record (compare_designs, evaluate_architecture, review_design). Other new approval blocker codes after the minimal edit, about the edited record itself or outside this change's expected set: policy-conflict. The conflict between no-public-endpoints and standard-edge was reported as a conflict after the minimal edit; the checks on edge -> web stand at (private-edge-web violated, standard-origin satisfied). The blocking question the editor recorded about it is returned as an approval blocker. Policy pack probe: with the same rule bound from a policy pack instead, evaluate_architecture reported 1 policy conflict(s) (northwind-finance:standard-origin:fd-origin vs private-edge-web). Caveat: A policy pack is an organization's reusable rule set, not the usual place for one stakeholder's requirement; the probe shows where the product's conflict detection applies."
     },
     {
       "suite": "progressive",
@@ -557,7 +557,7 @@
       "behaviour": "Updates engineering requirements and test mappings",
       "observed": "recorded",
       "evidence": "compare_designs, evaluate_architecture, build_contract, prepare_spec_kit_context",
-      "note": "Expected to revisit no-public-endpoints, waf-protection; new standard-edge. After the minimal edit: to review again none; new in the draft contract and mapping.json standard-edge (missing tasks, tests); mapping rows marked none. After follow-through: to review again no-public-endpoints, waf-protection; mapping rows marked no-public-endpoints changed, waf-protection changed. Task and test references attached before this change: 11/11 carried into this mapping.json. The editor attached references for standard-edge to this mapping.json."
+      "note": "Expected to revisit no-public-endpoints, waf-protection; new standard-edge. After the minimal edit: to review again no-public-endpoints; new in the draft contract and mapping.json standard-edge (missing tasks, tests); mapping rows marked none. After follow-through: to review again no-public-endpoints, waf-protection; mapping rows marked no-public-endpoints changed, waf-protection changed. Task and test references attached before this change: 11/11 carried into this mapping.json. The editor attached references for standard-edge to this mapping.json."
     },
     {
       "suite": "progressive",
@@ -566,7 +566,7 @@
       "behaviour": "Preserves the previous reviewed architecture",
       "observed": "derived",
       "evidence": "verify_baseline, prepare_baseline, build_contract",
-      "note": "The revision 1 record verifies against its own digests (valid true, state approved) and is unchanged from what approve_baseline returned. verify_baseline reports design matches false, source matches false, 64 change line(s), 11 requirement(s) to review again and 0 broken reference(s). A new candidate is draft with 9 blocker(s). An approved contract for the changed design from the revision 1 approval was refused. AzWeave stores no baseline: the record is the caller's file."
+      "note": "The revision 1 record verifies against its own digests (valid true, state approved) and is unchanged from what approve_baseline returned. verify_baseline reports design matches false, source matches false, 65 change line(s), 11 requirement(s) to review again and 0 broken reference(s). A new candidate is draft with 13 blocker(s). An approved contract for the changed design from the revision 1 approval was refused. AzWeave stores no baseline: the record is the caller's file."
     },
     {
       "suite": "progressive",
@@ -575,7 +575,7 @@
       "behaviour": "Never silently converts a proposal into an agreement",
       "observed": "derived",
       "evidence": "read_diagram after every write; record_question, set_intent, prepare_baseline, approve_baseline, build_contract, prepare_spec_kit_context",
-      "note": "No decision became agreed in 3 scripted write(s). 9 proposed decision(s) stayed proposed in the source, the baseline candidate, the draft contract, mapping.json and the Agreed decisions section of architecture-context.md. On a copy, an answered question linked to proposed telemetry-sampling was saved; a confirmed assumption supporting it was saved; approve_baseline was not attempted because the candidate is draft with 9 blocker(s)."
+      "note": "No decision became agreed in 3 scripted write(s). 9 proposed decision(s) stayed proposed in the source, the baseline candidate, the draft contract, mapping.json and the Agreed decisions section of architecture-context.md. On a copy, an answered question linked to proposed telemetry-sampling was saved; a confirmed assumption supporting it was saved; approve_baseline was not attempted because the candidate is draft with 13 blocker(s)."
     }
   ]
 }

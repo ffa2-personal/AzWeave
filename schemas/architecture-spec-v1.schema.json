@@ -74,47 +74,101 @@
     },
     "checks": {
       "type": "array",
-      "description": "Comparisons of one declared model field each. Optional. IDs are unique within this array, and links must hold a link with the same requirement and target. A result describes the declared design, never the deployed system.",
-      "items": {
-        "type": "object",
-        "required": ["id", "requirement", "target", "field", "op", "expected"],
-        "additionalProperties": false,
-        "properties": {
-          "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Stable identity of the check."},
-          "requirement": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "ID of a requirement in this file."},
-          "target": {
-            "type": "object",
-            "description": "Exactly one key. Only a node or a connection has fields to compare.",
-            "minProperties": 1,
-            "maxProperties": 1,
-            "additionalProperties": false,
-            "properties": {
-              "node": {"$ref": "#/properties/links/items/properties/target/properties/node"},
-              "edge": {"$ref": "#/properties/links/items/properties/target/properties/edge"}
+      "description": "Optional. IDs are unique within this array. Each check is one of three forms. A comparison of one declared model field (op eq or in) needs a link with the same requirement and target. A prohibition (op absent or none) states what the design must not hold and needs no link to its target, because a connection that is rightly absent has nothing to link to. A result describes the declared design, never the deployed system.",
+      "items": {"anyOf": [
+        {
+          "type": "object",
+          "required": ["id", "requirement", "target", "field", "op", "expected"],
+          "additionalProperties": false,
+          "properties": {
+            "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Stable identity of the check."},
+            "requirement": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "ID of a requirement in this file."},
+            "target": {
+              "type": "object",
+              "description": "Exactly one key. Only a node or a connection has fields to compare.",
+              "minProperties": 1,
+              "maxProperties": 1,
+              "additionalProperties": false,
+              "properties": {
+                "node": {"$ref": "#/properties/links/items/properties/target/properties/node"},
+                "edge": {"$ref": "#/properties/links/items/properties/target/properties/edge"}
+              }
+            },
+            "field": {"type": "string", "enum": ["region", "identity", "connectivity", "authentication", "protocol"], "description": "region and identity are read from a service node; connectivity, authentication and protocol from a connection."},
+            "op": {"type": "string", "enum": ["eq", "in"], "description": "eq compares with one string. in compares with any string of an array. Both are case-sensitive."},
+            "expected": {
+              "description": "One string for eq, or a non-empty array of unique strings for in.",
+              "anyOf": [
+                {"type": "string", "pattern": "\\S"},
+                {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "pattern": "\\S"}}
+              ]
             }
           },
-          "field": {"type": "string", "enum": ["region", "identity", "connectivity", "authentication", "protocol"], "description": "region and identity are read from a service node; connectivity, authentication and protocol from a connection."},
-          "op": {"type": "string", "enum": ["eq", "in"], "description": "eq compares with one string. in compares with any string of an array. Both are case-sensitive."},
-          "expected": {
-            "description": "One string for eq, or a non-empty array of unique strings for in.",
-            "anyOf": [
-              {"type": "string", "pattern": "\\S"},
-              {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "pattern": "\\S"}}
-            ]
+          "allOf": [
+            {"if": {"required": ["op"], "properties": {"op": {"const": "eq"}}}, "then": {"properties": {"expected": {"type": "string"}}}},
+            {"if": {"required": ["op"], "properties": {"op": {"const": "in"}}}, "then": {"properties": {"expected": {"type": "array"}}}},
+            {"if": {"required": ["target"], "properties": {"target": {"required": ["node"]}}}, "then": {"properties": {"field": {"enum": ["region", "identity"]}}}},
+            {"if": {"required": ["target"], "properties": {"target": {"required": ["edge"]}}}, "then": {"properties": {"field": {"enum": ["connectivity", "authentication", "protocol"]}}}},
+            {"if": {"required": ["field"], "properties": {"field": {"const": "region"}}}, "then": {"properties": {"expected": {"anyOf": [{"$ref": "#/$defs/region"}, {"type": "array", "items": {"$ref": "#/$defs/region"}}]}}}},
+            {"if": {"required": ["field"], "properties": {"field": {"const": "identity"}}}, "then": {"properties": {"expected": {"anyOf": [{"$ref": "#/$defs/identity"}, {"type": "array", "items": {"$ref": "#/$defs/identity"}}]}}}},
+            {"if": {"required": ["field"], "properties": {"field": {"const": "connectivity"}}}, "then": {"properties": {"expected": {"anyOf": [{"$ref": "#/$defs/connectivity"}, {"type": "array", "items": {"$ref": "#/$defs/connectivity"}}]}}}},
+            {"if": {"required": ["field"], "properties": {"field": {"const": "authentication"}}}, "then": {"properties": {"expected": {"anyOf": [{"$ref": "#/$defs/authentication"}, {"type": "array", "items": {"$ref": "#/$defs/authentication"}}]}}}},
+            {"if": {"required": ["field"], "properties": {"field": {"const": "protocol"}}}, "then": {"properties": {"expected": {"anyOf": [{"$ref": "#/$defs/protocol"}, {"type": "array", "items": {"$ref": "#/$defs/protocol"}}]}}}}
+          ]
+        },
+        {
+          "type": "object",
+          "description": "The named connection must not exist. Violated while a connection runs from src to dst, and unknown while src or dst is not a shape of the base diagram. Without index every connection from src to dst is prohibited; with it, only the one at that position.",
+          "required": ["id", "requirement", "target", "op"],
+          "additionalProperties": false,
+          "properties": {
+            "id": {"$ref": "#/properties/checks/items/anyOf/0/properties/id"},
+            "requirement": {"$ref": "#/properties/checks/items/anyOf/0/properties/requirement"},
+            "target": {
+              "type": "object",
+              "required": ["edge"],
+              "additionalProperties": false,
+              "properties": {
+                "edge": {
+                  "type": "object",
+                  "required": ["src", "dst"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "src": {"type": "string", "pattern": "\\S"},
+                    "dst": {"type": "string", "pattern": "\\S"},
+                    "index": {"type": "integer", "minimum": 0}
+                  }
+                }
+              }
+            },
+            "op": {"const": "absent"}
           }
         },
-        "allOf": [
-          {"if": {"required": ["op"], "properties": {"op": {"const": "eq"}}}, "then": {"properties": {"expected": {"type": "string"}}}},
-          {"if": {"required": ["op"], "properties": {"op": {"const": "in"}}}, "then": {"properties": {"expected": {"type": "array"}}}},
-          {"if": {"required": ["target"], "properties": {"target": {"required": ["node"]}}}, "then": {"properties": {"field": {"enum": ["region", "identity"]}}}},
-          {"if": {"required": ["target"], "properties": {"target": {"required": ["edge"]}}}, "then": {"properties": {"field": {"enum": ["connectivity", "authentication", "protocol"]}}}},
-          {"if": {"required": ["field"], "properties": {"field": {"const": "region"}}}, "then": {"properties": {"expected": {"anyOf": [{"$ref": "#/$defs/region"}, {"type": "array", "items": {"$ref": "#/$defs/region"}}]}}}},
-          {"if": {"required": ["field"], "properties": {"field": {"const": "identity"}}}, "then": {"properties": {"expected": {"anyOf": [{"$ref": "#/$defs/identity"}, {"type": "array", "items": {"$ref": "#/$defs/identity"}}]}}}},
-          {"if": {"required": ["field"], "properties": {"field": {"const": "connectivity"}}}, "then": {"properties": {"expected": {"anyOf": [{"$ref": "#/$defs/connectivity"}, {"type": "array", "items": {"$ref": "#/$defs/connectivity"}}]}}}},
-          {"if": {"required": ["field"], "properties": {"field": {"const": "authentication"}}}, "then": {"properties": {"expected": {"anyOf": [{"$ref": "#/$defs/authentication"}, {"type": "array", "items": {"$ref": "#/$defs/authentication"}}]}}}},
-          {"if": {"required": ["field"], "properties": {"field": {"const": "protocol"}}}, "then": {"properties": {"expected": {"anyOf": [{"$ref": "#/$defs/protocol"}, {"type": "array", "items": {"$ref": "#/$defs/protocol"}}]}}}}
-        ]
-      }
+        {
+          "type": "object",
+          "description": "No connection may declare the expected value of one connection field. Violated while any connection declares it, with every such connection listed, and unknown while none does but a connection declares no recognized value of the field.",
+          "required": ["id", "requirement", "target", "field", "op", "expected"],
+          "additionalProperties": false,
+          "properties": {
+            "id": {"$ref": "#/properties/checks/items/anyOf/0/properties/id"},
+            "requirement": {"$ref": "#/properties/checks/items/anyOf/0/properties/requirement"},
+            "target": {
+              "type": "object",
+              "required": ["connections"],
+              "additionalProperties": false,
+              "properties": {"connections": {"const": "all"}}
+            },
+            "field": {"type": "string", "enum": ["connectivity", "authentication", "protocol"]},
+            "op": {"const": "none"},
+            "expected": {"type": "string", "pattern": "\\S", "description": "One value. Add a check for each further value."}
+          },
+          "allOf": [
+            {"if": {"required": ["field"], "properties": {"field": {"const": "connectivity"}}}, "then": {"properties": {"expected": {"$ref": "#/$defs/connectivity"}}}},
+            {"if": {"required": ["field"], "properties": {"field": {"const": "authentication"}}}, "then": {"properties": {"expected": {"$ref": "#/$defs/authentication"}}}},
+            {"if": {"required": ["field"], "properties": {"field": {"const": "protocol"}}}, "then": {"properties": {"expected": {"$ref": "#/$defs/protocol"}}}}
+          ]
+        }
+      ]}
     },
     "blockingQuestions": {
       "type": "array",
@@ -129,13 +183,13 @@
         "type": "object", "additionalProperties": false,
         "required": ["id", "pack", "version", "digest", "rule", "requirement", "target"],
         "properties": {
-          "id": {"$ref": "#/properties/checks/items/properties/id"},
+          "id": {"$ref": "#/properties/checks/items/anyOf/0/properties/id"},
           "pack": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
           "version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"},
           "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
           "rule": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
-          "requirement": {"$ref": "#/properties/checks/items/properties/requirement"},
-          "target": {"$ref": "#/properties/checks/items/properties/target"}
+          "requirement": {"$ref": "#/properties/checks/items/anyOf/0/properties/requirement"},
+          "target": {"$ref": "#/properties/checks/items/anyOf/0/properties/target"}
         }
       }
     },

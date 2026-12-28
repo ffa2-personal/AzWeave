@@ -311,7 +311,7 @@ export function verifyBaseline(baseline,inputs={},others=[]){
     companionMatches:matches(record.sourceDigests.companion,sourceDigests.companion),
     designDigest:{baseline:record.designDigest,current:designDigest},sourceDigests:{baseline:record.sourceDigests,current:sourceDigests},
     diff:null,impact:null,brokenReferences:[],diagnostics:now.spec?.diagnostics??[],evidence,
-    ...(now.report?.packs&&{packs:now.report.packs,exclusions:now.report.exclusions,conflicts:now.report.conflicts})}
+    ...(now.report?.packs?{packs:now.report.packs,exclusions:now.report.exclusions,conflicts:now.report.conflicts}:now.report?.conflicts&&{conflicts:now.report.conflicts})}
   if(!design)return result
   const {summary,changes,targets,edited,renamed}=compare(record.design,design)
   // A child renamed inside a renamed group is looked up before its group.

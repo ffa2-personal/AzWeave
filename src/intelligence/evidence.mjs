@@ -261,7 +261,8 @@ export function reportEnvelope({designDigest:design=null,catalogRevision=null,po
   const {packs,conflicts,exclusions}=resolution??{}
   const model=(checks?.results??[]).map(result=>({...result,evidenceRefs:[]})),observed=observations?.results??[]
   return JSON.parse(canonicalJson({reportVersion,designDigest:design,toolVersion:pkg.version,catalogRevision,policyDigests:[...new Set(policyDigests)].sort(),asOf:observations?.asOf??null,
-    ...(packs?.length&&!diagnostics.length&&{packs,conflicts,exclusions}),
+    // Without a pack the report gains `conflicts` only when the companion's own checks disagree.
+    ...(!diagnostics.length&&(packs?.length?{packs,conflicts,exclusions}:conflicts?.length?{conflicts}:null)),
     results:[...model,...observed],diagnostics:[...from('companion',diagnostics),...from('companion',checks?.diagnostics),...from('evidence',observations?.diagnostics)],
     counts:{model:counted(model),observation:counted(observed)}}))
 }

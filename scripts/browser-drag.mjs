@@ -922,6 +922,36 @@ async function checkWorkspace(){
     [['missing-target','/links/2/target'],['missing-target','/checks/0/target']])
   assert.deepEqual((await checkLines('sql-private')).map(([state])=>state),['satisfied','unknown',undefined])
   assert.match((await checkLines('sql-private'))[2][1],/^Broken reference\. api → db has 1 connection, so there is no index 1\./)
+  // AW-52 G1: a prohibition is listed with the connections it found, and two checks of the companion that cannot both hold are one conflict naming both owners.
+  const prohibited=JSON.parse(fs.readFileSync(new URL('../examples/Orders API private.spec.json',import.meta.url),'utf8'))
+  prohibited.requirements[0].owner='Security team'
+  prohibited.requirements.push({id:'sql-keys',statement:'Allow keys for SQL during the pilot.',kind:'constraint',priority:'recommended',status:'agreed',owner:'Finance'})
+  prohibited.links.push({requirement:'sql-keys',target:sqlEdge})
+  prohibited.checks=[{id:'no-callback',requirement:'sql-private',target:{edge:{src:'db',dst:'api'}},op:'absent'},
+    {id:'no-identity',requirement:'sql-keys',target:{connections:'all'},field:'authentication',op:'none',expected:'managed-identity'},
+    {id:'sql-auth',requirement:'sql-private',target:sqlEdge,field:'authentication',op:'eq',expected:'managed-identity'},
+    {id:'sql-key',requirement:'sql-keys',target:sqlEdge,field:'authentication',op:'eq',expected:'key'}]
+  await selectSpec(prohibited)
+  await page.locator('#ideaList [data-conflict]').waitFor()
+  assert.equal(await page.locator('#ideaStatus.error').textContent(),'Approval blocked · Conflicting checks: 1')
+  assert.deepEqual(await page.locator('#ideaList [data-conflict]').evaluateAll(cards=>cards.map(card=>[card.querySelector('b').textContent,card.querySelector('p').textContent])),
+    [['Approval blocked','Conflict: sql-auth, sql-key allow no common authentication on connection api → db [0]. Requirements sql-keys (Finance) and sql-private (Security team) cannot both hold. Review the constraints with their owners.']])
+  assert.match(await readiness.textContent(),/Review readiness: incomplete.*sql-auth, sql-key: policy-conflict/)
+  assert.equal(await page.locator('#ideaList [data-diagnostic]').count(),0)
+  assert.deepEqual(await checkLines('sql-private'),[
+    ['satisfied','Check no-callback: satisfied · expected no connection db → api · found none'],
+    ['satisfied','Check sql-auth: satisfied · expected authentication managed-identity · observed managed-identity']])
+  assert.deepEqual(await checkLines('sql-keys'),[
+    ['violated','Check no-identity: violated · expected no connection with authentication managed-identity · found (api -> db)[0] · for information'],
+    [undefined,'Requirement sql-keys (Finance) prohibits authentication managed-identity, and 1 connection declares it: (api -> db)[0].'],
+    ['violated','Check sql-key: violated · expected authentication key · observed managed-identity · for information'],
+    [undefined,'connection api → db [0] declares authentication managed-identity, not key.']])
+  // A proposed requirement is not yet asked for: the same checks are information, not a conflict.
+  prohibited.requirements.at(-1).status='proposed'
+  await selectSpec(prohibited)
+  await page.locator('#ideaList [data-checks]').waitFor()
+  assert.equal(await page.locator('#ideaList [data-conflict]').count(),0)
+  assert.doesNotMatch(await readiness.textContent(),/policy-conflict/)
   // An invalid operator is a problem in the file: nothing is evaluated from it.
   checked.checks[0].op='ne'
   await selectSpec(checked)

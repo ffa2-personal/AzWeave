@@ -168,7 +168,11 @@ function statements(m,before,edits=[]){
     say([...item.ids,...(item.ids.length===2?[edgeId({src:item.ids[0],dst:item.ids[1]})]:[])],'review_design',item.question??item.rule)
   const checks=new Map((m.spec.checks??[]).map(check=>[check.id,check])),old=outcomes(before.evaluate.report)
   for(const [id,r] of outcomes(m.evaluate.report))if(old.get(id)?.outcome!==r.outcome)
-    say(['check:'+id,'requirement:'+r.requirement,...targetIds(r.target)],'evaluate_architecture',`${id} ${old.get(id)?.outcome??'new'} → ${r.outcome}${r.reason?': '+r.reason:''}`)
+    // A prohibition names every connection it found in `matches`.
+    say(['check:'+id,'requirement:'+r.requirement,...targetIds(r.target),...(r.matches??[]).flatMap(edge=>targetIds({edge}))],'evaluate_architecture',`${id} ${old.get(id)?.outcome??'new'} → ${r.outcome}${r.reason?': '+r.reason:''}`)
+  // A conflict between checks names its connection, its checks and, between plain checks, both requirements.
+  for(const c of fresh(m.evaluate.report?.conflicts,before.evaluate.report?.conflicts,c=>c.id))
+    say([...targetIds(c.target),...c.checks.map(id=>'check:'+id),...(c.requirements??[]).map(r=>'requirement:'+r.id)],'evaluate_architecture',c.message)
   for(const b of fresh(m.candidate.blockers,before.candidate.blockers,blockerKey)){
     const check=checks.get(b.id),requirement=b.requirement??check?.requirement??(rows.has(b.id)?b.id:null)
     say([requirement&&'requirement:'+requirement,check&&'check:'+b.id,...targetIds(check?.target),m.spec.blockingQuestions?.includes(b.id)?'question:'+b.id:null],'prepare_baseline',`${b.code}: ${b.message}`)
@@ -322,7 +326,8 @@ async function runStep(s,state,step,invariants){
       const blocked=said2.some(item=>item.tool==='prepare_baseline'&&item.text.startsWith('blocking-question'))
       observed=reported(m1)?'derived':reported(m2)||blocked?'recorded':'absent'
       const sides=[...outcomes(m1.evaluate.report)].filter(([,r])=>expected.conflict.includes(r.requirement)&&targetIds(r.target).some(id=>expected.conflictOn.includes(id))).map(([id,r])=>`${id} ${r.outcome}`)
-      extra+=` The conflict between ${expected.conflict.join(' and ')} was ${reported(m1)||reported(m2)?'reported as a conflict':'not reported as a conflict'}: the two checks on ${list(expected.conflictOn)} are returned separately (${list(sides)}).`+
+      extra+=` The conflict between ${expected.conflict.join(' and ')} was ${reported(m1)||reported(m2)?`reported as a conflict${reported(m1)?' after the minimal edit':''}; the checks on ${list(expected.conflictOn)} stand at`:
+        `not reported as a conflict: the two checks on ${list(expected.conflictOn)} are returned separately`} (${list(sides)}).`+
         (blocked?' The blocking question the editor recorded about it is returned as an approval blocker.':'')
       if(step.policyProbe)extra+=' '+await policyProbe(s,state,step.policyProbe)
     }
@@ -417,8 +422,8 @@ async function runStep(s,state,step,invariants){
   return rows
 }
 
-// The product reports a conflict only between a bound policy rule and another
-// check. State the newcomer's rule that way and see what comes back.
+// Before AW-52 G1 the product reported a conflict only between a bound policy
+// rule and another check. State the newcomer's rule that way and see what comes back.
 async function policyProbe({attempt},state,{pack:file,binding,dropCheck}){
   const pack=json(file),{digest}=parsePolicy(pack)
   const spec={...clone(state.spec),policyBindings:[{...binding,pack:pack.id,version:pack.version,digest}]}
@@ -426,7 +431,8 @@ async function policyProbe({attempt},state,{pack:file,binding,dropCheck}){
   const result=await attempt('evaluate_architecture',{name,spec,policies:[pack]})
   if(result.refused)return `Policy pack probe: refused (${result.refused}).`
   if(!result.evaluated)return `Policy pack probe: not evaluated (${list(result.diagnostics.map(d=>d.code))}).`
-  const conflicts=result.report.conflicts??[]
+  // Conflicts with the bound rule only: checks of the companion that disagree are reported too, without a pack.
+  const conflicts=(result.report.conflicts??[]).filter(conflict=>conflict.checks.some(id=>id.includes(':')))
   return `Policy pack probe: with the same rule bound from a policy pack instead, evaluate_architecture reported ${conflicts.length} policy conflict(s)${conflicts.length?` (${conflicts.map(c=>c.checks.join(' vs ')).join('; ')})`:''}.`
 }
 

@@ -98,19 +98,19 @@
         },
         {
           "check": "evaluate",
-          "requirement": "api-callers"
-        },
-        {
-          "check": "readiness",
-          "requirement": "api-callers"
+          "requirement": "api-callers",
+          "text": "web (->|→) api"
         },
         {
           "check": "baseline",
-          "requirement": "api-callers"
+          "requirement": "api-callers",
+          "text": "web (->|→) api"
         }
       ],
       "notes": {
-        "missed": "Not expressible as a check. A superseded decision on the call raises nothing, a map lists required connections only, and a companion check cannot assert that a connection is absent. The requirement counts as traced through the agreed decision."
+        "missed": "The source alone states no prohibition: a superseded decision on the call raises nothing, and nothing is inferred from it. The retired call is named once a person states it, as an absent check in the companion or under retiredEdges in the dependency map.",
+        "detected+spec": "The companion states the prohibition as an absent check on web -> api.",
+        "detected+map": "The dependency map lists web -> api under retiredEdges."
       }
     },
     {

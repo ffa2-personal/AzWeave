@@ -14,5 +14,8 @@
   ],
   "links": [
     {"requirement": "api-callers", "target": {"decision": "browser-direct"}}
+  ],
+  "checks": [
+    {"id": "no-server-call", "requirement": "api-callers", "target": {"edge": {"src": "web", "dst": "api"}}, "op": "absent"}
   ]
 }

@@ -53,19 +53,19 @@
       "compiles": true,
       "observed": "missed",
       "detectedBy": null,
-      "note": "Not expressible as a check. A superseded decision on the call raises nothing, a map lists required connections only, and a companion check cannot assert that a connection is absent. The requirement counts as traced through the agreed decision. No signal differs from the control."
+      "note": "The source alone states no prohibition: a superseded decision on the call raises nothing, and nothing is inferred from it. The retired call is named once a person states it, as an absent check in the companion or under retiredEdges in the dependency map. No signal differs from the control."
     },
     "D2-defect+spec": {
       "compiles": true,
-      "observed": "missed",
-      "detectedBy": null,
-      "note": "Not expressible as a check. A superseded decision on the call raises nothing, a map lists required connections only, and a companion check cannot assert that a connection is absent. The requirement counts as traced through the agreed decision. Readiness ready, traced 1/1, checks satisfied 0, observations satisfied 0. Baseline approval was granted. No signal differs from the control."
+      "observed": "detected",
+      "detectedBy": "evaluate:check-violated(api-callers)",
+      "note": "The companion states the prohibition as an absent check on web -> api. Readiness incomplete, traced 1/1, checks satisfied 0, observations satisfied 0. Baseline approval was refused (check-violated). Signals only on the defect: baseline:check-violated(no-server-call); evaluate:check-violated(api-callers); readiness:check-violated(api-callers)."
     },
     "D2-defect+map": {
       "compiles": true,
-      "observed": "missed",
-      "detectedBy": null,
-      "note": "Not expressible as a check. A superseded decision on the call raises nothing, a map lists required connections only, and a companion check cannot assert that a connection is absent. The requirement counts as traced through the agreed decision. Map coverage matched, canCreate true. No signal differs from the control."
+      "observed": "detected",
+      "detectedBy": "proposal:retired_edge_present",
+      "note": "The dependency map lists web -> api under retiredEdges. Map coverage retired-present, canCreate false. Signals only on the defect: proposal:coverage-retired-present; proposal:retired_edge_present."
     },
     "D2-control": {
       "compiles": true,
@@ -77,7 +77,7 @@
       "compiles": true,
       "observed": "clean",
       "detectedBy": null,
-      "note": "Readiness ready, traced 1/1, checks satisfied 0, observations satisfied 0. Baseline approval was granted."
+      "note": "Readiness ready, traced 1/1, checks satisfied 1, observations satisfied 0. Baseline approval was granted."
     },
     "D2-control+map": {
       "compiles": true,

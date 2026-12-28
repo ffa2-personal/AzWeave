@@ -2,7 +2,7 @@
 // Never extract a file, interpret Markdown, resolve a reference or execute data.
 import {canonicalJson,sha256,utcTime} from './digest.mjs'
 import {fieldsFor,since,validateField,journeyIssue,objectiveValidator,interactionIssue,intentIssue,failureFields} from './azweave.mjs'
-import {parseSpec,validateComparison} from './architecture-spec.mjs'
+import {parseSpec,validateComparison,prohibitionOps} from './architecture-spec.mjs'
 import {trace,targetKey,operationEdges,endpoints,connectionPairs} from './traceability.mjs'
 import {evaluateChecks,outcomeCounts,outcomes} from '../intelligence/fitness.mjs'
 import {evaluateObservations} from '../intelligence/evidence.mjs'
@@ -56,7 +56,8 @@ function verifyResults(spec,report,model,inventory,approved){
     if(basis==='model'){
       const check=checks.get(id)
       requireThat(check&&['requirement','target','field','op','expected','observed','outcome'].every(key=>same(check[key],result[key])),'check result mismatch')
-      if(approved)requireThat(linked.has(requirement+'\n'+targetKey(target)),'unlinked check')
+      // A prohibition has no link: a connection that is rightly absent has nothing to link to.
+      if(approved&&!prohibitionOps.includes(result.op))requireThat(linked.has(requirement+'\n'+targetKey(target)),'unlinked check')
       checks.delete(id)
       if(outcome!=='not-applicable')applicable.add(requirement)
     }else if(basis==='observation'&&(r.verification??'review')==='review'){

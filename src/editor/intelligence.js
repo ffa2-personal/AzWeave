@@ -344,7 +344,9 @@ export function setupIntelligence({editor,api,source,notify,conflicted,cards,cur
     const verified=new Map(fitness&&verificationSummary(spec,[...fitness.results,...observations.results]).map(row=>[row.requirement,row]))
     const diagnostics=index?.diagnostics??spec.diagnostics
     const count=value=>requirements.filter(r=>r.status===value).length
-    if(conflicts.length)message(`Approval blocked · Policy conflicts: ${conflicts.length}`,true)
+    // A conflict between the companion's own checks names its requirements; one with a policy rule does not.
+    const fromPacks=conflicts.filter(conflict=>!conflict.requirements).length
+    if(conflicts.length)message(`Approval blocked · ${fromPacks===conflicts.length?'Policy conflicts':fromPacks?'Conflicts between checks and policies':'Conflicting checks'}: ${conflicts.length}`,true)
     else if(!diagnostics.length)message(`Requirements: ${requirements.length} · Agreed: ${count('agreed')} · Proposed: ${count('proposed')} · Retired: ${count('retired')}`)
     else if(index)message(`${diagnostics.length} broken ${diagnostics.length>1?'links':'link'} in ${loaded.name}. Correct the link or the diagram, then select the file again.`,true)
     else message(`${diagnostics.length} ${diagnostics.length>1?'problems':'problem'} in ${loaded.name}${selection?' or selected policies':''}. Correct the file, then select it again.`,true)
@@ -405,8 +407,12 @@ export function setupIntelligence({editor,api,source,notify,conflicted,cards,cur
     }
     // A check on a requirement that is not agreed and mandatory is shown for information.
     function verify(box,{checks,status,reason}){
-      for(const {id,outcome,field,op,expected,observed,gating,reason} of checks.map(id=>results.get(id))){
-        const line=add(box,'p',`Check ${id}: ${outcome} · expected ${field} ${op==='eq'?expected:`one of ${expected.join(', ')}`} · observed ${observed??'no value'}${gating||outcome==='not-applicable'?'':' · for information'}`)
+      for(const {id,outcome,target,field,op,expected,observed,gating,reason,matches} of checks.map(id=>results.get(id))){
+        // A prohibition expects a connection, or a value on any connection, not to be there.
+        const found=matches?.length?matches.map(match=>match.id??`${match.src} → ${match.dst} [${match.index}]`).join(', '):'none'
+        const said=op==='absent'?`expected no ${describe(target)} · found ${found}`:op==='none'?`expected no connection with ${field} ${expected} · found ${found}`:
+          `expected ${field} ${op==='eq'?expected:`one of ${expected.join(', ')}`} · observed ${observed??'no value'}`
+        const line=add(box,'p',`Check ${id}: ${outcome} · ${said}${gating||outcome==='not-applicable'?'':' · for information'}`)
         line.dataset.check=outcome
         if(reason)add(box,'p',reason).className='fine'
       }

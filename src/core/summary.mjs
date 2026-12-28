@@ -53,7 +53,7 @@ function introduction(text){
 // evaluation of the supplied evidence (evidence.mjs), when a requirement is
 // verified by observation or evidence was supplied: the table then names each
 // verification method, and each observation is listed as user-supplied.
-function traceability(spec,{links,requirements,coverage,diagnostics},observations){
+function traceability(spec,{links,requirements,coverage,diagnostics},observations,conflicts=[]){
   const goals=new Map(spec.goals.map(goal=>[goal.key,goal.value])),own=new Map(requirements.map(row=>[row.id,row.links]))
   // A question or a decision that is not agreed is context and supplies no coverage.
   const state=link=>link.resolved?link.covers?link.status:[link.status,'context only'].filter(Boolean).join(', '):'broken link'
@@ -75,6 +75,7 @@ function traceability(spec,{links,requirements,coverage,diagnostics},observation
       'No agreed mandatory requirement to trace yet.'}`,
     coverage.untraced.length&&`Not traced: ${coverage.untraced.map(code).join(', ')}`,
     diagnostics.length&&`Broken links:\n\n${diagnostics.map(d=>`- ${code(d.pointer)}: ${inline(d.message)}`).join('\n')}`,
+    conflicts.length&&`Conflicting checks:\n\n${conflicts.map(({message})=>`- **Blocks approval** · ${code(message)}`).join('\n')}`,
     measured.length&&`Observations (user-supplied)${observations.asOf?` as of ${observations.asOf}`:''}:\n\n${measured.join('\n')}\n\n`+
       'An observation is a measurement that someone supplied for one design digest. AzWeave did not take, fetch or attest it, and unknown is not a pass.'+
       (reviewed?' Dated evidence for a requirement verified by review is a record that someone supplied: current says that it has not expired for this design, not that the requirement is met.':'')]
@@ -130,7 +131,8 @@ export async function designSummary(text,{format,name,date,spec,evidence,asOf,po
       const observations=observing?evaluation.observations:undefined,unread=observations?.diagnostics??[]
       if(evaluation.report.packs)policy=policySummary(parsed,evaluation.report)
       if(unread.length)warnings.push({code:'invalid-evidence',message:`The evidence has ${unread.length} ${unread.length>1?'problems':'problem'}, so the summary takes no measurement from it. Correct each one and try again.`,diagnostics:unread})
-      traced=traceability(parsed,trace(parsed,inventory,model),observations)
+      // With a pack the policy section lists every conflict. Without one, those between the companion's own checks are listed here.
+      traced=traceability(parsed,trace(parsed,inventory,model),observations,policy?[]:evaluation.report.conflicts)
     }
   }else if(evidence!==undefined)throw Error('Evidence is read against a requirements companion. Supply the companion as well.')
   else if(!Array.isArray(policies)||policies.length)throw Error('Supply a requirements companion with the policy packs.')

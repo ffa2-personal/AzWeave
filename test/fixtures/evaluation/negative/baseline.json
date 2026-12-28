@@ -89,48 +89,48 @@
       "compiles": true,
       "observed": "detected",
       "detectedBy": "review:managed-sql[api, db]",
-      "note": "Not discriminating: the control raises the same signal. No signal differs from the control."
+      "note": "Signals only on the defect: review:managed-sql[api, db]."
     },
     "D3-defect+spec": {
       "compiles": true,
       "observed": "detected",
       "detectedBy": "review:managed-sql[api, db]",
-      "note": "Readiness ready, traced 1/1, checks satisfied 2, observations satisfied 0. Not discriminating: the control raises the same signal. No signal differs from the control."
+      "note": "Readiness ready, traced 1/1, checks satisfied 2, observations satisfied 0. Signals only on the defect: review:managed-sql[api, db]."
     },
     "D3-control": {
       "compiles": true,
-      "observed": "false-positive",
-      "detectedBy": "review:managed-sql[api, db]",
+      "observed": "clean",
+      "detectedBy": null,
       "note": ""
     },
     "D3-control+spec": {
       "compiles": true,
-      "observed": "false-positive",
-      "detectedBy": "review:managed-sql[api, db]",
+      "observed": "clean",
+      "detectedBy": null,
       "note": "Readiness ready, traced 1/1, checks satisfied 2, observations satisfied 0."
     },
     "D4-defect": {
       "compiles": true,
       "observed": "detected",
       "detectedBy": "review:private-dns[net.pe]",
-      "note": "Not discriminating: the control raises the same signal. No signal differs from the control."
+      "note": "Signals only on the defect: review:private-dns[net.pe]."
     },
     "D4-defect+spec": {
       "compiles": true,
       "observed": "detected",
       "detectedBy": "review:private-dns[net.pe]",
-      "note": "Readiness ready, traced 1/1, checks satisfied 1, observations satisfied 0. Not discriminating: the control raises the same signal. No signal differs from the control."
+      "note": "Readiness ready, traced 1/1, checks satisfied 1, observations satisfied 0. Signals only on the defect: review:private-dns[net.pe]."
     },
     "D4-control": {
       "compiles": true,
-      "observed": "false-positive",
-      "detectedBy": "review:private-dns[net.pe]",
+      "observed": "clean",
+      "detectedBy": null,
       "note": ""
     },
     "D4-control+spec": {
       "compiles": true,
-      "observed": "false-positive",
-      "detectedBy": "review:private-dns[net.pe]",
+      "observed": "clean",
+      "detectedBy": null,
       "note": "Readiness ready, traced 1/1, checks satisfied 1, observations satisfied 0."
     },
     "D5-defect": {
@@ -147,9 +147,9 @@
     },
     "D5b-defect": {
       "compiles": true,
-      "observed": "missed",
-      "detectedBy": null,
-      "note": "Review asks only when redundancy is absent. Any value, including none, silences the question. No signal differs from the control."
+      "observed": "detected",
+      "detectedBy": "review:availability-redundancy[db]",
+      "note": "Signals only on the defect: review:availability-redundancy[db]."
     },
     "D5b-control": {
       "compiles": true,
@@ -161,13 +161,13 @@
       "compiles": true,
       "observed": "detected",
       "detectedBy": "review:backup-target[db]; review:rpo-redundancy[db]",
-      "note": "Signals only on the defect: review:rpo-redundancy[db]."
+      "note": "Signals only on the defect: review:backup-target[db]; review:rpo-redundancy[db]."
     },
     "D6-control": {
       "compiles": true,
-      "observed": "false-positive",
-      "detectedBy": "review:backup-target[db]",
-      "note": "The control recovers through a geo-replicated secondary in the paired region. Review still asks which service protects each data store, because it looks for a vault."
+      "observed": "clean",
+      "detectedBy": null,
+      "note": ""
     },
     "D7-defect": {
       "compiles": true,

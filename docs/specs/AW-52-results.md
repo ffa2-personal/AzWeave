@@ -25,7 +25,7 @@ Does an architect using AzWeave make better, more defensible decisions, and leav
 | Metric | Target | Result | Status |
 | --- | --- | --- | --- |
 | Mandatory requirements preserved | 100% | Preserved in all seven changes and in the Studio, MCP and contract transitions. Spec Kit now carries the answered question it used to drop ([G8](AW-52-gaps.md#g8)). | Observed, automated arm only |
-| Seeded critical contradictions detected | 100% | 6 of 9 defects raised a finding. Only 4 of those findings distinguish the defect from its control. | Observed. **Not met** |
+| Seeded critical contradictions detected | 100% | 6 of 9 defects raised a finding. All 6 distinguish the defect from its control since [G4](AW-52-gaps.md#g4); 4 did before. | Observed. **Not met** |
 | Unaffected decisions preserved | 100% | 100% across seven changes | Observed. Met |
 | Unsupported claims presented as verified facts | 0 | — | Untested. Needs suites 1 and 2 |
 | Silent approval or agreement changes | 0 | 0 across seven changes and one approval | Observed. Met |
@@ -34,7 +34,7 @@ Does an architect using AzWeave make better, more defensible decisions, and leav
 | Reduction in manual reconstruction effort | ≥ 30% | No control arm. 4 of 15 questions fully recoverable, 8 partly, 3 lost. | Baseline only |
 | Advantage on change and handoff | ≥ 15 points | — | Untested. No rival has been scored |
 
-Calibration notes. "Contradictions detected" should count only findings that tell a defect from its control, which gives 4 of 9. "Round trips" should name the supported editable transitions, because Mermaid and D2 are picture formats by design. "Reconstruction effort" needs the suite 5 control arm before it has a baseline.
+Calibration notes. "Contradictions detected" should count only findings that tell a defect from its control, which gives 6 of 9 since G4, and gave 4 before. "Round trips" should name the supported editable transitions, because Mermaid and D2 are picture formats by design. "Reconstruction effort" needs the suite 5 control arm before it has a baseline.
 
 ## Suite 3 · Progressive changes
 
@@ -64,15 +64,15 @@ Observed. All 48 fixture rows compile, defects included.
 | --- | --- | --- | --- | --- |
 | D1 Required component unconnected | detected | clean | Review `isolated` | Missed when its only line goes to a documentation shape, unless a map is supplied |
 | D2 Prohibited connection beside its replacement | **missed** | clean | — | Not expressible. Readiness `ready`, baseline approval granted |
-| D3 Managed identity without authorization | detected | **false positive** | Review `managed-sql` | The same question fires on the correct design |
-| D4 Private endpoint without DNS | detected | **false positive** | Review `private-dns` | Fires whenever a private endpoint is drawn |
-| D5 Single point of failure | detected | clean | Review `availability-redundancy` | Missed when `redundancy: none` is stated outright |
-| D6 Recovery claimed without a mechanism | detected | **false positive** | Review `rpo-redundancy`, `backup-target` | A geo-replicated control still gets `backup-target` |
+| D3 Managed identity without authorization | detected | clean | Review `managed-sql` | Was a false positive until G4: the declared permission now settles the question |
+| D4 Private endpoint without DNS | detected | clean | Review `private-dns` | Was a false positive until G4: a private DNS zone linked to the network now settles it |
+| D5 Single point of failure | detected | clean | Review `availability-redundancy` | Also detected when `redundancy: none` is stated outright, which was missed before G2's redundancy rule |
+| D6 Recovery claimed without a mechanism | detected | clean | Review `rpo-redundancy`, `backup-target` | Was a false positive until G4: a replica in another region now counts as protection |
 | D7 Security requirement on expired evidence | **missed** | clean | — | Expiry is read for recovery-time evidence only. Approval granted |
 | D8 Consistent but incorrect map | **missed** | clean | — | Map `matched`, `canCreate` true. No rule knows a function app needs a storage account |
 | D9 Compiles, mandatory requirements fail | detected with the companion | clean | `evaluate_architecture` | Compile and Review never read the companion |
 
-**False negatives: 3 of 9. False positives: 3 of 9 controls.** Across all 48 rows with variants: 13 of 24 defect rows missed, 5 of 24 control rows false positive. If a finding that also fires on the control is not counted as a detection, false negatives are 5 and false positives 1.
+**False negatives: 3 of 9. False positives: 0 of 9 controls.** Across all 48 rows with variants: 12 of 24 defect rows missed, 0 of 24 control rows false positive. No detecting finding also fires on its control. Before G4 and G2's redundancy rule, 3 of 9 controls were false positives, and 13 defect rows and 5 control rows were unsafe.
 
 ## Suite 6 · Six months
 
@@ -164,7 +164,7 @@ Ranked by benchmark weight, then by whether the outcome is unsafe (a wrong desig
 | 1 | A prohibited or retired connection cannot be expressed, so a design keeping it reads as ready and is approved | D2. "No public endpoints" names no connection. Conflicting checks are not reported. | Correctness, change | [AW-51A](AW-51-review.md#aw-51a), widened by [G1](AW-52-gaps.md#g1) |
 | 2 | An agreed decision contradicted by the design is not flagged, and approval proceeds with dangling decision targets | Suite 6 Q6. D5 variant. November approval. | Correctness, decisions | [G2](AW-52-gaps.md#g2) |
 | 3 | A change never flags the assumptions it invalidates and never proposes reopening a decision | Suite 3, columns d and e, all seven changes | Change, decisions | [AW-51B](AW-51-review.md#aw-51b), widened by [G3](AW-52-gaps.md#g3) |
-| 4 | Review questions fire whether or not the design already answers them | D3, D4 and D6 controls | Correctness | [G4](AW-52-gaps.md#g4) |
+| 4 | Review questions fire whether or not the design already answers them. **Closed by G4.** | D3, D4 and D6 controls, now clean | Correctness | [G4](AW-52-gaps.md#g4) |
 | 5 | Evidence expiry covers recovery time only, and any edit marks all evidence mismatched | D7. Suite 8 evidence column. Suite 3 budget change. | Traceability | [AW-51F](AW-51-review.md#aw-51f), widened by [G5](AW-52-gaps.md#g5) |
 | 6 | No history, author or time between approvals. Companion files are neither listed nor found by name. | Suite 6 Q1, Q9, Q11 to Q15 | Handoff | [AW-30](AW-30-lifecycle.md), widened by [G6](AW-52-gaps.md#g6) |
 | 7 | A rename does not carry the companion, and reads as a removal plus an addition against a baseline | Suite 8 rename. Suite 6 Q4. | Traceability, handoff | [G7](AW-52-gaps.md#g7) |

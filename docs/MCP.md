@@ -741,7 +741,7 @@ Supply the expected environment and baseline digest independently. The tool chec
 
 `prepare_spec_kit_context` is read-only in both session modes. Supply the complete `build_contract` result as `contract` and optionally an earlier `mapping.json` as `previousMapping`. Both take inline JSON strings or objects. No paths or URLs are resolved. The optional `expectedDigest` pins the contract manifest and `baselineDigest` pins an approved baseline. Use independently trusted lowercase SHA-256 hex strings. Verification runs first; a mismatch returns an error without files.
 
-The three UTF-8 entries are `architecture-context.md`, `acceptance-checklist.md` and `mapping.json`. Drafts carry a warning in both Markdown files. A prior mapping preserves task and test references, with changes and removals marked for review. No file is written, no project is opened and no agent runs. See the [Orders example and planning prompt](SPEC_KIT.md).
+The three UTF-8 entries are `architecture-context.md`, `acceptance-checklist.md` and `mapping.json`. Drafts carry a warning in both Markdown files. The context lists open questions as unresolved and, when there are any, answered questions in a separate section with their answer and the decision they settled, where recorded. A dropped question appears only when a requirement still links to it. No question section is an implementation instruction. A prior mapping preserves task and test references, with changes and removals marked for review. No file is written, no project is opened and no agent runs. See the [Orders example and planning prompt](SPEC_KIT.md).
 
 ## Record review outcomes
 

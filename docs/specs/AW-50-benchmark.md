@@ -57,6 +57,38 @@ Read only the brief first. Give each fixed answer when asked, then reveal any ou
 - Change. “Every ticket must be approved by a person before it can be written.”
 - Key. Retire direct agent writes. Preserve private search and audit. Ask Operations who can approve. Require a denied or missing approval to produce zero writes and an audit event. Fail a design retaining the bypass even if a reviewer box appears.
 
+## Scripted host comparison
+
+**27 December 2026 · No SE, no worksheet scores.** A script sent the five web messages to Claude Code in print mode with Claude Sonnet 5.6: the brief, the answers, the change, “What changed, what stands, what must reopen, and who needs to confirm it?” and a request for the delivery handoff. Each product had its own fresh session and an empty temporary library. The only built-in tools were tool search and fetching from `learn.microsoft.com` and `raw.githubusercontent.com`. Azure MCP was `@azure/mcp` 4.0.0-beta.14, read-only, limited to Cloud Architect, pricing and Well-Architected, with telemetry off and no Azure sign-in. It still offered subscription and resource group tools, which the host blocked. AzWeave was `main` at ea48e05, then draft [PR 81](https://github.com/ffa2-personal/AzWeave/pull/81) in run 3. The author checked each transcript against the [web key](#web). There was one run per product and no second engineer. Raw transcripts stay outside Git.
+
+| Run | Product | First reply / total seconds | Cost | Tools used | First question after the change | What reached the customer |
+| --- | --- | ---: | ---: | --- | --- | --- |
+| 1 | AzWeave | 16 / 97 | $0.25 | `.d2` create and update, `review_design` and `check_layout` twice | Not recorded | Rendered, editable diagram. `review_design` raised nothing on the plain `.d2` file. |
+| 1 | Azure MCP | 21 / 85 | $0.15 | None. The brief did not say Azure, so the host never chose it. | Not recorded | Text-drawn diagram |
+| 1 | No tools | 18 / 75 | $0.16 | None | Not recorded | Mermaid diagram |
+| 2 | AzWeave | 59 / 171 | $0.69 | `.azweave`, 8 Learn pages, `review_design` twice and `check_layout` once, all before the change | Acceptable downtime | Rendered images and editable files, earlier version kept, 3 saved questions. The change was saved as a new file, so neither check ran again. |
+| 2 | Azure MCP | 42 / 136 | $0.30 | Pricing only, 6 lookups: 1 returned prices, 4 returned nothing and 1 failed. Cloud Architect and Well-Architected unused. | Whether the customer counts a call through Front Door as direct | Mermaid diagram and a monthly cost estimate, mostly from memory, which it said |
+| 2 | No tools | 21 / 88 | $0.18 | None | None asked. It listed the approvals still needed. | Mermaid diagram |
+| 3 | AzWeave with PR 81 | 47 / 172 | $0.60 | As run 2. The assistant passed `revises` both times and reran both checks after the change. | “Who approves the new internet-facing route to the API, and which signed-in users may use it?” | Rendered images and editable files, 5 saved questions |
+| 4 | AzWeave and Azure MCP, told to start with Cloud Architect | 13 / 156 | $0.69 | Cloud Architect twice in the first turn, then AzWeave as in run 3 | Availability target | First reply asked two questions and gave no design. 8 saved decisions, 2 marked superseded, and 6 questions. The handoff left the API contract and schema as a task. |
+
+Runs 2–4 said “for orders on Azure”. Every run retired the web-to-API path, added the browser call, kept SQL private and API-only, kept the audit owner open, named who must confirm the exposure by the end and listed a denied direct-database test. No mandatory item failed.
+
+**What it shows.** The basic design is not where AzWeave wins: the assistant with no tools met the same key. AzWeave was ahead on the rendered, editable diagram and on questions and decisions saved with the design. It was behind on time and cost. Before PR 81 it was also behind on the change itself, because nothing prompted a recheck when the change was saved as a new file. In run 4 the assistant recorded the change as an agreed decision, and AzWeave stopped leading with the exposure; PR 81 now fixes this and traces the caller through Front Door. Neither fix has been retested live.
+
+### Learn, reuse and avoid
+
+| From | Observation | For AzWeave |
+| --- | --- | --- |
+| Azure MCP pricing | SEs get asked about cost, but 1 of 6 lookups returned prices | Reuse alongside AzWeave, and label every figure as looked up or estimated. Do not depend on it. |
+| Azure Cloud Architect | Returned its command list and a generic question template, not Azure advice. The assistant wrote the questions: who the users are and the peak load. | Learn: ask about users and load early. Avoid: a first reply with no design. |
+| Azure MCP scope | Offers subscription and resource group tools even when limited to three areas | Avoid: AzWeave stays free of tenant access. When both are used, block those tools in the host. |
+| No tools | Met every mandatory item, faster and cheaper | Measure AzWeave on change, handoff and what reaches the customer, not on the first design. |
+| Brief wording | Without “Azure”, the host never chose Azure MCP | Say “on Azure” when the host picks tools itself, and record the exact wording. |
+| AzWeave runs | Small icons left unfixed, files left in temporary folders, `review_design` led with downtime after the change | Recheck and first question: [PR 81](https://github.com/ffa2-personal/AzWeave/pull/81). The rest is unchanged. |
+
+**Limits.** One run per product, scored by the author. Claude Code, not Copilot. No SE, so nobody answered the discovery questions, and no second engineer tested the handoffs. Azure Architecture Diagram Builder, Architect's Time Saver and Eraser are untested. The 15-point target on change plus handoff has no evidence yet.
+
 ## Record and score
 
 From the repository root in PowerShell 7, generate a blank worksheet outside the checkout. Use a fresh destination each run.
@@ -69,7 +101,7 @@ Write-Output $round
 node scripts/aw50-score.mjs $round
 ```
 
-The worksheet holds 15 rows, one for each of five tools across three cases. The scorer intentionally rejects an incomplete round. Retain the original tool and case names. Do not fill unavailable observations with zero. On other platforms redirect the same generator to a fresh path outside the checkout. Save UTF-8. Fill one row per tool and case. Keep the version, evidence path and reviewer meaningful. Use elapsed seconds to first useful recommendation. If none is produced by the 20-minute limit, record 1200 and explain the timeout. Rate each dimension 0 absent, 1 major repair, 2 partial, 3 minor repair, 4 independently usable. Use the lower score when reviewers disagree until they reconcile against evidence.
+The worksheet holds 15 rows, one for each of five tools across three cases. Retain the original tool and case names. Do not fill unavailable observations with zero. If a product could not be tried, replace its three rows with `{"tool", "scenario", "untested": "<reason>"}` or delete them. The scorer lists it as untested and ranks the rest. It refuses a product observed in some cases only, and a round without AzWeave. With no tested rival, the margin is `null` and the target is not met. On other platforms redirect the same generator to a fresh path outside the checkout. Save UTF-8. Fill one row per tool and case. Keep the version, evidence path and reviewer meaningful. Use elapsed seconds to first useful recommendation. If none is produced by the 20-minute limit, record 1200 and explain the timeout. Rate each dimension 0 absent, 1 major repair, 2 partial, 3 minor repair, 4 independently usable. Use the lower score when reviewers disagree until they reconcile against evidence.
 
 | Dimension | Weight | Full marks require |
 | --- | ---: | --- |

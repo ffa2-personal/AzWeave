@@ -76,6 +76,8 @@ Test with the adviser absent, contradictory, timed out and confidently wrong. Ke
 
 Record the two transcripts as redacted observations in the AW-50 handoff. Count repeated questions, incorrect assumptions carried forward and answers the SE had to re-enter. If access is missing, record the blocked trial. Stop at the comparison. No Azure resources, credentials, diagram writes or automatic service calls.
 
+**Result, 27 December 2026: no adapter.** In the [scripted host comparison](AW-50-benchmark.md#scripted-host-comparison), run 4 added Azure MCP to run 3's setup and told the assistant to start with Cloud Architect. It was called twice in the first turn and returned its command list and a generic question template, with no Azure advice for this case. The assistant wrote both discovery questions itself. No repeated question or carried-forward assumption came from the adviser, but the first design arrived one turn later. No miss in AzWeave alone justifies an adapter. Untested: an adviser that is contradictory, times out or is confidently wrong, and an SE answering its questions. One lesson is kept: ask about users and peak load early, alongside a first design.
+
 ## AW-51E
 
 **P1 · Research only.** Can a first-time SE switch between a diagram and its rationale without losing the selected decision? Use [Studio's current controls](../STUDIO_UI.md) and the worked example. The comparison covers manual editing and agent discovery. It does not authorize a redesign.

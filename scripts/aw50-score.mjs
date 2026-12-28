@@ -12,8 +12,21 @@ const path = process.argv[2]
 if (!path) console.log(JSON.stringify(rows,null,2))
 else {
   const data = JSON.parse(readFileSync(path,'utf8').replace(/^\uFEFF/,''))
-  if (!Array.isArray(data) || data.length !== rows.length) throw Error('Expected one complete five-tool round')
-  const results = tools.map(tool => {
+  if (!Array.isArray(data)) throw Error('Expected the worksheet rows')
+  // A product nobody could try is reported untested, never scored as zero.
+  // It needs no rows, or one row per case with its reason in untested.
+  const untested = {}
+  for (const tool of tools) {
+    const own = data.filter(r => r.tool === tool), reasons = own.map(r => typeof r.untested === 'string' && r.untested.trim())
+    if (!own.length) untested[tool] = 'No observations'
+    else if (reasons.some(Boolean)) {
+      const missing = cases.find(scenario => !own.some(r => r.scenario === scenario && r.untested?.trim()))
+      if (own.length !== cases.length || missing) throw Error('Mark every case untested or none: '+tool+'/'+(missing ?? 'duplicate'))
+      untested[tool] = reasons[0]
+    }
+  }
+  if (untested.AzWeave) throw Error('AzWeave must be observed in every case')
+  const results = tools.filter(tool => !untested[tool]).map(tool => {
     let total = 0, pair = 0, passed = true
     for (const scenario of cases) {
       const matches = data.filter(r => r.tool === tool && r.scenario === scenario)
@@ -32,7 +45,8 @@ else {
     return {tool,points:total/12,changeAndHandoff:100*pair/24,passed}
   })
   console.table(results)
-  const az = results.at(-1)
-  const margin = az.changeAndHandoff - Math.max(...results.slice(0,-1).map(x=>x.changeAndHandoff))
-  console.log({marginInPercentagePoints:margin,meetsTarget:az.passed && margin >= 15})
+  const az = results.at(-1), rivals = results.slice(0,-1)
+  // Without a tested rival there is nothing to lead.
+  const margin = rivals.length ? az.changeAndHandoff - Math.max(...rivals.map(x=>x.changeAndHandoff)) : null
+  console.log(JSON.stringify({marginInPercentagePoints:margin,meetsTarget:margin !== null && az.passed && margin >= 15,untested}))
 }

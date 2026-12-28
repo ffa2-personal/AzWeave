@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "northwind-finance",
+  "version": "1.0.0",
+  "source": "Synthetic cost review NW-FIN-11 (fictional)",
+  "rules": [
+    {
+      "id": "standard-origin",
+      "statement": "Front Door reaches the web origin over its public endpoint.",
+      "targetKind": "edge",
+      "field": "connectivity",
+      "op": "eq",
+      "expected": "public"
+    }
+  ]
+}

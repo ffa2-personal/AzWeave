@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    {
+      "id": "sql-private",
+      "statement": "The Bookings API reaches SQL only through a private endpoint that it can resolve by name.",
+      "kind": "constraint",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "The API to SQL path declares private-endpoint and the database name resolves to the endpoint's private address.",
+      "owner": "Customer network team",
+      "verification": "model"
+    }
+  ],
+  "links": [
+    {"requirement": "sql-private", "target": {"edge": {"src": "net.api", "dst": "net.pe", "index": 0}}}
+  ],
+  "checks": [
+    {
+      "id": "sql-path",
+      "requirement": "sql-private",
+      "target": {"edge": {"src": "net.api", "dst": "net.pe", "index": 0}},
+      "field": "connectivity",
+      "op": "eq",
+      "expected": "private-endpoint"
+    }
+  ]
+}

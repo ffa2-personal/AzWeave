@@ -1,0 +1,180 @@
+# azweave: 0.7
+# @layout elk
+# Synthetic evaluation fixture. Fabrikam Field Service is fictional.
+# PRIVATE-COMMENT: working note for the solution engineer only.
+# @ref {"node":"azure.stores.db","title":"Fictional data platform standard","url":"https://example.invalid/fabrikam/data-standard"}
+# @story [{"mode":"all","title":"Fabrikam Field Service","caption":"Work orders from the field to the store","ids":[],"notes":"PRIVATE-PRESENTER-NOTE: mention the pilot budget only if asked."}]
+direction: right
+
+requirements: {availability: "99.9%"; recovery-time: 1h; recovery-point: 15m; data-residency: EU; latency: 800ms}
+
+assets: {
+  work-order: "Work order" {classification: confidential; retention: 365d}
+  technician-location: "Technician location" {classification: internal; retention: 30d}
+}
+
+field: "Field staff" {
+  technician: "Technician app"
+  dispatcher: "Dispatcher console"
+}
+azure: "Fabrikam subscription" {
+  boundary: subscription
+  owner: "Platform team"
+  ingress: "Ingress" {
+    gateway: "API gateway" {service: azure.api-management; region: westeurope; owner: "Platform team"}
+  }
+  app: "Workload network" {
+    boundary: virtual-network
+    address-space: 10.20.0.0/16
+    api: "Work order API" {
+      service: azure.app-service
+      region: westeurope
+      identity: system-assigned
+      sku: P1v3
+      redundancy: zone-redundant
+      owner: "Field apps team"
+      environment: prod
+      tier: "Premium v3"
+    }
+    scheduler: "Scheduling worker" {service: azure.functions; region: westeurope; identity: system-assigned}
+    bus: "Dispatch events" {service: azure.service-bus; region: westeurope}
+  }
+  stores: "Stores" {
+    db: "Work order database" {service: azure.sql-database; region: westeurope; redundancy: zone-redundant}
+    files: "Job photos" {service: azure.storage-account; region: westeurope}
+  }
+}
+
+field.technician -> azure.ingress.gateway: "Submit job update" {
+  operation: submit-update
+  protocol: HTTPS
+  authentication: entra-id
+  interaction: request
+  data: confidential
+  encryption: "TLS 1.2"
+}
+field.dispatcher -> azure.ingress.gateway: "Assign job" {operation: assign-job; protocol: HTTPS; authentication: entra-id}
+azure.ingress.gateway -> azure.app.api: "Forward request" {
+  operation: forward-request
+  protocol: HTTPS
+  connectivity: vnet-integration
+  authentication: managed-identity
+}
+azure.app.api -> azure.stores.db: "Save work order" {
+  operation: write-order
+  protocol: TDS
+  connectivity: private-endpoint
+  authentication: managed-identity
+  writes: work-order
+  data: confidential
+  principal: azure.app.api
+  action: insert
+  scope: azure.stores.db
+}
+azure.app.api -> azure.stores.db: "Read work order" {
+  operation: read-order
+  protocol: TDS
+  connectivity: private-endpoint
+  authentication: managed-identity
+  reads: work-order
+  data: confidential
+  principal: azure.app.api
+  action: select
+  scope: azure.stores.db
+}
+azure.app.api -> azure.app.bus: "Publish dispatch event" {operation: publish-dispatch; interaction: event; delivery: at-least-once}
+azure.app.bus -> azure.app.scheduler: "Deliver dispatch event" {operation: deliver-dispatch; interaction: event; delivery: at-least-once}
+azure.app.scheduler -> azure.stores.db: "Update schedule" {operation: update-schedule; protocol: TDS; connectivity: private-endpoint; authentication: managed-identity}
+azure.app.api -> azure.stores.files: "Store job photo" {operation: store-photo; protocol: HTTPS; connectivity: public; authentication: sas}
+
+journeys: {
+  complete-job: "Complete a job" {
+    steps: "submit-update, forward-request, write-order"
+    failure-point: write-order
+    on-failure: degrade
+    fallback: queued-job
+  }
+  queued-job: "Queue a job update" {steps: "submit-update, forward-request, publish-dispatch"}
+  dispatch: "Dispatch a technician" {
+    steps: "assign-job, forward-request, publish-dispatch, deliver-dispatch, update-schedule"
+    failure-point: deliver-dispatch
+    on-failure: stop
+  }
+}
+objectives: {
+  complete-speed: {on: "journey:complete-job"; latency: 600ms; percentile: p95; window: 30d}
+  api-speed: {on: "service:azure.app.api"; latency: 200ms; percentile: p99; window: 24h}
+}
+
+decisions: {
+  sql-auth: "Use managed identity from the API to SQL" {
+    status: agreed
+    on: "operation:write-order"
+    owner: "Data platform team"
+    date: 2026-12-10
+    rationale: "Removes stored database passwords from the field apps release."
+    rule: managed-sql
+  }
+  photo-access: "Keep photo uploads on a public endpoint with SAS during the pilot" {
+    status: proposed
+    on: "azure.app.api -> azure.stores.files"
+    owner: "Field apps team"
+    rationale: |md
+      The pilot has forty technicians and no private DNS zone yet.
+      Revisit before the regional rollout.
+    |
+  }
+  direct-dispatch: "Call the scheduler directly from the API" {
+    status: superseded
+    on: azure.app.scheduler
+    date: 2026-11-20
+    rationale: "Simplest path, but a slow scheduler would block job completion."
+  }
+  event-buffer: "Buffer dispatch events on Service Bus" {
+    status: agreed
+    on: azure.app.bus
+    owner: "Field apps team"
+    date: 2026-12-12
+    rationale: "Job completion must not wait for scheduling."
+    supersedes: direct-dispatch
+  }
+  second-region: "Run an active second region" {
+    status: rejected
+    date: 2026-12-12
+    rationale: "A one hour recovery time does not justify the cost for the pilot."
+  }
+}
+questions: {
+  photo-network: "Will job photos move to a private endpoint before rollout?" {
+    on: "azure.app.api -> azure.stores.files"
+    owner: "Customer network team"
+    due: 2027-01-20
+    rule: private-dns
+  }
+  duplicate-dispatch: "How does the scheduler ignore a repeated dispatch event?" {
+    on: "operation:deliver-dispatch"
+    owner: "Field apps team"
+    due: 2027-01-27
+  }
+  sql-grants: "Who creates the database user for the API identity?" {
+    status: answered
+    on: azure.stores.db
+    answer: "The data platform team, in the release pipeline."
+    decision: sql-auth
+  }
+}
+assumptions: {
+  pilot-size: "The pilot stays below 40 technicians" {
+    owner: "Field apps team"
+    due: 2027-01-15
+    status: pending
+    decisions: photo-access
+  }
+  peak-events: "Peak dispatch stays below 50 events per second" {
+    owner: "Platform team"
+    due: 2027-02-01
+    status: confirmed
+    decisions: event-buffer
+  }
+}
+# @azweave {"version":1,"positions":{"field.technician":[40,60],"field.dispatcher":[40,240]}}

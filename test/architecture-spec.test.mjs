@@ -451,7 +451,8 @@ test('the published schema and the parser agree',()=>{
   assert.deepEqual([edge.properties.index.type,edge.properties.index.minimum],['integer',0])
   // Checks: the same keys, operators, target and field pairs and vocabulary.
   assert.deepEqual(record.properties.verification.enum,verifications)
-  const check=schema.properties.checks.items,sql={edge:sample.edge},entry={id:'c',requirement:'a',target:{node:'db'},field:'identity',op:'eq',expected:'none'}
+  // The comparison is the first of the three check forms; test/prohibited-connections.test.mjs covers the two prohibitions.
+  const check=schema.properties.checks.items.anyOf[0],sql={edge:sample.edge},entry={id:'c',requirement:'a',target:{node:'db'},field:'identity',op:'eq',expected:'none'}
   const faults=item=>parseSpec({schemaVersion:1,requirements:[full],links:[whole,{requirement:'a',target:sql}],checks:[item]},{requirements:{availability:'99%'}}).diagnostics.length
   assert.ok(!schema.required.includes('checks'))
   assert.equal(check.additionalProperties,false)

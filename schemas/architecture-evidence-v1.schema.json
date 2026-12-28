@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "azweave://schemas/architecture-evidence-v1",
   "title": "AzWeave architecture evidence, version 1",
-  "description": "User-supplied observations for requirements that are verified by observation in a requirements companion. Each record reports one measurement taken for one design digest. AzWeave compares the measurement with the goal the requirement references. It does not take, fetch or attest a measurement, and method and sourceRef are text that is never opened or resolved.",
+  "description": "User-supplied observations for requirements that are verified by observation in a requirements companion. Each record reports one measurement taken for one design digest. AzWeave compares the measurement with the goal the requirement references. It does not take, fetch or attest a measurement, and method and sourceRef are text that is never opened or resolved. A record without measuredMs is dated evidence for a requirement that is verified by review, such as a report that is valid until a date: nothing is measured, its dates are optional, and only its design digest and its expiry are read.",
   "type": "object",
   "required": ["schemaVersion", "records"],
   "additionalProperties": false,
@@ -13,17 +13,19 @@
       "description": "IDs are unique within this array. A record repeated word for word is read once; the same ID with other content is rejected.",
       "items": {
         "type": "object",
-        "required": ["id", "requirement", "designDigest", "method", "sourceRef", "capturedAt", "measuredMs"],
+        "required": ["id", "requirement", "designDigest", "method", "sourceRef"],
+        "if": {"required": ["measuredMs"]},
+        "then": {"required": ["capturedAt"]},
         "additionalProperties": false,
         "properties": {
           "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Stable identity of the record."},
-          "requirement": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "ID of a requirement in the companion whose verification is observation and whose goalRef is recovery-time."},
-          "designDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "The design digest the measurement was taken for. A record for another design never establishes satisfaction."},
-          "method": {"type": "string", "pattern": "\\S", "description": "How the measurement was taken, such as a restore drill. Kept as text."},
+          "requirement": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "ID of a requirement in the companion. With measuredMs, one whose verification is observation and whose goalRef is recovery-time. Without measuredMs, one whose verification is review."},
+          "designDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "The design digest the measurement was taken for, or that the dated evidence was recorded for. A record for another design never establishes satisfaction."},
+          "method": {"type": "string", "pattern": "\\S", "description": "How the measurement was taken, such as a restore drill, or what the dated evidence is, such as a penetration test. Kept as text."},
           "sourceRef": {"type": "string", "pattern": "\\S", "description": "Where the user keeps the evidence, such as a ticket or a report title. Inert text: never fetched, resolved or shown as a link."},
-          "capturedAt": {"$ref": "#/$defs/time", "description": "When the measurement was taken. Not after the evaluation time."},
-          "expiresAt": {"$ref": "#/$defs/time", "description": "Optional. After capturedAt. At or after this time the record is expired and the observation is unknown."},
-          "measuredMs": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "The measured recovery time in whole milliseconds. Satisfied when it is at most the recovery-time goal."}
+          "capturedAt": {"$ref": "#/$defs/time", "description": "When the measurement was taken. Not after the evaluation time. Required with measuredMs and optional without it."},
+          "expiresAt": {"$ref": "#/$defs/time", "description": "Optional. After capturedAt. At or after this time the record is expired and the result is unknown. A record without it never expires."},
+          "measuredMs": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "The measured recovery time in whole milliseconds. Satisfied when it is at most the recovery-time goal. Required for a requirement verified by observation. Leave it out for dated evidence of a requirement verified by review: a measurement is never read for a review."}
         }
       }
     }

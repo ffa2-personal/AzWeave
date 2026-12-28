@@ -1,0 +1,165 @@
+{
+  "id": "C3",
+  "change": "Require Canadian data residency",
+  "said": "Legal requires order and invoice data to stay in Canada.",
+  "minimal": [
+    {
+      "tool": "set_field",
+      "args": {
+        "field": "data-residency",
+        "value": "CA"
+      }
+    },
+    {
+      "spec": [
+        {
+          "upsert": "requirements",
+          "value": {
+            "id": "ca-residency",
+            "statement": "Order and invoice data stays in Canada.",
+            "kind": "constraint",
+            "priority": "mandatory",
+            "status": "agreed",
+            "acceptance": "Every service that stores order or invoice data declares a Canadian region.",
+            "owner": "Legal",
+            "goalRef": "data-residency"
+          }
+        }
+      ]
+    }
+  ],
+  "expected": {
+    "affected": [
+      "db",
+      "files"
+    ],
+    "assumptions": [
+      "us-hosting"
+    ],
+    "reopen": [
+      "primary-region"
+    ],
+    "stale": [
+      "single-region"
+    ],
+    "new": [
+      "ca-residency"
+    ]
+  },
+  "followThrough": [
+    {
+      "spec": [
+        {
+          "upsert": "requirements",
+          "value": {
+            "id": "ca-residency",
+            "statement": "Order and invoice data stays in Canada.",
+            "kind": "constraint",
+            "priority": "mandatory",
+            "status": "agreed",
+            "acceptance": "Every service that stores order or invoice data declares a Canadian region.",
+            "owner": "Legal",
+            "goalRef": "data-residency",
+            "verification": "model"
+          }
+        },
+        {
+          "link": {
+            "requirement": "ca-residency",
+            "target": {
+              "node": "db"
+            }
+          }
+        },
+        {
+          "link": {
+            "requirement": "ca-residency",
+            "target": {
+              "node": "files"
+            }
+          }
+        },
+        {
+          "link": {
+            "requirement": "ca-residency",
+            "target": {
+              "decision": "primary-region"
+            }
+          }
+        },
+        {
+          "upsert": "checks",
+          "value": {
+            "id": "ca-db-region",
+            "requirement": "ca-residency",
+            "target": {
+              "node": "db"
+            },
+            "field": "region",
+            "op": "in",
+            "expected": [
+              "canadacentral",
+              "canadaeast"
+            ]
+          }
+        },
+        {
+          "upsert": "checks",
+          "value": {
+            "id": "ca-files-region",
+            "requirement": "ca-residency",
+            "target": {
+              "node": "files"
+            },
+            "field": "region",
+            "op": "in",
+            "expected": [
+              "canadacentral",
+              "canadaeast"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "tool": "set_intent",
+      "args": {
+        "item": {
+          "kind": "assumption",
+          "id": "us-hosting",
+          "title": "Order data may be stored in the United States",
+          "owner": "Legal",
+          "due": "2026-12-01",
+          "status": "rejected",
+          "decisions": [
+            "primary-region"
+          ]
+        }
+      }
+    },
+    {
+      "tool": "record_decision",
+      "args": {
+        "id": "primary-region",
+        "title": "Run every regional service in East US 2",
+        "status": "proposed",
+        "rationale": "Reopened: legal requires Canadian residency for order and invoice data."
+      }
+    },
+    {
+      "refs": {
+        "ca-residency": {
+          "tasks": [
+            "T011"
+          ],
+          "tests": [
+            "tests/policy/region-canada.spec"
+          ]
+        }
+      }
+    }
+  ],
+  "instructed": {
+    "primary-region": "proposed"
+  }
+}

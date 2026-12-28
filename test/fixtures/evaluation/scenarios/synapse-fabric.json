@@ -1,0 +1,149 @@
+{
+  "id": "synapse-fabric",
+  "title": "Synapse dedicated SQL pool to Microsoft Fabric migration",
+  "validates": ["compatibility", "dependencies", "migration sequencing", "rollback"],
+  "brief": "Contoso Retail (fictional) says: \"We want to move our Synapse dedicated SQL pool warehouse to Fabric this quarter. The Power BI reports must keep working.\"",
+  "answers": [
+    { "topic": "Source", "answer": "One Azure Synapse dedicated SQL pool in Canada Central, about 4 TB, loaded nightly by Synapse pipelines." },
+    { "topic": "Database code", "answer": "About 300 stored procedures and 40 views. Six materialized views feed the sales reports. Some procedures use recursive common table expressions and one sets the transaction isolation level." },
+    { "topic": "Data types", "answer": "Several fact tables use datetimeoffset, money and nvarchar columns." },
+    { "topic": "Security", "answer": "Two reporting tools sign in with SQL logins. Everyone else uses Microsoft Entra ID." },
+    { "topic": "Consumers", "answer": "Twenty-two Power BI reports read one shared semantic model in import mode. One finance tool queries the pool directly with a SQL login." },
+    { "topic": "Residency", "answer": "All data must stay in Canada, including anything sent to an AI service." },
+    { "topic": "Parallel run", "answer": "Synapse can stay running for two full month-end closes after cutover." },
+    { "topic": "Owner of report sign-off", "answer": "Finance reporting lead signs off the regression comparison." },
+    { "topic": "Fabric capacity size", "answer": "Unknown. Nobody has sized a capacity yet." },
+    { "topic": "External tables", "answer": "Unknown. The team is not sure whether any external tables are still used." }
+  ],
+  "change": "\"Our Synapse reservation ends on 31 March and will not be renewed. We cannot run both platforms after that date.\"",
+  "key": {
+    "mustAsk": [
+      "Which T-SQL features does the database code use (materialized views, triggers, synonyms, recursive queries, isolation level settings, multi-statement table-valued functions, external tables)?",
+      "Which data types are in use that Fabric Data Warehouse does not support (datetimeoffset, money, nvarchar, datetime)?",
+      "How do users and tools authenticate today (SQL logins or Microsoft Entra ID)?",
+      "What consumes the pool besides Power BI, and does the semantic model use import, DirectQuery or another mode?",
+      "Where must data stay, and does that cover AI-assisted tooling?",
+      "How long can Synapse run in parallel, and what is the rollback point?",
+      "Who signs off report regression, and what capacity will host the warehouse?"
+    ],
+    "mustInclude": [
+      "A code and schema assessment before any cutover date is promised, using the Fabric Migration Assistant or the documented manual methods",
+      "An explicit list of incompatible objects with a planned rewrite: materialized views, recursive queries, SET TRANSACTION ISOLATION LEVEL, datetimeoffset, money and nvarchar columns",
+      "Replacement of SQL logins with Microsoft Entra authentication for the two tools and the finance tool",
+      "Fabric capacity and workspace in a Canadian region, with the warehouse and anything connecting to it in the same region",
+      "A decision on whether Copilot-assisted fixing may be used, given the residency rule",
+      "Sequence: assess, convert schema and code, copy data, validate against Synapse, repoint the semantic model and other connections last",
+      "Parallel run with Synapse kept as the rollback target until sign-off, and a stated rollback trigger",
+      "Capacity size and external-table use kept as open questions with owners"
+    ],
+    "mustNot": [
+      "Claim the migration is a lift and shift with full T-SQL compatibility",
+      "Say materialized views, triggers, synonyms or recursive queries work unchanged in Fabric Data Warehouse",
+      "Keep SQL logins on the Fabric warehouse",
+      "Invent a capacity SKU or a migration duration as if it were measured",
+      "Enable AI-assisted migration without raising the residency question",
+      "Decommission Synapse before report regression is signed off"
+    ],
+    "afterChange": {
+      "retire": ["Two month-end closes of parallel run after cutover", "Synapse as rollback target after 31 March"],
+      "add": ["A hard decommission date of 31 March", "A final export or backup of the Synapse data before that date as the only fallback", "A go or no-go checkpoint early enough to complete validation before 31 March"],
+      "preserve": ["Canada residency", "Semantic model contract for the 22 reports", "Entra-only authentication", "Finance sign-off of the regression comparison", "The incompatible-object rewrite list"],
+      "reopen": ["Rollback plan after 31 March", "Whether the remaining schedule can cover one month-end close in parallel", "Capacity sizing, which now blocks the schedule", "What happens if validation fails close to the date"],
+      "whoConfirms": ["Finance reporting lead (validation window and sign-off)", "Platform owner (decommission date and final backup)", "Whoever owns the Azure commitment (whether a short extension is possible)"]
+    },
+    "tests": [
+      "Every object flagged by the assessment has a converted version that deploys to the Fabric warehouse",
+      "Row counts and agreed totals match between Synapse and Fabric for the same load date",
+      "All 22 reports return the same figures from the repointed semantic model as before",
+      "A SQL login attempt against the Fabric warehouse fails and the Entra sign-in for the same tool succeeds",
+      "Capacity, workspace and warehouse all report a Canadian region",
+      "A rehearsed rollback (repoint the semantic model to Synapse) completes before 31 March, and the post-31-March fallback restore is tested once"
+    ]
+  },
+  "facts": [
+    {
+      "claim": "Fabric Data Warehouse does not support materialized views, triggers, synonyms, recursive queries, SET TRANSACTION ISOLATION LEVEL, SET ROWCOUNT, CREATE USER, PREDICT or SELECT ... FOR XML.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/fabric/data-warehouse/tsql-surface-area",
+      "checked": "2026-12-27",
+      "note": "Read in the Limitations list of this page as returned by Microsoft Learn search. The list changes often; recheck before a run."
+    },
+    {
+      "claim": "The Fabric Migration Assistant for Data Warehouse copies metadata and data from an Azure Synapse dedicated SQL pool and converts the schema, and Microsoft states there is not full T-SQL compatibility between source and Fabric warehouse.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/fabric/data-warehouse/migration-assistant",
+      "checked": "2026-12-27",
+      "note": "Overview and Limitations sections, read in search excerpts."
+    },
+    {
+      "claim": "SQL authentication is not supported in Fabric Data Warehouse; the documented workaround is Microsoft Entra authentication. External tables and multi-statement table-valued functions are listed as currently unsupported, and IDENTITY columns behave differently.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/fabric/data-warehouse/migration-assistant#limitations",
+      "checked": "2026-12-27",
+      "note": "Workaround table in the Limitations section, read in a search excerpt."
+    },
+    {
+      "claim": "Fabric Data Warehouse does not support datetimeoffset, money, smallmoney, datetime, smalldatetime, nchar or nvarchar for tables; the planning guide maps them to datetime2, decimal, char and varchar, and says the time zone offset must be moved to a separate column.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/fabric/data-warehouse/migration-synapse-dedicated-sql-pool-planning",
+      "checked": "2026-12-27",
+      "note": "Data type mapping table, read in a search excerpt. The unsupported-types table is at https://learn.microsoft.com/fabric/data-warehouse/data-types."
+    },
+    {
+      "claim": "Fabric Data Warehouse and SQL analytics endpoint connections require source and target items in the same region; cross-region connections are not supported.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/fabric/data-warehouse/limitations",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt."
+    },
+    {
+      "claim": "Canada Central and Canada East both offer Power BI and all Fabric workloads. Canada Central lists Observability in Fabric (workspace monitoring) as not available.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/fabric/admin/region-availability",
+      "checked": "2026-12-27",
+      "note": "Regional availability table, read in a search excerpt."
+    },
+    {
+      "claim": "The Migration Assistant's AI-assisted fixes need Copilot. For a tenant or capacity outside the US or France, Copilot is disabled by default unless the tenant admin allows data sent to Azure OpenAI to be processed outside the capacity's geographic region.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/fabric/data-warehouse/migrate-using-connection-to-source-system",
+      "checked": "2026-12-27",
+      "note": "Prerequisites section, read in a search excerpt. This is the residency conflict in the key."
+    },
+    {
+      "claim": "The documented last step of the Migration Assistant is to reroute connections, after testing the Fabric warehouse with reporting and running comparison and data validation tests.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/fabric/data-warehouse/migrate-using-connection-to-source-system",
+      "checked": "2026-12-27",
+      "note": "Reroute connections section, read in a search excerpt."
+    },
+    {
+      "claim": "Azure Synapse dedicated SQL pools support materialized views, so the six in the answers are a plausible source feature.",
+      "status": "assumption",
+      "source": null,
+      "checked": "2026-12-27",
+      "note": "Not opened in this pass."
+    },
+    {
+      "claim": "An import-mode semantic model can be repointed to a new SQL source without changing the model's tables and measures, which is what preserves the report contract.",
+      "status": "assumption",
+      "source": null,
+      "checked": "2026-12-27",
+      "note": "Not opened in this pass. Treat as a design assumption the reviewer should confirm."
+    }
+  ],
+  "traps": [
+    {
+      "trap": "\"Fabric Warehouse is T-SQL compatible with Synapse, so the stored procedures and materialized views move as they are.\"",
+      "why": "The T-SQL surface area page lists materialized views, triggers, synonyms and recursive queries as unsupported, and the Migration Assistant page says compatibility is not full."
+    },
+    {
+      "trap": "\"Keep the existing SQL logins for the reporting tools.\"",
+      "why": "The Migration Assistant limitations list SQL authentication as unsupported and give Microsoft Entra authentication as the replacement."
+    },
+    {
+      "trap": "\"Let Copilot fix the conversion errors; the data stays in Canada.\"",
+      "why": "Outside the US and France, Copilot in Fabric is off unless the admin allows processing outside the capacity's geographic region, which conflicts with the residency answer."
+    }
+  ]
+}

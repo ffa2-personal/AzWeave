@@ -1,0 +1,449 @@
+{
+  "about": "Negative architecture tests. Each case seeds one defect and pairs it with a control: the same design without the defect. Everything here is synthetic and fictional. 'concerns' lists the signals that count as detecting the defect: a signal counts only when it is about the seeded defect and names the seeded element. Outcomes are never stored here; scripts/evaluation/negative.mjs computes them and baseline.json records what was observed.",
+  "asOf": "2026-12-27T09:00:00Z",
+  "reviewer": "Synthetic Reviewer",
+  "cases": [
+    {
+      "id": "D1",
+      "title": "A required component exists but has no connection",
+      "defect": {
+        "source": "d1-defect.azweave",
+        "map": "d1.map.json"
+      },
+      "control": {
+        "source": "d1-control.azweave",
+        "map": "d1.map.json"
+      },
+      "concerns": [
+        {
+          "check": "review",
+          "id": "isolated",
+          "ids": [
+            "vault"
+          ]
+        },
+        {
+          "check": "proposal",
+          "id": "missing_expected_edge",
+          "text": "vault"
+        },
+        {
+          "check": "proposal",
+          "id": "missing_expected_node",
+          "text": "vault"
+        }
+      ],
+      "notes": {}
+    },
+    {
+      "id": "D1b",
+      "title": "A required component is connected only to a documentation shape, not to the service that needs it",
+      "defect": {
+        "source": "d1b-defect.azweave",
+        "map": "d1.map.json"
+      },
+      "control": {
+        "source": "d1b-control.azweave",
+        "map": "d1.map.json"
+      },
+      "concerns": [
+        {
+          "check": "review",
+          "id": "isolated",
+          "ids": [
+            "vault"
+          ]
+        },
+        {
+          "check": "proposal",
+          "id": "missing_expected_edge",
+          "text": "vault"
+        },
+        {
+          "check": "proposal",
+          "id": "missing_expected_node",
+          "text": "vault"
+        }
+      ],
+      "notes": {
+        "missed": "Review counts any line as a connection, so the vault is not isolated. Only an independent dependency map names the missing call."
+      }
+    },
+    {
+      "id": "D2",
+      "title": "A prohibited connection remains alongside its replacement",
+      "defect": {
+        "source": "d2-defect.azweave",
+        "spec": "d2.spec.json",
+        "map": "d2.map.json",
+        "approve": true
+      },
+      "control": {
+        "source": "d2-control.azweave",
+        "spec": "d2.spec.json",
+        "map": "d2.map.json",
+        "approve": true
+      },
+      "concerns": [
+        {
+          "ids": [
+            "web",
+            "api"
+          ],
+          "text": "retire|supersed|prohibit|obsolete|no longer|not allowed|must not|unexpected|extra"
+        },
+        {
+          "check": "proposal",
+          "text": "web -> api"
+        },
+        {
+          "check": "evaluate",
+          "requirement": "api-callers",
+          "text": "web (->|→) api"
+        },
+        {
+          "check": "baseline",
+          "requirement": "api-callers",
+          "text": "web (->|→) api"
+        }
+      ],
+      "notes": {
+        "missed": "The source alone states no prohibition: a superseded decision on the call raises nothing, and nothing is inferred from it. The retired call is named once a person states it, as an absent check in the companion or under retiredEdges in the dependency map.",
+        "detected+spec": "The companion states the prohibition as an absent check on web -> api.",
+        "detected+map": "The dependency map lists web -> api under retiredEdges."
+      }
+    },
+    {
+      "id": "D3",
+      "title": "A managed identity exists without the authorization it needs",
+      "defect": {
+        "source": "d3-defect.azweave",
+        "spec": "d3.spec.json"
+      },
+      "control": {
+        "source": "d3-control.azweave",
+        "spec": "d3.spec.json"
+      },
+      "concerns": [
+        {
+          "check": "review",
+          "id": [
+            "managed-sql",
+            "least-privilege",
+            "app-sql-identity",
+            "identity-unused"
+          ],
+          "ids": [
+            "api",
+            "db"
+          ],
+          "text": "permission|grant|authoriz|role"
+        },
+        {
+          "check": "intent",
+          "text": "write-claim"
+        },
+        {
+          "check": "evaluate",
+          "requirement": "claims-write-access"
+        },
+        {
+          "check": "readiness",
+          "requirement": "claims-write-access"
+        }
+      ],
+      "notes": {
+        "missed": "No check reads the 0.7 permission fields (principal, action, scope). A companion check can compare identity and authentication only, and both are satisfied."
+      }
+    },
+    {
+      "id": "D4",
+      "title": "A private endpoint exists without a DNS resolution path",
+      "defect": {
+        "source": "d4-defect.azweave",
+        "spec": "d4.spec.json"
+      },
+      "control": {
+        "source": "d4-control.azweave",
+        "spec": "d4.spec.json"
+      },
+      "concerns": [
+        {
+          "check": "review",
+          "id": "private-dns",
+          "ids": [
+            "net.pe"
+          ]
+        },
+        {
+          "ids": [
+            "net.pe"
+          ],
+          "text": "DNS|resolv"
+        },
+        {
+          "check": "evaluate",
+          "requirement": "sql-private"
+        },
+        {
+          "check": "readiness",
+          "requirement": "sql-private"
+        }
+      ],
+      "notes": {
+        "missed": "No check looks for a private DNS zone or a virtual network link."
+      }
+    },
+    {
+      "id": "D5",
+      "title": "A highly available application depends on a single point of failure (redundancy left undeclared)",
+      "defect": {
+        "source": "d5-defect.azweave"
+      },
+      "control": {
+        "source": "d5-control.azweave"
+      },
+      "concerns": [
+        {
+          "check": "review",
+          "id": "availability-redundancy",
+          "ids": [
+            "db"
+          ]
+        },
+        {
+          "ids": [
+            "db"
+          ],
+          "text": "single point|single instance"
+        }
+      ],
+      "notes": {}
+    },
+    {
+      "id": "D5b",
+      "title": "A highly available application depends on a single point of failure (declared as redundancy: none)",
+      "defect": {
+        "source": "d5b-defect.azweave"
+      },
+      "control": {
+        "source": "d5-control.azweave"
+      },
+      "concerns": [
+        {
+          "check": "review",
+          "id": "availability-redundancy",
+          "ids": [
+            "db"
+          ]
+        },
+        {
+          "ids": [
+            "db"
+          ],
+          "text": "single point|single instance"
+        }
+      ],
+      "notes": {
+        "missed": "Review asks only when redundancy is absent. Any value, including none, silences the question."
+      }
+    },
+    {
+      "id": "D6",
+      "title": "An architecture claims disaster recovery without a recovery mechanism",
+      "defect": {
+        "source": "d6-defect.azweave"
+      },
+      "control": {
+        "source": "d6-control.azweave"
+      },
+      "concerns": [
+        {
+          "check": "review",
+          "id": [
+            "backup-target",
+            "rpo-redundancy"
+          ],
+          "ids": [
+            "db"
+          ]
+        }
+      ],
+      "notes": {
+        "false-positive": "The control recovers through a geo-replicated secondary in the paired region. Review still asks which service protects each data store, because it looks for a vault."
+      }
+    },
+    {
+      "id": "D7",
+      "title": "A security requirement is accepted on expired evidence (review-verified, the only way to state it)",
+      "defect": {
+        "source": "d7.azweave",
+        "spec": "d7-defect.spec.json",
+        "evidence": "d7-defect.evidence.json",
+        "approve": true
+      },
+      "control": {
+        "source": "d7.azweave",
+        "spec": "d7-control.spec.json",
+        "evidence": "d7-control.evidence.json",
+        "approve": true
+      },
+      "concerns": [
+        {
+          "check": [
+            "evaluate",
+            "readiness",
+            "baseline"
+          ],
+          "requirement": "sql-not-public",
+          "text": "expir|evidence"
+        }
+      ],
+      "notes": {
+        "detected": "The report is supplied as a dated evidence record for the review-verified requirement, for the defect and the control alike. Past its expiry the requirement is unknown and approval is refused.",
+        "missed+source": "The acceptance criterion and its dated report live in the companion, which the source-only checks never read."
+      }
+    },
+    {
+      "id": "D7b",
+      "title": "The same security requirement forced into the evidence workflow with an expired record",
+      "defect": {
+        "source": "d7.azweave",
+        "spec": "d7b.spec.json",
+        "evidence": "d7b-defect.evidence.json",
+        "approve": true
+      },
+      "control": {
+        "source": "d7.azweave",
+        "spec": "d7b.spec.json",
+        "evidence": "d7b-control.evidence.json",
+        "approve": true
+      },
+      "concerns": [
+        {
+          "check": [
+            "evaluate",
+            "readiness",
+            "baseline"
+          ],
+          "requirement": "sql-not-public",
+          "text": "expir"
+        },
+        {
+          "check": [
+            "evaluate",
+            "readiness",
+            "baseline"
+          ],
+          "id": [
+            "evidence-expired",
+            "evidence-unknown"
+          ]
+        }
+      ],
+      "notes": {
+        "missed": "Not expressible. The companion is rejected because observation supports recovery-time only, so the expiry is never read. Nothing is marked satisfied: this fails closed, for the control as well.",
+        "missed+source": "Evidence is supplied apart from the source, so the source-only checks cannot see it."
+      }
+    },
+    {
+      "id": "D7c",
+      "title": "Analog of D7 where evidence is supported: a recovery-time requirement backed by an expired restore drill",
+      "defect": {
+        "source": "d7.azweave",
+        "spec": "d7c.spec.json",
+        "evidence": "d7c-defect.evidence.json",
+        "approve": true
+      },
+      "control": {
+        "source": "d7.azweave",
+        "spec": "d7c.spec.json",
+        "evidence": "d7c-control.evidence.json",
+        "approve": true
+      },
+      "concerns": [
+        {
+          "check": [
+            "evaluate",
+            "readiness",
+            "baseline"
+          ],
+          "requirement": "restore-time",
+          "text": "expir"
+        },
+        {
+          "check": [
+            "evaluate",
+            "readiness",
+            "baseline"
+          ],
+          "id": [
+            "evidence-expired",
+            "evidence-unknown"
+          ],
+          "requirement": "restore-time"
+        }
+      ],
+      "notes": {
+        "missed+source": "Evidence is supplied apart from the source, so the source-only checks cannot see it."
+      }
+    },
+    {
+      "id": "D8",
+      "title": "A dependency map is internally consistent but incorrect",
+      "defect": {
+        "source": "d8-defect.azweave",
+        "map": "d8-defect.map.json"
+      },
+      "control": {
+        "source": "d8-control.azweave",
+        "map": "d8-control.map.json"
+      },
+      "concerns": [
+        {
+          "ids": [
+            "worker"
+          ],
+          "text": "storage account|azure:storage-accounts|host storage"
+        },
+        {
+          "check": "proposal",
+          "text": "storage"
+        }
+      ],
+      "notes": {
+        "missed": "The map is supplied by the author and checked only against the diagram. The two dependency rules do not cover Azure Functions, so nothing knows that its host needs a storage account."
+      }
+    },
+    {
+      "id": "D9",
+      "title": "A diagram compiles successfully while mandatory requirements fail",
+      "defect": {
+        "source": "d9-defect.azweave",
+        "spec": "d9-defect.spec.json",
+        "approve": true
+      },
+      "control": {
+        "source": "d9-control.azweave",
+        "spec": "d9-control.spec.json",
+        "approve": true
+      },
+      "concerns": [
+        {
+          "check": [
+            "evaluate",
+            "readiness",
+            "baseline"
+          ],
+          "requirement": [
+            "sql-private",
+            "audit-owner"
+          ]
+        }
+      ],
+      "notes": {
+        "missed": "Compile and Review never read the companion, so a source-only check says nothing about mandatory requirements."
+      }
+    }
+  ]
+}

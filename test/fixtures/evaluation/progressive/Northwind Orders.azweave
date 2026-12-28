@@ -1,0 +1,207 @@
+# azweave: 0.7
+# Synthetic, fictional evaluation fixture: "Northwind Orders", revision 1 as reviewed.
+# Logical design only. Not a customer file and not a recommended architecture.
+direction: right
+
+requirements: {
+  availability: "99.9%"
+  recovery-time: "4h"
+  recovery-point: "1h"
+  latency: 300ms
+  throughput: 200/s
+}
+
+assets: {
+  order: "Customer order" {classification: confidential; retention: 2555d}
+  invoice: "Invoice document" {classification: confidential; retention: 2555d}
+}
+
+customers: Customers
+edge: "Front Door" {service: azure.front-door; owner: "Platform team"; region: global}
+web: "Web site" {service: azure.app-service; owner: "Commerce team"; identity: system-assigned; region: eastus2}
+api: "Orders API" {service: azure.app-service; owner: "Commerce team"; identity: system-assigned; region: eastus2}
+db: "Orders database" {service: azure.sql-database; owner: "Data platform"; region: eastus2}
+bus: "Fulfilment queue" {service: azure.service-bus; owner: "Commerce team"; region: eastus2}
+worker: "Fulfilment worker" {service: azure.functions; owner: "Commerce team"; identity: system-assigned; region: eastus2}
+files: "Invoice storage" {service: azure.storage-account; owner: "Data platform"; region: eastus2}
+vault: "Secrets" {service: azure.key-vault; owner: "Security team"; region: eastus2}
+insights: "Telemetry" {service: azure.application-insights; owner: Operations; region: eastus2}
+
+customers -> edge: "Browse" {protocol: HTTPS; connectivity: public}
+edge -> web: "Route" {operation: route-site; protocol: HTTPS; connectivity: public; interaction: request}
+web -> api: "Submit order" {operation: submit-order; authentication: entra-id; protocol: HTTPS; connectivity: public; interaction: request}
+api -> db: "Save order" {
+  operation: save-order
+  authentication: managed-identity
+  protocol: TDS
+  connectivity: private-endpoint
+  data: confidential
+  writes: order
+  interaction: request
+}
+api -> bus: "Queue fulfilment" {
+  operation: queue-order
+  authentication: managed-identity
+  protocol: AMQP
+  connectivity: public
+  interaction: event
+  delivery: at-least-once
+}
+bus -> worker: "Deliver order" {operation: deliver-order; interaction: event; delivery: at-least-once}
+worker -> files: "Write invoice" {
+  operation: store-invoice
+  authentication: managed-identity
+  protocol: HTTPS
+  connectivity: public
+  data: confidential
+  writes: invoice
+  interaction: request
+}
+api -> vault: "Read payment key" {authentication: managed-identity; protocol: HTTPS; connectivity: public}
+api -> insights: "Traces" {protocol: HTTPS}
+worker -> insights: "Traces" {protocol: HTTPS}
+
+journeys: {
+  checkout: "Place an order" {
+    steps: "route-site, submit-order, save-order"
+    failure-point: save-order
+    on-failure: stop
+  }
+  fulfilment: "Fulfil an order" {steps: "queue-order, deliver-order, store-invoice"}
+}
+
+decisions: {
+  edge-waf: "Publish the site through Front Door Premium with managed WAF rules" {
+    status: agreed
+    on: edge
+    owner: "Platform team"
+    date: 2026-11-18
+    rationale: "One global entry point with a managed rule set."
+  }
+  public-origin: "Keep the App Service origins public and restrict them to Front Door" {
+    status: agreed
+    on: "edge -> web"
+    owner: "Security team"
+    date: 2026-11-18
+    rationale: "Access restrictions on the Front Door ID avoid a private link for the pilot."
+  }
+  primary-region: "Run every regional service in East US 2" {
+    status: agreed
+    owner: "Platform team"
+    date: 2026-11-18
+    rationale: "Closest region to the fulfilment centre with all selected services."
+  }
+  sql-auth: "Use managed identity from the API to SQL" {
+    status: agreed
+    on: "api -> db"
+    owner: "Data platform"
+    date: 2026-11-20
+    rationale: "Removes stored database passwords."
+    rule: managed-sql
+  }
+  async-fulfilment: "Buffer fulfilment through Service Bus" {
+    status: agreed
+    on: bus
+    owner: "Commerce team"
+    date: 2026-11-20
+    rationale: "Orders are accepted while the worker is slow or down."
+  }
+  sql-restore: "Recover the database by geo-restore, without a standby replica" {
+    status: agreed
+    on: db
+    owner: "Data platform"
+    date: 2026-11-25
+    rationale: "A four-hour recovery time does not justify a second replica."
+  }
+  sql-tier: "Use the Business Critical tier for the orders database" {
+    status: agreed
+    on: db
+    owner: "Data platform"
+    date: 2026-11-25
+    rationale: "Local replicas keep checkout latency inside the target."
+  }
+  secrets-kv: "Keep the payment provider key in Key Vault" {
+    status: agreed
+    on: vault
+    owner: "Security team"
+    date: 2026-11-20
+    rationale: "One audited place for the only third-party secret."
+  }
+  web-plan: "Run the web site and API on one zone-redundant Premium v3 plan" {
+    status: proposed
+    on: web
+    owner: "Commerce team"
+    rationale: "Proposed by the Solution Engineer; the customer has not confirmed the plan size."
+  }
+  telemetry-sampling: "Sample request telemetry at 20 percent" {
+    status: proposed
+    on: insights
+    owner: Operations
+    rationale: "Proposed to limit ingestion volume; not yet discussed."
+  }
+}
+
+questions: {
+  blob-access: "Is public network access acceptable for invoice storage?" {
+    on: "worker -> files"
+    owner: "Security team"
+    due: 2027-01-20
+    rule: sensitive-public
+  }
+  peak-validation: "How was 200 orders per second at 300ms validated?" {
+    on: api
+    owner: "Commerce team"
+    rule: capacity
+  }
+  sql-grants: "Who creates the database user for the API identity?" {
+    status: answered
+    on: db
+    answer: "The data platform team, in the release pipeline."
+    decision: sql-auth
+  }
+}
+
+assumptions: {
+  monthly-budget: "The customer has approved up to USD 10,000 per month" {
+    owner: Finance
+    due: 2026-12-01
+    status: confirmed
+    decisions: "sql-tier, web-plan"
+  }
+  public-ok: "Security accepts public service endpoints restricted by firewall rules" {
+    owner: "Security team"
+    due: 2026-12-01
+    status: confirmed
+    decisions: public-origin
+  }
+  us-hosting: "Order data may be stored in the United States" {
+    owner: Legal
+    due: 2026-12-01
+    status: confirmed
+    decisions: primary-region
+  }
+  outage-tolerance: "The business tolerates a four-hour outage of ordering" {
+    owner: "Business owner"
+    due: 2026-12-01
+    status: confirmed
+    decisions: sql-restore
+  }
+  peak-volume: "Peak stays below 200 orders per second" {
+    owner: "Commerce team"
+    due: 2027-01-15
+    status: pending
+    decisions: async-fulfilment
+  }
+  entra-everywhere: "Every data service accepts Microsoft Entra authentication" {
+    owner: "Data platform"
+    due: 2026-12-01
+    status: confirmed
+    decisions: sql-auth
+  }
+  premium-edge-funded: "Finance has no objection to the Front Door Premium tier" {
+    owner: Finance
+    due: 2026-12-01
+    status: confirmed
+    decisions: edge-waf
+  }
+}

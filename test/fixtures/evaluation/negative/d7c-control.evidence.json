@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "records": [
+    {
+      "id": "restore-drill-2026",
+      "requirement": "restore-time",
+      "designDigest": "CURRENT_DESIGN_DIGEST",
+      "method": "Restore drill in the test subscription",
+      "sourceRef": "OPS-2217",
+      "capturedAt": "2026-12-01T10:00:00Z",
+      "expiresAt": "2027-06-01T00:00:00Z",
+      "measuredMs": 1500000
+    }
+  ]
+}

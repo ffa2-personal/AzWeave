@@ -1,0 +1,39 @@
+# @layout elk
+# Synthetic evaluation fixture. Fabrikam Field Service is fictional.
+# PRIVATE-COMMENT: working note for the solution engineer only.
+# Decision (agreed 2026-12-10, Data platform team): use managed identity from the API to SQL.
+#   Rationale: removes stored database passwords from the field apps release.
+# Assumption (pending, due 2027-01-15): the pilot stays below 40 technicians.
+# Open question: will job photos move to a private endpoint before rollout?
+# @ref {"node":"azure.stores.db","title":"Fictional data platform standard","url":"https://example.invalid/fabrikam/data-standard"}
+direction: right
+
+field: "Field staff" {
+  technician: "Technician app"
+  dispatcher: "Dispatcher console"
+}
+azure: "Fabrikam subscription" {
+  ingress: "Ingress" {
+    gateway: "API gateway" {icon: "azure:api-management-services"}
+  }
+  app: "Workload network" {
+    api: "Work order API" {icon: "azure:app-services"}
+    scheduler: "Scheduling worker" {icon: "azure:function-apps"}
+    bus: "Dispatch events" {icon: "azure:azure-service-bus"}
+  }
+  stores: "Stores" {
+    db: "Work order database" {icon: "azure:sql-database"}
+    files: "Job photos" {icon: "azure:storage-accounts"}
+  }
+}
+
+field.technician -> azure.ingress.gateway: "Submit job update"
+field.dispatcher -> azure.ingress.gateway: "Assign job"
+azure.ingress.gateway -> azure.app.api: "Forward request"
+azure.app.api -> azure.stores.db: "Save work order"
+azure.app.api -> azure.stores.db: "Read work order"
+azure.app.api -> azure.app.bus: "Publish dispatch event"
+azure.app.bus -> azure.app.scheduler: "Deliver dispatch event"
+azure.app.scheduler -> azure.stores.db: "Update schedule"
+azure.app.api -> azure.stores.files: "Store job photo"
+# @azweave {"version":1,"positions":{"field.technician":[40,60],"field.dispatcher":[40,240]}}

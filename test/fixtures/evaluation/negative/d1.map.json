@@ -1,0 +1,7 @@
+{
+  "nodes": ["web", "db", "vault"],
+  "edges": [
+    {"src": "web", "dst": "db"},
+    {"src": "web", "dst": "vault"}
+  ]
+}

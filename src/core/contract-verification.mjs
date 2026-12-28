@@ -2,7 +2,7 @@
 // Never extract a file, interpret Markdown, resolve a reference or execute data.
 import {canonicalJson,sha256,utcTime} from './digest.mjs'
 import {fieldsFor,since,validateField,journeyIssue,objectiveValidator,interactionIssue,intentIssue,failureFields} from './azweave.mjs'
-import {parseSpec,validateComparison} from './architecture-spec.mjs'
+import {parseSpec,validateComparison,prohibitionOps} from './architecture-spec.mjs'
 import {trace,targetKey,operationEdges,endpoints,connectionPairs} from './traceability.mjs'
 import {evaluateChecks,outcomeCounts,outcomes} from '../intelligence/fitness.mjs'
 import {evaluateObservations} from '../intelligence/evidence.mjs'
@@ -49,16 +49,23 @@ function verifyResults(spec,report,model,inventory,approved){
   const checks=new Map(replay.results.map(c=>[c.id,c]))
   const observations=new Map(evaluateObservations(spec,model).results.map(r=>[r.id,r]))
   const linked=new Set(spec.links.map(link=>link.requirement+'\n'+targetKey(link.target)))
-  const applicable=new Set()
+  const applicable=new Set(),dated=new Set()
   for(const result of report.results){
     const {basis,id,requirement,outcome,target,gating}=result,r=requirements.get(requirement)
     requireThat(r&&outcomes.includes(outcome)&&gating===(r.priority==='mandatory'&&r.status==='agreed'),'invalid result')
     if(basis==='model'){
       const check=checks.get(id)
       requireThat(check&&['requirement','target','field','op','expected','observed','outcome'].every(key=>same(check[key],result[key])),'check result mismatch')
-      if(approved)requireThat(linked.has(requirement+'\n'+targetKey(target)),'unlinked check')
+      // A prohibition has no link: a connection that is rightly absent has nothing to link to.
+      if(approved&&!prohibitionOps.includes(result.op))requireThat(linked.has(requirement+'\n'+targetKey(target)),'unlinked check')
       checks.delete(id)
       if(outcome!=='not-applicable')applicable.add(requirement)
+    }else if(basis==='observation'&&(r.verification??'review')==='review'){
+      // Dated evidence for a review. The package carries no evidence, so the
+      // result is optional: at most one for a requirement, with nothing compared.
+      requireThat(id===requirement&&!dated.has(id)&&result.field==='evidence-expiry'&&result.op===null&&result.expected===null&&result.observed===null&&
+        outcome!=='violated'&&(outcome==='not-applicable')===(r.status==='retired'),'invalid evidence result')
+      dated.add(id)
     }else{
       const goal=observations.get(id)
       requireThat(basis==='observation'&&id===requirement&&goal&&same(target,goal.target)&&result.observed===null&&

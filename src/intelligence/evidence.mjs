@@ -1,6 +1,8 @@
 // Evidence: measurements a user supplies for acceptance criteria that a
-// declared design cannot establish, such as a tested recovery time, and the
-// report envelope that carries model and observation results side by side
+// declared design cannot establish, such as a tested recovery time, the dated
+// records a user supplies for a requirement verified by review, such as a
+// report that is valid until a date, and the report envelope that carries
+// model and observation results side by side
 // (docs/specs/SDA-05-evidence.md). Pure and deterministic: callers supply the
 // bundle and the evaluation time, and nothing here reads the clock, a path or
 // the network. method and sourceRef are text that is never opened, resolved or
@@ -19,6 +21,11 @@ const maxRecords=10_000
 const sections=['schemaVersion','records']
 const fields=['id','requirement','designDigest','method','sourceRef','capturedAt','expiresAt','measuredMs']
 const required=fields.filter(field=>field!=='expiresAt'),ids=['id','requirement'],times=['capturedAt','expiresAt']
+// A record without measuredMs is dated evidence for a requirement verified by review. Its dates are optional.
+const dated=required.filter(field=>field!=='capturedAt'&&field!=='measuredMs')
+const reviewed=requirement=>(requirement.verification??'review')==='review'
+// The field a result reads: the measurement of an observation, or the expiry of dated evidence for a review.
+export const datedField='expiresAt'
 // How an evidence record stands in a result. Only `selected` supplies the measurement.
 export const evidenceStates=['selected','expired','tied','superseded','mismatched']
 const idPattern=/^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -35,10 +42,14 @@ const timeOf=value=>value==null||value===''?null:utcTime(value,'asOf')
 // `json` is the evidence bundle as text or as a parsed value:
 //   {schemaVersion: 1, records: [{id, requirement, designDigest, method,
 //     sourceRef, capturedAt, expiresAt?, measuredMs}]}
-// `asOf` is the UTC time of the evaluation: a record captured after it is
-// rejected. `spec` is the parseSpec result the bundle is read against: each
-// record must name a requirement of it that is verified by observation. Both
-// are optional, for reading a bundle before either is known. Returns the
+// A record without measuredMs is dated evidence for a requirement verified by
+// review: {id, requirement, designDigest, method, sourceRef, capturedAt?,
+// expiresAt?}. It carries no measurement, and a measurement is never read for
+// a review. `asOf` is the UTC time of the evaluation: a record captured after
+// it is rejected. `spec` is the parseSpec result the bundle is read against:
+// a record with a measurement must name a requirement of it that is verified
+// by observation, and one without must name a requirement verified by review.
+// Both are optional, for reading a bundle before either is known. Returns the
 // records that passed validation, times in one spelling, and one diagnostic per
 // problem as {code, pointer, message} with an RFC 6901 pointer. Any diagnostic
 // means the bundle must not be evaluated. A record repeated word for word is
@@ -84,10 +95,14 @@ export function parseEvidence(json,{asOf,spec}={}){
     if(!isMap(item))return report('invalid-record',at,`Use an object with ${required.join(', ')}.`)
     for(const key of Object.keys(item))
       if(!fields.includes(key))report('unknown-key',[...at,key],`Unknown key "${key}". Use ${fields.join(', ')}.`)
-    const record={}
+    // Without a measurement the record is dated evidence for a review, unless
+    // the companion says its requirement is verified another way.
+    const named=typeof item.requirement==='string'&&idPattern.test(item.requirement)?known?.get(item.requirement):undefined
+    const unmeasured=!Object.hasOwn(item,'measuredMs')&&(!known||(typeof item.requirement==='string'&&idPattern.test(item.requirement)&&(!named||reviewed(named))))
+    const record={},needed=unmeasured?dated:required
     for(const field of fields){
       if(!Object.hasOwn(item,field)){
-        if(required.includes(field))bad(field,'required.','missing-field')
+        if(needed.includes(field))bad(field,'required.','missing-field')
         continue
       }
       const value=record[field]=item[field]
@@ -103,12 +118,13 @@ export function parseEvidence(json,{asOf,spec}={}){
     }
     if(diagnostics.length>before)return
     const {id,requirement,capturedAt,expiresAt}=record
-    if(expiresAt!==undefined&&expiresAt<=capturedAt)bad('expiresAt','use a time after capturedAt, or leave it out.')
-    if(now!==null&&capturedAt>now)bad('capturedAt',`${capturedAt} is after the evaluation time ${now}. A measurement cannot be newer than the evaluation that reads it.`,'future-timestamp')
-    const named=known?.get(requirement)
-    if(known&&!named)bad('requirement',`no requirement "${requirement}" in the companion. Use the id of a requirement that is verified by observation.`,'unknown-requirement')
-    else if(named&&named.verification!=='observation')
-      bad('requirement',`requirement "${requirement}" is verified by ${named.verification??'review'}, so no measurement is read for it. Set its verification to observation in the companion, or remove this record.`,'not-observed')
+    if(expiresAt!==undefined&&capturedAt!==undefined&&expiresAt<=capturedAt)bad('expiresAt','use a time after capturedAt, or leave it out.')
+    if(now!==null&&capturedAt!==undefined&&capturedAt>now)
+      bad('capturedAt',`${capturedAt} is after the evaluation time ${now}. ${unmeasured?'A record':'A measurement'} cannot be newer than the evaluation that reads it.`,'future-timestamp')
+    if(known&&!named)bad('requirement',`no requirement "${requirement}" in the companion. Use the id of a requirement that is verified by ${unmeasured?'review, or add measuredMs for one verified by observation':'observation'}.`,'unknown-requirement')
+    else if(named&&!unmeasured&&named.verification!=='observation')
+      bad('requirement',`requirement "${requirement}" is verified by ${named.verification??'review'}, so no measurement is read for it. Set its verification to observation in the companion, or remove this record.${
+        reviewed(named)?' To record dated evidence for the review instead, leave measuredMs out.':''}`,'not-observed')
     const text=canonicalJson(record),first=seen.get(id)
     if(first&&first.text!==text)bad('id',`"${id}" is already used at ${pointerOf(['records',first.index])} with other content. Give each record its own ID.`,'duplicate-id')
     if(first||diagnostics.length>before)return
@@ -137,6 +153,16 @@ export function parseEvidence(json,{asOf,spec}={}){
 // {id, digest, capturedAt, expiresAt, measuredMs, state, reason}; method and
 // sourceRef are left out, so a report holds no text of the evidence.
 //
+// A requirement verified by review has a result only when a record names it:
+// dated evidence, with no measurement and nothing compared (`field` is
+// expiresAt, and op, expected and observed are null). The same rules select
+// the record: the newest for this design digest, by capturedAt, a record
+// without one counting as the oldest. While that record has not expired the
+// result is satisfied, which says the evidence is current and never that the
+// requirement is met: the reviewer still accepts the criterion. Expired, or
+// recorded for another design, it is unknown. A record without expiresAt never
+// expires, and a review requirement that no record names has no result at all.
+//
 // Returns {asOf, results, diagnostics, records, evidenceDigests}. `diagnostics`
 // are those of parseEvidence, with pointers into the bundle; with any, nothing
 // in the bundle is evaluated. `evidenceDigests` are the digests of the records
@@ -153,7 +179,41 @@ export function evaluateObservations(spec,model,evidence,{designDigest:design=nu
     byRequirement.get(entry.requirement).push(entry)
     hashes.set(entry.id,digest(entry))
   }
-  const results=(spec.requirements??[]).filter(record=>record.verification==='observation').map(record=>{
+  const names=entries=>entries.map(entry=>entry.id).join(', ')
+  // How the records that name a requirement stand for this design at this time, newest first.
+  const standing=(id,own)=>{
+    own.sort((a,b)=>byCodePoint(b.capturedAt??'',a.capturedAt??'')||byCodePoint(a.id,b.id))
+    const newest=own.filter(entry=>entry.designDigest===design).filter((entry,i,current)=>entry.capturedAt===current[0].capturedAt)
+    const tied=new Set(newest.map(entry=>entry.measuredMs)).size>1,live=tied?[]:newest.filter(entry=>!entry.expiresAt||now<entry.expiresAt)
+    // Keep each reason bounded even if thousands of records share one capture time.
+    const latest=newest.length===1?newest[0].id:`${newest.length} records`
+    const evidenceRefs=own.map(entry=>{
+      const [state,reason]=entry.designDigest!==design?['mismatched',`The design changed since this evidence was recorded: it names design digest ${entry.designDigest}, and the design evaluated here is ${design}. Nothing says the evidence is wrong. Take or record it again for this design.`]:
+        entry.capturedAt!==newest[0].capturedAt?['superseded',entry.capturedAt?`Superseded by ${latest}, captured later for this design.`:
+          `Superseded by ${latest}, which gives a capture time for this design. A record without capturedAt counts as the oldest: add capturedAt if this one is newer.`]:
+        tied?['tied','Measurements taken at this time disagree.']:
+        !entry.expiresAt||now<entry.expiresAt?['selected',null]:['expired',`Expired at ${entry.expiresAt}, which is not after the evaluation time ${now}.`]
+      return {id:entry.id,digest:hashes.get(entry.id),capturedAt:entry.capturedAt??null,expiresAt:entry.expiresAt??null,measuredMs:entry.measuredMs??null,state,reason}
+    })
+    const reason=!newest.length?`The design changed since the evidence for requirement ${id} was recorded: ${own.length>1?`${own.length} records name`:`record ${own[0].id} names`} another design digest. Nothing says the evidence is wrong, but it counts only for the design it names. Take or record it again for this design.`:
+      tied?`Evidence ${names(newest)} was captured at the same time, ${newest[0].capturedAt}, with different measurements, so none is taken.`:null
+    return {newest,live,evidenceRefs,reason}
+  }
+  const results=(spec.requirements??[]).filter(record=>record.verification==='observation'||(reviewed(record)&&byRequirement.has(record.id))).map(record=>{
+    if(record.verification!=='observation'){
+      // Dated evidence for a review: nothing is measured, and only its design and its expiry are read.
+      const {id,goalRef}=record
+      const result={id,requirement:id,basis:'observation',outcome:'unknown',gating:gates(record),target:{goal:goalRef??null},field:datedField,op:null,expected:null,observed:null,pointer:null,reason:null,evidenceRefs:[]}
+      const end=(outcome,reason=null)=>Object.assign(result,{outcome,reason})
+      if(record.status==='retired')return end('not-applicable',`Requirement ${id} is retired.`)
+      if(now===null)return end('unknown','No evaluation time (asOf) was supplied, so the evidence was not evaluated. The clock is never read.')
+      if(!design)return end('unknown','No design was evaluated, so there is no design digest for the evidence to match.')
+      const {newest,live,evidenceRefs,reason}=standing(id,byRequirement.get(id))
+      result.evidenceRefs=evidenceRefs
+      if(reason)return end('unknown',reason)
+      if(!live.length)return end('unknown',`The newest evidence for requirement ${id}, ${names(newest)}, expired at ${newest.map(entry=>entry.expiresAt).sort().at(-1)}. Expired evidence cannot support the review of this requirement.`)
+      return end('satisfied')
+    }
     const {id,goalRef}=record,value=observedGoals.includes(goalRef)&&Object.hasOwn(goals,goalRef)?goals[goalRef]:undefined
     // The goal as the source declares it, in milliseconds. One that is not a whole number of them is not compared.
     const seconds=durationSeconds(value,goalRef),limit=seconds===null?NaN:Math.round(seconds*1000)
@@ -165,24 +225,13 @@ export function evaluateObservations(spec,model,evidence,{designDigest:design=nu
     if(value===undefined)return end('unknown',`Requirement ${id} references no ${observedGoals.join(' or ')} goal of the architecture source, so there is nothing to compare a measurement with.`)
     if(!read)return end('unknown',`No evidence was supplied for requirement ${id}.`)
     if(!usable)return end('unknown','The evidence bundle has problems, so no record in it was evaluated.')
-    const own=(byRequirement.get(id)??[]).sort((a,b)=>byCodePoint(b.capturedAt,a.capturedAt)||byCodePoint(a.id,b.id))
+    const own=byRequirement.get(id)??[]
     if(!own.length)return end('unknown',`No evidence record names requirement ${id}.`)
     if(now===null)return end('unknown','No evaluation time (asOf) was supplied, so the evidence was not evaluated. The clock is never read.')
     if(!design)return end('unknown','No design was evaluated, so there is no design digest for the evidence to match.')
-    const newest=own.filter(entry=>entry.designDigest===design).filter((entry,i,current)=>entry.capturedAt===current[0].capturedAt)
-    const tied=new Set(newest.map(entry=>entry.measuredMs)).size>1,live=tied?[]:newest.filter(entry=>!entry.expiresAt||now<entry.expiresAt)
-    const names=entries=>entries.map(entry=>entry.id).join(', ')
-    // Keep each reason bounded even if thousands of records share one capture time.
-    const latest=newest.length===1?newest[0].id:`${newest.length} records`
-    result.evidenceRefs=own.map(entry=>{
-      const [state,reason]=entry.designDigest!==design?['mismatched',`Recorded for design digest ${entry.designDigest}, not for the design evaluated here, ${design}.`]:
-        entry.capturedAt!==newest[0].capturedAt?['superseded',`Superseded by ${latest}, captured later for this design.`]:
-        tied?['tied','Measurements taken at this time disagree.']:
-        !entry.expiresAt||now<entry.expiresAt?['selected',null]:['expired',`Expired at ${entry.expiresAt}, which is not after the evaluation time ${now}.`]
-      return {id:entry.id,digest:hashes.get(entry.id),capturedAt:entry.capturedAt,expiresAt:entry.expiresAt??null,measuredMs:entry.measuredMs,state,reason}
-    })
-    if(!newest.length)return end('unknown',`No evidence for requirement ${id} was recorded for this design digest. ${own.length>1?`${own.length} records name`:`Record ${own[0].id} names`} another design, and a measurement counts only for the design it was taken for.`)
-    if(tied)return end('unknown',`Evidence ${names(newest)} was captured at the same time, ${newest[0].capturedAt}, with different measurements, so none is taken.`)
+    const {newest,live,evidenceRefs,reason}=standing(id,own)
+    result.evidenceRefs=evidenceRefs
+    if(reason)return end('unknown',reason)
     if(!live.length)return end('unknown',`The newest evidence for requirement ${id}, ${names(newest)}, expired at ${newest.map(entry=>entry.expiresAt).sort().at(-1)}. Expired evidence cannot establish that the goal is met.`)
     if(expected===null)return end('unknown',`Goal ${goalRef} is "${value}", which is not a duration in whole milliseconds, so the measurement is not compared.`)
     result.observed=live[0].measuredMs
@@ -212,7 +261,8 @@ export function reportEnvelope({designDigest:design=null,catalogRevision=null,po
   const {packs,conflicts,exclusions}=resolution??{}
   const model=(checks?.results??[]).map(result=>({...result,evidenceRefs:[]})),observed=observations?.results??[]
   return JSON.parse(canonicalJson({reportVersion,designDigest:design,toolVersion:pkg.version,catalogRevision,policyDigests:[...new Set(policyDigests)].sort(),asOf:observations?.asOf??null,
-    ...(packs?.length&&!diagnostics.length&&{packs,conflicts,exclusions}),
+    // Without a pack the report gains `conflicts` only when the companion's own checks disagree.
+    ...(!diagnostics.length&&(packs?.length?{packs,conflicts,exclusions}:conflicts?.length?{conflicts}:null)),
     results:[...model,...observed],diagnostics:[...from('companion',diagnostics),...from('companion',checks?.diagnostics),...from('evidence',observations?.diagnostics)],
     counts:{model:counted(model),observation:counted(observed)}}))
 }
@@ -239,13 +289,17 @@ export function architectureReport(parsed,model,inventory,{evidence,asOf,policie
 // No observations means no claim, like no checks.
 export const observationsText=results=>results.length?checksText(results):'No observations'
 // What the observations of an evaluation do and do not establish, to follow fitnessScope.
+// Dated evidence for a review is described apart: nothing was measured for it.
 export function observationScope(results,asOf){
-  const count=results?.length,compared=results?.filter(result=>result.observed!=null).length
-  if(!count)return ''
+  const measured=(results??[]).filter(result=>result.field!==datedField),records=(results??[]).length-measured.length
+  const count=measured.length,compared=measured.filter(result=>result.observed!=null).length
+  const reviews=records?` Dated evidence: ${records} ${records>1?'requirements':'requirement'} verified by review ${records>1?'were':'was'} read against ${records>1?'records':'a record'} the user supplied${asOf?` as of ${asOf}`:''}. `+
+    'AzWeave did not open or attest a record: it counts only for the design digest it names and until it expires, current evidence never replaces the reviewer\'s acceptance, and unknown is not a pass.':''
+  if(!count)return reviews
   if(!compared)
-    return ' Observations: no user-supplied measurement could be compared. See each outcome and reason. Unknown is not a pass.'
+    return ' Observations: no user-supplied measurement could be compared. See each outcome and reason. Unknown is not a pass.'+reviews
   const description=compared<count?`${compared} of ${count} requirements ${compared===1?'was':'were'} compared`:
     `${count} ${count>1?'requirements are':'requirement is'} verified by observation, compared`
   return ` Observations: ${description} ${asOf?`as of ${asOf} `:''}with measurements the user supplied. `+
-    'AzWeave did not take, fetch or attest them: a reference is text that was never opened, a measurement counts only for the design digest it names and until it expires, and unknown is not a pass.'
+    'AzWeave did not take, fetch or attest them: a reference is text that was never opened, a measurement counts only for the design digest it names and until it expires, and unknown is not a pass.'+reviews
 }

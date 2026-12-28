@@ -1,0 +1,293 @@
+{
+  "about": "Observed on 2026-12-27 by running scripts/evaluation/negative.mjs. These are baseline observations, not targets: they include known unsafe outcomes (missed defects and false positives). When protection improves, change this file deliberately and say why. Never weaken a fixture to keep it.",
+  "outcomes": {
+    "D1-defect": {
+      "compiles": true,
+      "observed": "detected",
+      "detectedBy": "review:isolated[vault]",
+      "note": "Signals only on the defect: review:isolated[vault]."
+    },
+    "D1-defect+map": {
+      "compiles": true,
+      "observed": "detected",
+      "detectedBy": "proposal:missing_expected_edge; review:isolated[vault]",
+      "note": "Map coverage missing, canCreate false. Signals only on the defect: proposal:coverage-missing; proposal:missing_expected_edge; review:isolated[vault]."
+    },
+    "D1-control": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": ""
+    },
+    "D1-control+map": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": "Map coverage matched, canCreate true."
+    },
+    "D1b-defect": {
+      "compiles": true,
+      "observed": "missed",
+      "detectedBy": null,
+      "note": "Review counts any line as a connection, so the vault is not isolated. Only an independent dependency map names the missing call. No signal differs from the control."
+    },
+    "D1b-defect+map": {
+      "compiles": true,
+      "observed": "detected",
+      "detectedBy": "proposal:missing_expected_edge",
+      "note": "Map coverage missing, canCreate false. Signals only on the defect: proposal:coverage-missing; proposal:missing_expected_edge."
+    },
+    "D1b-control": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": ""
+    },
+    "D1b-control+map": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": "Map coverage matched, canCreate true."
+    },
+    "D2-defect": {
+      "compiles": true,
+      "observed": "missed",
+      "detectedBy": null,
+      "note": "The source alone states no prohibition: a superseded decision on the call raises nothing, and nothing is inferred from it. The retired call is named once a person states it, as an absent check in the companion or under retiredEdges in the dependency map. No signal differs from the control."
+    },
+    "D2-defect+spec": {
+      "compiles": true,
+      "observed": "detected",
+      "detectedBy": "evaluate:check-violated(api-callers)",
+      "note": "The companion states the prohibition as an absent check on web -> api. Readiness incomplete, traced 1/1, checks satisfied 0, observations satisfied 0. Baseline approval was refused (check-violated). Signals only on the defect: baseline:check-violated(no-server-call); evaluate:check-violated(api-callers); readiness:check-violated(api-callers)."
+    },
+    "D2-defect+map": {
+      "compiles": true,
+      "observed": "detected",
+      "detectedBy": "proposal:retired_edge_present",
+      "note": "The dependency map lists web -> api under retiredEdges. Map coverage retired-present, canCreate false. Signals only on the defect: proposal:coverage-retired-present; proposal:retired_edge_present."
+    },
+    "D2-control": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": ""
+    },
+    "D2-control+spec": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": "Readiness ready, traced 1/1, checks satisfied 1, observations satisfied 0. Baseline approval was granted."
+    },
+    "D2-control+map": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": "Map coverage matched, canCreate true."
+    },
+    "D3-defect": {
+      "compiles": true,
+      "observed": "detected",
+      "detectedBy": "review:managed-sql[api, db]",
+      "note": "Signals only on the defect: review:managed-sql[api, db]."
+    },
+    "D3-defect+spec": {
+      "compiles": true,
+      "observed": "detected",
+      "detectedBy": "review:managed-sql[api, db]",
+      "note": "Readiness ready, traced 1/1, checks satisfied 2, observations satisfied 0. Signals only on the defect: review:managed-sql[api, db]."
+    },
+    "D3-control": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": ""
+    },
+    "D3-control+spec": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": "Readiness ready, traced 1/1, checks satisfied 2, observations satisfied 0."
+    },
+    "D4-defect": {
+      "compiles": true,
+      "observed": "detected",
+      "detectedBy": "review:private-dns[net.pe]",
+      "note": "Signals only on the defect: review:private-dns[net.pe]."
+    },
+    "D4-defect+spec": {
+      "compiles": true,
+      "observed": "detected",
+      "detectedBy": "review:private-dns[net.pe]",
+      "note": "Readiness ready, traced 1/1, checks satisfied 1, observations satisfied 0. Signals only on the defect: review:private-dns[net.pe]."
+    },
+    "D4-control": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": ""
+    },
+    "D4-control+spec": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": "Readiness ready, traced 1/1, checks satisfied 1, observations satisfied 0."
+    },
+    "D5-defect": {
+      "compiles": true,
+      "observed": "detected",
+      "detectedBy": "review:availability-redundancy[db]",
+      "note": "Signals only on the defect: review:availability-redundancy[db]."
+    },
+    "D5-control": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": ""
+    },
+    "D5b-defect": {
+      "compiles": true,
+      "observed": "detected",
+      "detectedBy": "review:availability-redundancy[db]",
+      "note": "Signals only on the defect: review:availability-redundancy[db]."
+    },
+    "D5b-control": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": ""
+    },
+    "D6-defect": {
+      "compiles": true,
+      "observed": "detected",
+      "detectedBy": "review:backup-target[db]; review:rpo-redundancy[db]",
+      "note": "Signals only on the defect: review:backup-target[db]; review:rpo-redundancy[db]."
+    },
+    "D6-control": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": ""
+    },
+    "D7-defect": {
+      "compiles": true,
+      "observed": "missed",
+      "detectedBy": null,
+      "note": "The acceptance criterion and its dated report live in the companion, which the source-only checks never read. No signal differs from the control."
+    },
+    "D7-defect+spec": {
+      "compiles": true,
+      "observed": "detected",
+      "detectedBy": "baseline:evidence-unknown(sql-not-public); evaluate:evidence-expired(sql-not-public); evaluate:observation-unknown(sql-not-public)",
+      "note": "The report is supplied as a dated evidence record for the review-verified requirement, for the defect and the control alike. Past its expiry the requirement is unknown and approval is refused. Readiness incomplete, traced 1/1, checks satisfied 0, observations satisfied 0. Baseline approval was refused (evidence-unknown). Signals only on the defect: baseline:evidence-unknown(sql-not-public); evaluate:evidence-expired(sql-not-public); evaluate:observation-unknown(sql-not-public); readiness:evidence-unknown(sql-not-public)."
+    },
+    "D7-control": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": ""
+    },
+    "D7-control+spec": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": "Readiness ready, traced 1/1, checks satisfied 0, observations satisfied 1. Baseline approval was granted."
+    },
+    "D7b-defect": {
+      "compiles": true,
+      "observed": "missed",
+      "detectedBy": null,
+      "note": "Evidence is supplied apart from the source, so the source-only checks cannot see it. No signal differs from the control."
+    },
+    "D7b-defect+spec": {
+      "compiles": true,
+      "observed": "missed",
+      "detectedBy": null,
+      "note": "Not expressible. The companion is rejected because observation supports recovery-time only, so the expiry is never read. Nothing is marked satisfied: this fails closed, for the control as well. Readiness invalid, traced 0/0, checks satisfied 0, observations satisfied 0. Baseline approval was refused (invalid-companion). No signal differs from the control."
+    },
+    "D7b-control": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": ""
+    },
+    "D7b-control+spec": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": "Readiness invalid, traced 0/0, checks satisfied 0, observations satisfied 0. Baseline approval was refused (invalid-companion)."
+    },
+    "D7c-defect": {
+      "compiles": true,
+      "observed": "missed",
+      "detectedBy": null,
+      "note": "Evidence is supplied apart from the source, so the source-only checks cannot see it. No signal differs from the control."
+    },
+    "D7c-defect+spec": {
+      "compiles": true,
+      "observed": "detected",
+      "detectedBy": "baseline:evidence-unknown(restore-time); evaluate:evidence-expired(restore-time); evaluate:observation-unknown(restore-time); readiness:evidence-unknown(restore-time)",
+      "note": "Readiness incomplete, traced 1/1, checks satisfied 0, observations satisfied 0. Baseline approval was refused (evidence-unknown). Signals only on the defect: baseline:evidence-unknown(restore-time); evaluate:evidence-expired(restore-time); evaluate:observation-unknown(restore-time); readiness:evidence-unknown(restore-time)."
+    },
+    "D7c-control": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": ""
+    },
+    "D7c-control+spec": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": "Readiness ready, traced 1/1, checks satisfied 0, observations satisfied 1. Baseline approval was granted."
+    },
+    "D8-defect": {
+      "compiles": true,
+      "observed": "missed",
+      "detectedBy": null,
+      "note": "The map is supplied by the author and checked only against the diagram. The two dependency rules do not cover Azure Functions, so nothing knows that its host needs a storage account. No signal differs from the control."
+    },
+    "D8-defect+map": {
+      "compiles": true,
+      "observed": "missed",
+      "detectedBy": null,
+      "note": "The map is supplied by the author and checked only against the diagram. The two dependency rules do not cover Azure Functions, so nothing knows that its host needs a storage account. Map coverage matched, canCreate true. No signal differs from the control."
+    },
+    "D8-control": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": ""
+    },
+    "D8-control+map": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": "Map coverage matched, canCreate true."
+    },
+    "D9-defect": {
+      "compiles": true,
+      "observed": "missed",
+      "detectedBy": null,
+      "note": "Compile and Review never read the companion, so a source-only check says nothing about mandatory requirements. No signal differs from the control."
+    },
+    "D9-defect+spec": {
+      "compiles": true,
+      "observed": "detected",
+      "detectedBy": "baseline:uncovered(audit-owner); evaluate:check-violated(sql-private); readiness:check-violated(sql-private); readiness:uncovered(audit-owner)",
+      "note": "Readiness incomplete, traced 1/2, checks satisfied 0, observations satisfied 0. Baseline approval was refused (uncovered, check-violated). Signals only on the defect: baseline:check-violated(sql-path); baseline:uncovered(audit-owner); evaluate:check-violated(sql-private); readiness:check-violated(sql-private); readiness:uncovered(audit-owner)."
+    },
+    "D9-control": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": ""
+    },
+    "D9-control+spec": {
+      "compiles": true,
+      "observed": "clean",
+      "detectedBy": null,
+      "note": "Readiness ready, traced 2/2, checks satisfied 1, observations satisfied 0. Baseline approval was granted."
+    }
+  }
+}

@@ -340,3 +340,31 @@ test('only an agreed mandatory requirement gates, a retired one is not applicabl
   const early=evaluateChecks(parseSpec(companion))
   assert.deepEqual([found(early),brief(early)],[[['missing-target','/checks/0/target']],[['sql-path','unknown',null,null]]])
 })
+
+test('G5. a review requirement stands on dated evidence when a record names it, and as before when none does',async()=>{
+  const run=await evaluate(orders),[,before]=run.summary
+  assert.deepEqual(before,{requirement:'audit-owner',method:'review',gating:true,status:'not-checked',blocking:false,checks:[],reason:'Requirement audit-owner has no check. It is verified by review.'})
+  // The result evidence.mjs returns for dated evidence: nothing compared, the record selected or expired.
+  const dated=(outcome,reason=null,state='selected')=>({id:'audit-owner',requirement:'audit-owner',basis:'observation',outcome,gating:true,target:{goal:null},field:'expiresAt',op:null,expected:null,observed:null,
+    pointer:null,reason,evidenceRefs:[{id:'audit-report',digest:'a'.repeat(64),capturedAt:null,expiresAt:null,measuredMs:null,state,reason:null}]})
+  const stands=results=>verificationSummary(run.parsed,results)[1]
+  assert.deepEqual(stands([...run.results,dated('satisfied')]),{...before,status:'satisfied',
+    reason:'User-supplied evidence audit-report is current for this design. AzWeave did not open or attest it. Requirement audit-owner is verified by review, which evidence does not replace.'})
+  // Expired evidence, or evidence for another design, is unknown and blocks. It never reads as satisfied or as not checked.
+  const expired=stands([...run.results,dated('unknown','The newest evidence for requirement audit-owner, audit-report, expired.','expired')])
+  assert.deepEqual(expired,{...before,status:'unknown',blocking:true,reason:'The newest evidence for requirement audit-owner, audit-report, expired. An unknown result is not a pass.'})
+  assert.deepEqual(stands([...run.results,dated('not-applicable','Requirement audit-owner is retired.')]),before)
+  // The model check of another requirement is untouched, and a measurement for a review is never read as one.
+  assert.deepEqual(verificationSummary(run.parsed,[...run.results,dated('unknown','Expired.','expired')])[0],run.summary[0])
+  // Beside a check of its own: a violated check wins, an unknown check stays unknown, and satisfied needs both.
+  const checked=withChecks({id:'sql-path',target:sqlPath,field:'connectivity',expected:'private-endpoint'},{id:'audit-path',requirement:'audit-owner',target:sqlPath,field:'connectivity',expected:'private-endpoint'})
+  const both=await evaluate(orders,checked),rows=results=>verificationSummary(both.parsed,results)[1]
+  assert.deepEqual([rows(both.results).status,rows(both.results).reason],['satisfied','The declared design satisfies each check. Requirement audit-owner is verified by review, which a check does not replace.'])
+  assert.deepEqual([rows([...both.results,dated('satisfied')]).status,rows([...both.results,dated('satisfied')]).reason],
+    ['satisfied','The declared design satisfies each check. User-supplied evidence audit-report is current for this design. AzWeave did not open or attest it. Requirement audit-owner is verified by review, which neither replaces.'])
+  assert.deepEqual([rows([...both.results,dated('unknown','Expired.','expired')]).status,rows([...both.results,dated('unknown','Expired.','expired')]).blocking],['unknown',true])
+  const open=await evaluate(orders.replace('private-endpoint','public'),checked)
+  assert.deepEqual([verificationSummary(open.parsed,[...open.results,dated('satisfied')])[1].status,verificationSummary(open.parsed,[...open.results,dated('unknown','Expired.','expired')])[1].status],['violated','violated'])
+  const undeclared=await evaluate(orders.replace(declared,''),checked)
+  assert.equal(verificationSummary(undeclared.parsed,[...undeclared.results,dated('satisfied')])[1].status,'unknown')
+})

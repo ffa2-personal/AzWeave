@@ -1,0 +1,78 @@
+{
+  "id": "C6",
+  "change": "Reverse a previously agreed decision",
+  "said": "The customer's database team reverses the managed identity decision: its tooling needs SQL authentication.",
+  "minimal": [
+    {
+      "tool": "record_decision",
+      "args": {
+        "id": "sql-auth",
+        "title": "Use managed identity from the API to SQL",
+        "status": "rejected",
+        "rationale": "Reversed by the customer's database team: its tooling requires SQL authentication."
+      }
+    }
+  ],
+  "expected": {
+    "affected": [
+      "api -> db"
+    ],
+    "assumptions": [
+      "entra-everywhere"
+    ],
+    "reopen": [],
+    "reopenQuestions": [
+      "sql-grants"
+    ],
+    "stale": [
+      "no-stored-credentials"
+    ],
+    "new": []
+  },
+  "followThrough": [
+    {
+      "tool": "set_field",
+      "args": {
+        "edge": {
+          "operation": "save-order"
+        },
+        "field": "authentication",
+        "value": "connection-string"
+      }
+    },
+    {
+      "tool": "set_intent",
+      "args": {
+        "item": {
+          "kind": "assumption",
+          "id": "entra-everywhere",
+          "title": "Every data service accepts Microsoft Entra authentication",
+          "owner": "Data platform",
+          "due": "2026-12-01",
+          "status": "rejected",
+          "decisions": [
+            "sql-auth"
+          ]
+        }
+      }
+    },
+    {
+      "tool": "record_question",
+      "args": {
+        "id": "sql-grants",
+        "text": "Who creates the database user for the API identity?",
+        "status": "open"
+      }
+    }
+  ],
+  "instructed": {
+    "sql-auth": "rejected"
+  },
+  "reopenProbe": {
+    "question": {
+      "id": "sql-grants",
+      "text": "Who creates the database user for the API identity?"
+    },
+    "decision": "sql-auth"
+  }
+}

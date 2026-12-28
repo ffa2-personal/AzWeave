@@ -18,7 +18,7 @@ export const ranking={
 }
 const closed={question:['answered','dropped'],decision:['agreed']}
 
-export function prioritize(findings,model){
+export function prioritize(findings,model,settled=[]){
   const questions=model?.questions??[],decisions=model?.decisions??[],used=new Set(),items=[]
   for(const f of findings){
     const {tracked}=f
@@ -33,10 +33,14 @@ export function prioritize(findings,model){
     items.push({rule:f.id,title:f.title,question:record?.text||f.question,why:f.rationale,ids:f.ids,
       ...(f.operation&&{operation:f.operation}),...(record&&{record:record.id}),...place})
   }
-  // A question someone chose to record matters even if no rule asks it.
-  for(const q of questions)if(q.status==='open'&&!used.has(q.id)&&!items.some(i=>i.record===q.id))
+  // A question someone chose to record matters even if no rule asks it. When a
+  // declared fact settled its rule, it keeps that rule's place until someone closes it.
+  for(const q of questions)if(q.status==='open'&&!used.has(q.id)&&!items.some(i=>i.record===q.id)){
+    const ids=q.on?.node?[q.on.node]:q.on?.src?[q.on.src,q.on.dst]:[]
+    const answered=q.rule&&settled.some(s=>s.id===q.rule&&ids.every(id=>s.ids.includes(id)))
     items.push({title:q.text,question:q.text,why:'Recorded as an open question in this design.',
-      ids:q.on?.node?[q.on.node]:q.on?.src?[q.on.src,q.on.dst]:[],record:q.id,...customer(1)})
+      ids,record:q.id,...(answered&&ranking[q.rule]||customer(1))})
+  }
   items.sort((a,b)=>a.rank-b.rank)
   const ask=items.find(i=>i.audience==='customer')??null
   const titles=status=>decisions.filter(d=>d.status===status).map(({id,title})=>({id,title}))
@@ -109,7 +113,7 @@ export function raisedByChange({before,after,components,connections,services}){
 
 // The same review without the inventory, evidence and sources. Every open item,
 // warning and gap stays, and so does a note of what this review never checks.
-export function summarize({priorities,findings,warnings,dependencies,model}){
+export function summarize({priorities,findings,settled,warnings,dependencies,model}){
   const {conflicts,ask,remaining,items,agreed,proposed}=priorities
   const question=item=>model?.questions?.find(q=>q.id===item.record)?.text??
     findings.find(f=>f.id===item.rule&&f.operation===item.operation&&f.ids.join()===item.ids.join())?.question
@@ -119,15 +123,19 @@ export function summarize({priorities,findings,warnings,dependencies,model}){
   return {...closing,conflicts:conflicts.map(({rule,title,ids})=>({rule,title,ids})),ask,remaining,
     items:items.map(item=>({...(item.rule&&{rule:item.rule}),...(item.record&&{record:item.record}),...(item.operation&&{operation:item.operation}),
       question:question(item),ids:item.ids,audience:item.audience})),
-    agreed,proposed,warnings,outsideDependencyRules:dependencies?.unsupported??null,
+    agreed,proposed,
+    // Questions a declared fact already answers, for the reviewer to check. Not open items.
+    ...(settled?.length&&{settled:settled.map(({id,ids,fact})=>({rule:id,ids,fact}))}),
+    warnings,outsideDependencyRules:dependencies?.unsupported??null,
     notChecked:['Layout: check_layout.','Requirements in a companion: evaluate_architecture.',
       // Dependency rules read declared services, which only .azweave has.
       ...(dependencies?[]:['Service dependencies: only .azweave declares services. Use architecture_guidance.'])],
     more:'Evidence and sources: finding: "<rule>". Everything: detail: "full".'}
 }
 
-export function oneFinding({findings},id){
-  const found=findings.filter(f=>f.id===id)
+export function oneFinding({findings,settled=[]},id){
+  const found=findings.filter(f=>f.id===id),answered=settled.filter(s=>s.id===id)
+  if(answered.length)return {findings:found,settled:answered}
   if(!found.length)throw Error(`No finding ${JSON.stringify(id)}. Findings here: ${[...new Set(findings.map(f=>f.id))].join(', ')||'none'}.`)
   return {findings:found}
 }

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    {
+      "id": "sql-not-public",
+      "statement": "An independent penetration test confirms that the Records database cannot be reached from the internet.",
+      "kind": "constraint",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "Penetration test report PT-2026-031 shows no public path to the Records database.",
+      "owner": "Customer security lead",
+      "source": "Penetration test report PT-2026-031, valid until 2027-06-30",
+      "verification": "review"
+    }
+  ],
+  "links": [
+    {"requirement": "sql-not-public", "target": {"edge": {"src": "api", "dst": "db", "index": 0}}}
+  ]
+}

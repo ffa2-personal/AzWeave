@@ -223,7 +223,9 @@ Compilation does not deploy resources, verify permissions or prove that a design
 
 ### Review compares declarations
 
-For `.azweave` sources, Review also compares requirements with declared fields and asks about the gaps. It asks about a `region` outside the `data-residency` geography, or a data store with no `region`. It asks about compute or storage without `redundancy` when `availability` is 99.9% or higher, and about a data store without `redundancy` when `recovery-point` is one hour or less. It asks which service protects each data store when `recovery-time` or `recovery-point` is declared and no Recovery Services vault or Backup vault is shown. It asks which calls use a declared `identity` when no outgoing connection declares `authentication` and no incoming one uses that identity. An incoming connection counts when its `authentication` names the same identity, or is `managed-identity` and its source declares none. It also asks which identity a `managed-identity` connection uses when its source service declares none. Residency checks recognize the codes `EU`, `UK`, `US`, `CA`, `BR`, `CH`, `NO`, `AU`, `JP`, `KR`, `APAC` and `IN` and common Azure region names; any other value produces no question. Each question cites Microsoft guidance and is a prompt for discussion, not a verdict. Plain `.d2` files produce none of them.
+For `.azweave` sources, Review also compares requirements with declared fields and asks about the gaps. It asks about a `region` outside the `data-residency` geography, or a data store with no `region`. It asks about compute or storage without `redundancy`, or with `redundancy: none`, when `availability` is 99.9% or higher, and about a data store without `redundancy` when `recovery-point` is one hour or less. It asks which service protects each data store when `recovery-time` or `recovery-point` is declared and no Recovery Services vault or Backup vault is shown. A data store connected to the same service in a different declared `region` counts as protected by that replica, and so does the replica. Both regions must be common Azure region names that Review recognizes. It asks which calls use a declared `identity` when no outgoing connection declares `authentication` and no incoming one uses that identity. An incoming connection counts when its `authentication` names the same identity, or is `managed-identity` and its source declares none. It also asks which identity a `managed-identity` connection uses when its source service declares none. Residency checks recognize the codes `EU`, `UK`, `US`, `CA`, `BR`, `CH`, `NO`, `AU`, `JP`, `KR`, `APAC` and `IN` and common Azure region names; any other value produces no question. Each question cites Microsoft guidance and is a prompt for discussion, not a verdict. Plain `.d2` files produce none of them.
+
+Review does not repeat a question the source already answers. It skips the App Service to Azure SQL identity question (`managed-sql`) when every call between them that declares `authentication` uses `managed-identity` and has a [0.7 permission](#design-intent) whose `principal` is the app and whose `scope` is the database. A connection between the two in either direction with another `authentication`, or a permission whose `principal` is a separately drawn identity, keeps the question. It leaves a private endpoint out of the private DNS question (`private-dns`) when a `service: Microsoft.Network/privateDnsZones` shape is connected to the network boundary that contains the endpoint: a boundary declared as `virtual-network`, `vnet`, `subnet` or `network`, or one with an `address-space`. Public `azure.dns` does not count. MCP's `review_design` returns each such fact in `settled`, apart from the findings. A settled question reflects what the source declares. It does not show that the role, zone or replica exists in Azure.
 
 ### Named journeys
 
@@ -354,7 +356,7 @@ The model lists each question as `{id, text, status, on, owner, due, answer, rul
 
 MCP `rename_node` and editor group moves update inline `on` values in both decisions and questions. For example, moving `db` into `cloud` changes `on: db` to `on: cloud.db` and `on: "api -> db"` to `on: "api -> cloud.db"`. Descendants follow their group, including when both endpoints move. Record IDs, `decision` and `supersedes` links, titles, answers, rationale and comments stay as written.
 
-If you change IDs by hand in Code, update the affected `on` values yourself. Review external [requirements companion](#requirements-companion) links separately after any rename or group move. In the editor, select the companion in **Requirements** and open **Changes**. Over MCP, include `spec` on `rename_node` to get affected requirements and suggested link targets.
+If you change IDs by hand in Code, update the affected `on` values yourself. Review external [requirements companion](#requirements-companion) links separately after any rename or group move. In the editor, select the companion in **Requirements** and open **Changes**. Over MCP, include `spec` on `rename_node` to get affected requirements, suggested link targets and the companion with its node and connection targets renamed, as a proposal to review and save. AzWeave does not write the companion file.
 
 ### From Review to a decision
 
@@ -390,6 +392,19 @@ Select a node or directed connection in **Design → Properties → Documentatio
 The v1 companion lives next to its diagram, for example `Orders.d2.docs.json` or `Orders.azweave.docs.json`. Both formats work without a language upgrade. The file contains plain JSON, with a 2 MiB limit. Anyone with library access, including a read-only MCP client, can read it. Keep secrets out of it. Back up the companion with its diagram. Library renames and deletions include the companion. Duplicating a diagram copies only its source. If moving files externally, keep their names aligned.
 
 Documentation saves immediately with its own revision. Diagram Undo does not revert a note edit or deletion. See [MCP documentation tools](MCP.md#attached-documentation) for item fields and revision checks.
+
+## Save history
+
+The local library keeps a log of each diagram's saves in a file beside it, for example `Orders.azweave.history.jsonl`. It answers who saved a revision, when, through which tool, and whether a write was refused. It is a log only: it holds no source text, so an earlier revision cannot be read back from it.
+
+- **One line per saved revision.** Each line has the UTC time, the event (`created`, `saved`, `renamed` or `refused`), the action (the MCP tool, or `studio` for the local Studio), the previous and new revision, and a one-line summary. The summary names the tool and the IDs it addressed, never a value, a label or a note. Saving unchanged text adds no line.
+- **Refused writes.** A write refused for a stale revision is logged with the revision the caller held and the current one. The content of the refused write is not kept.
+- **Contributor.** Set `AZWEAVE_CONTRIBUTOR` in the environment of the MCP server or the local Studio to label that session's saves, for example `AZWEAVE_CONTRIBUTOR=Avery Chen`. It is a name as typed, and nothing verifies it. Without it the contributor is `null`. The MCP client's own name and version are recorded as `client`, also unverified.
+- **Lifecycle.** The log is private library content. It is not listed with the diagrams and is never part of a Studio link, an export, a Workshop copy or an offline viewer. It moves when the diagram is renamed in the library and is removed when the diagram is deleted. A copy starts its own log; a Workshop copy's first line names the file and revision it was copied from. A new diagram is refused a name that still has a log from a diagram removed outside AzWeave: delete or move that log first. If you move files outside AzWeave, keep the names aligned.
+- **Existing libraries.** A diagram without a log opens and saves as before and gains one with its next save. Reading never creates the file.
+- **If the log cannot be written.** The save still stands. The log never blocks or undoes a save. An MCP write result then carries `historyWarning`; the local Studio does not show the warning yet.
+
+Read it with the read-only MCP tool [`diagram_history`](MCP.md#save-history). Anyone with library access can read the file. Studio does not show the history yet, and the hosted Studio at azweave.com, which keeps diagrams in the browser, does not keep one.
 
 ## Requirements companion
 
@@ -465,7 +480,7 @@ When two revisions are compared, the links also say which requirements to review
 
 | Change | Requirements to review again |
 | --- | --- |
-| A linked node, connection, decision or question is removed, or one that was missing appears | Those linked to it. The link stays broken until you edit it. A rename that the comparison recognises is suggested, never applied. |
+| A linked node, connection, decision or question is removed, or one that was missing appears | Those linked to it. The link stays broken until you edit it. A rename that the comparison recognises is suggested, never applied. MCP `rename_node` returns the supplied companion with the new targets for you to save. |
 | A linked connection gains, loses or changes `authentication`, `connectivity` or `protocol`, or changes its arrow | Those linked to it |
 | A linked service or boundary gains, loses or changes a declared field, such as `redundancy` or `region` | Those linked to it |
 | A linked decision or question changes status or any other field | Those linked to it |
@@ -499,7 +514,7 @@ An optional `checks` array states what a requirement expects of one declared fie
 | `requirement` | Required. The `id` of a requirement in this file. |
 | `target` | Required. `{"node": id}` or `{"edge": {"src", "dst", "index"}}`, written as in a link. `links` must hold a link from the same requirement to the same target. A decision or a question can be linked but not checked. |
 | `field` | Required. On a node: `region` or `identity`. On a connection: `connectivity`, `authentication` or `protocol`. |
-| `op` | Required. `eq` or `in`. |
+| `op` | Required. `eq` or `in`. `absent` and `none` state a [prohibition](#prohibitions) and take other fields. |
 | `expected` | Required. One string for `eq`. An array of one or more different strings for `in`. |
 
 A comparison is exact and case-sensitive: `eq` holds when the declared value is `expected`, and `in` when it is one of the listed values. Only these values are compared:
@@ -533,7 +548,7 @@ A check reads only what the `.azweave` source declares on the base diagram: the 
 
 | Diagnostic | Action |
 | --- | --- |
-| `invalid-operator` | Use `eq` or `in`. |
+| `invalid-operator` | Use `eq` or `in`, or `absent` or `none` for a [prohibition](#prohibitions). |
 | `unsupported-field` | The field cannot be checked on that kind of target. Use `region` or `identity` on a node and `connectivity`, `authentication` or `protocol` on a connection. |
 | `unsupported-target` | A decision or a question has no field to compare. Check a node or a connection. |
 | `invalid-expected` | Give `eq` one string and `in` an array of different strings, none blank. A `protocol` has no spaces. |
@@ -543,6 +558,38 @@ A check reads only what the `.azweave` source declares on the base diagram: the 
 | `missing-target` at `/checks/…/target` | The target is not in the base diagram. The check is `unknown` and its link is reported as well. |
 
 These are problems in the companion, except the last: until they are corrected, nothing is evaluated.
+
+#### Prohibitions
+
+A comparison says what a connection must declare. A prohibition says what the design must not hold, such as a call the customer retired or a public path that security ruled out. State it only when a person said so. Nothing is ever taken as prohibited because a diagram or a map leaves it out.
+
+```json
+"checks": [
+  {"id": "no-server-call", "requirement": "api-callers", "target": {"edge": {"src": "web", "dst": "api"}}, "op": "absent"},
+  {"id": "no-public", "requirement": "no-public-endpoints", "target": {"connections": "all"}, "field": "connectivity", "op": "none", "expected": "public"}
+]
+```
+
+| `op` | Fields | Violated | Satisfied | Unknown |
+| --- | --- | --- | --- | --- |
+| `absent` | `id`, `requirement`, `target` and `op`. The target is `{"edge": {"src", "dst"}}`. No `field` and no `expected`. | While a connection runs from `src` to `dst`. One drawn both ways, with `<->` or `--`, counts. The reverse direction alone does not. | Both shapes are in the base diagram and no such connection is. | `src` or `dst` is not a shape of the base diagram. A misspelt or renamed ID would otherwise pass for ever, so edit the check after a rename and retire the requirement when the component is gone. |
+| `none` | All six. The target is `{"connections": "all"}`, `field` is `connectivity`, `authentication` or `protocol`, and `expected` is one string from the vocabulary above. | While any connection declares that value. | Every connection declares another recognized value of the field. | No connection declares the value, but one declares no recognized value of the field. What is not declared is not known to differ. **Unknown is not a pass.** |
+
+- **No link to the target.** A comparison needs a link from its requirement to its target. A prohibition does not, and must not have one: a link to a connection that is rightly absent would be reported as broken. Trace the requirement through its own links, for example to the decision that retired the call.
+- **Every match is listed.** The result of a prohibition carries `matches`: each connection it found, with the ID of the drawn connection, `src`, `dst` and `index`. Requirements shows them as `found …`, and the reason names them.
+- **One connection of several.** Add `"index"` to an `absent` target to prohibit only the connection at that position among those from `src` to `dst`. Without it every one is prohibited.
+- **Scope.** `none` reads every connection of the base diagram, including one from a user or an external system. It cannot be limited to connections between services yet, so a design with a public entry point keeps a `none` check on `public` violated.
+- A prohibition gates, blocks [review readiness](#checks) and blocks a [baseline](#baselines) exactly as a comparison does, through `check-violated` and `check-unknown`. A policy pack rule cannot state one.
+
+#### Conflicting checks
+
+Checks that cannot all hold, whatever the design declares, are reported once as a conflict, and the conflict blocks approval as `policy-conflict`. No policy pack is needed:
+
+- Two or more comparisons of one field on one node or connection allow no common value, such as `eq private-endpoint` from security and `eq public` from finance.
+- A `none` check prohibits every value that the comparisons on a connection still allow.
+- An `absent` check prohibits a connection that a comparison reads a field of.
+
+A conflict between the checks of the companion names each requirement with its `owner`, or says that no owner is recorded, so the reviewer sees whose constraints disagree. Each check is still evaluated on its own. Only the checks of agreed requirements take part, whatever their priority, because the contradiction is in what was agreed and not in the design. A proposed requirement is not yet asked for: its check is shown for information, as before, and disagreeing with it is not a conflict. A conflict that involves a bound policy rule is reported as before, where only a retired requirement is left out.
 
 ### Policy packs
 
@@ -612,13 +659,13 @@ The measurements go in a second JSON file, the evidence bundle, which you keep w
 | Field | Rule |
 | --- | --- |
 | `id` | Required. Lowercase letters and digits separated by single hyphens, unique in the bundle. |
-| `requirement` | Required. The `id` of a requirement in the companion whose `verification` is `observation`. |
+| `requirement` | Required. The `id` of a requirement in the companion whose `verification` is `observation`. A record without `measuredMs` names one whose `verification` is `review` instead: see [dated evidence for a review](#dated-evidence-for-a-review). |
 | `designDigest` | Required. The design digest the measurement was taken for, as **Requirements** and `evaluate_architecture` show it. |
 | `method` | Required text: how the measurement was taken. |
 | `sourceRef` | Required text: where you keep the proof, such as a ticket or a report title. It is shown as plain text and is never opened, fetched or turned into a link, even when it looks like an address. |
-| `capturedAt` | Required. When the measurement was taken, as a UTC time such as `2026-12-01T10:00:00Z`. |
+| `capturedAt` | Required with `measuredMs`. When the measurement was taken, as a UTC time such as `2026-12-01T10:00:00Z`. |
 | `expiresAt` | Optional UTC time after `capturedAt`. From that time on the record is expired. |
-| `measuredMs` | Required. The measured recovery time in whole milliseconds, 0 or more. |
+| `measuredMs` | Required for a requirement verified by observation. The measured recovery time in whole milliseconds, 0 or more. |
 
 Evidence is always evaluated as of a time that you supply, `asOf`. AzWeave never reads the clock for it, so the same source, companion, bundle and time give the same result. The goal is read from the source with the same duration rules as the goal itself, so `30m`, `1800s` and `PT30M` are all 1,800,000 ms. Each observation requirement has one outcome:
 
@@ -629,7 +676,7 @@ Evidence is always evaluated as of a time that you supply, `asOf`. AzWeave never
 | `unknown` | No record can be taken, and the reason says why: none was supplied, none names this design, the newest one has expired, two records captured at the same time disagree, no `asOf` was given, or the goal is not a duration. **Unknown is not a pass.** |
 | `not-applicable` | The requirement is retired. |
 
-Only records with the current `designDigest` apply. Among them the newest by `capturedAt` is selected, and older ones are listed as `superseded`. Records captured at the same time count as one observation when they agree on `measuredMs` and give `unknown` when they do not (`tied`). A record is `expired` from its `expiresAt` on, and an older record does not stand in for an expired newest one. A record for another design digest is `mismatched`: after any change to the design, the measurement has to be taken again or recorded again for the new digest. Expired, tied and mismatched records stay listed with the reason and never establish that a goal is met. The order of the records in the file does not matter.
+Only records with the current `designDigest` apply. Among them the newest by `capturedAt` is selected, and older ones are listed as `superseded`. Records captured at the same time count as one observation when they agree on `measuredMs` and give `unknown` when they do not (`tied`). A record is `expired` from its `expiresAt` on, and an older record does not stand in for an expired newest one. A record for another design digest is `mismatched`: evidence binds to the whole design, so after any change to the design, even one that has nothing to do with the requirement, the measurement has to be taken again or recorded again for the new digest. The reason says that the design changed since the evidence was recorded. It does not say that the evidence is wrong. Expired, tied and mismatched records stay listed with the reason and never establish that a goal is met. The order of the records in the file does not matter.
 
 In **Requirements**, once the companion has an observation requirement, the workspace shows the design digest to put in a record and **Select evidence file**. Enter the time in **As of (UTC)** and choose **Set time**; **Use current time** fills it from the device clock, and nothing else reads the clock. The workspace then shows an **Observations** line, apart from **Checks**, and lists each observation under its requirement with its outcome, the expected and observed milliseconds, the reason and each evidence record with its state, method and reference, labelled *user-supplied*. The file is read once and is never changed or stored; after editing it, select it again.
 
@@ -641,7 +688,33 @@ A bundle with a problem is rejected whole: every problem is reported with a JSON
 | `missing-field`, `invalid-field`, `invalid-record`, `unknown-key` | Correct the record at the pointer. Times are UTC, `measuredMs` is a whole number, and no other key is read. |
 | `duplicate-id` | Two records share an `id` and differ. Give each its own ID. The same record repeated word for word is read once. |
 | `future-timestamp` | `capturedAt` is after `asOf`. Correct the record or the evaluation time. |
-| `unknown-requirement`, `not-observed` | `requirement` is not in the companion, or that requirement is not verified by observation. |
+| `unknown-requirement`, `not-observed` | `requirement` is not in the companion, or the record has `measuredMs` and that requirement is not verified by observation. For a requirement verified by review, leave `measuredMs` out. |
+
+#### Dated evidence for a review
+
+A requirement verified by review is accepted by a named reviewer, often on a document that is valid only until a date, such as a penetration test report. Written into `acceptance` or `source` that date is text, and nothing reads it. To have it read, add a record for the requirement to the evidence bundle and leave `measuredMs` out:
+
+```json
+{
+  "id": "pen-test-2026",
+  "requirement": "sql-not-public",
+  "designDigest": "<design digest, 64 hexadecimal characters>",
+  "method": "Independent penetration test of the public surface",
+  "sourceRef": "PT-2026-031",
+  "capturedAt": "2026-07-01T09:00:00Z",
+  "expiresAt": "2027-06-30T00:00:00Z"
+}
+```
+
+`capturedAt` and `expiresAt` are both optional here, and nothing is measured or compared. The same rules select the record: only records with the current `designDigest` apply, the newest by `capturedAt` is read, and a record without `capturedAt` counts as the oldest. The requirement then has a result of its own, beside any check:
+
+| Outcome | Meaning |
+| --- | --- |
+| `satisfied` | The selected record has not expired. This says that the evidence is current, not that the requirement is met: the reviewer still accepts the criterion, and a record never replaces that. |
+| `unknown` | The newest record expired at or before `asOf`, every record names another design digest, or no `asOf` was given. The requirement is then unknown, never satisfied, and a baseline is not approved: the blocker is `evidence-unknown`. **Unknown is not a pass.** |
+| `not-applicable` | The requirement is retired. |
+
+A record without `expiresAt` never expires. A requirement verified by review that no record names has no result and stands exactly as it does without an evidence file: evidence is optional for a review. A record with `measuredMs` for such a requirement is rejected as `not-observed`, because a measurement is never read for a review, and a requirement verified by the model takes no evidence at all. In **Requirements**, **Select evidence file** is offered for a companion with a review requirement too, and each record is listed under its requirement with its state, its capture and expiry times, its method and its reference, without a measurement.
 
 **What evidence is not.** An observation reports what someone measured and wrote into a file for one design digest. AzWeave does not take the measurement, does not open the reference and cannot tell whether the record is true: it compares one number with one goal. Results from evidence are labelled *user-supplied* and are counted apart from checks, because a satisfied check describes what the source declares and a satisfied observation describes what a person reported. A check never stands in for an observation, and an observation never stands in for a check.
 
@@ -665,13 +738,13 @@ In **Deliver → Baseline & approval**, with the companion, any [policy packs](#
 3. Choose **Submit for review**. Tick each acceptance criterion the reviewer accepts, enter the reviewer's name and the approval time, and choose **Approve baseline**.
 4. Choose **Export approved baseline** and keep the downloaded `<stem>.baseline-<digest>.json`. The record exists only in the open dialog until it is exported.
 
-To review a later revision, choose **Select previous baseline file**. The tab shows whether the design still matches that baseline, the changes since, the linked requirements to review again and the links that no longer resolve. Approving the new candidate records the earlier `baselineDigest` in `supersedes`. The earlier file is read once and is never changed.
+To review a later revision, choose **Select previous baseline file**. The tab shows whether the design still matches that baseline, the changes since, the linked requirements to review again and the links that no longer resolve. A component renamed since the baseline is listed as a probable rename when exactly one removed and one added component share the same service and label. The line says it is inferred, because nothing records a rename; confirm it before relying on it. Approving the new candidate records the earlier `baselineDigest` in `supersedes`. The earlier file is read once and is never changed.
 
 | Blocker | Action |
 | --- | --- |
 | `invalid-companion` | The companion has a problem at the given pointer. Correct it; nothing is evaluated from a companion that did not read cleanly. |
 | `invalid-policy` | Correct the pack, binding or exclusion at the pointer. Check the selected versions and digests. |
-| `policy-conflict` | The named checks have no allowed value in common. Review the constraints with the policy owners. |
+| `policy-conflict` | The named checks cannot all hold: they have no allowed value in common, or one [prohibits](#conflicting-checks) what another needs. The message names the requirements and their owners when the checks are the companion's own. Review the constraints with the requirement or policy owners. |
 | `broken-link` | A link does not resolve. Edit the link or restore its target. |
 | `uncovered` | An agreed mandatory requirement has no resolved node, connection or agreed decision. Link it. |
 | `blocking-question` | A question listed in `blockingQuestions` is not answered. Record its answer in the source. |

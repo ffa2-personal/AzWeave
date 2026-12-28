@@ -1,0 +1,28 @@
+%% Synthetic evaluation fixture. Fabrikam Field Service is fictional.
+%% Decision (agreed): use managed identity from the API to SQL.
+flowchart LR
+  subgraph field["Field staff"]
+    technician["Technician app"]
+    dispatcher["Dispatcher console"]
+  end
+  subgraph azure["Fabrikam subscription"]
+    subgraph app["Workload network"]
+      api["Work order API"]
+      bus["Dispatch events"]
+      scheduler["Scheduling worker"]
+    end
+    subgraph stores["Stores"]
+      db[("Work order database")]
+      files["Job photos"]
+    end
+    gateway["API gateway"]
+  end
+  technician -->|Submit job update| gateway
+  dispatcher -->|Assign job| gateway
+  gateway -->|Forward request| api
+  api -->|Save work order| db
+  api -->|Read work order| db
+  api -->|Publish dispatch event| bus
+  bus -->|Deliver dispatch event| scheduler
+  scheduler -->|Update schedule| db
+  api -->|Store job photo| files

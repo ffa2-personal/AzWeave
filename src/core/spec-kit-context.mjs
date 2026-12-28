@@ -145,9 +145,12 @@ function details({requirement:r,plan,results},row){
   if(r.owner)lines.push(`Owner: ${r.owner}`)
   if(plan.goal)lines.push(`Goal: ${plan.goal.name} = ${plan.goal.value}`)
   for(const {id,target,field,op,expected} of plan.checks)
-    lines.push(`Check ${id}: ${describe(target)} · ${field} ${op} ${JSON.stringify(expected)}`)
-  for(const {basis,id,outcome,reason} of results)
-    lines.push(`${basis==='observation'?'User-supplied observation':`Model check ${id}`} at export: ${outcome}${reason?' · '+reason:''}`)
+    lines.push(op==='absent'?`Check ${id}: ${describe(target)} must not exist`:op==='none'?`Check ${id}: no connection may declare ${field} ${JSON.stringify(expected)}`:
+      `Check ${id}: ${describe(target)} · ${field} ${op} ${JSON.stringify(expected)}`)
+  // Dated evidence for a review is current or not: it never says the requirement is met.
+  for(const {basis,id,field,outcome,reason} of results)
+    lines.push(basis==='observation'&&field==='evidence-expiry'?`User-supplied dated evidence for the review at export: ${outcome==='satisfied'?'current':outcome}${reason?' · '+reason:''}`:
+      `${basis==='observation'?'User-supplied observation':`Model check ${id}`} at export: ${outcome}${reason?' · '+reason:''}`)
   if(row?.tasks.length)lines.push(`Tasks: ${JSON.stringify(row.tasks)}`)
   if(row?.tests.length)lines.push(`Tests: ${JSON.stringify(row.tests)}`)
   return lines.join('\n')
@@ -193,6 +196,19 @@ function markdown({manifest,records,model,report,spec},items,mapping){
   const open=records.questions.filter(q=>q.status==='open')
   if(!open.length)context.push('None recorded.')
   for(const {id,text,on,owner} of open)context.push(data([{question:id,on,owner}]),block(text))
+  // A requirement can link to a closed question, so its record must exist
+  // here. Each section is written only when it has a record: earlier output
+  // keeps its bytes. A dropped question appears only as a mapping target.
+  const linked=new Set(mapping.requirements.flatMap(row=>row.targets??[]).map(target=>target.question))
+  const binding='Only an agreed decision or requirement above binds the implementation.'
+  for(const [status,title,note,keep] of [
+    ['answered','Answered questions — settled context','Each record states what was asked and, where recorded, the answer and the decision it settled.',()=>true],
+    ['dropped','Dropped questions — closed context','A requirement still links to each of these questions. None was answered.',q=>linked.has(q.id)]]){
+    const closed=records.questions.filter(q=>q.status===status&&keep(q))
+    if(closed.length)context.push(`## ${title}, never implementation instructions`,`${note} ${binding}`)
+    for(const {id,text,on,owner,decision,answer} of closed)
+      context.push(data([{question:id,status,on,owner,decision,answer}]),block(text))
+  }
 
   checklist.push('## Agreed mandatory requirements')
   const rows=new Map(mapping.requirements.map(row=>[row.id,row]))

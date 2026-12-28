@@ -8,6 +8,8 @@
 
 Geometry checks catch collisions but do not tell a presenter whether the audience can read a label at fit-to-screen size.
 
+This spec defines the presentable threshold in the [product direction](../ROADMAP.md#product-direction): customer-presentable, readable and technically accurate. It is not a race for visual polish. A diagram that misplaces a boundary, such as showing a private database outside its private group, fails on accuracy even if it looks clean.
+
 ## Scope
 
 Extend AW-19 diagnostics for full and selected views. Publish a Microsoft diagram style guide and synthetic reference images. Begin with a 1440 × 900 viewport and a 1280 × 720 presentation frame.

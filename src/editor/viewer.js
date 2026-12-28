@@ -1,3 +1,4 @@
+import {embeddedMark} from './brand.js'
 import {references} from '../core/references.mjs'
 
 // Embed the drawing as an image, isolated from the surrounding HTML document.
@@ -13,7 +14,9 @@ export function viewer(name,source,svg,slides=[]){
       body{margin:0;color:#103755;background:#f3f7fb;font:15px system-ui,sans-serif}
       header,footer{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;padding:16px 3vw}
       header{background:white;border-bottom:1px solid #dbe6ed}
-      b{color:#007b86}h1{font-size:18px;margin:0 auto 0 0;overflow-wrap:anywhere}
+      header b{display:flex;align-items:center;gap:6px;font-size:19px;letter-spacing:-.8px;color:#0b1630;font-weight:800}
+      header b::before{content:"";width:40px;height:18px;background:url("${embeddedMark}") center/contain no-repeat}
+      h1{font-size:18px;margin:0 auto 0 0;overflow-wrap:anywhere}
       main{overflow:auto;background:white;margin:2vw 3vw 0;border-radius:12px}
       img{display:block;width:100%;height:72vh;object-fit:contain}
       label,a{cursor:pointer;color:#0068af}a{overflow-wrap:anywhere}

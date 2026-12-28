@@ -56,29 +56,69 @@ export function parsePolicy(json){
   return {pack:normalized,digest:digest(normalized),diagnostics}
 }
 
-// An empty intersection can require three or more rules. Include local checks
-// on the same field, but leave designs without policy checks unchanged.
+// Checks that cannot all hold, whatever the design declares. An empty
+// intersection can require three or more rules. A conflict that involves a
+// bound policy rule keeps the shape it always had. One between the checks of a
+// companion alone (docs/specs/AW-52-gaps.md, G1) also names each requirement
+// with its owner, so a reviewer sees whose constraints disagree:
+//   two or more comparisons of one field on one target allow no common value
+//   a none check prohibits every value the comparisons on a connection allow
+//   an absent check prohibits a connection that a comparison reads a field of
+// Checks of a retired requirement take no part. Between the checks of a
+// companion only those of agreed requirements do, whatever their priority: a
+// proposed requirement is not yet asked for, so its check stays information,
+// as it was before conflicts were reported without a pack.
 function conflictsOf(spec){
-  const retired=new Set(spec.requirements.filter(r=>r.status==='retired').map(r=>r.id))
-  const groups=new Map()
-  for(const check of spec.checks){
-    if(retired.has(check.requirement))continue
+  const records=new Map(spec.requirements.map(record=>[record.id,record]))
+  const live=spec.checks.filter(check=>records.get(check.requirement)?.status!=='retired')
+  const agreed=check=>records.get(check.requirement)?.status==='agreed'
+  const groups=new Map(),prohibited=[],absent=[]
+  for(const check of live){
+    if(check.op==='none'||check.op==='absent'){
+      if(agreed(check))(check.op==='none'?prohibited:absent).push(check)
+      continue
+    }
     const key=canonicalJson([check.target,check.field])
     if(!groups.has(key))groups.set(key,[])
     groups.get(key).push(check)
   }
   const conflicts=[]
-  for(const group of groups.values()){
-    if(group.length<2||!group.some(check=>check.id.includes(':')))continue
+  // Whose constraints disagree, in ID order. An owner is text the companion gives, or null.
+  function plain(members,target,field,said){
+    const checks=members.map(check=>check.id).sort(byCodePoint)
+    const requirements=[...new Set(members.map(check=>check.requirement))].sort(byCodePoint).map(id=>({id,owner:records.get(id)?.owner??null}))
+    const names=requirements.map(({id,owner})=>`${id} (${owner??'no owner recorded'})`)
+    conflicts.push({id:checks.join(', '),target,field,checks,requirements,
+      message:`Conflict: ${said(checks)} ${requirements.length>1?`Requirements ${names.slice(0,-1).join(', ')} and ${names.at(-1)} cannot both hold`:`Requirement ${names[0]} cannot hold`}. Review the constraints with ${requirements.length>1?'their owners':'its owner'}.`})
+  }
+  for(const all of groups.values()){
+    // A group with a bound policy rule is read whole, as it always was.
+    const bound=all.some(check=>check.id.includes(':')),group=bound?all:all.filter(agreed)
+    if(!group.length)continue
+    const {target,field}=group[0]
     let common
     for(const {op,expected} of group){
       const allowed=new Set(op==='eq'?[expected]:expected)
       common=common?common.filter(value=>allowed.has(value)):[...allowed]
       if(!common.length)break
     }
-    if(common.length)continue
-    const {target,field}=group[0],checks=group.map(check=>check.id).sort(byCodePoint)
-    conflicts.push({id:checks.join(', '),target,field,checks,message:`Policy conflict: ${checks.join(', ')} allow no common ${field} on ${describe(target)}.`})
+    if(!common.length){
+      if(group.length<2)continue
+      const checks=group.map(check=>check.id).sort(byCodePoint)
+      if(bound)
+        conflicts.push({id:checks.join(', '),target,field,checks,message:`Policy conflict: ${checks.join(', ')} allow no common ${field} on ${describe(target)}.`})
+      else plain(group,target,field,checks=>`${checks.join(', ')} allow no common ${field} on ${describe(target)}.`)
+      continue
+    }
+    // Every value the comparisons still allow is prohibited on any connection.
+    const barred=Object.hasOwn(target,'edge')?prohibited.filter(check=>check.field===field&&common.includes(check.expected)):[]
+    if(barred.length&&common.every(value=>barred.some(check=>check.expected===value)))
+      plain([...group,...barred],target,field,checks=>`${checks.join(', ')} allow no ${field} on ${describe(target)}: ${barred.map(check=>check.id).sort(byCodePoint).join(', ')} ${barred.length>1?'prohibit':'prohibits'} ${common.join(', ')} on any connection.`)
+  }
+  for(const check of absent){
+    const {src,dst,index}=check.target.edge
+    const reading=live.filter(other=>agreed(other)).filter(({op,target})=>op!=='absent'&&target.edge&&target.edge.src===src&&target.edge.dst===dst&&(index==null||target.edge.index===index))
+    if(reading.length)plain([check,...reading],check.target,null,()=>`${check.id} prohibits ${describe(check.target)}, and ${reading.map(other=>other.id).sort(byCodePoint).join(', ')} ${reading.length>1?'read':'reads'} a field of it, which needs the connection to exist.`)
   }
   return conflicts.sort(byId)
 }
@@ -131,7 +171,7 @@ export function resolvePolicies(parsed,policies=[]){
   exclusions.sort((a,b)=>byCodePoint(keyOf(a),keyOf(b)))
   if(diagnostics.length)return rejected()
   const spec={...parsed,checks}
-  return {spec,diagnostics,packs,policyDigests:packs.map(pack=>pack.digest).sort(),conflicts:packs.length?conflictsOf(spec):[],exclusions}
+  return {spec,diagnostics,packs,policyDigests:packs.map(pack=>pack.digest).sort(),conflicts:conflictsOf(spec),exclusions}
 }
 
 // The pins also identify packs when comparing stored designs without access

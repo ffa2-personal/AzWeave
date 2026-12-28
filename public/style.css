@@ -85,7 +85,10 @@ article{flex:1;min-height:0;display:flex}
 #story[open],#stage{display:flex;flex-direction:column}
 #storyTop,.sceneRow,#storyBody{display:flex;align-items:center;gap:8px}
 #storyTop{padding:12px 18px;border-bottom:1px solid var(--line)}
-#storyTop b{margin-right:auto;color:#006976}
+#storyTop b{margin-right:auto;color:var(--ink);display:flex;align-items:center;gap:8px}
+.storyMark{display:none}
+@media(min-width:700px){#story.playing .storyMark{display:block;margin-right:8px}}
+@media(max-width:530px){#storyTop b img{display:none}}
 #storyBody{align-items:stretch;min-height:0;flex:1}
 #sceneEditor{width:min(350px,40vw);padding:16px;overflow:auto;background:var(--soft);border-right:1px solid var(--line);font-size:13px}
 #sceneEditor :is(select,input:not([type=checkbox]),textarea){width:100%;min-width:0;padding:8px;background:white;font:inherit;color:inherit;border:1px solid #ccdce9;border-radius:7px;resize:vertical}

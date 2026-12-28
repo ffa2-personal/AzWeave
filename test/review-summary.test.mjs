@@ -85,3 +85,32 @@ test('the closing line counts one item correctly and is left out when nothing is
   assert.equal(summarize(report({ask,remaining:0})).endReplyWith,'Ask the customer first: How long? It sets the design.')
   assert.ok(!('endReplyWith' in summarize(report({ask:null,remaining:2}))))
 })
+
+test('a question the source answers is returned as settled in every detail, never as an open item',async t=>{
+  const {call,client}=await open(t)
+  const answered=`# azweave: 0.7
+net: {boundary: virtual-network; pe: {service: azure.private-endpoint}}
+dns: {service: Microsoft.Network/privateDnsZones}
+api: {service: azure.app-service; identity: system-assigned}
+db: {service: azure.sql-database}
+dns -> net: Link
+net.pe -> db: Private Link
+api -> db: Insert {operation: write; authentication: managed-identity; principal: api; action: insert; scope: db}
+`
+  const args={text:answered,format}
+  const [full,brief,one]=[await call('review_design',args),await call('review_design',{...args,detail:'summary'}),await call('review_design',{...args,finding:'managed-sql'})]
+  const facts=[['managed-sql',['api','db'],'Declared: permission insert for api on db (operation write).'],
+    ['private-dns',['net.pe'],'Declared: private DNS zone dns linked to network net.']]
+  assert.deepEqual(full.settled.map(s=>[s.id,s.ids,s.fact]),facts)
+  assert.deepEqual(brief.settled.map(s=>[s.rule,s.ids,s.fact]),facts)
+  assert.deepEqual([one.findings,one.settled.map(s=>s.fact)],[[],[facts[0][2]]])
+  for(const id of ['managed-sql','private-dns']){
+    assert.ok(!full.findings.some(f=>f.id===id)&&!full.warnings.some(w=>w.code===id),id)
+    assert.ok(!brief.items.some(i=>i.rule===id)&&!full.priorities.items.some(i=>i.rule===id),id)
+  }
+  // Nothing settled: the full result says so, and the summary stays as short as before.
+  const unsettled=await call('review_design',{text:web,format}),short=await call('review_design',{text:web,format,detail:'summary'})
+  assert.deepEqual([unsettled.settled,'settled' in short],[[],false])
+  const absent=await client.callTool({name:'review_design',arguments:{text:web,format,finding:'private-dns'}})
+  assert.ok(absent.isError&&/No finding/.test(absent.content[0].text))
+})

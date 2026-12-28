@@ -1,0 +1,10 @@
+# azweave: 0.2
+# Contoso Claims platform. Synthetic and fictional evaluation fixture.
+requirements: {availability: "99.5%"; recovery-time: "4h"}
+portal: "Claims portal" {service: azure.app-service; region: westeurope}
+api: "Claims API" {service: azure.app-service; region: westeurope; identity: system-assigned}
+db: "Claims database" {service: azure.sql-database; region: westeurope}
+cache: "Session cache" {service: Microsoft.Cache/redis; sku: Basic}
+portal -> api: HTTPS
+api -> db: Query {connectivity: private-endpoint}
+api -> cache: Sessions

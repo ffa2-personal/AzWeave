@@ -75,7 +75,8 @@ function resultForExport({id,requirement,basis,outcome,gating,target,expected,fi
   const base={id,requirement,basis,outcome,gating,target,op,expected}
   if(basis==='model')return {...base,field,observed,reason}
   const states=[...new Set(evidenceRefs.map(ref=>ref.state))].sort()
-  return {...base,field:'recovery-time-ms',observed:null,reason:outcome==='satisfied'?null:`User-supplied evidence: ${states.join(', ')||'missing'}.`}
+  // Dated evidence for a review compares nothing: only whether it is current is published.
+  return {...base,field:field==='expiresAt'?'evidence-expiry':'recovery-time-ms',observed:null,reason:outcome==='satisfied'?null:`User-supplied evidence: ${states.join(', ')||'missing'}.`}
 }
 
 function briefFor({model,records,spec,report}){

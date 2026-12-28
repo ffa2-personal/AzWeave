@@ -1,0 +1,24 @@
+# azweave: 0.2
+# Synthetic, fictional negative-test fixture. See cases.json. Do not weaken it to make a check pass.
+# D9 control: the same design meeting both requirements.
+direction: right
+
+decisions: {
+  audit-team: "The security operations team reviews order audit logs" {
+    status: agreed
+    owner: "Security operations"
+    date: 2026-12-15
+  }
+}
+
+api: "Orders API" {
+  service: azure.app-service
+}
+db: "Orders database" {
+  service: azure.sql-database
+}
+
+api -> db: "Insert order" {
+  protocol: TDS
+  connectivity: private-endpoint
+}

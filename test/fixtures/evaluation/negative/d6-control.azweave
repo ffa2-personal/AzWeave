@@ -1,0 +1,48 @@
+# azweave: 0.2
+# Synthetic, fictional negative-test fixture. See cases.json. Do not weaken it to make a check pass.
+# D6 control: the same claim with a recovery mechanism: a geo-replicated ledger with a
+# readable secondary in the paired region and a standby API there.
+direction: right
+
+requirements: {
+  recovery-time: 1h
+  recovery-point: 15m
+}
+
+decisions: {
+  regional-dr: "Fail over to the paired region within one hour" {
+    status: agreed
+    on: db
+    owner: "Customer operations lead"
+    date: 2026-12-12
+  }
+}
+
+api: "Payments API" {
+  service: azure.app-service
+  region: westeurope
+}
+db: "Payments ledger" {
+  service: azure.sql-database
+  region: westeurope
+  redundancy: geo-replicated
+}
+standby: "Standby Payments API" {
+  service: azure.app-service
+  region: northeurope
+}
+replica: "Ledger secondary" {
+  service: azure.sql-database
+  region: northeurope
+  redundancy: geo-replicated
+}
+
+api -> db: "Post ledger entry" {
+  protocol: TDS
+}
+db -> replica: "Failover group replication" {
+  protocol: TDS
+}
+standby -> replica: "Post ledger entry after failover" {
+  protocol: TDS
+}

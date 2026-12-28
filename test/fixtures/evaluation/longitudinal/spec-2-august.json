@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "requirements": [
+    {
+      "id": "cost-ceiling",
+      "statement": "Keep the monthly platform cost under the ceiling Contoso set for the pilot.",
+      "kind": "principle",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "An agreed decision records the cost-driven hosting choice.",
+      "owner": "Contoso finance"
+    },
+    {
+      "id": "claims-region",
+      "statement": "Host claims data in West Europe.",
+      "kind": "constraint",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "The claims database declares westeurope.",
+      "verification": "model"
+    },
+    {
+      "id": "sql-private",
+      "statement": "The Claims API must reach SQL over a private endpoint.",
+      "kind": "constraint",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "The API to SQL connection declares private-endpoint.",
+      "verification": "model"
+    },
+    {
+      "id": "restore-time",
+      "statement": "Restore the claims database within the agreed recovery time.",
+      "kind": "quality",
+      "priority": "mandatory",
+      "status": "agreed",
+      "acceptance": "A restore drill finishes within the recovery-time goal.",
+      "verification": "observation",
+      "goalRef": "recovery-time"
+    }
+  ],
+  "links": [
+    {
+      "requirement": "cost-ceiling",
+      "target": {
+        "decision": "single-region"
+      }
+    },
+    {
+      "requirement": "claims-region",
+      "target": {
+        "node": "claimsdb"
+      }
+    },
+    {
+      "requirement": "sql-private",
+      "target": {
+        "edge": {
+          "src": "api",
+          "dst": "claimsdb",
+          "index": 0
+        }
+      }
+    },
+    {
+      "requirement": "restore-time",
+      "target": {
+        "node": "claimsdb"
+      }
+    }
+  ],
+  "checks": [
+    {
+      "id": "db-region",
+      "requirement": "claims-region",
+      "target": {
+        "node": "claimsdb"
+      },
+      "field": "region",
+      "op": "eq",
+      "expected": "westeurope"
+    },
+    {
+      "id": "sql-path",
+      "requirement": "sql-private",
+      "target": {
+        "edge": {
+          "src": "api",
+          "dst": "claimsdb",
+          "index": 0
+        }
+      },
+      "field": "connectivity",
+      "op": "eq",
+      "expected": "private-endpoint"
+    }
+  ]
+}

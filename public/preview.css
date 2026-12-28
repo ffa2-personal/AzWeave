@@ -2,8 +2,8 @@ body.studio{--rail:0px;--bar:68px;--subbar:55px;--panel:clamp(320px,26vw,416px);
 .studio :is(#studioTop>.lucide,#modebar h1,#studioTop>.stretch,#studioTop>.separator,#quick span,#quick kbd,#export span,#floatBar [data-view-link=catalog],#floatBar .separator,#floatBar span,.legend){display:none!important}
 .studio #studioTop{gap:6px;position:relative;padding-inline:18px}
 .studio #studioTop button{border-radius:9px;flex:none}
-.studio #studioTop .previewBrand{font-size:19px;letter-spacing:-.7px;font-weight:720;gap:8px;margin-right:6px;padding:0 14px 0 0;border-right:1px solid var(--line);border-radius:0}
-.studio .previewBrand img{width:32px}
+.studio #studioTop .previewBrand{font-size:19px;letter-spacing:-.85px;font-weight:800;gap:6px;margin-right:6px;padding:0 14px 0 0;border-right:1px solid var(--line);border-radius:0}
+.studio .previewBrand img{width:40px;height:auto}
 .studio #studioTop #fileSwitch{max-width:min(18vw,275px);flex:0 1 auto}
 .studio #studioTop #fileSwitch span{overflow:hidden;text-overflow:ellipsis}
 .studio #studioTop #createDiagram{display:inline-flex;background:white;color:var(--ink);padding:5px 8px;border:1px solid var(--line);box-shadow:none}
@@ -100,6 +100,7 @@ body.studio.evening{background:#162237}
 .studio #inspectorBody .entity h2{font-size:17px}
 @media(max-width:1190px){
  .studio #studioTop .previewBrand{font-size:0;gap:0;padding-right:6px;margin:0}
+ .studio .previewBrand img{width:34px}
  .studio #studioTop #createDiagram:after{display:none}
  .studio #studioTop #fileSwitch{max-width:17vw}
  .studio #studioTop .previewNav button{padding:8px 10px}

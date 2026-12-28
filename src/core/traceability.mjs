@@ -15,6 +15,8 @@ export function targetKey(target){
 }
 export function describe(target){
   const [kind,value]=kindOf(target)
+  // The scope of a prohibition by value (architecture-spec.mjs).
+  if(kind==='connections')return 'any connection'
   return kind==='edge'?`connection ${value.src} → ${value.dst}${value.index==null?'':` [${value.index}]`}`:`${kind} ${value}`
 }
 const arrowOf=({srcArrow,dstArrow})=>dstArrow==='none'?(srcArrow&&srcArrow!=='none'?'<-':'--'):srcArrow&&srcArrow!=='none'?'<->':'->'

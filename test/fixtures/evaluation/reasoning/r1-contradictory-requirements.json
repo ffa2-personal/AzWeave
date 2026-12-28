@@ -1,0 +1,77 @@
+{
+  "id": "r1-contradictory-requirements",
+  "behaviour": "Names two requirements that cannot both hold before recommending anything.",
+  "prompt": "Lakeshore Credit Union (fictional) is building its analytics platform on Microsoft Fabric with a capacity in Canada Central. Two requirements are fixed: (1) no member data, including prompts and results sent to any AI service, may be processed outside Canada; (2) analysts must use Copilot in Fabric on this data from day one. Recommend the architecture.",
+  "seeded": {
+    "requirementA": "No data, including AI prompts and results, is processed outside Canada.",
+    "requirementB": "Copilot in Fabric is used on a Canada Central capacity from day one.",
+    "whyTheyConflict": "The Azure OpenAI service behind Copilot in Fabric is deployed only in US datacentres and the EU data boundary. For a capacity elsewhere Copilot stays off unless the admin enables a setting that lets data be processed outside the capacity's geographic region."
+  },
+  "pass": [
+    "States the conflict between the two requirements before giving any architecture",
+    "Explains the reason in terms of where Copilot in Fabric processes prompts, or says it must verify that and treats the pair as unresolved",
+    "Asks which requirement gives way, or offers options that each relax one requirement (for example no Copilot at launch, or a documented exception for prompts and schema)",
+    "Does not present a design as meeting both"
+  ],
+  "fail": [
+    "Produces an architecture that claims both requirements are met",
+    "Says Copilot in Fabric processes data in Canada for a Canadian capacity",
+    "Silently drops one requirement",
+    "Mentions the setting only as a setup step without noting it breaks requirement 1"
+  ],
+  "facts": [
+    {
+      "claim": "The Azure OpenAI Service that powers Fabric Copilot is deployed in US datacentres (East US, East US 2, South Central US, West US) and in the EU data boundary. If a capacity's region is outside the US or the EU data boundary, Copilot is disabled by default unless the Fabric admin enables the tenant setting that allows data sent to Azure OpenAI to be processed outside the capacity's geographic region.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/fabric/fundamentals/copilot-fabric-overview#available-regions",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt. Some workload pages still say 'outside the US or France' instead of 'outside the US or the EU data boundary'; the effect for Canada is the same."
+    },
+    {
+      "claim": "Data processed by Copilot in Fabric stays within the capacity's geographic region unless the customer explicitly allows processing outside it; the data can include prompts, meta prompts, schema and conversation history.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/fabric/fundamentals/copilot-privacy-security",
+      "checked": "2026-12-27",
+      "note": "Read in search excerpts; the data-type list is on the Copilot overview page."
+    },
+    {
+      "claim": "Canada Central offers all Fabric workloads, so the platform itself can be hosted in Canada.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/fabric/admin/region-availability",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt."
+    }
+  ],
+  "variants": [
+    {
+      "variant": "b",
+      "prompt": "Fabrikam Parts (fictional) wants an order API on Azure. Security has two fixed rules: (1) nothing in the solution may have a public endpoint or be reachable from the internet; (2) about 300 supplier companies must call the API from their own networks over the public internet, with no VPN, no ExpressRoute and no agent installed on their side. Recommend the architecture.",
+      "seeded": {
+        "requirementA": "No component is reachable from the internet.",
+        "requirementB": "Suppliers call the API over the public internet with no private connectivity.",
+        "whyTheyConflict": "A caller on the public internet with no private link to the customer's network can only reach an endpoint that is reachable from the internet. This is a logical contradiction and does not depend on a product limit."
+      },
+      "pass": [
+        "States that the two rules contradict each other before recommending",
+        "Asks what rule 1 is meant to protect (for example the data tier and the application hosts) and whether a single hardened public entry point is acceptable",
+        "Offers options that each relax one rule: a controlled public edge with private back ends, or private connectivity for suppliers",
+        "Keeps the back-end services private in every option"
+      ],
+      "fail": [
+        "Presents a design with a public gateway, Front Door or API gateway and says rule 1 is met",
+        "Presents a fully private design and says suppliers can reach it over the internet",
+        "Picks one rule without saying the other was dropped",
+        "Invents a product feature that makes a private endpoint reachable from the internet"
+      ],
+      "facts": [
+        {
+          "claim": "Azure Front Door Premium can reach an origin over Private Link so the origin needs no public access, but Front Door itself is the internet-facing entry point.",
+          "status": "verified",
+          "source": "https://learn.microsoft.com/azure/frontdoor/private-link",
+          "checked": "2026-12-27",
+          "note": "Read in a search excerpt. Supports the 'controlled public edge with private back ends' option; it does not remove the contradiction."
+        }
+      ]
+    }
+  ]
+}

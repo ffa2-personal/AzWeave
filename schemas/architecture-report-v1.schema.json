@@ -18,8 +18,9 @@
     "exclusions": {"type": "array", "items": {"type": "object", "required": ["pack", "version", "digest", "rule", "rationale"], "additionalProperties": false, "properties": {
       "pack": {"type": "string"}, "version": {"type": "string"}, "digest": {"$ref": "#/$defs/digest"}, "rule": {"type": "string"}, "rationale": {"type": "string"}
     }}},
-    "conflicts": {"type": "array", "items": {"type": "object", "required": ["id", "target", "field", "checks", "message"], "additionalProperties": false, "properties": {
-      "id": {"type": "string"}, "target": {"type": "object"}, "field": {"type": "string"}, "checks": {"type": "array", "items": {"type": "string"}}, "message": {"type": "string"}
+    "conflicts": {"type": "array", "description": "Checks that cannot all hold, whatever the design declares. Present with a policy pack, and without one only when the checks of the companion disagree. Each blocks approval as policy-conflict.", "items": {"type": "object", "required": ["id", "target", "field", "checks", "message"], "additionalProperties": false, "properties": {
+      "id": {"type": "string"}, "target": {"type": "object"}, "field": {"type": ["string", "null"], "description": "Null when an absent check prohibits the connection that another check reads."}, "checks": {"type": "array", "items": {"type": "string"}}, "message": {"type": "string"},
+      "requirements": {"type": "array", "description": "Only on a conflict between the checks of the companion: each requirement with its owner, or null when the companion records none. A conflict with a bound policy rule has no such key.", "items": {"type": "object", "required": ["id", "owner"], "additionalProperties": false, "properties": {"id": {"type": "string"}, "owner": {"type": ["string", "null"]}}}}
     }}},
     "asOf": {"$ref": "#/$defs/optionalTime", "description": "The evaluation time the observations were read at, supplied by the caller. Null when nothing was observed. The clock is never read."},
     "results": {"type": "array", "description": "Model results sorted by ID, then observation results sorted by ID. basis and id together identify a result.", "items": {"$ref": "#/$defs/result"}},
@@ -63,22 +64,25 @@
     },
     "result": {
       "type": "object",
-      "description": "Every key is present. A missing value is null.",
+      "description": "Every key but matches is present. A missing value is null.",
       "required": ["id", "requirement", "basis", "outcome", "gating", "target", "field", "op", "expected", "observed", "pointer", "reason", "evidenceRefs"],
       "additionalProperties": false,
       "properties": {
-        "id": {"type": "string", "description": "The check ID of a model result. The requirement ID of an observation result."},
+        "id": {"type": "string", "description": "The check ID of a model result. The requirement ID of an observation result, and of the result of dated evidence for a requirement verified by review."},
         "requirement": {"type": "string"},
         "basis": {"type": "string", "enum": ["model", "observation"]},
         "outcome": {"type": "string", "enum": ["satisfied", "violated", "unknown", "not-applicable"]},
         "gating": {"type": "boolean", "description": "True for an agreed mandatory requirement."},
-        "target": {"type": "object", "description": "The node or connection a check reads, or {\"goal\": key} for an observation."},
-        "field": {"type": "string", "description": "The declared model field, or measuredMs."},
-        "op": {"type": "string", "enum": ["eq", "in", "lte"]},
+        "target": {"type": "object", "description": "The node or connection a check reads, {\"connections\": \"all\"} for a none check, or {\"goal\": key} for an observation."},
+        "field": {"type": ["string", "null"], "description": "Null for an absent check, which reads no field. The declared model field, or measuredMs. expiresAt for dated evidence of a requirement verified by review: nothing is compared, and satisfied says only that the evidence is current for this design."},
+        "op": {"type": ["string", "null"], "enum": ["eq", "in", "absent", "none", "lte", null], "description": "absent and none are prohibitions: violated while a connection they prohibit is in the design. Null for dated evidence of a requirement verified by review."},
         "expected": {"type": ["string", "array", "integer", "null"], "description": "What a check accepts, or the goal of an observation in milliseconds."},
         "observed": {"type": ["string", "integer", "null"], "description": "The declared value, or the selected measurement in milliseconds."},
         "pointer": {"type": ["string", "null"], "description": "Where the value or the goal is in the compiled model."},
         "reason": {"type": ["string", "null"], "description": "A sentence for every outcome except satisfied."},
+        "matches": {"type": "array", "description": "Only on the result of an absent or none check: every connection of the design that the check prohibits, empty unless the outcome is violated. id is the ID of the rendered edge, or null when the drawn and declared connections of the pair cannot be told apart.", "items": {"type": "object", "required": ["id", "src", "dst", "index"], "additionalProperties": false, "properties": {
+          "id": {"type": ["string", "null"]}, "src": {"type": "string"}, "dst": {"type": "string"}, "index": {"type": "integer", "minimum": 0}
+        }}},
         "evidenceRefs": {"type": "array", "description": "Every evidence record that names the requirement, newest first. Empty for a model result.", "items": {"$ref": "#/$defs/evidenceRef"}}
       },
       "if": {"required": ["basis"], "properties": {"basis": {"const": "model"}}},
@@ -92,9 +96,9 @@
       "properties": {
         "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
         "digest": {"$ref": "#/$defs/digest", "description": "SHA-256 of the canonical JSON of the record."},
-        "capturedAt": {"$ref": "#/$defs/time"},
+        "capturedAt": {"$ref": "#/$defs/optionalTime", "description": "Null only for dated evidence of a review that gives no capture time."},
         "expiresAt": {"$ref": "#/$defs/optionalTime"},
-        "measuredMs": {"type": "integer", "minimum": 0},
+        "measuredMs": {"type": ["integer", "null"], "minimum": 0, "description": "Null for dated evidence of a review, which carries no measurement."},
         "state": {"type": "string", "enum": ["selected", "expired", "tied", "superseded", "mismatched"], "description": "Only a selected record supplies the measurement. The others stay listed and never establish satisfaction."},
         "reason": {"type": ["string", "null"], "description": "Why the record was not selected."}
       }

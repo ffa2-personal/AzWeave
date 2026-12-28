@@ -34,6 +34,17 @@ export const vocabulary={
   authentication:['managed-identity','entra-id','key','sas','certificate','connection-string','anonymous']
 }
 const checkFields=['id','requirement','target','field','op','expected'],checkedFields=Object.values(checkable).flat()
+// A prohibition states what the design must not hold (docs/specs/AW-52-gaps.md, G1).
+//   absent  no connection runs from src to dst. The target is {"edge": {"src", "dst"}},
+//           with an optional index, and there is no field and no expected value.
+//   none    no connection declares the expected value of one connection field. The
+//           target is {"connections": "all"}.
+// Neither has a link to its target: a link to a connection that is rightly absent
+// would be a broken reference. Policy packs keep the two comparisons above.
+export const prohibitionOps=['absent','none']
+export const everyConnection={connections:'all'}
+const absentFields=['id','requirement','target','op']
+const absentForm='{"edge": {"src", "dst"}}',everyForm=JSON.stringify(everyConnection).replace(':',': ')
 export const idPattern=/^[a-z0-9]+(?:-[a-z0-9]+)*$/
 export const policyVersion=/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
 export const maxSpecSource=4*1024*1024
@@ -163,7 +174,8 @@ export function parseSpec(json,model){
     return result()
   }
   // One target of one kind, copied with a fixed key order.
-  function readTarget(target,at){
+  // `loose` reads the connection an absent check names: any index, or none for every connection of the pair.
+  function readTarget(target,at,loose=false){
     const keys=isMap(target)?Object.keys(target):[],[kind]=keys
     if(keys.length!==1||!targetKinds.includes(kind))return report('invalid-target',at,`target: use exactly one of ${targetForms}.`)
     const value=target[kind],bad=(path,message,code='invalid-field')=>report(code,[...at,...path],`target.${path.join('.')}: ${message}`)
@@ -173,12 +185,13 @@ export function parseSpec(json,model){
     for(const key of Object.keys(value))
       if(!edgeFields.includes(key))report('unknown-key',[...at,kind,key],`Unknown key "${key}". Use ${edgeFields.join(', ')}.`)
     for(const field of edgeFields){
-      if(!Object.hasOwn(value,field))bad([kind,field],'required.','missing-field')
-      else if(field==='index'){
+      if(!Object.hasOwn(value,field)){
+        if(!loose||field!=='index')bad([kind,field],'required.','missing-field')
+      }else if(field==='index'){
         if(!Number.isSafeInteger(value.index)||value.index<0)bad([kind,field],'use 0 for the first connection from src to dst, 1 for the second.')
       }else if(!isText(value[field]))bad([kind,field],'use the full ID of a shape, e.g. cloud.db.')
     }
-    return {edge:{src:value.src,dst:value.dst,index:value.index}}
+    return {edge:{src:value.src,dst:value.dst,...((!loose||Object.hasOwn(value,'index'))&&{index:value.index})}}
   }
   // Each requirement and target a link names, whatever else is wrong with the link.
   const linked=new Set(),pairOf=(requirement,target)=>JSON.stringify([requirement,target])
@@ -207,10 +220,15 @@ export function parseSpec(json,model){
     const at=['checks',index],before=diagnostics.length
     const bad=(field,message,code='invalid-field')=>report(code,[...at,field],`${field}: ${message}`)
     if(!isMap(item))return report('invalid-record',at,`Use an object with ${checkFields.join(', ')}.`)
-    for(const key of Object.keys(item))
-      if(!checkFields.includes(key))report('unknown-key',[...at,key],`Unknown key "${key}". Use ${checkFields.join(', ')}.`)
+    // An absent check compares nothing, so it takes neither a field nor an expected value.
+    const prohibition=prohibitionOps.includes(item.op)?item.op:null,known=prohibition==='absent'?absentFields:checkFields
+    for(const key of Object.keys(item)){
+      if(known.includes(key))continue
+      if(checkFields.includes(key))report('unknown-key',[...at,key],`${key}: an absent check compares nothing. Leave ${key} out, or use ${checkOps.join(' or ')} to compare a field.`)
+      else report('unknown-key',[...at,key],`Unknown key "${key}". Use ${checkFields.join(', ')}.`)
+    }
     const check={}
-    for(const field of checkFields){
+    for(const field of known){
       if(Object.hasOwn(item,field))check[field]=item[field]
       else bad(field,'required.','missing-field')
     }
@@ -222,6 +240,27 @@ export function parseSpec(json,model){
     }
     if(has('requirement')&&!seen.has(requirement))
       bad('requirement',`no requirement "${requirement}" in this file. Use the id of a record under requirements.`,'unknown-requirement')
+    if(prohibition){
+      if(prohibition==='absent'){
+        const named=has('target')&&isMap(check.target)&&Object.keys(check.target).join()==='edge'
+        if(has('target')&&!named)bad('target',`absent names one connection. Use ${absentForm}, with an index only to name one of several.`,'unsupported-target')
+        check.target=named?readTarget(check.target,[...at,'target'],true):undefined
+      }else{
+        if(has('target')&&JSON.stringify(check.target)!==JSON.stringify(everyConnection))
+          bad('target',`none reads every connection. Use ${everyForm}.`,'unsupported-target')
+        else if(has('target'))check.target={...everyConnection}
+        if(has('field')&&!checkable.edge.includes(check.field))
+          bad('field',`none reads a field of a connection. Use ${checkable.edge.slice(0,-1).join(', ')} or ${checkable.edge.at(-1)}.`,'unsupported-field')
+        else if(has('expected')){
+          const [code,message]=typeof check.expected==='string'?unexpected(check.field,check.expected)??[]:
+            ['invalid-expected','none prohibits one string, e.g. "public". Add a check for each further value.']
+          if(code)report(code,[...at,'expected'],`expected: ${message}`)
+        }
+      }
+      // No link is asked for: the requirement is traced through its own links.
+      if(diagnostics.length===before)checks.push(check)
+      return
+    }
     const target=check.target=has('target')?readTarget(check.target,[...at,'target']):undefined
     // Only a node or a connection has model fields. A decision or question can be linked, not checked.
     const kind=target&&Object.keys(target)[0],allowed=kind&&Object.hasOwn(checkable,kind)?checkable[kind]:null

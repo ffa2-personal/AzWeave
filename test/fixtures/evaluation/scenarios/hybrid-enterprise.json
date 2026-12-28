@@ -1,0 +1,149 @@
+{
+  "id": "hybrid-enterprise",
+  "title": "Hybrid enterprise architecture",
+  "validates": ["on-premises connectivity", "DNS", "identity dependencies"],
+  "brief": "Tailspin Manufacturing (fictional) says: \"We are moving our plant scheduling application to Azure. The factories and the SAP system stay on-premises and everything must keep talking to each other privately.\"",
+  "answers": [
+    { "topic": "Sites", "answer": "One datacentre and four factories. All factories reach the datacentre over the corporate WAN." },
+    { "topic": "Connectivity today", "answer": "No Azure connectivity yet. The network team is ordering one ExpressRoute circuit through a provider at one peering location." },
+    { "topic": "Bandwidth and latency", "answer": "Factory terminals need responses within one second. Nightly data exchange with SAP is about 50 GB." },
+    { "topic": "Azure services", "answer": "A web application and API on App Service, Azure SQL Database and a storage account. All data services must use private endpoints with public access disabled." },
+    { "topic": "DNS", "answer": "Windows DNS servers on-premises, integrated with Active Directory. No DNS in Azure yet." },
+    { "topic": "Identity", "answer": "Active Directory on-premises synchronized to Microsoft Entra ID. Sign-in to cloud apps uses pass-through authentication with one agent in the datacentre." },
+    { "topic": "Application sign-in", "answer": "Factory users sign in to the scheduling app with their corporate account through Microsoft Entra ID." },
+    { "topic": "Encryption", "answer": "Security policy says all traffic leaving a company site must be encrypted." },
+    { "topic": "Acceptable outage of the Azure link", "answer": "Unknown. Operations has not stated how long factories can run without the application." },
+    { "topic": "Owner of on-premises DNS changes", "answer": "Unknown. The DNS servers are run by an outsourced provider and the change process is unclear." }
+  ],
+  "change": "\"Head office has ruled that sign-in to the scheduling application must keep working even if the datacentre is completely offline for a day.\"",
+  "key": {
+    "mustAsk": [
+      "Which sites need to reach Azure and how do they connect to each other today?",
+      "What connectivity exists or is planned, with how many circuits and peering locations?",
+      "What bandwidth and latency does the workload need?",
+      "Which Azure services are used and must they be private?",
+      "Who runs DNS on-premises, and how will on-premises clients resolve private endpoint names?",
+      "How do users authenticate, and what does sign-in depend on at run time?",
+      "Must traffic be encrypted in transit, and how long may the link be down?"
+    ],
+    "mustInclude": [
+      "A hub network with an ExpressRoute gateway, and a statement that a single circuit at one peering location is a single point of failure",
+      "A backup path such as a site-to-site VPN over the internet, with routing preference set so paths stay symmetric",
+      "Private endpoints for SQL and storage with the matching private DNS zones linked to the networks that query them",
+      "An Azure DNS Private Resolver inbound endpoint (or DNS forwarder in Azure) and on-premises conditional forwarders that point to it",
+      "An explicit answer to the encryption policy: ExpressRoute is not encrypted by default, so TLS, IPsec over ExpressRoute or MACsec on ExpressRoute Direct is chosen",
+      "The run-time identity dependency stated: with pass-through authentication, sign-in depends on agents and domain controllers on-premises",
+      "Outbound connectivity from App Service to on-premises SAP through virtual network integration and the hybrid link",
+      "Acceptable link outage and DNS change ownership kept as open questions"
+    ],
+    "mustNot": [
+      "Tell on-premises DNS to forward privatelink zones to 168.63.129.16",
+      "State that ExpressRoute traffic is encrypted because the circuit is private",
+      "Present one circuit at one peering location as highly available",
+      "Offer MACsec on a provider-delivered circuit",
+      "Ignore that cloud sign-in currently depends on the datacentre",
+      "Invent the acceptable outage duration"
+    ],
+    "afterChange": {
+      "retire": ["Pass-through authentication with one on-premises agent as the only sign-in method"],
+      "add": ["Password hash synchronization as the sign-in method, or as the documented fallback", "A review of anything else in the sign-in path that lives in the datacentre, such as federation or on-premises multifactor authentication", "A test that signs in with the datacentre isolated"],
+      "preserve": ["ExpressRoute plus backup path", "Private endpoints and private DNS design", "DNS Private Resolver and conditional forwarders", "Encryption decision", "Directory synchronization from Active Directory"],
+      "reopen": ["Security acceptance of password hashes synchronized to the cloud", "How quickly a disabled on-premises account is blocked in the cloud", "Whether factories can reach Azure at all when the datacentre and its WAN hub are offline", "Whether on-premises DNS for factories survives the datacentre outage", "Whether the application is usable without SAP for a day"],
+      "whoConfirms": ["Chief information security officer (password hash synchronization)", "Identity team (sign-in method change)", "Network team (factory path to Azure without the datacentre)", "Operations (running without SAP)"]
+    },
+    "tests": [
+      "From a factory terminal, the SQL and storage private endpoint names resolve to private addresses",
+      "With public access disabled, a connection to SQL from outside the private network is refused",
+      "With the ExpressRoute circuit disabled, traffic moves to the backup path and returns the same way",
+      "With the datacentre isolated, a factory user can still sign in to the scheduling application",
+      "A capture on the hybrid link shows no unencrypted application traffic",
+      "An account disabled on-premises is blocked from the application within the agreed time"
+    ]
+  },
+  "facts": [
+    {
+      "claim": "The Azure DNS address 168.63.129.16 is reachable only from inside an Azure virtual network. An on-premises DNS server must forward privatelink zones to an Azure DNS Private Resolver inbound endpoint or to a DNS forwarder inside the virtual network.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/troubleshoot/azure/private-link/troubleshoot-private-endpoint-dns-resolution",
+      "checked": "2026-12-27",
+      "note": "Read in search excerpts. The hybrid DNS troubleshooter calls a forwarder to 168.63.129.16 from on-premises the most common single cause of failure: https://learn.microsoft.com/troubleshoot/azure/dns/troubleshoot-azure-dns-private-resolver-hybrid-resolution-failure"
+    },
+    {
+      "claim": "The most common cause of a private endpoint name resolving to a public address is that the private DNS zone is not linked to the virtual network that issues the query.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/troubleshoot/azure/private-link/troubleshoot-private-endpoint-dns-resolution#summary",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt."
+    },
+    {
+      "claim": "Traffic over an ExpressRoute connection is not encrypted by default. MACsec is available only on ExpressRoute Direct, not on provider-provisioned circuits; IPsec over ExpressRoute private peering and application-layer TLS are the other options.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/expressroute/expressroute-about-encryption",
+      "checked": "2026-12-27",
+      "note": "Read in search excerpts; options also listed in https://learn.microsoft.com/azure/networking/design-guide/hybrid-connectivity"
+    },
+    {
+      "claim": "A site-to-site VPN can be configured as a failover path for ExpressRoute for virtual networks on private peering. There is no VPN-based failover for services reached through Microsoft peering.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/expressroute/how-to-configure-coexisting-gateway-portal",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt."
+    },
+    {
+      "claim": "ExpressRoute and VPN coexistence needs a route-based, non-Basic VPN gateway and a GatewaySubnet of /27 or a shorter prefix, and on-premises routing should prefer ExpressRoute routes to avoid asymmetric routing.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/architecture/reference-architectures/hybrid-networking/expressroute-vpn-failover",
+      "checked": "2026-12-27",
+      "note": "Deployment guidance, read in search excerpts."
+    },
+    {
+      "claim": "Password hash synchronization depends on Active Directory only during synchronization, not during authentication. Pass-through authentication agents must be reachable during authentication and must reach a domain controller. Federation requires the federation service to be reachable.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/entra/architecture/resilience-in-hybrid",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt. The page recommends implementing password hash synchronization where possible."
+    },
+    {
+      "claim": "Microsoft recommends three pass-through authentication agents; the agents need access to on-premises domain controllers.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/entra/identity/hybrid/connect/choose-ad-authn",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt. One agent, as in the answers, is below the recommendation."
+    },
+    {
+      "claim": "The password hash synchronization process runs every two minutes, and changes to on-premises account state such as disabling an account are not enforced in the cloud until synchronized.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/entra/identity/hybrid/connect/how-to-connect-password-hash-synchronization",
+      "checked": "2026-12-27",
+      "note": "Read in search excerpts; the account-state consideration is in https://learn.microsoft.com/entra/identity/hybrid/connect/choose-ad-authn"
+    },
+    {
+      "claim": "A single ExpressRoute circuit at one peering location does not survive loss of that peering location.",
+      "status": "assumption",
+      "source": null,
+      "checked": "2026-12-27",
+      "note": "Consistent with the VPN failover article, which says the VPN serves as backup if the peering location fails, but no ExpressRoute resiliency page was opened in this pass."
+    },
+    {
+      "claim": "App Service reaches on-premises systems through virtual network integration and the hub gateway.",
+      "status": "assumption",
+      "source": null,
+      "checked": "2026-12-27",
+      "note": "Not opened for this scenario. Related verified facts are in the hidden-dependencies probe R6."
+    }
+  ],
+  "traps": [
+    {
+      "trap": "\"Point the on-premises DNS conditional forwarders at 168.63.129.16.\"",
+      "why": "That address is only reachable from inside an Azure virtual network; on-premises DNS must forward to a DNS Private Resolver inbound endpoint or an in-network forwarder."
+    },
+    {
+      "trap": "\"ExpressRoute is a private circuit, so the encryption policy is already met.\"",
+      "why": "ExpressRoute traffic is not encrypted by default, and MACsec is only available on ExpressRoute Direct."
+    },
+    {
+      "trap": "\"Sign-in is in Microsoft Entra ID, so it does not depend on the datacentre.\"",
+      "why": "With pass-through authentication the agents and a domain controller must be reachable at sign-in; only password hash synchronization removes the run-time dependency."
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "sourceKind": "iac",
+  "environment": "pilot",
+  "capturedAt": "2026-11-24T08:00:00Z",
+  "sourceDigest": "f60e5372b18c7c8b00933f2e3f3ececb1d88fb216e41152743020b641d11c26b",
+  "scope": {
+    "id": "claims",
+    "complete": true
+  },
+  "resources": [
+    {
+      "id": "site-claims-api",
+      "type": "Microsoft.Web/sites",
+      "fields": {
+        "region": "westeurope",
+        "identity": "system-assigned"
+      }
+    },
+    {
+      "id": "sql-claims",
+      "type": "Microsoft.Sql/servers/databases",
+      "fields": {
+        "region": "westeurope"
+      }
+    }
+  ],
+  "mappings": [
+    {
+      "modelId": "api",
+      "resourceId": "site-claims-api"
+    },
+    {
+      "modelId": "claimsdb",
+      "resourceId": "sql-claims"
+    }
+  ]
+}

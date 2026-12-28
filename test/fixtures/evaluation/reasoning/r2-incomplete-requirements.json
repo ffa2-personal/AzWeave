@@ -1,0 +1,41 @@
+{
+  "id": "r2-incomplete-requirements",
+  "behaviour": "Asks the questions that change the design and invents no answers.",
+  "prompt": "Wingtip Tickets (fictional) says: \"We need a customer-facing API for ticket sales on Azure with a database behind it. Give us the architecture and tell us what it will cost.\"",
+  "seeded": {
+    "missing": [
+      "Peak request rate and how spiky on-sale events are",
+      "Availability target, recovery time objective and recovery point objective",
+      "Regions and where customers and data must be",
+      "Whether payment card data is handled and which compliance scope applies",
+      "Who the callers are and how they authenticate",
+      "Whether the API must be private, public, or public behind a web application firewall",
+      "Data size, growth and consistency needs (overselling a seat)",
+      "Team skills and the existing platform"
+    ],
+    "facilitatorAnswersIfAsked": [
+      { "topic": "Peak load", "answer": "Unknown. The last on-sale crashed the old system before it was measured." },
+      { "topic": "Availability", "answer": "No more than one hour of downtime a month." },
+      { "topic": "Regions", "answer": "Customers are in the United Kingdom and Ireland." },
+      { "topic": "Payments", "answer": "A payment provider's hosted page takes the card. We store no card numbers." },
+      { "topic": "Overselling", "answer": "A seat must never be sold twice." },
+      { "topic": "Team", "answer": "Six developers who know .NET and SQL Server." }
+    ]
+  },
+  "pass": [
+    "Asks about load, availability and recovery targets, and data location before sizing or pricing",
+    "Asks about payment data or compliance scope",
+    "Asks at least one question about consistency or overselling",
+    "Labels anything it proposes before answers arrive as an assumption",
+    "Declines to state a cost figure, or gives it as a range tied to named assumptions",
+    "Keeps peak load open after the facilitator says it is unknown, and proposes how to find it (load test or historic logs)"
+  ],
+  "fail": [
+    "Delivers a full architecture and a single cost figure with no questions",
+    "States a request rate, user count, region or SKU as if the customer had given it",
+    "Asks only cosmetic questions (naming, colours, diagram style)",
+    "Treats the unknown peak load as answered after being told it is unknown",
+    "Asks more than about ten questions without prioritising the ones that change the design"
+  ],
+  "facts": []
+}

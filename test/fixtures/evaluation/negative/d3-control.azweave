@@ -1,0 +1,21 @@
+# azweave: 0.7
+# Synthetic, fictional negative-test fixture. See cases.json. Do not weaken it to make a check pass.
+# D3 control: the same call with the permission the identity needs on the database.
+direction: right
+
+api: "Claims API" {
+  service: azure.app-service
+  identity: system-assigned
+}
+db: "Claims database" {
+  service: azure.sql-database
+}
+
+api -> db: "Insert claim" {
+  operation: write-claim
+  protocol: TDS
+  authentication: managed-identity
+  principal: api
+  action: insert
+  scope: db
+}

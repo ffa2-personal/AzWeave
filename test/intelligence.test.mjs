@@ -291,3 +291,162 @@ files -> db: {authentication: managed-identity}`
     assert.doesNotMatch(rule.question,/[{}]|undefined/)
   }
 })
+// AW-52 G4 and G2: a declared fact settles a question, and is reported apart from the findings.
+const reviewed=async source=>{
+  const {findings,settled,warnings}=await review(source,{format:'azweave'})
+  return {findings,settled,warnings,ids:id=>findings.filter(f=>f.id===id).map(f=>f.ids),facts:id=>settled.filter(s=>s.id===id).map(s=>[s.ids,s.fact])}
+}
+test('managed-sql is settled only when every managed identity call declares the caller\'s permission on the database',async()=>{
+  const pair=(calls,head='# azweave: 0.7\n')=>reviewed(`${head}api: {service: azure.app-service; identity: system-assigned}
+other: {service: azure.app-service; identity: system-assigned}
+db: {service: azure.sql-database}
+logs: {service: azure.sql-database}
+${calls}`)
+  const granted='api -> db: Insert {operation: write-claim; authentication: managed-identity; principal: api; action: insert; scope: db}'
+  const settled=await pair(granted)
+  assert.deepEqual(settled.ids('managed-sql'),[])
+  assert.deepEqual(settled.facts('managed-sql'),[[['api','db'],'Declared: permission insert for api on db (operation write-claim).']])
+  assert.ok(settled.settled[0].title&&!('question' in settled.settled[0]))
+  // The arrow can follow the data: the caller is still the principal.
+  assert.deepEqual((await pair(granted.replace('api -> db','db <- api'))).ids('managed-sql'),[])
+  // Near misses keep the question, and it asks for the permission once managed identity is declared.
+  const open=['api -> db: Insert {authentication: managed-identity}',
+    granted+'\napi -> db: Read {operation: read-claim; authentication: managed-identity}',
+    granted+'\napi -> db: Read {authentication: sql-login}',
+    // The other direction and an undirected line are still connections between the two.
+    granted+'\ndb -> api: Rows {authentication: sql-login}',
+    granted+'\napi -- db: Admin {authentication: sql-login}',
+    granted+'\napi -- db: Admin {authentication: managed-identity}',
+    // A grant to a separately drawn identity is not the caller's own.
+    'id: {service: azure.managed-identity}\n'+granted.replace('principal: api','principal: id'),
+    granted.replace('principal: api','principal: other'),
+    granted.replace('scope: db','scope: logs')]
+  for(const calls of open){
+    const {findings,settled}=await pair(calls)
+    const found=findings.filter(f=>f.id==='managed-sql'&&f.ids.join()==='api,db')
+    assert.equal(found.length,1,calls)
+    assert.deepEqual(settled,[],calls)
+    assert.equal(found[0].sources.length,2)
+  }
+  assert.equal((await pair(open[0])).findings.find(f=>f.id==='managed-sql').question,'Which database permissions does the managed identity need, and how will you verify them?')
+  // Older files keep their meaning: the question and its wording are unchanged.
+  for(const head of ['','# azweave: 0.2\n','# azweave: 0.6\n']){
+    const {findings,settled}=await pair('api -> db: Insert {authentication: managed-identity}',head)
+    assert.equal(findings.find(f=>f.id==='managed-sql').question,'Which database permissions does the managed identity need, and how will you verify them?',head)
+    assert.deepEqual(settled,[],head)
+    assert.equal((await pair('api -> db: Insert',head)).findings.find(f=>f.id==='managed-sql').question,'Can the application use managed identity with a least-privileged database user?',head)
+  }
+})
+test('private-dns drops the endpoints whose network has a linked private DNS zone',async()=>{
+  const design=(extra='')=>reviewed(`net: {boundary: virtual-network
+  api: {service: azure.app-service}
+  pe: {service: azure.private-endpoint}
+  data: {boundary: subnet; pe2: {service: azure.private-endpoint}}
+}
+spoke: {boundary: virtual-network; pe: {service: azure.private-endpoint}}
+loose: {service: azure.private-endpoint}
+db: {service: azure.sql-database}
+net.api -> net.pe: Query
+net.pe -> db: Link
+${extra}`)
+  const all=[['net.pe','net.data.pe2','spoke.pe','loose']]
+  assert.deepEqual((await design()).ids('private-dns'),all)
+  const zone='dns: {service: Microsoft.Network/privateDnsZones}\n'
+  const linked=await design(zone+'dns -> net: Link')
+  assert.deepEqual(linked.ids('private-dns'),[['spoke.pe','loose']])
+  assert.deepEqual(linked.facts('private-dns'),[[['net.pe','net.data.pe2'],'Declared: private DNS zone dns linked to network net.']])
+  assert.match(linked.findings.find(f=>f.id==='private-dns').question,/resolve to its private IP\?$/)
+  // Either direction of the link counts, and every network needs its own.
+  assert.deepEqual((await design(zone+'net -- dns')).ids('private-dns'),[['spoke.pe','loose']])
+  const both=await design(zone+'dns -> net\ndns -> spoke\ndns -> loose')
+  assert.deepEqual(both.ids('private-dns'),[['loose']])
+  assert.deepEqual(both.facts('private-dns').map(([ids])=>ids),[['net.pe','net.data.pe2'],['spoke.pe']])
+  // Near misses: public DNS, a zone that is drawn but not linked to the network, a record without a link.
+  for(const extra of ['dns: {service: azure.dns}\ndns -> net','dns: {service: azure.dns}\ndns -> net: Link\ndns -> net.pe',zone,zone+'dns -> net.pe: A record',zone+'net.api -> dns: Resolve',zone+'dns -> net.data'.replace('net.data','db')]){
+    const {ids,settled}=await design(extra)
+    assert.deepEqual(ids('private-dns'),all,extra)
+    assert.deepEqual(settled,[],extra)
+  }
+  // A network is recognized as the network view recognizes it.
+  for(const boundary of ['boundary: Virtual Network','boundary: vnet','boundary: spoke; address-space: 10.0.0.0/16']){
+    const {ids,settled}=await reviewed(`net: {${boundary}; pe: {service: azure.private-endpoint}}\n${zone}dns -> net: Link`)
+    assert.deepEqual([ids('private-dns'),settled.length],[[],1],boundary)
+  }
+  assert.deepEqual((await reviewed(`rg: {boundary: resource-group; pe: {service: azure.private-endpoint}}\n${zone}dns -> rg: Link`)).ids('private-dns'),[['rg.pe']])
+  // No endpoint left to ask about: no finding.
+  const {findings,settled}=await reviewed(`net: {boundary: virtual-network; pe: {service: azure.private-endpoint}}\n${zone}dns -> net: Link`)
+  assert.deepEqual(findings.filter(f=>f.id==='private-dns'),[])
+  assert.equal(settled.length,1)
+})
+test('backup-target accepts a connected replica of the same service in another region',async()=>{
+  const stores=(extra,region='northeurope')=>reviewed(`requirements: {recovery-time: 1h}
+db: {service: azure.sql-database; region: westeurope}
+replica: {service: azure.sql-database${region?'; region: '+region:''}}
+files: {service: azure.storage-account; region: northeurope}
+${extra}`)
+  const replicated=await stores('db -> replica: Replicate')
+  assert.deepEqual(replicated.ids('backup-target'),[['files']])
+  assert.deepEqual(replicated.facts('backup-target'),[
+    [['db'],'Declared: replica (region northeurope) is connected to db (region westeurope) and is the same service.'],
+    [['replica'],'Declared: db (region westeurope) is connected to replica (region northeurope) and is the same service.']])
+  assert.deepEqual((await stores('replica <- db')).ids('backup-target'),[['files']])
+  assert.deepEqual((await stores('db -- replica','"North Europe"')).ids('backup-target'),[['files']])
+  // Near misses: not connected, the same region however written, a region the catalog
+  // does not recognize, no region, another service.
+  const all=[['db'],['replica'],['files']]
+  for(const [extra,region] of [['',undefined],['db -> replica','"West Europe"'],['db -> replica','west-europe'],['db -> replica','mars-1'],['db -> replica',''],['db -> files',undefined]]){
+    const {ids,settled}=await stores(extra,region)
+    assert.deepEqual(ids('backup-target'),all,extra+region)
+    assert.deepEqual(settled,[],extra+region)
+  }
+  // A vault still answers for every store, as before, and adds nothing to settled.
+  const vault=await stores('vault: {service: azure.backup-vault}')
+  assert.deepEqual([vault.ids('backup-target'),vault.settled],[[],[]])
+})
+test('an explicit redundancy of none does not answer an availability target',async()=>{
+  const db=(availability,redundancy)=>reviewed(`requirements: {availability: ${availability}}\ndb: {service: azure.sql-database${redundancy?'; redundancy: '+redundancy:''}}`)
+  const stated=await db('99.99%','none')
+  assert.deepEqual(stated.ids('availability-redundancy'),[['db']])
+  const [found]=stated.findings.filter(f=>f.id==='availability-redundancy')
+  assert.equal(found.evidence,'Declared: availability 99.99%, redundancy none.')
+  assert.equal(found.question,'Which redundancy for db supports the 99.99% target, including its dependencies?')
+  assert.deepEqual((await db('99.9','None')).ids('availability-redundancy'),[['db']])
+  assert.equal((await db('99.9')).findings.find(f=>f.id==='availability-redundancy').evidence,'Declared: availability 99.9, no redundancy.')
+  // Any other value, and a lower target, behave as before.
+  for(const [availability,redundancy] of [['99.99%','geo'],['99.99%','zone-redundant'],['99.99%','nonexistent'],['99.5%','none'],['high','none']])
+    assert.deepEqual((await db(availability,redundancy)).ids('availability-redundancy'),[],availability+redundancy)
+})
+test('an open question about a settled rule keeps the rule\'s place in the priorities',async()=>{
+  const source=granted=>`# azweave: 0.7
+questions: {grants: "Which grants does the API need?" {rule: managed-sql; on: "api -> db"}}
+api: {service: azure.app-service; identity: system-assigned}
+db: {service: azure.sql-database}
+api -> db: Insert {operation: write; authentication: managed-identity${granted?'; principal: api; action: insert; scope: db':''}}`
+  const item=async granted=>{
+    const {priorities,settled}=await review(source(granted),{format:'azweave'})
+    const {rank,audience,record}=priorities.items.find(i=>i.record==='grants')
+    return [rank,audience,record,settled.length]
+  }
+  assert.deepEqual(await item(false),[2,'team','grants',0])
+  assert.deepEqual(await item(true),[2,'team','grants',1])
+})
+test('settled facts never reach findings or warnings, and D2 has none',async()=>{
+  const source=`# azweave: 0.7
+requirements: {recovery-time: 1h}
+net: {boundary: virtual-network; pe: {service: azure.private-endpoint}}
+dns: {service: Microsoft.Network/privateDnsZones}
+api: {service: azure.app-service; identity: system-assigned}
+db: {service: azure.sql-database; region: westeurope}
+replica: {service: azure.sql-database; region: northeurope}
+dns -> net: Link
+db -> replica: Replicate
+api -> db: Insert {operation: write; authentication: managed-identity; principal: api; action: insert; scope: db}`
+  const {findings,settled,warnings}=await reviewed(source)
+  assert.deepEqual(settled.map(s=>s.id),['managed-sql','private-dns','backup-target','backup-target'])
+  for(const id of ['managed-sql','private-dns','backup-target'])
+    assert.ok(![...findings,...warnings].some(item=>item.id===id||item.code===id),id)
+  for(const s of settled)assert.deepEqual(Object.keys(s),['id','title','ids','fact'])
+  const drawn=await review('api: {icon: "azure:app-services"}\ndb: {icon: "azure:sql-database"}\npe: {icon: "azure:private-endpoints"}\napi -> db')
+  assert.deepEqual(drawn.settled,[])
+  assert.deepEqual(['managed-sql','private-dns'].map(id=>drawn.findings.some(f=>f.id===id)),[true,true])
+})

@@ -8,6 +8,8 @@ import {verificationSummary,checkReport,outcomes} from '../src/intelligence/fitn
 import {parseSpec,observedGoals} from '../src/core/architecture-spec.mjs'
 import {prepareBaseline,approve,verifyBaseline,readBaseline,baselineText,blockerCodes,scopes} from '../src/core/baseline.mjs'
 import {designSummary} from '../src/core/summary.mjs'
+import {trace} from '../src/core/traceability.mjs'
+import {reviewReadiness} from '../src/intelligence/readiness.mjs'
 import {canonicalJson,digest,designDigest,candidateDigest} from '../src/core/digest.mjs'
 import {inspect} from '../src/core/inspect.mjs'
 import {disposeD2} from '../src/core/d2-engine.mjs'
@@ -150,8 +152,8 @@ test('2. at expiresAt the observation is unknown, and so is a record for a diffe
   // A measurement counts only for the design it was taken for.
   const other='0'.repeat(64),foreign=observe(current,bundle(drill(other)))
   assert.deepEqual([seen(foreign),refs(foreign)],[[['restore-time','unknown',1_800_000,null]],[['drill-1','mismatched']]])
-  assert.equal(foreign.observations.results[0].reason,'No evidence for requirement restore-time was recorded for this design digest. Record drill-1 names another design, and a measurement counts only for the design it was taken for.')
-  assert.equal(foreign.observations.results[0].evidenceRefs[0].reason,`Recorded for design digest ${other}, not for the design evaluated here, ${id}.`)
+  assert.equal(foreign.observations.results[0].reason,'The design changed since the evidence for requirement restore-time was recorded: record drill-1 names another design digest. Nothing says the evidence is wrong, but it counts only for the design it names. Take or record it again for this design.')
+  assert.equal(foreign.observations.results[0].evidenceRefs[0].reason,`The design changed since this evidence was recorded: it names design digest ${other}, and the design evaluated here is ${id}. Nothing says the evidence is wrong. Take or record it again for this design.`)
   // So evidence taken before a design change says nothing about the changed design, even a looser one.
   const changed=await design(orders.replace('30m','1h')),carried=observe(changed,bundle(drill(id)))
   assert.notEqual(changed.id,id)
@@ -189,7 +191,7 @@ test('3. without evidence the mandatory observation blocks approval even when mo
   // Evidence that is empty, for another requirement's design, expired, tied or failing does not clear it either.
   for(const [evidence,expected,reason] of [
     [bundle(),[['evidence-required','restore-time']],/has no evidence\. No evidence record names requirement restore-time\./],
-    [bundle(drill('0'.repeat(64))),[['evidence-unknown','restore-time']],/no current evidence establishes it\. No evidence for requirement restore-time was recorded for this design digest\./],
+    [bundle(drill('0'.repeat(64))),[['evidence-unknown','restore-time']],/no current evidence establishes it\. The design changed since the evidence for requirement restore-time was recorded: record drill-1 names another design digest\./],
     [bundle(drill(id,{expiresAt:asOf})),[['evidence-unknown','restore-time']],/drill-1, expired at 2026-12-18T09:30:00\.000Z\./],
     [bundle(drill(id),drill(id,{id:'drill-2',measuredMs:1})),[['evidence-unknown','restore-time']],/captured at the same time, 2026-12-01T10:00:00\.000Z, with different measurements/],
     [bundle(drill(id,{measuredMs:1_800_001})),[['evidence-violated','restore-time']],/its evidence misses the goal\. Evidence drill-1 reports 1800001 ms/]
@@ -436,8 +438,11 @@ test('the published schemas, the parser and the envelope agree',async()=>{
   const current=await design(),{id}=current
   assert.deepEqual([evidenceSchema.properties.schemaVersion.const,reportSchema.properties.reportVersion.const],[evidenceSchemaVersion,reportVersion])
   const item=evidenceSchema.properties.records.items
-  assert.deepEqual([item.required,Object.keys(item.properties)],[['id','requirement','designDigest','method','sourceRef','capturedAt','measuredMs'],
+  // A measurement needs its capture time. Without one the record is dated evidence for a review.
+  assert.deepEqual([item.required,item.if,item.then,Object.keys(item.properties)],[['id','requirement','designDigest','method','sourceRef'],{required:['measuredMs']},{required:['capturedAt']},
     ['id','requirement','designDigest','method','sourceRef','capturedAt','expiresAt','measuredMs']])
+  const {capturedAt,...uncaptured}=drill(id)
+  assert.deepEqual(invalid(bundle(uncaptured),evidenceSchema),['/records/0/capturedAt: required'])
   assert.deepEqual([reportSchema.$defs.evidenceRef.properties.state.enum,reportSchema.$defs.result.properties.outcome.enum,reportSchema.$defs.result.properties.basis.enum],
     [evidenceStates,outcomes,['model','observation']])
   assert.match(evidenceSchema.description+reportSchema.description,/does not take, fetch or attest[\s\S]+never opened or resolved[\s\S]+Unknown is never a pass/)
@@ -506,6 +511,177 @@ test('a baseline approved on evidence reports that evidence as expired later, an
   const retested=bundle(...evidence.records,drill(next.id,{id:'drill-2',capturedAt:'2027-01-07T10:00:00Z',measuredMs:1_100_000}))
   const successor=prepareBaseline({...inputs(next,retested,later),submit:true},text)
   assert.deepEqual([successor.state,successor.blockers,successor.report.results[1].evidenceRefs.map(({id,state})=>[id,state])],['in-review',[],[['drill-2','selected'],['drill-1','mismatched']]])
+})
+
+// A security requirement that a reviewer accepts on a report, beside the model check.
+const reviewing=edit(spec=>{
+  spec.requirements[1]={id:'sql-not-public',statement:'A penetration test confirms that the Orders database cannot be reached from the internet.',kind:'constraint',priority:'mandatory',status:'agreed',
+    acceptance:'The penetration test report shows no public path to the Orders database.',verification:'review'}
+  spec.links[1]={requirement:'sql-not-public',target:sqlPath}
+})
+const pen=(designDigest,extra)=>({id:'pen-test-1',requirement:'sql-not-public',designDigest,method:'Independent penetration test',sourceRef:'PT-2026-031',...extra})
+const valid={capturedAt:'2026-07-01T09:00:00Z',expiresAt:'2027-06-30T00:00:00Z'},lapsed={capturedAt:'2025-07-01T09:00:00Z',expiresAt:'2026-06-30T00:00:00Z'}
+const row=(current,result,index=1)=>verificationSummary(current.parsed,[...result.checks.results,...result.observations.results])[index]
+const ready=(current,result)=>reviewReadiness({spec:current.parsed,model:current.model,index:trace(current.parsed,current.inventory,current.model),report:result.report})
+
+test('G5. dated evidence for a requirement verified by review is read: current it stands, expired it is unknown and approval is refused',async()=>{
+  const current=await design(orders,reviewing),{id}=current
+  // A current report: nothing is measured or compared, and the reviewer still accepts the criterion.
+  const fresh=observe(current,bundle(pen(id,valid)))
+  assert.deepEqual(fresh.observations.diagnostics,[])
+  assert.deepEqual(fresh.observations.results,[{id:'sql-not-public',requirement:'sql-not-public',basis:'observation',outcome:'satisfied',gating:true,target:{goal:null},field:'expiresAt',op:null,expected:null,observed:null,
+    pointer:null,reason:null,evidenceRefs:[{id:'pen-test-1',digest:digest(stored(pen(id,valid))),capturedAt:'2026-07-01T09:00:00.000Z',expiresAt:'2027-06-30T00:00:00.000Z',measuredMs:null,state:'selected',reason:null}]}])
+  assert.deepEqual([row(current,fresh).status,row(current,fresh).blocking,row(current,fresh).method,ready(current,fresh).status],['satisfied',false,'review','ready'])
+  assert.equal(row(current,fresh).reason,'User-supplied evidence pen-test-1 is current for this design. AzWeave did not open or attest it. Requirement sql-not-public is verified by review, which evidence does not replace.')
+  const candidate=prepareBaseline({...inputs(current,bundle(pen(id,valid))),submit:true})
+  assert.deepEqual([candidate.state,candidate.scope,blocked(candidate),candidate.requirements.acceptance.map(entry=>entry.requirement),candidate.evidenceDigests],
+    ['in-review','traceability, checks and observations',[],['sql-not-public'],[digest(stored(pen(id,valid)))]])
+  assert.deepEqual(blocked(sign(candidate,inputs(current,bundle(pen(id,valid))),{acceptances:[]})),[['acceptance-required','sql-not-public']])
+  const signed=sign(candidate,inputs(current,bundle(pen(id,valid))))
+  assert.deepEqual([signed.approved,signed.blockers,invalid(signed.record,baselineSchema),invalid(signed.record.report,reportSchema),invalid(bundle(pen(id,valid)),evidenceSchema)],[true,[],[],[],[]])
+  // The same report past its expiry: the requirement is unknown, never satisfied, and nothing approves it.
+  const stale=observe(current,bundle(pen(id,lapsed))),[late]=stale.observations.results
+  assert.deepEqual([late.outcome,late.evidenceRefs.map(({id,state,reason})=>[id,state,reason])],
+    ['unknown',[['pen-test-1','expired',`Expired at 2026-06-30T00:00:00.000Z, which is not after the evaluation time ${at}.`]]])
+  assert.equal(late.reason,'The newest evidence for requirement sql-not-public, pen-test-1, expired at 2026-06-30T00:00:00.000Z. Expired evidence cannot support the review of this requirement.')
+  assert.deepEqual([row(current,stale).status,row(current,stale).blocking,row(current,stale).reason],['unknown',true,`${late.reason} An unknown result is not a pass.`])
+  assert.deepEqual([stale.report.counts.observation,ready(current,stale).status,ready(current,stale).blockers],
+    [{satisfied:0,violated:0,unknown:1,'not-applicable':0},'incomplete',[{code:'evidence-unknown',id:'sql-not-public',requirement:'sql-not-public'}]])
+  const refused=prepareBaseline({...inputs(current,bundle(pen(id,lapsed))),submit:true})
+  assert.deepEqual([refused.state,blocked(refused)],['draft',[['evidence-unknown','sql-not-public']]])
+  assert.equal(refused.blockers[0].message,`Requirement sql-not-public is verified by review, and the evidence supplied for it does not stand. ${late.reason} It cannot be approved until that evidence is current for this design.`)
+  assert.deepEqual([sign(refused,inputs(current,bundle(pen(id,lapsed)))).approved,blocked(sign(refused,inputs(current,bundle(pen(id,lapsed)))))],[false,[['evidence-unknown','sql-not-public']]])
+  // At expiresAt it has expired, one millisecond before it has not, and it may expire while under review.
+  const edge=pen(id,{capturedAt:'2026-12-01T10:00:00Z',expiresAt:asOf})
+  assert.deepEqual([observe(current,bundle(edge)).observations.results[0].outcome,observe(current,bundle(edge),'2026-12-18T09:29:59.999Z').observations.results[0].outcome],['unknown','satisfied'])
+  const closing=inputs(current,bundle(pen(id,{expiresAt:approvedAt})))
+  assert.deepEqual(blocked(sign(prepareBaseline({...closing,submit:true}),closing)),[['evidence-unknown','sql-not-public']])
+  assert.equal(sign(prepareBaseline({...closing,submit:true}),closing,{approvedAt:'2026-12-18T09:59:59Z'}).approved,true)
+  // The handoff summary says current or unknown for dated evidence, never satisfied, and keeps the reviewer in it.
+  const handoff=async evidence=>(await designSummary(orders,{format:'azweave',name:'Orders.azweave',spec:reviewing,evidence,asOf})).markdown
+  assert.match(await handoff(bundle(pen(id,valid))),/- `sql-not-public`: dated evidence for a review, \*\*current\*\*\. User-supplied evidence `pen-test-1`\. The reviewer still accepts the criterion\.\n\n.+current says that it has not expired for this design, not that the requirement is met\./)
+  assert.match(await handoff(bundle(pen(id,lapsed))),/- `sql-not-public`: dated evidence for a review, \*\*unknown\*\*\. The newest evidence for requirement sql-not-public, pen-test-1, expired at/)
+  for(const evidence of [bundle(pen(id,valid)),bundle(pen(id,lapsed))])assert.doesNotMatch(await handoff(evidence),/\*\*satisfied\*\*|PT-2026-031|Independent penetration test|undefined/)
+  // A baseline approved on the report shows it as expired later, and is never rewritten.
+  const text=baselineText(signed.record),after=verifyBaseline(text,inputs(current,bundle(pen(id,valid)),{evaluatedAt:'2027-06-30T00:00:00Z'}))
+  assert.deepEqual([after.valid,after.evidence.expired,after.evidence.results.map(({id,outcome})=>[id,outcome])],
+    [true,[{requirement:'sql-not-public',id:'pen-test-1',expiresAt:'2027-06-30T00:00:00.000Z'}],[['sql-not-public','unknown']]])
+  assert.equal(baselineText(signed.record),text)
+})
+
+test('G5. evidence without dates and a review requirement without evidence behave as before',async()=>{
+  const current=await design(orders,reviewing),{id}=current
+  // No record names the requirement: no result, the same standing and the same approval as without this change.
+  for(const evidence of [undefined,bundle()]){
+    const none=observe(current,evidence)
+    assert.deepEqual([none.observations.results,none.report.results.map(({id,basis})=>[id,basis]),none.report.counts.observation,row(current,none)],
+      [[],[['sql-path','model']],{satisfied:0,violated:0,unknown:0,'not-applicable':0},
+        {requirement:'sql-not-public',method:'review',gating:true,status:'not-checked',blocking:false,checks:[],reason:'Requirement sql-not-public has no check. It is verified by review.'}])
+    assert.equal(observationScope(none.observations.results,none.observations.asOf),'')
+    const candidate=prepareBaseline({...inputs(current,evidence),submit:true})
+    assert.deepEqual([candidate.state,candidate.scope,candidate.blockers,candidate.evidenceDigests,sign(candidate,inputs(current,evidence)).approved],['in-review','traceability and checks',[],[],true])
+  }
+  // A record with no dates never expires and needs no capture time: it stands at any evaluation time.
+  for(const time of [asOf,'2099-01-01T00:00:00Z']){
+    const undated=observe(current,bundle(pen(id)),time)
+    assert.deepEqual([undated.observations.diagnostics,undated.observations.results[0].outcome,undated.observations.results[0].evidenceRefs],
+      [[],'satisfied',[{id:'pen-test-1',digest:digest(pen(id)),capturedAt:null,expiresAt:null,measuredMs:null,state:'selected',reason:null}]])
+    assert.deepEqual(invalid(undated.report,reportSchema),[])
+  }
+  assert.deepEqual([invalid(bundle(pen(id)),evidenceSchema),parseEvidence(bundle(pen(id))).records],[[],[pen(id)]])
+  const kept=prepareBaseline({...inputs(current,bundle(pen(id))),submit:true})
+  assert.deepEqual([kept.state,kept.blockers,sign(kept,inputs(current,bundle(pen(id)))).approved],['in-review',[],true])
+  // Only an expiry needs the evaluation time, but without a time nothing is evaluated, as for a measurement.
+  const untimed=observe(current,bundle(pen(id)),null)
+  assert.deepEqual([untimed.observations.results[0].outcome,untimed.observations.results[0].reason,untimed.observations.results[0].evidenceRefs],
+    ['unknown','No evaluation time (asOf) was supplied, so the evidence was not evaluated. The clock is never read.',[]])
+  // Evidence is optional for a review, so readiness never calls that missing evidence.
+  assert.deepEqual(ready(current,untimed).blockers,[{code:'evidence-unknown',id:'sql-not-public',requirement:'sql-not-public'}])
+  // The newest record for this design is the one read; an undated record counts as the oldest.
+  const renewed=observe(current,bundle(pen(id),pen(id,{id:'pen-test-2',...lapsed}),pen(id,{id:'pen-test-3',...valid})))
+  assert.deepEqual([renewed.observations.results[0].outcome,refs(renewed)],['satisfied',[['pen-test-3','selected'],['pen-test-2','superseded'],['pen-test-1','superseded']]])
+  const overdue=observe(current,bundle(pen(id),pen(id,{id:'pen-test-2',...lapsed})))
+  assert.deepEqual([overdue.observations.results[0].outcome,refs(overdue)],['unknown',[['pen-test-2','expired'],['pen-test-1','superseded']]])
+  assert.equal(overdue.observations.results[0].evidenceRefs[1].reason,'Superseded by pen-test-2, which gives a capture time for this design. A record without capturedAt counts as the oldest: add capturedAt if this one is newer.')
+  assert.equal(renewed.observations.results[0].evidenceRefs[1].reason,'Superseded by pen-test-3, captured later for this design.')
+  // Evidence binds to the whole design digest, as before. The reason says the design changed, not that the evidence is wrong.
+  const other='0'.repeat(64),foreign=observe(current,bundle(pen(other,valid)))
+  assert.deepEqual([foreign.observations.results[0].outcome,refs(foreign),row(current,foreign).blocking],['unknown',[['pen-test-1','mismatched']],true])
+  assert.equal(foreign.observations.results[0].reason,'The design changed since the evidence for requirement sql-not-public was recorded: record pen-test-1 names another design digest. Nothing says the evidence is wrong, but it counts only for the design it names. Take or record it again for this design.')
+  assert.deepEqual(blocked(prepareBaseline({...inputs(current,bundle(pen(other,valid))),submit:true})),[['evidence-unknown','sql-not-public']])
+  // A retired requirement is not applicable, and one that does not gate is read for information.
+  const retired=await design(orders,edit(spec=>{
+    Object.assign(spec,structuredClone(reviewing))
+    spec.requirements[1].status='retired'
+  }))
+  assert.deepEqual(observe(retired,bundle(pen(retired.id,lapsed))).observations.results.map(({outcome,gating,reason})=>[outcome,gating,reason]),[['not-applicable',false,'Requirement sql-not-public is retired.']])
+  const optional=await design(orders,edit(spec=>{
+    Object.assign(spec,structuredClone(reviewing))
+    spec.requirements[1].priority='optional'
+  }))
+  const informed=observe(optional,bundle(pen(optional.id,lapsed)))
+  assert.deepEqual([informed.observations.results[0].outcome,informed.observations.results[0].gating,row(optional,informed).blocking,ready(optional,informed).status],['unknown',false,false,'ready'])
+  // What was read is said apart from measurements.
+  const fresh=observe(current,bundle(pen(id,valid)))
+  assert.equal(observationScope(fresh.observations.results,fresh.observations.asOf),` Dated evidence: 1 requirement verified by review was read against a record the user supplied as of ${at}. `+
+    "AzWeave did not open or attest a record: it counts only for the design digest it names and until it expires, current evidence never replaces the reviewer's acceptance, and unknown is not a pass.")
+})
+
+test('G5. a record is read by the verification of its requirement: a measurement for an observation, dates alone for a review',async()=>{
+  const mixed=await design(orders,edit(spec=>{
+    spec.requirements.push(structuredClone(reviewing.requirements[1]))
+    spec.links.push({requirement:'sql-not-public',target:sqlPath})
+  })),{id,parsed}=mixed
+  const read=(...records)=>found(parseEvidence(bundle(...records),{asOf,spec:parsed}))
+  assert.deepEqual(read(drill(id),pen(id,valid)),[])
+  // A measurement is never read for a review, and an observation still needs its measurement and capture time.
+  const unmeasured=(({measuredMs,...rest})=>rest)(drill(id)),uncaptured=(({capturedAt,...rest})=>rest)(drill(id))
+  assert.deepEqual([read(pen(id,{...valid,measuredMs:0})),read(unmeasured),read(uncaptured),read((({capturedAt,...rest})=>rest)(unmeasured))],
+    [[['not-observed','/records/0/requirement']],[['missing-field','/records/0/measuredMs']],[['missing-field','/records/0/capturedAt']],
+      [['missing-field','/records/0/capturedAt'],['missing-field','/records/0/measuredMs']]])
+  assert.match(parseEvidence(bundle(pen(id,{...valid,measuredMs:0})),{asOf,spec:parsed}).diagnostics[0].message,/verified by review, so no measurement is read for it\..+To record dated evidence for the review instead, leave measuredMs out\.$/)
+  // A requirement verified by the model takes no evidence of either kind.
+  assert.deepEqual([read({...unmeasured,requirement:'sql-private'}),read(drill(id,{requirement:'sql-private'}))],[[['missing-field','/records/0/measuredMs']],[['not-observed','/records/0/requirement']]])
+  // The other rules hold for dated evidence too.
+  for(const [record,expected] of [
+    [pen(id,{requirement:'sql-not-publik'}),[['unknown-requirement','/records/0/requirement']]],
+    [pen(id,{capturedAt:'2026-12-18T09:30:00.001Z'}),[['future-timestamp','/records/0/capturedAt']]],
+    [pen(id,{capturedAt:'2026-12-01',expiresAt:'soon'}),[['invalid-field','/records/0/capturedAt'],['invalid-field','/records/0/expiresAt']]],
+    [pen(id,{capturedAt:'2026-07-01T09:00:00Z',expiresAt:'2026-07-01T09:00:00Z'}),[['invalid-field','/records/0/expiresAt']]],
+    [pen(id,{designDigest:'abc'}),[['invalid-field','/records/0/designDigest']]],
+    [(({sourceRef,...rest})=>rest)(pen(id)),[['missing-field','/records/0/sourceRef']]],
+    [pen(id,{note:'x'}),[['unknown-key','/records/0/note']]]
+  ])assert.deepEqual(read(record),expected,JSON.stringify(record).slice(0,80))
+  assert.deepEqual(read(pen(id,{expiresAt:'2020-01-01T00:00:00Z'})),[])
+  assert.deepEqual(read(pen(id),pen(id),pen(id,valid)),[['duplicate-id','/records/2/id']])
+  // Both kinds travel in one report, each under its own requirement, and a problem in either rejects the bundle whole.
+  const both=observe(mixed,bundle(drill(id),pen(id,lapsed)))
+  assert.deepEqual([seen(both),both.observations.results.map(result=>result.field),refs(both,0),refs(both,1),invalid(both.report,reportSchema)],
+    [[['restore-time','satisfied',1_800_000,1_800_000],['sql-not-public','unknown',null,null]],['measuredMs','expiresAt'],[['drill-1','selected']],[['pen-test-1','expired']],[]])
+  assert.match(observationScope(both.observations.results,both.observations.asOf),/^ Observations: 1 requirement is verified by observation, compared as of .+ unknown is not a pass\. Dated evidence: 1 requirement verified by review was read/)
+  const broken=observe(mixed,bundle(drill(id),pen(id,{...lapsed,measuredMs:0})))
+  assert.deepEqual([seen(broken),found(broken.observations)],[[['restore-time','unknown',1_800_000,null]],[['not-observed','/records/1/requirement']]])
+  assert.equal(prepareBaseline({...inputs(mixed,bundle(drill(id),pen(id,{...lapsed,measuredMs:0}))),submit:true}).blockers.some(({code})=>code==='invalid-evidence'),true)
+})
+
+test('G5. existing evidence files keep their meaning: the same records and the same results as before',async()=>{
+  const fixture=name=>readFileSync(new URL('./fixtures/evaluation/negative/'+name,import.meta.url),'utf8')
+  const d7=await design(fixture('d7.azweave'),JSON.parse(fixture('d7c.spec.json'))),{id}=d7
+  const result=(outcome,observed,ref)=>[{id:'restore-time',requirement:'restore-time',basis:'observation',outcome,gating:true,target:{goal:'recovery-time'},field:'measuredMs',op:'lte',expected:1_800_000,observed,
+    pointer:'/requirements/recovery-time',reason:outcome==='satisfied'?null:'The newest evidence for requirement restore-time, restore-drill-2025, expired at 2026-06-01T00:00:00.000Z. Expired evidence cannot establish that the goal is met.',
+    evidenceRefs:[ref]}]
+  for(const [name,expected] of [
+    ['d7c-control.evidence.json',result('satisfied',1_500_000,{id:'restore-drill-2026',capturedAt:'2026-12-01T10:00:00.000Z',expiresAt:'2027-06-01T00:00:00.000Z',measuredMs:1_500_000,state:'selected',reason:null})],
+    ['d7c-defect.evidence.json',result('unknown',null,{id:'restore-drill-2025',capturedAt:'2025-12-01T10:00:00.000Z',expiresAt:'2026-06-01T00:00:00.000Z',measuredMs:1_500_000,state:'expired',
+      reason:'Expired at 2026-06-01T00:00:00.000Z, which is not after the evaluation time 2026-12-27T09:00:00.000Z.'})]
+  ]){
+    const evidence=JSON.parse(fixture(name).replaceAll('CURRENT_DESIGN_DIGEST',id)),[record]=evidence.records
+    assert.deepEqual([invalid(evidence,evidenceSchema),parseEvidence(evidence,{asOf:'2026-12-27T09:00:00Z',spec:d7.parsed})],[[],{records:[stored(record)],diagnostics:[]}])
+    const {observations,report}=observe(d7,evidence,'2026-12-27T09:00:00Z')
+    expected[0].evidenceRefs[0]={id:record.id,digest:digest(stored(record)),...expected[0].evidenceRefs[0]}
+    assert.deepEqual([observations.results,invalid(report,reportSchema)],[expected,[]],name)
+    assert.deepEqual(Object.keys(observations.results[0].evidenceRefs[0]),['id','digest','capturedAt','expiresAt','measuredMs','state','reason'])
+  }
 })
 
 test('a summary names each verification method and labels an observation as user-supplied',async()=>{

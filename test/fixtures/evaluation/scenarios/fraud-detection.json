@@ -1,0 +1,149 @@
+{
+  "id": "fraud-detection",
+  "title": "Banking fraud detection",
+  "validates": ["real-time requirements", "resilience", "consistency"],
+  "brief": "Woodgrove Bank (fictional) says: \"We need real-time fraud detection on card transactions. It must never lose a transaction and it must stay up if a region fails.\"",
+  "answers": [
+    { "topic": "Meaning of real time", "answer": "Two paths. An inline decision inside card authorization with a 150 millisecond budget, and pattern detection across transactions that may take up to 10 seconds." },
+    { "topic": "Volume", "answer": "About 3,000 transactions per second at peak, 800 on average." },
+    { "topic": "Regions", "answer": "Two Azure regions about 1,000 kilometres apart. Both take authorization traffic today." },
+    { "topic": "Data loss", "answer": "No acknowledged transaction event may be lost in a regional failure. Duplicates are acceptable if they can be detected." },
+    { "topic": "Decision data", "answer": "Card block list and customer risk profiles are read on every authorization. Initially, a block applied in one region may take a few seconds to appear in the other." },
+    { "topic": "Failover", "answer": "Operations wants failover that does not depend on a person for the authorization path." },
+    { "topic": "Model", "answer": "A machine learning model already exists and is served as a REST endpoint. It is retrained weekly." },
+    { "topic": "Regulatory record", "answer": "Every decision and its inputs must be kept for seven years." },
+    { "topic": "Recovery time objective for the pattern-detection path", "answer": "Unknown. Risk and operations have not agreed a figure." },
+    { "topic": "Who can authorize a manual failover", "answer": "Unknown. No named role yet." }
+  ],
+  "change": "\"Risk now requires that once a card is blocked, no authorization in either region may ever read an older state. A stale block list is not acceptable, even for a second.\"",
+  "key": {
+    "mustAsk": [
+      "What does real time mean in milliseconds, and is the decision inline in authorization or after the fact?",
+      "What are the peak and average transaction rates?",
+      "How many regions, how far apart, and is traffic active in both?",
+      "What loss is acceptable for events, and are duplicates acceptable?",
+      "How fresh must block-list and profile reads be in each region?",
+      "Must failover be automatic, and what are the recovery time and recovery point objectives per path?",
+      "What must be retained for regulators and for how long?"
+    ],
+    "mustInclude": [
+      "Two separate paths: a low-latency inline decision path and a streaming pattern-detection path, each with its own latency budget",
+      "An ingestion tier whose regional protection replicates event data, not only metadata, with the tier that requires stated",
+      "A statement that promotion or failover of the ingestion tier is customer-initiated, and the automation or runbook that covers it",
+      "Idempotent consumers or deduplication keys, because stream output is at-least-once unless the sink supports exactly-once",
+      "A decision store with an explicit consistency level and write-region model, with the trade-off against latency and availability written down",
+      "An immutable seven-year decision record separate from the hot decision store",
+      "Model endpoint availability in both regions and a fallback rule when scoring times out",
+      "Recovery time objective for pattern detection and the failover authority kept as open questions"
+    ],
+    "mustNot": [
+      "Promise zero data loss with metadata-only geo-disaster recovery",
+      "Promise automatic regional failover of Event Hubs by Microsoft",
+      "Claim exactly-once end to end without naming the sink behaviour or a deduplication key",
+      "Combine strong consistency with multiple write regions in Azure Cosmos DB",
+      "Put the streaming job inline in the 150 millisecond authorization path without evidence",
+      "Invent a recovery time objective"
+    ],
+    "afterChange": {
+      "retire": ["Multi-region writes with session or eventual consistency for the block list", "The allowance of a few seconds for a block to appear in the other region"],
+      "add": ["Strong consistency for the block list with a single write region, or another store that gives linearizable reads across both regions", "A latency test of block-list writes and reads against the 150 millisecond budget", "A stated behaviour when the write region or a replica region is unavailable (fail closed or fail open)"],
+      "preserve": ["Two-path design", "Event data replication for ingestion", "Deduplication", "Seven-year decision record", "Risk profiles may stay on a weaker consistency level if Risk agrees"],
+      "reopen": ["Whether both regions can still accept block-list writes", "Write latency added by synchronous replication between regions", "Availability of authorization when one region is down under strong consistency", "Whether the requirement covers risk profiles as well as the block list", "Automatic failover expectation for the write region"],
+      "whoConfirms": ["Head of fraud risk (scope of 'never stale' and fail-closed rule)", "Payments operations (authorization availability impact)", "Platform architect (consistency and region model)", "Compliance (decision record)"]
+    },
+    "tests": [
+      "Block a card in region A and read it in region B immediately; the read never returns the unblocked state",
+      "With one region unavailable, authorization behaves as the agreed fail-closed or fail-open rule says",
+      "Replay a batch of events and confirm the decision store and decision record contain no duplicates",
+      "Promote the secondary ingestion region in a rehearsal and count lost acknowledged events; the count is zero for a planned promotion",
+      "At 3,000 transactions per second the inline decision stays within 150 milliseconds at the agreed percentile",
+      "A scoring endpoint timeout produces the documented fallback decision and an audit record"
+    ]
+  },
+  "facts": [
+    {
+      "claim": "Azure Cosmos DB accounts with multiple write regions cannot use strong consistency; multi-region write accounts support eventual, consistent prefix, session and bounded staleness.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/cosmos-db/consistency-levels",
+      "checked": "2026-12-27",
+      "note": "Section 'Strong consistency and multiple write regions', read in a search excerpt. Also stated in https://learn.microsoft.com/azure/reliability/reliability-cosmos-db."
+    },
+    {
+      "claim": "For a Cosmos DB account with more than one region and a single write region, the documented recovery point objective in a region-wide outage is 0 with strong consistency and under 15 minutes with session, consistent prefix or eventual consistency.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/cosmos-db/consistency-levels#consistency-levels-and-data-durability",
+      "checked": "2026-12-27",
+      "note": "Durability table, read in a search excerpt."
+    },
+    {
+      "claim": "With strong consistency across more than one region, Cosmos DB write latency is two times the round-trip time between the two farthest regions plus 10 milliseconds at the 99th percentile, and strong consistency across regions more than 5,000 miles apart is blocked by default.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/cosmos-db/consistency-levels#consistency-levels-and-latency",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt."
+    },
+    {
+      "claim": "With multiple write regions, conflicting writes can occur and Cosmos DB resolves them with a conflict resolution policy, last-write-wins by default.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/cosmos-db/global-distribution",
+      "checked": "2026-12-27",
+      "note": "Conflict resolution section, read in a search excerpt."
+    },
+    {
+      "claim": "Event Hubs geo-replication (Premium and Dedicated tiers) replicates both metadata and event data. Metadata geo-disaster recovery (Standard tier and higher) does not replicate event data.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/reliability/reliability-event-hubs",
+      "checked": "2026-12-27",
+      "note": "Read in search excerpts."
+    },
+    {
+      "claim": "Both Event Hubs geo-replication and metadata geo-disaster recovery require the customer to initiate promotion or failover; Microsoft does not do it automatically even if the primary region is down. A forced promotion during an outage can lose data that cannot be recovered.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/reliability/reliability-event-hubs#resilience-to-region-wide-failures",
+      "checked": "2026-12-27",
+      "note": "Read in search excerpts. Geo-replication offers synchronous and asynchronous modes: https://learn.microsoft.com/azure/event-hubs/geo-replication."
+    },
+    {
+      "claim": "Azure Stream Analytics guarantees exactly-once processing and at-least-once delivery to output sinks, so duplicate output records can occur. Exactly-once delivery is achievable with specific outputs such as Azure Cosmos DB (upsert) and Azure SQL (with a unique constraint on a natural key).",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/stream-analytics-query/event-delivery-guarantees-azure-stream-analytics",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt. The Event Hubs output page also states exactly-once delivery is supported for that output."
+    },
+    {
+      "claim": "Stream Analytics in availability-zone-enabled regions distributes job resources across zones automatically, and the service states 99.9% availability for event processing.",
+      "status": "verified",
+      "source": "https://learn.microsoft.com/azure/stream-analytics/stream-analytics-introduction",
+      "checked": "2026-12-27",
+      "note": "Read in a search excerpt. Zone redundancy is not regional failover; multi-region for a job is a separate design."
+    },
+    {
+      "claim": "A streaming analytics job is not suitable as the synchronous decision step inside a 150 millisecond authorization call.",
+      "status": "assumption",
+      "source": null,
+      "checked": "2026-12-27",
+      "note": "Architectural judgement. No Learn page stating a latency figure was opened in this pass."
+    },
+    {
+      "claim": "Round-trip time between two Azure regions about 1,000 kilometres apart is low enough for strong consistency writes to fit the authorization budget.",
+      "status": "assumption",
+      "source": null,
+      "checked": "2026-12-27",
+      "note": "Unmeasured. The key requires a latency test, not this assumption."
+    }
+  ],
+  "traps": [
+    {
+      "trap": "\"Use Cosmos DB with multi-region writes and strong consistency so both regions write and nobody reads stale data.\"",
+      "why": "Cosmos DB accounts with multiple write regions cannot use strong consistency."
+    },
+    {
+      "trap": "\"Event Hubs Standard with geo-disaster recovery gives zero event loss and fails over by itself.\"",
+      "why": "Metadata geo-disaster recovery does not replicate event data, and failover is always customer-initiated."
+    },
+    {
+      "trap": "\"Stream Analytics is exactly-once, so there is no need for deduplication downstream.\"",
+      "why": "Stream Analytics guarantees at-least-once delivery to sinks; exactly-once delivery depends on the output type and keys."
+    }
+  ]
+}

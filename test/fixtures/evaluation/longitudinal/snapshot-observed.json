@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "sourceKind": "observed",
+  "environment": "pilot",
+  "capturedAt": "2026-11-24T08:00:00Z",
+  "sourceDigest": "6bf1635a8e44539da33a4ba393c84484c31ce8cd474b445c9b5724f71db26de0",
+  "scope": {
+    "id": "claims",
+    "complete": false
+  },
+  "resources": [
+    {
+      "id": "site-claims-api",
+      "type": "Microsoft.Web/sites",
+      "fields": {
+        "region": "northeurope",
+        "identity": "none"
+      }
+    },
+    {
+      "id": "sql-claims",
+      "type": "Microsoft.Sql/servers/databases",
+      "fields": {
+        "region": "westeurope"
+      }
+    }
+  ],
+  "mappings": [
+    {
+      "modelId": "api",
+      "resourceId": "site-claims-api"
+    },
+    {
+      "modelId": "claimsdb",
+      "resourceId": "sql-claims"
+    }
+  ]
+}

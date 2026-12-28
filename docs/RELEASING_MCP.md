@@ -16,7 +16,7 @@ node scripts/check-mcp-package.mjs
 4. Create the release. This publishes the file, so get the owner's approval first.
 
 ```sh
-gh release create mcp-v1.1.0-preview.5 dist-mcp/azweave-mcp-1.1.0-preview.5.tgz --target main --prerelease --title "AzWeave MCP server 1.1.0-preview.5"
+gh release create mcp-v1.1.0-preview.6 dist-mcp/azweave-mcp-1.1.0-preview.6.tgz --target main --prerelease --title "AzWeave MCP server 1.1.0-preview.6"
 ```
 
 5. Follow the published instructions on a computer without a checkout, ask for a design and open it in Studio.

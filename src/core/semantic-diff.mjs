@@ -7,6 +7,7 @@ import {parseSpec} from './architecture-spec.mjs'
 import {trace,impact,operationEdges,endpoints} from './traceability.mjs'
 import {intentChanges} from './intent-impact.mjs'
 import {resolvePolicies,policySections} from '../intelligence/policy-packs.mjs'
+import {inferRenames} from './renames.mjs'
 
 // What changed in the architecture between two sources, not in their text.
 // Positions, ports, canvas and routing metadata never appear: only the
@@ -111,31 +112,9 @@ function normalize({shapes,edges,model={}},rename=id=>id){
   }
 }
 
-// One removed and one added shape with the same icon and label is a rename.
-// A renamed container carries its children, so outer shapes are matched first.
-function renames(before,after){
-  const pairs=[]
-  const rename=id=>{
-    for(const {from,to} of pairs){
-      if(id===from)id=to
-      else if(id.startsWith(from+'.'))id=to+id.slice(from.length)
-    }
-    return id
-  }
-  const signature=s=>stable([s.icon??null,s.label])
-  const depth=id=>id.split('.').length
-  const next=new Set(after.shapes.map(s=>s.id))
-  for(;;){
-    const previous=new Set(before.shapes.map(s=>rename(s.id)))
-    const removed=before.shapes.filter(s=>!next.has(rename(s.id))),added=after.shapes.filter(s=>!previous.has(s.id))
-    const match=removed.sort((a,b)=>depth(a.id)-depth(b.id)||order(a.id,b.id)).map(old=>{
-      const twins=added.filter(s=>signature(s)===signature(old))
-      return twins.length===1&&removed.filter(s=>signature(s)===signature(old)).length===1&&{from:rename(old.id),to:twins[0].id,id:old.id}
-    }).find(Boolean)
-    if(!match)return {pairs:pairs.map(({id,to})=>({from:id,to})).sort((a,b)=>order(a.from,b.from)),rename}
-    pairs.push(match)
-  }
-}
+// One removed and one added shape with the same icon and label is a rename
+// (renames.mjs), so the baseline comparison recognises one by the same rule.
+const renames=(before,after)=>inferRenames(before.shapes,after.shapes,s=>stable([s.icon??null,s.label]))
 
 function section(before,after,fields){
   const added=[],removed=[],changed=[]

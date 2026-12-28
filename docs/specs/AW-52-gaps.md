@@ -192,9 +192,9 @@ The shared check comes first in every step. Studio controls follow in the same c
 **Design.** Start at [semantic diff](../../src/core/semantic-diff.mjs) and the `rename_node` tool.
 
 - When the caller supplies the companion, return it with the references rewritten, as a proposal to save. Never rewrite a file that was not supplied.
-- In a comparison, report a removed and an added component with the same service, fields and connections as a probable rename, and say it is inferred.
+- In a comparison, report a removed and an added component with the same service and label as a probable rename, and say it is inferred. The match must be unique on both sides, as in the source comparison. Fields and connections are not part of it: in the six-month timeline the renamed database later gained `redundancy` and its SQL connection changed, and those read as changes to the renamed component.
 
-**Acceptance.** `Q4` becomes `recoverable`. After a rename with the returned companion, all links resolve. A genuine remove-and-add with different fields is not called a rename.
+**Acceptance.** `Q4` becomes `recoverable`. After a rename with the returned companion, all links resolve. A genuine remove-and-add with another service or label is not called a rename, and neither is an ambiguous match.
 
 **Out of scope.** Renaming across separate diagrams.
 

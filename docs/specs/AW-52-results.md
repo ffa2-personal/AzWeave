@@ -31,7 +31,7 @@ Does an architect using AzWeave make better, more defensible decisions, and leav
 | Silent approval or agreement changes | 0 | 0 across seven changes and one approval | Observed. Met |
 | Independent handoff requirements recovered | ≥ 95% | — | Untested. Needs suite 5 |
 | Critical information lost in supported round trips | 0 | 0 in Studio edits, the Studio return and MCP revisions. Mermaid and D2 export carry no records. | Observed. Met for editable round trips |
-| Reduction in manual reconstruction effort | ≥ 30% | No control arm. 4 of 15 questions fully recoverable, 8 partly, 3 lost. | Baseline only |
+| Reduction in manual reconstruction effort | ≥ 30% | No control arm. 5 of 15 questions fully recoverable, 7 partly, 3 lost. | Baseline only |
 | Advantage on change and handoff | ≥ 15 points | — | Untested. No rival has been scored |
 
 Calibration notes. "Contradictions detected" should count only findings that tell a defect from its control, which gives 6 of 9 since G4, and gave 4 before. "Round trips" should name the supported editable transitions, because Mermaid and D2 are picture formats by design. "Reconstruction effort" needs the suite 5 control arm before it has a baseline.
@@ -80,8 +80,8 @@ Observed. 43 steps, 20 saved revisions, 4 contributors, 2 approved baselines, on
 
 | Result | Questions |
 | --- | --- |
-| Recoverable (4) | Which decision superseded which and why. The design at last approval and what changed since. Which evidence expired and what it weakens. Who approved each baseline and when. |
-| Partial (8) | Why a component was removed (no date or author). Whether a rename carried its history (it reads as removed plus added). Agreed decisions the diagram no longer reflects. Whether a divergence was accepted. Customer priority then and now. How each question was answered. When each change was made. Finding the companion files. |
+| Recoverable (5) | Which decision superseded which and why. The design at last approval and what changed since. Whether a rename carried its history (reported as a probable rename, marked as inferred, since [G7](AW-52-gaps.md#g7)). Which evidence expired and what it weakens. Who approved each baseline and when. |
+| Partial (7) | Why a component was removed (no date or author). Agreed decisions the diagram no longer reflects. Whether a divergence was accepted. Customer priority then and now. How each question was answered. When each change was made. Finding the companion files. |
 | Lost (3) | What an earlier revision looked like. Who made each revision. What an interrupted session intended. |
 
 - The store keeps one file per diagram with no author, time or history. Two of 19 earlier revisions are identifiable, through a baseline digest.
@@ -108,7 +108,7 @@ Observed, on the shared core that Studio uses. No browser session was driven.
 | D2 → AzWeave Workshop copy | preserved | preserved | not carried | not carried | not carried | not carried |
 
 - **Evidence "changed".** Any semantic edit, including relabelling a connection, changes the design digest. The recovery evidence then reads `mismatched` and its requirement `unknown`. The evidence file itself is untouched.
-- **Rename.** `rename_node` reports the affected requirements and suggests targets, but the companion is a separate file. Until the suggestions are applied, coverage fell from 4 of 4 to 2 of 4.
+- **Rename.** `rename_node` reports the affected requirements and suggests targets, but the companion is a separate file. With the companion as the user still holds it, coverage falls from 4 of 4 to 2 of 4. Since [G7](AW-52-gaps.md#g7) `rename_node` also returns that companion with its targets renamed, as a proposal to save, and with it all 8 links resolve.
 - **Contract.** Evidence records are left out by design ([SDA-08](SDA-08-implementation-contract.md)). Only the outcome travels.
 - **Spec Kit.** The answered question `sql-grants`, which `mapping.json` targets, is now written with its answer and the decision it settled ([G8](AW-52-gaps.md#g8)). Still drops the 9 connection labels, 3 non-service components with their nesting, and requirement kinds.
 - **Stale writes.** Refused 6 of 6 times. 8 of 8 untouched records stayed byte-identical.
@@ -167,7 +167,7 @@ Ranked by benchmark weight, then by whether the outcome is unsafe (a wrong desig
 | 4 | Review questions fire whether or not the design already answers them. **Closed by G4.** | D3, D4 and D6 controls, now clean | Correctness | [G4](AW-52-gaps.md#g4) |
 | 5 | Evidence expiry covers recovery time only, and any edit marks all evidence mismatched | D7. Suite 8 evidence column. Suite 3 budget change. | Traceability | [AW-51F](AW-51-review.md#aw-51f), widened by [G5](AW-52-gaps.md#g5) |
 | 6 | No history, author or time between approvals. Companion files are neither listed nor found by name. | Suite 6 Q1, Q9, Q11 to Q15 | Handoff | [AW-30](AW-30-lifecycle.md), widened by [G6](AW-52-gaps.md#g6) |
-| 7 | A rename does not carry the companion, and reads as a removal plus an addition against a baseline | Suite 8 rename. Suite 6 Q4. | Traceability, handoff | [G7](AW-52-gaps.md#g7) |
+| 7 | A rename does not carry the companion, and reads as a removal plus an addition against a baseline. Closed by G7: Q4 is now recoverable. | Suite 8 rename. Suite 6 Q4. | Traceability, handoff | [G7](AW-52-gaps.md#g7) |
 | 8 | Fixed. Spec Kit dropped an answered question that its mapping still targets | Suite 8, contract to Spec Kit | Handoff | [G8](AW-52-gaps.md#g8) |
 | 9 | Dependency rules cover two cases, and a map the assistant wrote can agree with a wrong design | D8. [AW-50 handoff](AW-50-status.md) | Correctness | [AW-35](AW-35-dependencies.md) coverage, [AW-51A](AW-51-review.md#aw-51a) provenance. No new spec. |
 | 10 | Mermaid and compiled D2 exports carry no records and, when measured, said nothing about it. Compiled D2 carries private comments. Both exports now report `omitted` counts and compiled D2 carries a notice; the loss lists are unchanged. | Suite 8 loss lists | Handoff | [G9](AW-52-gaps.md#g9) |

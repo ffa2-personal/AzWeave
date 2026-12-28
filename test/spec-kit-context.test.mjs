@@ -241,15 +241,19 @@ test('6. an answer stays data: embedded fences and headings cannot leave its blo
 
 test('6. a design without answered questions keeps its earlier bytes',async()=>{
   // SHA-256 of the three Orders entries before answered questions were written.
+  // The contract stamps the tool version, so every digest inside the output
+  // changes with a release. Mask them: the rest of the bytes must not move.
+  // These values were checked against the earlier module on the same contract.
+  const stable=text=>sha256(text.replace(/[0-9a-f]{64}/g,'<digest>'))
   const output=prepareSpecKitContext(approved)
-  assert.equal(sha256(JSON.stringify(output)),'ba94b0cdfaf98699370b0aaf3af244a67f1d55b119cdba74b581bc6f9c268414')
+  assert.equal(stable(JSON.stringify(output)),'620a1c9981f0fe9691229530c10285efdb397a6a0797c37ee619780e05ab125f')
   assert.ok(!output.entries[0].text.includes('Answered questions'))
   // The synthetic design gains the answered section after everything it wrote
   // before, and nothing else: digests of its three files before the change.
   const [context,checklist,file]=prepareSpecKitContext(await fabrikam()).entries.map(e=>e.text)
   const at=context.indexOf('\n'+answeredHeading)
   assert.ok(at>0)
-  assert.equal(sha256(context.slice(0,at)),'ac81e033e2e8c46172945f2bd973f2aad70e6972f53f7ca18ff9d3a53bb72c33')
-  assert.equal(sha256(checklist),'b1d12b011a5f5bba1e637ffac6d77462b6be57baf296ff655e97a4e83120d91a')
-  assert.equal(sha256(file),'559f4ea9e7f450623daf153f2c85bd2fbe7150dc2090fb7a65af7b7d6bf0e061')
+  assert.equal(stable(context.slice(0,at)),'b5907aae1861de935b8755c16a01f8bd861d06f5d3a39c6785e776280c454c5b')
+  assert.equal(stable(checklist),'af031f9143293202eea517f79d8212e546b888678a15e0d8679fe7c141d3687a')
+  assert.equal(stable(file),'54e1160c3b07d021a72a9ca2e23e739f83a9fdfc766b0fd668ad660e2ecf12aa')
 })

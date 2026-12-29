@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import net from 'node:net'
-import {execFileSync,spawn,spawnSync} from 'node:child_process'
+import {spawn,spawnSync} from 'node:child_process'
 import {once} from 'node:events'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
@@ -31,10 +31,23 @@ setTimeout(()=>{
   console.error(`The check did not finish in 10 minutes. It stopped at: ${stage}`)
   process.exit(1)
 },600_000).unref()
-// A setup program or uninstaller that waits for something never returns by itself.
-function run(file,args,minutes){
-  try{execFileSync(file,args,{stdio:'inherit',timeout:minutes*60_000})}
-  catch(error){throw error.code==='ETIMEDOUT'?Error(`${file} did not finish in ${minutes} minutes, at: ${stage}`):error}
+// Nothing the check starts shares this program's console or output. In CI
+// that console is the runner's own, so a signal sent to close Studio must not
+// arrive there, and a program that outlives the check must not hold its output.
+const apart={windowsHide:true}
+// A setup program or uninstaller that waits for something never returns by
+// itself, and it works in a copy of itself, so stop the whole tree.
+async function run(file,args,minutes){
+  const child=spawn(file,args,{...apart,stdio:'ignore'})
+  let late=false
+  const timer=setTimeout(()=>{
+    late=true
+    spawnSync('taskkill',['/PID',String(child.pid),'/T','/F'],{...apart,stdio:'ignore',timeout:60_000})
+    child.kill()
+  },minutes*60_000)
+  const [code]=await once(child,'exit').finally(()=>clearTimeout(timer))
+  if(late)throw Error(`${file} did not finish in ${minutes} minutes, at: ${stage}`)
+  if(code)throw Error(`${file} ended with code ${code}, at: ${stage}`)
 }
 const get=(address,options)=>fetch(address,{...options,signal:AbortSignal.timeout(120_000)}).catch(error=>{
   throw error.name==='TimeoutError'?Error(`${address} did not answer in 2 minutes, at: ${stage}`):error
@@ -43,9 +56,9 @@ const env={...process.env,USERPROFILE:home,HOME:home,AZWEAVE_PORT:String(port)}
 for(const name of ['AZWEAVE_DIR','AZWEAVE_ICON_ARCHIVES'])delete env[name]
 const url=`http://127.0.0.1:${port}`
 async function start(){
-  const began=Date.now(),child=spawn(join(app,'node.exe'),[join(app,'start.mjs')],{cwd:root,env,stdio:['ignore','pipe','inherit']})
+  const began=Date.now(),child=spawn(join(app,'node.exe'),[join(app,'start.mjs')],{...apart,cwd:root,env,stdio:['ignore','pipe','pipe']})
   let said=''
-  child.stdout.setEncoding('utf8').on('data',text=>said+=text)
+  for(const stream of [child.stdout,child.stderr])stream.setEncoding('utf8').on('data',text=>said+=text)
   try{
     while(!said.includes('AzWeave is running')){
       assert.equal(child.exitCode,null,'Studio stopped:\n'+said)
@@ -54,13 +67,17 @@ async function start(){
     }
   }catch(error){
     // A Studio left running keeps its folder in use.
-    child.kill()
+    await stop(child).catch(()=>{})
     throw error
   }
   return {child,said,ms:Date.now()-began}
 }
 async function stop(child){
   child.kill()
+  // A program Studio started can still hold these pipes, which would keep
+  // this check running after its last line.
+  child.stdout.destroy()
+  child.stderr.destroy()
   if(child.exitCode!==null||child.signalCode!==null)return
   let timer
   const late=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(`Studio did not stop in 1 minute, at: ${stage}`)),60_000)})
@@ -73,14 +90,19 @@ const post=async(action,body)=>{
   return res.json()
 }
 let installed=false
-function install(){
+// A silent setup program asks Windows Restart Manager which programs use the
+// files it replaces, and closes them. It can still find a Studio that was
+// stopped a moment ago. In CI that signal ended this check and its shell, and
+// at times the runner, which then stopped reporting until the job timed out.
+// The check stops Studio itself, so the setup program closes nothing.
+async function install(){
   at('install')
-  run(setup,['/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',`/DIR=${app}`],5)
+  await run(setup,['/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOCLOSEAPPLICATIONS','/CURRENTUSER',`/DIR=${app}`],5)
   installed=true
 }
 try{
   fs.mkdirSync(home)
-  install()
+  await install()
   for(const name of ['node.exe','start.mjs','server.mjs','mcp.mjs','azweave.ico','unins000.exe','licenses/Node.js.txt','THIRD_PARTY_NOTICES.md'])assert.ok(fs.existsSync(join(app,name)),name)
   assert.ok(fs.existsSync(shortcut),'No Start menu shortcut.')
   for(const name of ['azure.json','microsoft.json'])assert.ok(fs.readFileSync(join(app,'generated',name),'utf8').includes(blankIcon),`The installer holds artwork in ${name}.`)
@@ -118,7 +140,7 @@ try{
 
   // An upgrade replaces what the old version prepared and keeps the designs.
   fs.writeFileSync(join(app,'src','dropped.mjs'),'')
-  install()
+  await install()
   assert.equal(fs.existsSync(join(app,'src','dropped.mjs')),false,'The upgrade kept a file of the old version.')
   assert.equal(fs.existsSync(join(app,'public','app.js')),false)
   at('start after the upgrade')
@@ -129,7 +151,7 @@ try{
   assert.ok(fs.existsSync(join(library,'Orders.azweave')),'Upgrading removed a design.')
 
   at('uninstall')
-  run(join(app,'unins000.exe'),['/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'],3)
+  await run(join(app,'unins000.exe'),['/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'],3)
   // The uninstaller finishes from a copy of itself.
   for(let n=0;n<100&&fs.existsSync(app);n++)await new Promise(resolve=>setTimeout(resolve,300))
   installed=false
@@ -139,7 +161,7 @@ try{
   console.log(`Checked ${setup}`)
 }finally{
   at('clean up')
-  if(installed&&fs.existsSync(join(app,'unins000.exe')))spawnSync(join(app,'unins000.exe'),['/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'],{timeout:180_000})
+  if(installed&&fs.existsSync(join(app,'unins000.exe')))await run(join(app,'unins000.exe'),['/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'],3).catch(()=>{})
   fs.rmSync(root,{recursive:true,force:true,maxRetries:20,retryDelay:300})
   at('finished')
 }

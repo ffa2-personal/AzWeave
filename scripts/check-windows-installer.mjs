@@ -88,7 +88,7 @@ let installs=0
 function install(){
   at('install')
   const log=join(root,`setup-${++installs}.log`)
-  try{run(setup,['/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',`/DIR=${app}`,`/LOG=${log}`],5)}
+  try{run(setup,['/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',`/DIR=${app}`,`/LOG=${log}`,...mode==='noclose'||mode==='quiet'?['/NOCLOSEAPPLICATIONS']:[]],5)}
   finally{
     const lines=fs.existsSync(log)?fs.readFileSync(log,'utf8').split(/\r?\n/):[]
     const found=lines.filter(line=>/restart|application|shut|reboot|in use|clos/i.test(line)&&!/Dest filename|Installing the file|-- File entry --/.test(line))
@@ -134,7 +134,7 @@ try{
   at('second start')
   ;({child,said,ms}=await start())
   await new Promise(resolve=>setTimeout(resolve,500))
-  if(mode==='watch'){
+  if(mode==='watch'||mode==='quiet'){
     at('stop')
     await stop(child)
   }
@@ -143,9 +143,10 @@ try{
 
   // An upgrade replaces what the old version prepared and keeps the designs.
   fs.writeFileSync(join(app,'src','dropped.mjs'),'')
-  if(mode!=='watch')console.log(`Studio ${child.pid} stays running during the upgrade`)
+  const stays=mode!=='watch'&&mode!=='quiet'
+  if(stays)console.log(`Studio ${child.pid} stays running during the upgrade`)
   install()
-  if(mode!=='watch'){
+  if(stays){
     console.log(`After the upgrade Studio ${child.pid}: exit code ${child.exitCode}, signal ${child.signalCode}`)
     mark(`survived the upgrade with Studio running; Studio exit ${child.exitCode}`)
     at('stop')

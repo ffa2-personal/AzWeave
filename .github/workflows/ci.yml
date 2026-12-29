@@ -13,8 +13,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        try: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-        mode: [watch]
+        try: [1, 2, 3, 4, 5, 6, 7, 8]
+        mode: [quiet]
+        include:
+          - {try: 1, mode: noclose}
+          - {try: 2, mode: noclose}
+          - {try: 1, mode: apart}
+          - {try: 2, mode: apart}
+          - {try: 3, mode: apart}
+          - {try: 4, mode: apart}
     runs-on: windows-latest
     timeout-minutes: 20
     steps:

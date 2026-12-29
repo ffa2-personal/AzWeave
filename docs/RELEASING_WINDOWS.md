@@ -11,14 +11,14 @@ Build it on 64-bit Windows with [Inno Setup 6](https://jrsoftware.org/isdl.php).
 npm ci
 npm run build
 npm run build:windows
-node scripts/check-windows-installer.mjs dist-windows/AzWeave-Setup-1.1.0-preview.6.exe
+node scripts/check-windows-installer.mjs dist-windows/AzWeave-Setup-1.1.0-preview.7.exe
 ```
 
 3. Run the installer by hand on a computer without Node.js. Start AzWeave from the Start menu, [verify a first save](INSTALL.md#3-verify-your-first-save), connect an assistant and uninstall.
 4. Create the release. This publishes the file, so get the owner's approval first.
 
 ```sh
-gh release create studio-v1.1.0-preview.6 dist-windows/AzWeave-Setup-1.1.0-preview.6.exe --target main --prerelease --title "AzWeave Studio for Windows 1.1.0-preview.6"
+gh release create studio-v1.1.0-preview.7 dist-windows/AzWeave-Setup-1.1.0-preview.7.exe --target main --prerelease --title "AzWeave Studio for Windows 1.1.0-preview.7"
 ```
 
 The file is not code-signed, so Windows SmartScreen warns before running it. Say so in the release notes. Never replace the file of a published release. Publish a new version instead.

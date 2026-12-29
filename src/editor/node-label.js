@@ -57,8 +57,9 @@ export function editLabel(node,{dialog,api,source,current,commit,create}){
     language.parentElement.hidden=label.format!=='code'
     content.spellcheck=label.format!=='code'
     hint.textContent=label.format==='code'?'Code is displayed only. Ctrl+Enter to save.':'Ctrl+Enter to save.'
-    preview.textContent=label.content?'Rendering preview…':'No visible label'
-    if(!label.content)return
+    if(!label.content){preview.textContent='No visible label';return}
+    // Keep the last drawing until the next one is ready, so typing never blanks it.
+    if(!preview.hasChildNodes())preview.textContent='Rendering preview…'
     timer=setTimeout(async()=>{
       if(!form.isConnected||!popup.open)return
       try{

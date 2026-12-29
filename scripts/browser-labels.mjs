@@ -2,6 +2,35 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 
+// Typing must leave the last preview in place and the dialog where it is.
+async function steadyTyping(page,label){
+  await page.locator('.labelPreview > svg').waitFor()
+  await page.evaluate(()=>{
+    const dialog=document.querySelector('#studioDialog'),preview=document.querySelector('.labelPreview')
+    const frames=window.labelFrames={sizes:new Set(),blank:0,running:true}
+    const sample=()=>{
+      const r=dialog.getBoundingClientRect()
+      frames.sizes.add(Math.round(r.y)+':'+Math.round(r.height))
+      if(!preview.querySelector('svg'))frames.blank++
+      if(frames.running)requestAnimationFrame(sample)
+    }
+    sample()
+  })
+  const before=await page.locator('.labelPreview > svg').elementHandle()
+  await label.press('Control+End')
+  await label.pressSequentially(' and more',{delay:60})
+  await page.waitForFunction(old=>!old.isConnected&&document.querySelector('.labelPreview').textContent.includes('and more'),before)
+  // Clearing the text and starting again keeps the frame still too.
+  const shown=await page.evaluate(()=>window.labelFrames.blank)
+  await label.fill('')
+  await page.locator('.labelPreview',{hasText:'No visible label'}).waitFor()
+  await label.pressSequentially('Again')
+  await page.locator('.labelPreview > svg').waitFor()
+  const sizes=await page.evaluate(()=>{window.labelFrames.running=false;return [...window.labelFrames.sizes]})
+  assert.equal(shown,0,'The preview went blank while typing')
+  assert.equal(sizes.length,1,'The dialog moved or resized while typing: '+sizes.join(', '))
+}
+
 export async function checkLabels(browser,base,dir){
   const page=await browser.newPage({viewport:{width:1440,height:900}})
   const errors=[]
@@ -38,6 +67,8 @@ export async function checkLabels(browser,base,dir){
       await dialog.getByRole('button',{name:'Bold'}).click()
       assert.equal(await label.inputValue(),'**Orders**')
       await dialog.locator('.labelPreview .md-native').waitFor()
+      await steadyTyping(page,label)
+      await label.fill('**Orders**')
       await dialog.getByText('Save label').click()
       await saved('markdown')
       await node.locator('.md-native').waitFor()

@@ -13,6 +13,9 @@ const extra=['LICENSE','THIRD_PARTY_NOTICES.md','docs/AGENT_GUIDE.md','docs/AZWE
 const artwork=['generated/azure.json','generated/microsoft.json']
 // Used only by the icon scripts, so the server's imports do not show them.
 const iconPackages=['fflate','@fabric-msft/svg-icons']
+// Left to npm within the range in package.json, because some company feeds lag
+// behind the version tested here. npm takes the newest one the feed offers.
+const ranged=['@d2lang/d2']
 
 // Packs the MCP server from its own source, with dependencies locked to the
 // versions tested here. Returns the path of the .tgz.
@@ -35,8 +38,8 @@ export async function buildMcp(out){
   // Icon names let search and validation work before the artwork arrives.
   for(const path of artwork)put(path,JSON.stringify(json(path).map(icon=>({...icon,src:blankIcon}))))
   for(const name of ['start.mjs','README.md'])put(name,fs.readFileSync(join(root,'scripts/mcp-package',name)))
-  const {version,license,repository,engines}=json('package.json'),lock=json('package-lock.json')
-  const dependencies=Object.fromEntries([...packages].sort().map(name=>[name,lock.packages['node_modules/'+name].version]))
+  const {version,license,repository,engines,dependencies:declared}=json('package.json'),lock=json('package-lock.json')
+  const dependencies=Object.fromEntries([...packages].sort().map(name=>[name,ranged.includes(name)?declared[name]:lock.packages['node_modules/'+name].version]))
   const manifest={name:'azweave-mcp',version,description:'AzWeave MCP server: draft and check Azure architecture diagrams, then open them in Studio at azweave.com.',
     type:'module',license,repository,homepage:'https://azweave.com',engines,bin:{'azweave-mcp':'start.mjs'},dependencies}
   put('package.json',JSON.stringify(manifest,null,2)+'\n')
@@ -44,7 +47,10 @@ export async function buildMcp(out){
   put('package-lock.json',JSON.stringify({...lock,name:manifest.name,version,packages:{...lock.packages,'':{name:manifest.name,version,license,engines,bin:manifest.bin,dependencies}}}))
   const npm=args=>execSync('npm '+args,{cwd:stage,encoding:'utf8',stdio:['ignore','pipe','inherit']})
   npm('install --package-lock-only --ignore-scripts --no-audit --no-fund --prefer-offline')
-  fs.renameSync(join(stage,'package-lock.json'),join(stage,'npm-shrinkwrap.json'))
+  const shrinkwrap=JSON.parse(fs.readFileSync(join(stage,'package-lock.json'),'utf8'))
+  for(const name of ranged)delete shrinkwrap.packages['node_modules/'+name]
+  put('npm-shrinkwrap.json',JSON.stringify(shrinkwrap,null,2)+'\n')
+  fs.rmSync(join(stage,'package-lock.json'))
   const [{filename}]=JSON.parse(npm('pack --json --ignore-scripts --pack-destination ..'))
   fs.rmSync(stage,{recursive:true,force:true})
   return join(resolve(out),filename)

@@ -65,7 +65,11 @@ test('dependencies are locked to the tested versions',()=>{
   assert.equal(pkg.version,read(join(repo,'package.json')).version)
   assert.deepEqual(pkg.bin,{'azweave-mcp':'start.mjs'})
   assert.deepEqual([pkg.private,pkg.scripts,pkg.devDependencies],[undefined,undefined,undefined])
-  for(const [name,version] of Object.entries(pkg.dependencies))assert.equal(version,lock['node_modules/'+name].version)
+  // D2 is left to npm, which takes 0.5.1 or, from a feed without it, 0.5.0.
+  assert.equal(pkg.dependencies['@d2lang/d2'],'^0.5.0')
+  assert.ok(!('node_modules/@d2lang/d2' in shrinkwrap))
+  for(const [name,version] of Object.entries(pkg.dependencies))
+    if(name!=='@d2lang/d2')assert.equal(version,lock['node_modules/'+name].version)
   const entries=Object.entries(shrinkwrap).filter(([path])=>path)
   assert.ok(entries.length>Object.keys(pkg.dependencies).length)
   for(const [path,entry] of entries){

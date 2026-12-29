@@ -10,6 +10,7 @@ import {largeDiagram} from '../scripts/browser-large-edits.mjs'
 import {inspect,inspectTopology} from '../src/core/inspect.mjs'
 import {previewVisual} from '../src/core/visual-edits.mjs'
 import {carry} from '../src/core/renames.mjs'
+import {mortgageFlow} from '../src/core/flowchart.mjs'
 
 after(disposeD2)
 // The positions Studio writes after a drag: every shape that is not a group.
@@ -77,7 +78,7 @@ test('an edit that a kept arrangement cannot show is arranged again',async()=>{
   assert.equal(await reused(text.replace(/Service/g,'Component')),false)
   // A new direction arranges the diagram again.
   assert.equal(await reused(text.replace('direction: right','direction: down')),false)
-  // Boards are arranged by TALA too.
+  // A new page that starts empty has never been arranged.
   assert.equal(await reused(moved.replace(/\n# @azweave /,'\nlayers: {detail: {x -> y}}\n# @azweave ')),false)
   // Another layout engine has nothing to keep.
   assert.equal((await runD2({text:'# @layout elk\n'+moved,arrangement:true,candidates})).arrangement,undefined)
@@ -285,10 +286,14 @@ for(const format of ['azweave','d2']){
       assert.ok(o.pos.x>=s.pos.x&&o.pos.y>=s.pos.y&&end(o)[0]<=end(s)[0]&&end(o)[1]<=end(s)[1],`${s.id} holds ${o.id}`)
     const fresh=await runD2({text:grown,sourceFormat:format})
     for(const id of ['zone1.cache','edge','zone9.a'])assert.deepEqual(box(second,id).slice(1),box(fresh,id).slice(1),id)
+    // New connectors reach their shapes. Where the engine routes, the others keep the paths TALA drew.
+    connected(second,'new services')
+    if(format==='d2')for(const path of paths(first))assert.ok(paths(second).includes(path),'a connector between unchanged shapes keeps its path')
     // The next edit keeps the new services where they were placed, and the source has no positions.
     const third=await runD2({text:grown.replace('Service 2.2','Gateway'),sourceFormat:format,arrangement:true,candidates:[second.arrangement]})
     assert.equal(third.arrangement.reused,true)
     for(const id of ['zone1.cache','edge','zone9.a','zone9'])assert.deepEqual(box(third,id),box(second,id),id)
+    connected(third,'the next edit')
     assert.deepEqual(pins(grown),{})
   })
 }
@@ -346,10 +351,164 @@ test('Studio draws a move from the arrangement it showed, and the editor never r
   const restarted=await import('../src/server/preview.mjs?arrangement')
   assert.deepEqual(await restarted.preview({text:moved,sourceFormat:'azweave'},{timeout:1,cache}),JSON.parse(JSON.stringify(result)))
   const again=pinAll(moved,result,{'zone1.s1':[0,40]})
-  const next=await restarted.preview({text:again,sourceFormat:'azweave'},{cache,draw:()=>assert.fail('drew a stand-in')})
+  // The restarted engine starts cold, which can take seconds while other tests run.
+  const next=await restarted.preview({text:again,sourceFormat:'azweave'},{cache,timeout:20000,draw:()=>assert.fail('drew a stand-in')})
   assert.equal(next.pending,undefined)
   assert.equal(stored()[0].arrangement.reused,true)
   assert.equal(stored().length,3)
+})
+
+test('tables moved one after another are drawn as TALA would draw them, each connector at its row',async()=>{
+  const text='# @routing clear\ndirection: right\napi: API\norders: {\n  shape: sql-table\n  id: int {constraint: primary-key}\n  customer: int {constraint: foreign-key}\n}\n'+
+    'customers: {\n  shape: sql-table\n  id: int {constraint: primary-key}\n  name: text\n}\norders.customer -> customers.id\napi -> orders\n'
+  let source=text,shown=await runD2({text,arrangement:true})
+  for(const shift of [{orders:[30,80]},{orders:[-60,40],customers:[20,-90]},{orders:[15,15],customers:[15,15],api:[15,15]}]){
+    source=pinAll(source,shown,shift)
+    const kept=await runD2({text:source,arrangement:true,candidates:[shown.arrangement]})
+    assert.equal(kept.arrangement.reused,true)
+    assert.deepEqual(drawing(kept),drawing(await runD2({text:source})))
+    assert.equal(kept.edges.find(e=>e.src==='orders'&&e.dst==='customers').srcMember,'customer')
+    shown=kept
+  }
+})
+
+// Edits one after another, each drawn on the arrangement shown before it.
+async function edits(text,sourceFormat,steps,each){
+  let shown=await runD2({text,sourceFormat,arrangement:true,boardDetails:'inventory'})
+  assert.equal(shown.layout,'tala')
+  for(const [name,edit] of steps){
+    const next=edit(text)
+    assert.notEqual(next,text,name)
+    const kept=await runD2({text:next,sourceFormat,arrangement:true,boardDetails:'inventory',candidates:[shown.arrangement]})
+    await each(name,kept,shown,next)
+    text=next
+    shown=kept
+  }
+}
+const whole=({svg,shapes,edges,boards})=>({svg,shapes,edges,boards:boards.map(b=>b.svg)})
+
+test('swimlanes keep their layout: each edit is drawn as TALA would draw it, without arranging again',async()=>{
+  const lanes=[{id:'lane_1',name:'Applicant',steps:['submit']},{id:'lane_2',name:'Intake',steps:['complete','request']},{id:'lane_3',name:'Underwriting',steps:['review']}]
+  const text='# @layout tala\n'+mortgageFlow.replace('}}','},"lanes":'+JSON.stringify(lanes)+'}')
+  await edits(text,'d2',[
+    ['a new label',t=>t.replace(/^review: .*$/m,'review: "Review the whole application"')],
+    ['a new step',t=>t.replace('# @flowchart','archive: Archive\nreview -> archive\n# @flowchart')],
+    ['a step in another lane',t=>t.replace('"steps":["submit"]','"steps":["submit","archive"]')],
+    ['a new lane',t=>t.replace('"lanes":[','"lanes":[{"id":"lane_9","name":"Audit","steps":[]},')]
+  ],async(name,kept,shown,next)=>{
+    assert.equal(kept.arrangement.reused,true,name)
+    assert.deepEqual(whole(kept),whole(await runD2({text:next,boardDetails:'inventory'})),name)
+  })
+  // Putting steps in lanes, or taking them out, changes the layout: TALA arranges again.
+  const plain='# @layout tala\n'+mortgageFlow
+  const reused=async(source,from)=>(await runD2({text:source,arrangement:true,candidates:[(await runD2({text:from,arrangement:true})).arrangement]})).arrangement.reused??false
+  assert.equal(await reused(plain,text),false)
+  assert.equal(await reused(text,plain),false)
+})
+
+test('a sequence keeps its layout: each edit is drawn as TALA would draw it, without arranging again',async()=>{
+  const text='# @layout tala\nlayout: sequence\nuser: User {shape: person}\nweb: Web app\napi: Orders API\ndb: Database\n'+
+    'user -> web: Sign in\nweb -> api: Token\napi -> db: Query\ndb -> api: Rows\napi -> web: Result\nweb -> user: Page\napi.note: Cached for 5 min\n'
+  await edits(text,'d2',[
+    ['a new message label',t=>t.replace('Sign in','Sign in with a passkey')],
+    ['a new actor and message',t=>t+'cache: Cache\napi -> cache: Store\n'],
+    ['a removed message',t=>t.replace('db -> api: Rows\n','')],
+    ['a renamed actor',t=>t.replace('web: Web app','web: Storefront')]
+  ],async(name,kept,shown,next)=>{
+    assert.equal(kept.arrangement.reused,true,name)
+    assert.deepEqual(whole(kept),whole(await runD2({text:next,boardDetails:'inventory'})),name)
+  })
+})
+
+// Every page of a file: the base and each board.
+const pages=result=>new Map([['',result],...result.boards.map(b=>[b.title,b])])
+const boxes=page=>new Map(page.shapes.map(s=>[s.id,[s.pos.x,s.pos.y,s.width,s.height]]))
+// Each end of every connector is at a shape, not where another engine had one.
+function connected(page,name){
+  const near=([x,y])=>page.shapes.some(s=>x>=s.pos.x-14&&x<=s.pos.x+s.width+14&&y>=s.pos.y-14&&y<=s.pos.y+s.height+14)
+  for(const d of paths(page)){
+    const points=[...d.matchAll(/(-?\d+(?:\.\d+)?)[ ,](-?\d+(?:\.\d+)?)/g)].map(m=>[+m[1],+m[2]])
+    assert.ok(near(points[0])&&near(points.at(-1)),`${name}: a connector ends away from every shape (${d})`)
+  }
+}
+for(const format of ['azweave','d2']){
+  test(`boards of a ${format} file keep their layout page by page`,async()=>{
+    const semantic=format==='azweave',service=(kind,icon)=>semantic?`service: azure.${kind}`:`icon: "azure:${icon}"`
+    const text=largeDiagram(semantic,2,3)+
+      'layers: {\n  detail: {\n    a: A\n    b: B\n    c: C\n    a -> b\n    b -> c\n  }\n}\n'+
+      'scenarios: {\n  failover: {\n    standby: Standby\n    zone1.s2 -> standby: Replicate\n  }\n}\n'+
+      'steps: {\n  one: {\n    zone0.s0.style.opacity: 0.4\n  }\n  two: {\n    queue: Queue\n    zone0.s2 -> queue\n  }\n}\n'
+    // The shapes an edit may change, on the pages it may change them.
+    const expected={
+      'a new label':{ids:['zone0.s1','zone0'],on:null},
+      'a service on the base':{ids:['vault'],on:null},
+      'a shape in a step':{ids:['worker'],on:['two']},
+      'a shape in a layer':{ids:['d'],on:['detail']},
+      'a new step':{ids:[],on:['three']},
+      'a new scenario':{ids:[],on:['recovery']}
+    }
+    await edits(text,format,[
+      ['a new label',t=>t.replace('Service 1.2','Orders API')],
+      ['a service on the base',t=>t.replace('direction: right\n',`direction: right\nvault: Vault {${service('key-vault','key-vaults')}}\nzone0.s0 -> vault\n`)],
+      ['a shape in a step',t=>t.replace('    zone0.s2 -> queue\n','    zone0.s2 -> queue\n    worker: Worker\n    queue -> worker\n')],
+      ['a shape in a layer',t=>t.replace('    b -> c\n','    b -> c\n    d: D\n    c -> d\n')],
+      ['a new step',t=>t.replace(/\n\}\n$/,'\n  three: {\n    monitor: Monitor\n    queue -> monitor\n  }\n}\n')],
+      ['a new scenario',t=>t.replace('scenarios: {\n','scenarios: {\n  recovery: {\n    backup: Backup\n    zone1.s0 -> backup\n  }\n')]
+    ],async(name,kept,shown)=>{
+      assert.equal(kept.arrangement.reused,true,name)
+      const {ids,on}=expected[name],before=pages(shown)
+      for(const [title,page] of pages(kept)){
+        connected(page,`${name}, ${title||'base'}`)
+        const was=before.get(title)
+        if(!was){
+          assert.ok(on.includes(title),`${name}: ${title} is new`)
+          continue
+        }
+        const old=boxes(was)
+        for(const [id,box] of boxes(page)){
+          if(ids.includes(id)&&(!on||on.includes(title)))continue
+          assert.deepEqual(box,old.get(id),`${name}: ${id} on ${title||'the base'}`)
+        }
+      }
+    })
+  })
+}
+
+test('a new step starts from the step before it, and a new scenario from its parent',async()=>{
+  const text='direction: right\nweb: Web\napi: API\nweb -> api\nsteps: {\n  one: {\n    db: Data\n    api -> db\n  }\n}\n'
+  await edits(text,'d2',[
+    ['a new step',t=>t.replace(/\n\}\n$/,'\n  two: {\n    cache: Cache\n    api -> cache\n  }\n}\n')],
+    ['a new scenario',t=>t+'scenarios: {\n  outage: {\n    backup: Backup\n    api -> backup\n  }\n}\n']
+  ],async(name,kept,shown)=>{
+    assert.equal(kept.arrangement.reused,true,name)
+    const now=pages(kept),before=pages(shown)
+    const [page,from]=name==='a new step'?[now.get('two'),before.get('one')]:[now.get('outage'),before.get('')]
+    for(const [id,box] of boxes(from))assert.deepEqual(boxes(page).get(id),box,`${name}: ${id}`)
+    connected(page,name)
+  })
+})
+
+test('a sequence inside a diagram moves as one box, and its contents are drawn as TALA draws them',async()=>{
+  const text='# @layout tala\ndirection: right\nweb: Web\napi: API\nweb -> api: Call\n'+
+    'flow: Sign-in {\n  layout: sequence\n  user: User\n  idp: Identity\n  app: App\n  user -> idp: Credentials\n  idp -> user: Token\n  user -> app: Token\n}\napi -> flow: Uses\n'
+  // The sequence relative to its own corner.
+  const inside=result=>{
+    const {pos}=result.shapes.find(s=>s.id==='flow')
+    return result.shapes.filter(s=>s.id.startsWith('flow.')).map(s=>[s.id,s.pos.x-pos.x,s.pos.y-pos.y,s.width,s.height])
+  }
+  await edits(text,'d2',[
+    ['a new label outside',t=>t.replace('api: API','api: Orders API')],
+    ['a new message',t=>t.replace('  user -> app: Token\n','  user -> app: Token\n  app -> user: Page\n')],
+    ['a new actor',t=>t.replace('  app: App\n','  app: App\n  db: Database\n').replace('  app -> user: Page\n','  app -> db: Read\n  app -> user: Page\n')],
+    ['a new shape outside',t=>t.replace('web -> api: Call','web -> api: Call\nvault: Vault\napi -> vault')]
+  ],async(name,kept,shown,next)=>{
+    assert.equal(kept.arrangement.reused,true,name)
+    const fresh=await runD2({text:next}),at=(result,id)=>result.shapes.find(s=>s.id===id)
+    assert.deepEqual(at(kept,'flow').pos,at(shown,'flow').pos,name)
+    assert.deepEqual([at(kept,'flow').width,at(kept,'flow').height],[at(fresh,'flow').width,at(fresh,'flow').height],name)
+    assert.deepEqual(inside(kept),inside(fresh),name)
+    assert.deepEqual(box(kept,'web'),box(shown,'web'),name)
+  })
 })
 
 test('Studio draws a Code edit from the arrangement it showed, and Reapply layout asks TALA again',async t=>{

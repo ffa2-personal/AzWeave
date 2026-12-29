@@ -19,7 +19,7 @@ import {linkWarnings} from './links.mjs'
 import {smallText} from './legibility.mjs'
 import {sizePeople,sizePeopleOnce} from './person-size.mjs'
 import {deprecations} from './d2-deprecations.mjs'
-import {captureArrangement,keepArrangement,talaSizes} from './arrangement.mjs'
+import {boardKey,captureArrangement,captureBoard,drawnBetween,keepArrangement,strayed,talaSizes} from './arrangement.mjs'
 
 // Each D2 instance has its own WASM worker. A check (or the two sides of a
 // comparison) must never sit in front of the next editor render.
@@ -110,9 +110,11 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
     // A move or rename reads keys and connections, never where shapes are.
     const layout=previewLayout==='elk'||move?'elk':layoutOf(text)
     // An edit can keep an earlier TALA arrangement; see arrangement.mjs.
-    let kept=null,quick=null
+    let kept=null,quick=null,rows=null
     if(layout==='tala'&&candidates?.length&&!check&&!nodeLabel&&!move&&!compare){
       quick=await engine.compile(d2,{layout:'elk',pad:32}).catch(()=>null)
+      // Read the rows connectors join before their paths are replaced.
+      rows=quick&&memberPathsOf(quick)
       kept=quick&&keepArrangement(quick,candidates,pins(text),text)
     }
     // TALA is slow, so it arranges a diagram with people once. Edits work on
@@ -153,22 +155,7 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
     // Shapes without a manual position stay where a kept arrangement drew them.
     const positions={...kept?.positions,...pins(text)}
     const nodes=new Map(diagram.shapes.map(s=>[s.id,s]))
-    // The renderer collapses column endpoints to the parent table. Retain
-    // the actual row selected by the compiler without changing shape IDs.
-    const memberPaths=new Map()
-    if(diagram.shapes.some(node=>node.columns?.length)){
-      for(const [i,edge] of diagram.connections.entries()){
-        const raw=graph.edges?.[i]
-        if(!raw?.route?.length||raw.index!==Number(edge.id.match(/\[(\d+)\]$/)?.[1])||
-          raw.route[0].x!==edge.route?.[0]?.x||raw.route[0].y!==edge.route?.[0]?.y)continue
-        const paths={}
-        for(const side of ['src','dst']){
-          const column=nodes.get(edge[side])?.columns?.[raw[side+'TableColumnIndex']]
-          if(column)paths[side+'Member']=column.name.label
-        }
-        if(paths.srcMember||paths.dstMember)memberPaths.set(i,paths)
-      }
-    }
+    const memberPaths=kept?rows:memberPathsOf({diagram,graph})
     const sequence=isSequence(graph.root.attributes)
     if(semantic){
       for(const {id} of [...compiled.model.services,...compiled.model.boundaries]){
@@ -187,41 +174,25 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
           message:`Drawn and declared connections for ${id} differ. Check scopes, wildcards and overrides; declare each base connection explicitly.`})
       }
     }
-    const children=new Map()
-    for(const node of nodes.values()){
-      // Dots inside quoted key segments do not introduce an ancestor.
-      let end=node.id.lastIndexOf('.')
-      while(end>0&&!nodes.has(node.id.slice(0,end)))end=node.id.lastIndexOf('.',end-1)
-      if(end>0){
-        const parent=node.id.slice(0,end)
-        if(!children.has(parent))children.set(parent,[])
-        children.get(parent).push(node)
-      }
-    }
+    const children=childrenOf(nodes)
     const direction=graph.root.attributes?.direction?.value||'down'
     const lanes=layoutLanes(graph.ast,diagram,nodes,direction,children)
-    const moved=new Set(),{sizes}=canvasState(text),original=new Map()
-    for(const node of nodes.values()){
-      if(lanes||!Object.hasOwn(positions,node.id)||children.has(node.id))continue
-      const [x,y]=positions[node.id]
-      if(x!==node.pos.x||y!==node.pos.y)moved.add(node.id)
-      original.set(node.id,node.pos)
-      node.pos={x,y}
-    }
-    for(const [id,items] of [...children].sort(([a],[b])=>b.length-a.length)){
-      if(!items.some(s=>moved.has(s.id))&&!sizes.has(id)&&!kept?.stale.has(id))continue
-      const group=nodes.get(id)
-      const x=Math.min(...items.map(s=>s.pos.x))-32
-      const y=Math.min(...items.map(s=>s.pos.y))-(group.icon?90:60)
-      const [width,height]=sizes.get(id)||[0,0]
-      group.width=Math.max(width,group.labelWidth+52,...items.map(s=>s.pos.x+s.width+32-x))
-      group.height=Math.max(height,...items.map(s=>s.pos.y+s.height+32-y))
-      group.pos={x,y}
-      moved.add(id)
-    }
+    // The boxes each connector's path was drawn between, before any box moves.
+    const between=drawnBetween(diagram,kept?.between)
+    const {sizes}=canvasState(text),original=new Map()
+    const moved=lanes?new Set():place(nodes,children,positions,original)
+    fitGroups(nodes,children,moved,id=>sizes.has(id)||kept?.stale.has(id),sizes)
     // The arrangement as drawn, before connectors are routed between the shapes.
-    if(arrangement&&layout==='tala')extra.arrangement={...captureArrangement({diagram,graph},text),...kept?{reused:true}:{}}
-    const ports=readPorts(text),manual=!!lanes||Object.keys(positions).length>0
+    if(arrangement&&layout==='tala')extra.arrangement={...captureArrangement({diagram,graph},text,between),...kept?{reused:true}:{}}
+    // Every connector is routed again once a shape has a manual position. On
+    // a kept arrangement without one, only those whose ends changed are.
+    const ports=readPorts(text),manual=!!lanes||Object.keys(pins(text)).length>0
+    const stray=kept&&!manual?strayed(diagram,between,kept.inner):null
+    // A path follows its shape from where the path was drawn.
+    const origin=carried=>(edge,side,node)=>{
+      const box=carried?.get(edge.id)?.[side]
+      return box&&original.has(node.id)?{x:box[0],y:box[1]}:original.get(node.id)
+    }
     // The clear router owns every path and caption; boxes stay where they are.
     const clear=(!!lanes||routingOf(text,semantic)==='clear')&&!check&&!sequence
     // One budget of search steps for the whole file, the base board first.
@@ -233,7 +204,7 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
     const budget={left:Number.isSafeInteger(routingBudget)?Math.max(0,Math.min(fileBudget,routingBudget)):fileBudget,boards:count}
     const base=clear?routeBoard(diagram,ports,budget,null,count?budget.left/2:budget.left):null
     const routing=base?.report
-    if(manual||ports.size)applyFallback(diagram,ports,base,nodes,diagram.shapes.filter(s=>!children.has(s.id)),manual,original)
+    if(manual||ports.size||stray?.size)applyFallback(diagram,ports,base,nodes,diagram.shapes.filter(s=>!children.has(s.id)),manual,origin(kept?.between),stray)
     if(routing)extra.routing={engine:'clear',...routing,boxes:base.input.boxes,walls:base.input.walls,
       edges:base.input.edges.map(e=>{
         const route=base.routes.get(e.id),{x,y,width,height}=route?.caption||{}
@@ -268,19 +239,32 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
       for(const kind of ['layers','scenarios','steps']){
         for(const child of parent[kind]||[]){
           const keys=[...path,kind,child.name],own=kind==='layers'?none:fixed
+          const root=source[kind]?.find(b=>b.name===child.name)
+          // A board drawn on an earlier arrangement: new shapes take their
+          // places, changed groups fit their contents, and the connectors
+          // whose ends changed are routed again.
+          const plan=kept?.boards.get(child),nodes=new Map(child.shapes.map(s=>[s.id,s])),groups=plan&&childrenOf(nodes)
+          const between=drawnBetween(child,plan?.between)
+          if(plan)fitGroups(nodes,groups,place(nodes,groups,plan.positions),id=>plan.stale.has(id))
+          if(extra.arrangement)extra.arrangement.boards[boardKey(keys)]=captureBoard({diagram:child,graph:root},between)
+          const stray=plan?strayed(child,between,plan.inner):null
           // A scenario or step also keeps the lines its parent drew, where nothing near them changed.
           const routed=clear?routeBoard(child,own,budget,kind==='layers'?null:above,budget.left/budget.boards):null
           if(clear)budget.boards--
-          if(routed&&own.size&&routed.report.unrouted.some(id=>own.has(id))){
-            const nodes=new Map(child.shapes.map(s=>[s.id,s]))
-            applyFallback(child,own,routed,nodes,routed.input.boxes.filter(b=>!b.group).map(b=>nodes.get(b.id)),false)
+          const fixedSides=routed&&own.size&&routed.report.unrouted.some(id=>own.has(id))
+          if(fixedSides||stray?.size){
+            const obstacles=routed?routed.input.boxes.filter(b=>!b.group).map(b=>nodes.get(b.id)):child.shapes.filter(s=>!groups.has(s.id))
+            const drawnAt=(edge,side)=>{
+              const box=between.get(edge.id)?.[side]
+              return box&&{x:box[0],y:box[1]}
+            }
+            applyFallback(child,fixedSides?own:new Map([...own].filter(([id])=>stray.has(id))),routed,nodes,obstacles,false,drawnAt,stray)
           }
           let links=[]
           if(kind!=='layers'&&inherited?.length){
             const nodes=new Map(boardInventory(child).shapes.map(s=>[s.id,s]))
             links=inherited.filter(({from,to,broken})=>!broken&&blockType(nodes.get(from))&&nodes.has(to))
           }
-          const root=source[kind]?.find(b=>b.name===child.name)
           if(child.shapes.length){
             const svg=explainSvg(await engine.render(child,renderOptions),child.shapes,links),small=smallText(svg,child)
             boards.push({key:JSON.stringify(keys),title:keys.filter((_,i)=>i%2).join(' / '),
@@ -314,22 +298,85 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
   }
 }
 
+// The renderer collapses column endpoints to the parent table. Retain the
+// actual row selected by the compiler without changing shape IDs.
+function memberPathsOf({diagram,graph}){
+  const memberPaths=new Map()
+  if(!diagram.shapes.some(node=>node.columns?.length))return memberPaths
+  const nodes=new Map(diagram.shapes.map(s=>[s.id,s]))
+  for(const [i,edge] of diagram.connections.entries()){
+    const raw=graph.edges?.[i]
+    if(!raw?.route?.length||raw.index!==Number(edge.id.match(/\[(\d+)\]$/)?.[1])||
+      raw.route[0].x!==edge.route?.[0]?.x||raw.route[0].y!==edge.route?.[0]?.y)continue
+    const paths={}
+    for(const side of ['src','dst']){
+      const column=nodes.get(edge[side])?.columns?.[raw[side+'TableColumnIndex']]
+      if(column)paths[side+'Member']=column.name.label
+    }
+    if(paths.srcMember||paths.dstMember)memberPaths.set(i,paths)
+  }
+  return memberPaths
+}
+
+// Each group's members. Dots inside quoted key segments do not introduce an ancestor.
+function childrenOf(nodes){
+  const children=new Map()
+  for(const node of nodes.values()){
+    let end=node.id.lastIndexOf('.')
+    while(end>0&&!nodes.has(node.id.slice(0,end)))end=node.id.lastIndexOf('.',end-1)
+    if(end>0){
+      const parent=node.id.slice(0,end)
+      if(!children.has(parent))children.set(parent,[])
+      children.get(parent).push(node)
+    }
+  }
+  return children
+}
+// Put each shape that is not a group at its position. Returns those that moved.
+function place(nodes,children,positions,original){
+  const moved=new Set()
+  for(const node of nodes.values()){
+    if(!Object.hasOwn(positions,node.id)||children.has(node.id))continue
+    const [x,y]=positions[node.id]
+    if(x!==node.pos.x||y!==node.pos.y)moved.add(node.id)
+    original?.set(node.id,node.pos)
+    node.pos={x,y}
+  }
+  return moved
+}
+// Fit a group to its members again when one of them moved or `stale` says so.
+function fitGroups(nodes,children,moved,stale,sizes=new Map()){
+  for(const [id,items] of [...children].sort(([a],[b])=>b.length-a.length)){
+    if(!items.some(s=>moved.has(s.id))&&!stale(id))continue
+    const group=nodes.get(id)
+    const x=Math.min(...items.map(s=>s.pos.x))-32
+    const y=Math.min(...items.map(s=>s.pos.y))-(group.icon?90:60)
+    const [width,height]=sizes.get(id)||[0,0]
+    group.width=Math.max(width,group.labelWidth+52,...items.map(s=>s.pos.x+s.width+32-x))
+    group.height=Math.max(height,...items.map(s=>s.pos.y+s.height+32-y))
+    group.pos={x,y}
+    moved.add(id)
+  }
+}
+
 // D2's automatic routes predate manual positions and fixed sides. Apply the
-// same fallback to an inherited connector when its step runs out of room.
-function applyFallback(board,ports,routed,nodes,obstacles,manual,original){
+// same fallback to an inherited connector when its step runs out of room, and
+// to the connectors in `stray`, whose ends changed on a kept arrangement.
+// `origin` tells where a shape was when a connector's path was drawn.
+function applyFallback(board,ports,routed,nodes,obstacles,manual,origin,stray){
   const managed=new Set(routed?.report.left)
   for(const edge of board.connections){
-    if(routed?.routes.has(edge.id)||(!manual&&!ports.has(edge.id)))continue
+    if(routed?.routes.has(edge.id)||(!manual&&!ports.has(edge.id)&&!stray?.has(edge.id)))continue
     let a=nodes.get(edge.src),b=nodes.get(edge.dst)
     if(!a||!b)continue
     if(managed.has(edge.id)){
       // Preserve D2's row and member anchors. A common translation keeps
       // every bend; a relative move needs a new path between those anchors.
-      const shift=node=>{
-        const pos=original?.get(node.id)??node.pos
+      const shift=(node,side)=>{
+        const pos=origin?.(edge,side,node)??node.pos
         return {x:node.pos.x-pos.x,y:node.pos.y-pos.y}
       }
-      const u=shift(a),v=shift(b)
+      const u=shift(a,'src'),v=shift(b,'dst')
       const plus=(p,d)=>({x:p.x+d.x,y:p.y+d.y})
       if(u.x===v.x&&u.y===v.y){
         if(u.x||u.y)edge.route=edge.route.map(p=>plus(p,u))

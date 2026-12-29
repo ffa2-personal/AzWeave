@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict'
 import {readFileSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {mortgageFlow} from '../src/core/flowchart.mjs'
 
 // An edit in Code before anything is pinned, a move, a new note, service or
 // connection, a removal, a new label or a new size, or a move into another
 // group or out of one, on a large TALA diagram that is already arranged keeps
 // that arrangement: no new layout runs, until Reapply layout asks for one,
 // and the drawing is back within a few seconds. Prints the timings so a
-// regression is visible in the log.
+// regression is visible in the log. The same holds for a file with boards,
+// page by page, for swimlanes and for a sequence.
 const kinds=[
   ['app-service','app-services'],['functions','function-apps'],['sql-database','sql-database'],
   ['storage-account','storage-accounts'],['key-vault','key-vaults'],['api-management','api-management-services'],
@@ -280,6 +282,50 @@ export async function checkLargeEdits(browser,base,dir,{report=console.log,limit
       assert.ok(arranged.calls.some(c=>c.action==='d2'&&(c.wait||c.pending||c.layout==='tala')),'TALA arranges again')
       report(`${ext} reapply: settled ${Math.round(arranged.settled)} ms`,JSON.stringify(arranged.calls))
       await reapply.waitFor({state:'hidden'})
+    }
+    // Boards, swimlanes and a sequence: an edit in Code is drawn on what was
+    // shown, on every page, and nothing is arranged again.
+    const steps='steps: {\n  one: {\n    queue: Queue\n    zone0.s2 -> queue\n  }\n  two: {\n    worker: Worker\n    queue -> worker\n  }\n}\n'+
+      'layers: {\n  detail: {\n    a: A\n    b: B\n    a -> b\n  }\n}\n'
+    const lanes=[{id:'lane_1',name:'Applicant',steps:['submit']},{id:'lane_2',name:'Intake',steps:['complete','request']},{id:'lane_3',name:'Underwriting',steps:['review']}]
+    const onBase=line=>text=>text.replace('direction: right\n','direction: right\n'+line+'\nextra -> zone0.s0\n')
+    const kinds=[
+      ['Lanes.d2','# @layout tala\n'+mortgageFlow.replace('}}','},"lanes":'+JSON.stringify(lanes)+'}'),text=>text+'archive: Archive\nreview -> archive\n','Archive'],
+      ['Sequence.d2','# @layout tala\nlayout: sequence\nuser: User\nweb: Web app\napi: Orders API\nuser -> web: Sign in\nweb -> api: Token\napi -> web: Result\n',
+        text=>text+'cache: Cache\napi -> cache: Store\n','Cache'],
+      ['Boards.azweave',largeDiagram(true,2,6)+steps,onBase('extra: Extra {service: azure.key-vault}'),'Extra','Step · two'],
+      ['Boards.d2',largeDiagram(false,2,6)+steps,onBase('extra: Extra {icon: "azure:key-vaults"}'),'Extra','Step · two']
+    ]
+    for(const [name,text,edit,label,board] of kinds){
+      const path=join(dir,name)
+      writeFileSync(path,text)
+      files.push(path)
+      await $('.previewBrand').click()
+      let start=await now()
+      await page.getByRole('button',{name:'Open '+name,exact:true}).click()
+      await $('#fileSwitch[data-filename="'+name+'"]').waitFor({state:'attached'})
+      await $('#drawing svg').first().waitFor()
+      const opened=await settle(start)
+      report(`${name} open: ${Math.round(opened.settled)} ms`,JSON.stringify(opened.calls))
+      await $('button[data-mode=split]').click()
+      start=await now()
+      await $('#editor .cm-content').fill(edit(readFileSync(path,'utf8')))
+      await $('#drawing svg text').filter({hasText:label}).first().waitFor()
+      const coded=await drawn(start),code=await settle(start)
+      results.push({ext:name,action:'code',drawn:Math.round(coded),settled:Math.round(code.settled),calls:code.calls})
+      report(`${name} code: drawn ${Math.round(coded)} ms, settled ${Math.round(code.settled)} ms`,JSON.stringify(code.calls))
+      assert.ok(await page.evaluate(()=>document.querySelector('#drawing svg').dataset.kept!==undefined),name+' is drawn on the arrangement shown')
+      assert.doesNotMatch(readFileSync(path,'utf8'),/^# @azweave /m,'an edit in Code sets no positions')
+      await $('button[data-mode=canvas]').click()
+      await shot?.(page,name)
+      if(!board)continue
+      // The step shows the new service too.
+      await $('#modebar .front .outline').filter({hasText:'Views'}).click()
+      await $('#boardPage').selectOption({label:board})
+      await $('#exploreCanvas svg text').filter({hasText:label}).first().waitFor()
+      await shot?.(page,name+'-step')
+      await $('#boardPage').selectOption({index:0})
+      await page.keyboard.press('Escape')
     }
     if(limits)for(const r of results){
       // No call after an edit waits for TALA or shows a stand-in, and the drawing is back promptly.

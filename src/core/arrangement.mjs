@@ -12,8 +12,13 @@
 // A changed shape may then overlap its neighbours: nothing moves to make room,
 // and Reapply layout arranges the whole diagram again. A move draws exactly
 // what a new TALA layout would. Anything else arranges again.
+//
+// Every board of a file keeps its own arrangement. Swimlanes place their steps
+// from the sizes kept here. D2 arranges a sequence by its own rules, the same
+// in every engine, so ELK's drawing of one is TALA's.
 import {personSize} from './person-size.mjs'
 import {inferRenames} from './renames.mjs'
+import {isSequence} from './d2-source.mjs'
 
 const shapeFields=['pos','width','height','labelPosition','iconPosition']
 const edgeFields=['route','labelPosition','labelPercentage','isCurve']
@@ -28,6 +33,15 @@ function identity(shape,object){
   return JSON.stringify([own,width?.value??w,height?.value??h])
 }
 const objectsOf=({diagram,graph})=>graph?.objects?.length===diagram.shapes.length?graph.objects:null
+// Every board of a file with its graph, the base first. Its path is its key.
+const kinds=['layers','scenarios','steps']
+function boardsOf(diagram,graph,path=[]){
+  const list=[{key:JSON.stringify(path),path,diagram,graph}]
+  for(const kind of kinds)for(const child of diagram[kind]||[])
+    list.push(...boardsOf(child,graph?.[kind]?.find(b=>b.name===child.name),[...path,kind,child.name]))
+  return list
+}
+const boxOf=s=>s?[s.pos.x,s.pos.y,s.width,s.height]:null
 
 // Each shape's parent. Dots inside quoted key segments do not introduce an ancestor.
 function parents(shapes){
@@ -158,15 +172,36 @@ function underCurrentIds(candidate,diagram,objects){
   }
 }
 
-export function captureArrangement(compiled,text){
-  const {diagram}=compiled,objects=objectsOf(compiled)
+// The two boxes each connector's path was drawn between: those an earlier
+// arrangement recorded, or the boxes as they are now. Manual positions and
+// fitted groups move boxes afterwards, and a path follows from where it was.
+export function drawnBetween(diagram,carried){
+  const shapes=new Map(diagram.shapes.map(s=>[s.id,s]))
+  return new Map(diagram.connections.map(e=>[e.id,carried?.get(e.id)||{src:boxOf(shapes.get(e.src)),dst:boxOf(shapes.get(e.dst))}]))
+}
+// Connectors whose path no longer fits: an end is not the box the path was drawn to.
+export function strayed(diagram,between,inner){
+  const shapes=new Map(diagram.shapes.map(s=>[s.id,s])),same=(a,b)=>!a||!b||a.every((value,i)=>value===b[i])
+  return new Set(diagram.connections.filter(e=>!inner?.has(e.id)&&
+    ['src','dst'].some(side=>!same(between.get(e.id)?.[side],boxOf(shapes.get(e[side]))))).map(e=>e.id))
+}
+
+// One board as drawn: shapes where they are, and connectors as the engine or
+// an earlier arrangement drew them, before they are routed again.
+export function captureBoard({diagram,graph},between){
+  const objects=objectsOf({diagram,graph})
   return {
     shapes:Object.fromEntries(diagram.shapes.map((s,i)=>[s.id,{...pick(s,shapeFields),identity:identity(s,objects?.[i])}])),
-    edges:Object.fromEntries(diagram.connections.map(e=>[e.id,{id:e.id,src:e.src,dst:e.dst,...pick(e,edgeFields)}])),
-    settings:settingsOf(text),
+    edges:Object.fromEntries(diagram.connections.map(e=>[e.id,{id:e.id,src:e.src,dst:e.dst,...pick(e,edgeFields),
+      ...between?.has(e.id)?{between:between.get(e.id)}:{}}])),
     groups:Object.fromEntries([...members(diagram.shapes)].map(([id,list])=>[id,list.sort()]))
   }
 }
+// The base board. The other boards are added under their keys as they are drawn.
+export function captureArrangement(compiled,text,between){
+  return {...captureBoard(compiled,between),settings:settingsOf(text),boards:{}}
+}
+export const boardKey=path=>JSON.stringify(path)
 
 // Where a new shape without a position goes, given where every placed shape
 // is: below the members of the group it joins, in a row, or to the right of
@@ -205,31 +240,52 @@ function place(diagram,fresh,added,up,at){
   }
   return result
 }
-// The settings in the source that arrange shapes: directions, grids and
-// `near`. A diagram whose settings changed is arranged again.
-const settingsOf=text=>JSON.stringify((String(text).match(/^[ \t]*(?:[\w.\-"]+\.)?(?:direction|grid-rows|grid-columns|grid-gap|vertical-gap|horizontal-gap|near)[ \t]*:.*$/gm)||[]).map(line=>line.trim()))
+// The settings in the source that arrange shapes: directions, grids, `near`
+// and whether steps are in swimlanes. A diagram whose settings changed is
+// arranged again.
+const settingsOf=text=>JSON.stringify([
+  ...(String(text).match(/^[ \t]*(?:[\w.\-"]+\.)?(?:direction|grid-rows|grid-columns|grid-gap|vertical-gap|horizontal-gap|near)[ \t]*:.*$/gm)||[]).map(line=>line.trim()),
+  ...(/^# @flowchart .*"lanes":\s*\[\s*\{/m.test(text)?['swimlanes']:[])])
 
-// `compiled` is a fresh ELK compile of the new source. If one of the
-// candidates fits, its geometry replaces ELK's in place. Returned are the
-// groups whose contents changed, to be fitted to their contents again, and a
-// position for every shape that has no manual one: where it was drawn, or a
-// place for a new shape. Those positions are drawn, never saved. A diagram
-// with such shapes keeps an arrangement only if at least half of its shapes
-// are unchanged from it, so another diagram never borrows it.
-export function keepArrangement(compiled,candidates,positions,text){
-  const {diagram}=compiled,objects=objectsOf(compiled)
-  // Boards, sequences and swimlanes are arranged by rules of their own.
-  if(!objects||['layers','scenarios','steps'].some(kind=>diagram[kind]?.length)||
-    /^\s*(?:layout:\s*sequence|shape:\s*sequence[-_]diagram)\b/m.test(text)||/^# @flowchart .*"lanes"/m.test(text))return null
+// One board of a fresh ELK compile. If one of the candidates fits, returned is
+// a function that replaces ELK's geometry with the candidate's in place and
+// tells what is left to do: the groups whose contents changed, to be fitted to
+// their contents again; a position for every shape that has no manual one,
+// where it was drawn or a place for a new shape; the boxes each connector's
+// path was drawn between; and the connectors inside a sequence. A board with
+// shapes that have no manual position keeps an arrangement only if at least
+// half of its shapes are unchanged from it, so another diagram never borrows it.
+function planBoard(diagram,objects,candidates,positions,settings){
   const inside=members(diagram.shapes),up=parents(diagram.shapes),linked=new Set(diagram.connections.flatMap(e=>[e.src,e.dst]))
-  const settings=settingsOf(text)
+  const ids=new Set(diagram.shapes.map(s=>s.id))
+  // A sequence inside a diagram is one box to the arrangement. D2 arranges
+  // its contents, the same in every engine, so they move with the box.
+  const sequences=new Set(diagram.shapes.filter((s,i)=>inside.has(s.id)&&(s.sequenceRole==='container'||isSequence(objects[i].attributes))).map(s=>s.id))
+  const within=new Map()
+  for(const id of sequences)for(const member of inside.get(id))within.set(member,id)
+  // Messages and lifelines, which end outside the list of shapes.
+  const inner=e=>within.has(e.src)&&(within.get(e.dst)===within.get(e.src)||!ids.has(e.dst))
   for(const candidate of candidates){
     if(!candidate?.shapes)continue
-    const earlier=underCurrentIds(candidate,diagram,objects),geometry=new Map(),changed=new Set(),fresh=new Set(),added=new Set()
+    const earlier=underCurrentIds(candidate,diagram,objects),geometry=new Map(),changed=new Set(),fresh=new Set(),added=new Set(),shift=new Map()
     let leaves=0,unchanged=0,unpinned=false
     const fits=diagram.shapes.every((s,i)=>{
+      if(within.has(s.id))return true
       const old=earlier.shapes[s.id],leaf=!inside.has(s.id)
       const how=old&&change(old.identity,s,objects[i])
+      if(sequences.has(s.id)){
+        // A new sequence has no place yet. TALA draws the box of a sequence a
+        // pixel smaller each way than ELK does, as measured.
+        if(!old)return false
+        const width=s.width-1,height=s.height-1
+        geometry.set(s.id,{pos:structuredClone(old.pos),width,height})
+        shift.set(s.id,{x:old.pos.x-s.pos.x,y:old.pos.y-s.pos.y})
+        const resized=width!==old.width||height!==old.height
+        if(resized||!how.same)changed.add(s.id)
+        leaves++
+        if(!resized&&how.same)unchanged++
+        return true
+      }
       // A group is fitted to its members; a new one is fitted from nothing.
       const box=!leaf?old?pick(old,shapeFields):{}:!old?settle(s,linked,objects[i]):
         how.same?pick(old,shapeFields):resettle(s,old,objects[i],how,linked)
@@ -248,26 +304,83 @@ export function keepArrangement(compiled,candidates,positions,text){
     })&&diagram.connections.every(e=>{
       // A new connector is routed between the placed shapes like every other.
       const old=earlier.edges[e.id]
-      return !old||old.src===e.src&&old.dst===e.dst
+      return inner(e)||!old||old.src===e.src&&old.dst===e.dst
     })
     if(!fits||unpinned&&(candidate.settings!==settings||unchanged*2<leaves||!unchanged))continue
-    for(const s of diagram.shapes)Object.assign(s,geometry.get(s.id))
-    for(const e of diagram.connections)if(earlier.edges[e.id])Object.assign(e,pick(earlier.edges[e.id],edgeFields))
-    // Shapes without a manual position stay where they were drawn.
-    const at=new Map(),drawn={}
-    for(const s of diagram.shapes){
-      if(inside.has(s.id)||fresh.has(s.id))continue
-      const pinned=positions[s.id]
-      at.set(s.id,pinned||[s.pos.x,s.pos.y])
-      if(!pinned)drawn[s.id]=[s.pos.x,s.pos.y]
+    return ()=>{
+      const shapes=new Map(diagram.shapes.map(s=>[s.id,s])),between=new Map(),sequenced=new Set()
+      for(const e of diagram.connections){
+        if(inner(e))continue
+        // ELK drew a new connector between ELK's boxes.
+        const old=earlier.edges[e.id],was=side=>old?boxOf(earlier.shapes[e[side]]):boxOf(shapes.get(e[side]))
+        between.set(e.id,old?.between||{src:was('src'),dst:was('dst')})
+      }
+      for(const s of diagram.shapes){
+        const by=shift.get(within.get(s.id))
+        if(by)s.pos={x:s.pos.x+by.x,y:s.pos.y+by.y}
+        else Object.assign(s,geometry.get(s.id))
+      }
+      for(const e of diagram.connections){
+        if(inner(e)){
+          const by=shift.get(within.get(e.src))
+          e.route=e.route.map(p=>({...p,x:p.x+by.x,y:p.y+by.y}))
+          sequenced.add(e.id)
+        }else if(earlier.edges[e.id])Object.assign(e,pick(earlier.edges[e.id],edgeFields))
+      }
+      // Shapes without a manual position stay where they were drawn.
+      const at=new Map(),drawn={}
+      for(const s of diagram.shapes){
+        if(within.has(s.id)||fresh.has(s.id)||inside.has(s.id)&&!sequences.has(s.id))continue
+        const pinned=!sequences.has(s.id)&&positions[s.id]
+        at.set(s.id,pinned||[s.pos.x,s.pos.y])
+        if(!pinned&&!sequences.has(s.id))drawn[s.id]=[s.pos.x,s.pos.y]
+      }
+      Object.assign(drawn,place(diagram,fresh,added,up,at))
+      // Groups fit their contents again when the contents or a member's size changed.
+      const group=id=>inside.has(id)&&!sequences.has(id)&&!within.has(id)
+      const stale=new Set([...inside].filter(([id,list])=>group(id)&&JSON.stringify(list.sort())!==JSON.stringify(earlier.groups[id]||[])).map(([id])=>id))
+      for(const id of changed)if(!group(id))for(let above=up.get(id);above;above=up.get(above))stale.add(above)
+      return {stale,positions:drawn,between,inner:sequenced}
     }
-    Object.assign(drawn,place(diagram,fresh,added,up,at))
-    // Groups fit their contents again when the contents or a member's size changed.
-    const stale=new Set([...inside].filter(([id,list])=>JSON.stringify(list.sort())!==JSON.stringify(earlier.groups[id]||[])).map(([id])=>id))
-    for(const id of changed)if(!inside.has(id))for(let group=up.get(id);group;group=up.get(group))stale.add(group)
-    return {stale,positions:drawn}
   }
   return null
+}
+
+// The board a new scenario or step starts from: a scenario copies its parent,
+// and a step the step before it. A layer starts empty.
+function sourceOf(boards,{path}){
+  const [kind,name]=path.slice(-2),parent=path.slice(0,-2)
+  if(kind==='scenarios')return boardKey(parent)
+  if(kind!=='steps')return null
+  const steps=boards.find(b=>b.key===boardKey(parent)).diagram.steps,i=steps.findIndex(step=>step.name===name)
+  return boardKey(i>0?[...parent,'steps',steps[i-1].name]:parent)
+}
+
+// `compiled` is a fresh ELK compile of the new source. If every board of it
+// can be drawn on a candidate, the candidates' geometry replaces ELK's in
+// place. Returned is what the base board still needs (see planBoard), and the
+// same for each other board under `boards`. Manual positions are the base's.
+export function keepArrangement(compiled,candidates,positions,text){
+  const boards=boardsOf(compiled.diagram,compiled.graph),settings=settingsOf(text),plans=[]
+  const earlier=key=>candidates.flatMap(candidate=>{
+    const board=key==='[]'?candidate:candidate?.boards?.[key]
+    return board?.shapes?[{...board,settings:candidate.settings}]:[]
+  })
+  for(const [i,board] of boards.entries()){
+    const objects=objectsOf(board)
+    if(!objects)return null
+    // D2 arranges a sequence by its own rules: ELK's drawing is TALA's.
+    if(isSequence(board.graph.root?.attributes)){
+      plans.push(()=>({stale:new Set(),positions:{},between:new Map(),inner:new Set()}))
+      continue
+    }
+    const own=earlier(board.key),from=!own.length&&i?sourceOf(boards,board):null
+    const plan=planBoard(board.diagram,objects,from?earlier(from):own,i?{}:positions,settings)
+    if(!plan)return null
+    plans.push(plan)
+  }
+  const [base,...others]=plans.map(plan=>plan())
+  return {...base,boards:new Map(others.map((result,i)=>[boards[i+1].diagram,result]))}
 }
 
 // The newest arrangements Studio drew, most recent first, each with the file

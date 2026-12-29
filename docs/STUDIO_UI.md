@@ -38,7 +38,7 @@ An exported HTML presentation contains no scripts, so it can't zoom at the point
 
 ## Keeping a manual layout
 
-TALA arranges a diagram when Studio first shows it, when you choose **Reapply layout**, when you change the layout engine, and when **Grid layout** or a new `direction`, grid or `near` changes how shapes are arranged. Every other edit, in the canvas, the inspector, Code or by an assistant, is drawn on the arrangement already on screen, so the drawing updates in under a second even with dozens of services.
+TALA arranges a diagram when Studio first shows it, when you choose **Reapply layout**, when you change the layout engine, when **Grid layout** or a new `direction`, grid or `near` changes how shapes are arranged, and when steps are put in swimlanes or taken out of them. Every other edit, in the canvas, the inspector, Code or by an assistant, is drawn on the arrangement already on screen, so the drawing updates in under a second even with dozens of services.
 
 The first time you drag a component, Studio pins every component where it is drawn. Adding a block or a service, editing a label in the inspector or resizing a component does the same. An edit in Code pins nothing: components already drawn stay where they were, and the source keeps no positions.
 
@@ -49,7 +49,14 @@ The first time you drag a component, Studio pins every component where it is dra
 - A renamed ID, from `rename_node` or in Code, keeps the shape and connections it had.
 - A component moved into another group with **Groups** keeps its size and goes just below that group, which grows to hold it. The group it left fits its other members again. The same holds for a move in Code, where a whole group moved into another keeps its members where they are.
 
-A source that has little in common with the drawing on screen, such as another diagram pasted into Code, is arranged by TALA as a new diagram. Boards, sequence diagrams and swimlanes are arranged by their own rules each time.
+Pages, swimlanes and sequences keep their layout the same way:
+
+- Every layer, scenario and step keeps its own arrangement. An edit on the base page shows on each scenario and step where that page drew it. A new scenario starts from its parent's arrangement, and a new step from the step before it. A new layer starts empty, so TALA arranges the file once when it first has content.
+- Swimlanes place steps by lane and order, and a sequence follows D2's sequence rules. Neither needs TALA after an edit, and the drawing is the same as TALA's.
+- A sequence inside a larger diagram stays where it is as one box, and its messages are redrawn inside it.
+- On a page nobody has dragged, a connector keeps the path TALA drew unless one of its ends changed.
+
+A source that has little in common with the drawing on screen, such as another diagram pasted into Code, is arranged by TALA as a new diagram.
 
 To arrange the whole diagram again, open **More design tools** and choose **Reapply layout**. It appears once you have pinned positions, or when edits were drawn on an earlier arrangement. Studio says how many positions it will discard and asks first. Connection points, routing and sizes stay, and one **Undo** brings your positions back. Without pins the source does not change. Unlock locked components first.
 
@@ -164,6 +171,6 @@ Run `npm run build`, `npm test` and `npm run test:browser` with an isolated `AZW
 | [Boards and presenting](../scripts/browser-pages.mjs) | Open boards from the page list, a link icon and the inspector, follow nested links and return. Check that the list is hidden without boards. In Present, zoom, pan and fit with the mouse and keyboard, change scene and open the exported presentation at actual size. |
 | [Keyboard editing](../scripts/browser-editing.mjs) | Delete one or several services, or one connection, and undo once. Check locked, linked, grouped and flowchart items, name a new connection, save an answer with Ctrl+Enter, undo it in Review, drop a question and restore it, add a question with Enter and read the question count with invalid code. |
 | [Studio workspaces](../scripts/browser-studio.mjs) | Check navigation and overflow from 320px through desktop widths. Resize Explore with both automatic fit and manual zoom. |
-| [Large diagrams](../scripts/browser-large-edits.mjs) | Open a 36-service TALA diagram in both formats. Add a service in Code before anything is pinned, then reapply the layout without pins. Time a drag, a Markdown note, a removal, a palette drop, a service from **Insert**, a new connection, a new label, a new size, a move into another group and a move out of one: none waits for TALA, the code edit included, and no other component moves. Cancel **Reapply layout**, then confirm it and check that only the positions are removed. |
+| [Large diagrams](../scripts/browser-large-edits.mjs) | Open a 36-service TALA diagram in both formats. Add a service in Code before anything is pinned, then reapply the layout without pins. Time a drag, a Markdown note, a removal, a palette drop, a service from **Insert**, a new connection, a new label, a new size, a move into another group and a move out of one: none waits for TALA, the code edit included. Then edit a file with steps and a layer, a swimlane flow and a sequence in Code: each is drawn on what was shown, and the step shows the new service, and no other component moves. Cancel **Reapply layout**, then confirm it and check that only the positions are removed. |
 
 Before release, repeat the editing tasks with a screen reader and keyboard, check the operating system's high contrast and reduced motion settings, and verify zoom and touch on real devices. Record the browser, assistive technology and any blockers. Automated checks alone cannot establish accessibility conformance. The [live presenter rehearsal](ROADMAP.md#wave-1--discovery-and-guided-workshops) remains a separate release requirement.

@@ -26,6 +26,8 @@ const port=await new Promise(resolve=>{
 })
 // A stall must fail with the stage it is in. A job that only times out leaves no log.
 let stage='start'
+const mode=process.env.DIAG_MODE||'watch'
+console.log('Diagnostics mode: '+mode)
 // TEMPORARY: a stalled job keeps no log, so each stage is also an annotation.
 let count=0
 const mark=text=>{if(process.env.GITHUB_ACTIONS)console.log(`::${count++%2?'warning':'notice'} title=stage ${String(count).padStart(2,'0')}::${text}`)}
@@ -50,9 +52,10 @@ const env={...process.env,USERPROFILE:home,HOME:home,AZWEAVE_PORT:String(port)}
 for(const name of ['AZWEAVE_DIR','AZWEAVE_ICON_ARCHIVES'])delete env[name]
 const url=`http://127.0.0.1:${port}`
 async function start(){
-  const began=Date.now(),child=spawn(join(app,'node.exe'),[join(app,'start.mjs')],{cwd:root,env,stdio:['ignore','pipe','inherit']})
+  const began=Date.now(),child=spawn(join(app,'node.exe'),[join(app,'start.mjs')],mode==='apart'?{cwd:root,env,windowsHide:true,stdio:['ignore','pipe','pipe']}:{cwd:root,env,stdio:['ignore','pipe','inherit']})
   let said=''
   child.stdout.setEncoding('utf8').on('data',text=>said+=text)
+  child.stderr?.setEncoding('utf8').on('data',text=>said+=text)
   try{
     while(!said.includes('AzWeave is running')){
       assert.equal(child.exitCode,null,'Studio stopped:\n'+said)
@@ -80,9 +83,18 @@ const post=async(action,body)=>{
   return res.json()
 }
 let installed=false
+// TEMPORARY: what the setup program's Restart Manager found and closed.
+let installs=0
 function install(){
   at('install')
-  run(setup,['/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',`/DIR=${app}`],5)
+  const log=join(root,`setup-${++installs}.log`)
+  try{run(setup,['/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',`/DIR=${app}`,`/LOG=${log}`],5)}
+  finally{
+    const lines=fs.existsSync(log)?fs.readFileSync(log,'utf8').split(/\r?\n/):[]
+    const found=lines.filter(line=>/restart|application|shut|reboot|in use|clos/i.test(line)&&!/Dest filename|Installing the file|-- File entry --/.test(line))
+    console.log(`Setup log ${installs}: ${lines.length} lines\n`+found.map(line=>'  '+line).join('\n'))
+    for(const line of found.filter(line=>/found an application|Shutting down|could not be shut|restart applications/i.test(line)).slice(0,3))mark('RM: '+line.slice(0,200))
+  }
   installed=true
 }
 try{
@@ -116,18 +128,32 @@ try{
     at('stop')
     await stop(child)
   }
+  // TEMPORARY: writes straight to this step's log, also while a setup program runs.
+  const watch=spawn('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',join(import.meta.dirname,'windows','rm-watch.ps1'),'-App',app,'-Seconds','75'],{stdio:['ignore','inherit','inherit']})
+  await new Promise(resolve=>setTimeout(resolve,4000))
   at('second start')
   ;({child,said,ms}=await start())
-  at('stop')
-  await stop(child)
+  await new Promise(resolve=>setTimeout(resolve,500))
+  if(mode==='watch'){
+    at('stop')
+    await stop(child)
+  }
   assert.ok(!said.includes('Preparing Studio'),'The second start prepared Studio again.')
   console.log(`First start ${first} ms with the icon download, second ${ms} ms`)
 
   // An upgrade replaces what the old version prepared and keeps the designs.
   fs.writeFileSync(join(app,'src','dropped.mjs'),'')
+  if(mode!=='watch')console.log(`Studio ${child.pid} stays running during the upgrade`)
   install()
+  if(mode!=='watch'){
+    console.log(`After the upgrade Studio ${child.pid}: exit code ${child.exitCode}, signal ${child.signalCode}`)
+    mark(`survived the upgrade with Studio running; Studio exit ${child.exitCode}`)
+    at('stop')
+    await stop(child)
+  }
   assert.equal(fs.existsSync(join(app,'src','dropped.mjs')),false,'The upgrade kept a file of the old version.')
   assert.equal(fs.existsSync(join(app,'public','app.js')),false)
+  watch.kill()
   at('start after the upgrade')
   ;({child,said}=await start())
   at('stop')

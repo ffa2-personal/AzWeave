@@ -9,11 +9,12 @@ permissions:
   contents: read
 jobs:
   installer:
-    name: Windows installer ${{ matrix.try }}
+    name: Windows installer ${{ matrix.mode }} ${{ matrix.try }}
     strategy:
       fail-fast: false
       matrix:
-        try: [1, 2, 3, 4, 5, 6, 7, 8]
+        try: [1, 2, 3]
+        mode: [watch, running, apart]
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -33,6 +34,8 @@ jobs:
       - name: Check the installer
         shell: pwsh
         timeout-minutes: 12
+        env:
+          DIAG_MODE: ${{ matrix.mode }}
         run: node scripts/check-windows-installer.mjs (Get-ChildItem dist-windows\*.exe).FullName
       - name: Programs after the check
         if: always()

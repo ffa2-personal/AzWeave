@@ -3,8 +3,8 @@ import {readFileSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
 // A move, a new note, service or connection, a removal, a new label or a new
-// size on a large TALA diagram that is already arranged keeps that
-// arrangement: no new layout runs,
+// size, or a move into another group or out of one, on a large TALA diagram
+// that is already arranged keeps that arrangement: no new layout runs,
 // and the drawing is back within a few seconds. Prints the timings so a
 // regression is visible in the log.
 const kinds=[
@@ -146,7 +146,7 @@ export async function checkLargeEdits(browser,base,dir,{report=console.log,limit
 
       // The next edits each add one thing; nothing that is drawn moves.
       const placed=()=>JSON.parse(readFileSync(path,'utf8').match(/^# @azweave (\{.*\})$/m)[1]).positions
-      const timed=async(action,run)=>{
+      const timed=async(action,run,except=[])=>{
         const earlier=placed()
         const start=await now()
         await run()
@@ -155,7 +155,7 @@ export async function checkLargeEdits(browser,base,dir,{report=console.log,limit
         results.push({ext,action,drawn:Math.round(seen),settled:Math.round(done.settled),calls:done.calls})
         report(`${ext} ${action}: drawn ${Math.round(seen)} ms, settled ${Math.round(done.settled)} ms`,JSON.stringify(done.calls))
         const later=placed()
-        for(const [key,p] of Object.entries(earlier))assert.deepEqual(later[key],p,`${key} stays after the ${action}`)
+        for(const [key,p] of Object.entries(earlier))if(!except.includes(key))assert.deepEqual(later[key],p,`${key} stays after the ${action}`)
         return Object.keys(later).filter(key=>!Object.hasOwn(earlier,key))
       }
       // Drag an icon from the palette onto empty canvas.
@@ -206,6 +206,23 @@ export async function checkLargeEdits(browser,base,dir,{report=console.log,limit
       await timed('resize',()=>$('#inspectorBody [data-size=apply]').click())
       const resized=await $('#drawing g[data-id="zone1.s3"]').evaluate(g=>[g.d2Shape.width,g.d2Shape.height])
       assert.deepEqual(resized,[260,120],'the service takes the size entered')
+      // Move the dropped service into another group with the group dialog.
+      await page.keyboard.press('Escape')
+      await tools()
+      await $('#groupBtn').click()
+      await $('#groupTarget').selectOption('zone2')
+      await $(`#groupMembers input[value="${dropped[0]}"]`).check()
+      const regrouped=await timed('group',()=>$('#applyGroup').click(),[dropped[0]])
+      assert.deepEqual(regrouped,['zone2.'+dropped[0]],'the service moves into the group')
+      await $(`#drawing g[data-id="zone2.${dropped[0]}"]`).waitFor()
+      // Move a connected service out of its group. Its box keeps TALA's size,
+      // which only the earlier arrangement can tell.
+      await $('#groupBtn').click()
+      await $('#groupTarget').selectOption('')
+      await $('#groupMembers input[value="zone0.s1"]').check()
+      const ungrouped=await timed('ungroup',()=>$('#applyGroup').click(),['zone0.s1'])
+      assert.deepEqual(ungrouped,['s1'],'the service moves out of its group')
+      await $('#drawing g[data-id="s1"]').waitFor()
       await shot?.(page,ext+'-changed')
 
       // Reapply layout says what it discards and asks first.

@@ -213,6 +213,36 @@ for(const format of ['azweave','d2']){
       assert.deepEqual(paths(result),paths(before),id)
     }
   })
+
+  test(`a move into another group on a pinned ${format} TALA diagram keeps every shape's box`,async()=>{
+    // Keys must differ from those already in the target group.
+    const {text}=await runD2({text:largeDiagram(format==='azweave',3,4),sourceFormat:format,move:{ids:['zone0.s1'],rename:'orders'}})
+    const arranged=await runD2({text,sourceFormat:format,arrangement:true})
+    const moved=pinAll(text,arranged)
+    const before=await runD2({text:moved,sourceFormat:format,arrangement:true,candidates:[arranged.arrangement]})
+    // Into another group, out of any group, and a whole group into another.
+    for(const [id,target] of [['zone0.orders','zone1'],['zone0.orders',undefined],['zone2','zone1']]){
+      const step=`${id} → ${target??'canvas'}`
+      // Studio's group dialog places a moved service just below the target group.
+      const group=before.shapes.find(s=>s.id===target)
+      const place=group&&!before.shapes.some(s=>s.id.startsWith(id+'.'))?{[id]:[group.pos.x+40,group.pos.y+group.height+60]}:{}
+      const {text:regrouped,nodeMoves}=await runD2({text:pin(moved,{...pins(moved),...place}),sourceFormat:format,move:{ids:[id],target}})
+      const result=await runD2({text:regrouped,sourceFormat:format,arrangement:true,candidates:[before.arrangement]})
+      assert.equal(result.arrangement.reused,true,step)
+      const to=old=>nodeMoves.find(move=>move.from===old)?.to??old
+      // Every leaf keeps TALA's box, and the one placed by the dialog takes its new place.
+      for(const [old,pos,width,height] of leaves(before)){
+        const [now,...drawn]=leaves(result).find(([key])=>key===to(old))
+        assert.deepEqual(drawn,[place[old]?{x:place[old][0],y:place[old][1]}:pos,width,height],`${step}: ${now}`)
+      }
+      // Every group fits what it now holds.
+      for(const s of result.shapes){
+        const inside=result.shapes.filter(o=>o.id.startsWith(s.id+'.'))
+        for(const o of inside)assert.ok(o.pos.x>=s.pos.x&&o.pos.y>=s.pos.y&&o.pos.x+o.width<=s.pos.x+s.width&&
+          o.pos.y+o.height<=s.pos.y+s.height,`${step}: ${s.id} holds ${o.id}`)
+      }
+    }
+  })
 }
 
 test("Studio's check of a new service reads a pinned TALA diagram without TALA",async()=>{

@@ -4,8 +4,9 @@
 //
 // Once every shape has a manual position, TALA's placement is discarded
 // anyway, and every connector is routed again between the pinned shapes. An
-// edit that moves, adds, resizes, relabels, renames or removes shapes, or adds
-// a connection, can then be drawn on the previous arrangement: ELK reads the
+// edit that moves, adds, resizes, relabels, renames or removes shapes, moves
+// them into another group, or adds a connection, can then be drawn on the
+// previous arrangement: ELK reads the
 // new source quickly, every shape and connector that is unchanged takes back
 // its TALA geometry, and a new or changed shape takes the size TALA gives it.
 // A changed shape may then overlap its neighbours: nothing moves to make room,
@@ -85,11 +86,18 @@ export function talaSizes(compiled){
   })
 }
 
+// D2 styles a shape by how deeply it is nested: its level, the fill it takes
+// when its source sets none and, for a group, the size of its title. A move
+// into another group changes them. None of them changes the box TALA gives a
+// leaf, and a group is fitted to its contents again.
+const depthFields=['level','fill','fontSize']
+const withoutDepth=own=>Object.fromEntries(Object.entries(own).filter(([key])=>!depthFields.includes(key)))
 // What changed in a shape that has an earlier arrangement, apart from its ID:
-// null when anything but its label or the size its source sets did.
+// null when anything but its label, the size its source sets or its depth did.
 function change(before,shape,object){
   const [was,...wasSize]=JSON.parse(before),[now,...nowSize]=JSON.parse(identity(shape,object))
-  const rest=({id,label,labelWidth,labelHeight,...other})=>JSON.stringify(other)
+  const moved=was.level!==now.level
+  const rest=({id,label,labelWidth,labelHeight,...other})=>JSON.stringify(moved?withoutDepth(other):other)
   if(rest(was)!==rest(now))return null
   const relabelled=was.label!==now.label||was.labelWidth!==now.labelWidth||was.labelHeight!==now.labelHeight
   const sized=JSON.stringify(wasSize)!==JSON.stringify(nowSize)
@@ -108,14 +116,14 @@ function resettle(s,old,object,{sized,lines}){
   return {...pick(old,['pos']),...box}
 }
 
-// Nothing records a renamed ID: rename_node or an edit in Code changes the key
-// of a shape and its children. It is inferred as the source comparison infers
-// one (renames.mjs): one removed and one added shape that are the same apart
-// from their key, and their label when that is the key. The earlier
-// arrangement is then read under the current IDs.
+// Nothing records a renamed ID: rename_node, a move into another group or an
+// edit in Code changes the key of a shape and its children. It is inferred as
+// the source comparison infers one (renames.mjs): one removed and one added
+// shape that are the same apart from their key, their depth, and their label
+// when that is the key. The earlier arrangement is then read under the current IDs.
 function signature(id,identityText){
   const [{id:_,label,labelWidth,labelHeight,...own},...size]=JSON.parse(identityText)
-  return JSON.stringify([own,label===id.slice(id.lastIndexOf('.')+1)?null:label,size])
+  return JSON.stringify([withoutDepth(own),label===id.slice(id.lastIndexOf('.')+1)?null:label,size])
 }
 const index=id=>id.match(/\[(\d+)\]$/)?.[1]
 function underCurrentIds(candidate,diagram,objects){

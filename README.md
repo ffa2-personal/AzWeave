@@ -38,6 +38,8 @@ npm run build
 npm start
 ```
 
+If `npm ci` can't find `@d2lang/d2` on a company npm feed, run `node scripts/install.mjs` [in its place](docs/INSTALL.md#2-build-and-start).
+
 Open **[http://127.0.0.1:3789/](http://127.0.0.1:3789/)** and keep the terminal open. [Verify your first save](docs/INSTALL.md#3-verify-your-first-save) with a fictional design. Wait for **Saved locally** and download any modified requirements companion before stopping the server with **Ctrl+C**. Next time run `npm start` from the same folder or double-click `Start AzWeave.cmd` on Windows.
 
 **First session:** open **Orders platform** or create a copy with **Home → New diagram → AzWeave · Orders platform**. In **Design**, select **Orders API → Connections → Orders DB** and set **Network** to **Private endpoint**. Open the linked question and enter a workshop answer. Use **Save answer** for the reply alone. Use **Record decision** only after participants explicitly agree. Under **Requirements**, choose **Use Orders example** to evaluate the [example companion](examples/Orders%20platform.spec.json). The SQL check reads the declared connection. Recovery still needs a measurement.

@@ -52,7 +52,7 @@ const env={...process.env,USERPROFILE:home,HOME:home,AZWEAVE_PORT:String(port)}
 for(const name of ['AZWEAVE_DIR','AZWEAVE_ICON_ARCHIVES'])delete env[name]
 const url=`http://127.0.0.1:${port}`
 async function start(){
-  const began=Date.now(),child=spawn(join(app,'node.exe'),[join(app,'start.mjs')],mode==='apart'?{cwd:root,env,windowsHide:true,stdio:['ignore','pipe','pipe']}:{cwd:root,env,stdio:['ignore','pipe','inherit']})
+  const began=Date.now(),child=spawn(join(app,'node.exe'),[join(app,'start.mjs')],mode==='apart'||mode==='dying-apart'?{cwd:root,env,windowsHide:true,stdio:['ignore','pipe','pipe']}:{cwd:root,env,stdio:['ignore','pipe','inherit']})
   let said=''
   child.stdout.setEncoding('utf8').on('data',text=>said+=text)
   child.stderr?.setEncoding('utf8').on('data',text=>said+=text)
@@ -129,21 +129,68 @@ try{
     await stop(child)
   }
   // TEMPORARY: writes straight to this step's log, also while a setup program runs.
-  const watch=spawn('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',join(import.meta.dirname,'windows','rm-watch.ps1'),'-App',app,'-Seconds','75','-Log',join(root,'setup-2.log')],{stdio:['ignore','inherit','inherit']})
-  await new Promise(resolve=>setTimeout(resolve,4000))
+  const dying=mode.startsWith('dying')
+  const watch=dying?{kill(){}}:spawn('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',join(import.meta.dirname,'windows','rm-watch.ps1'),'-App',app,'-Seconds','75','-Log',join(root,'setup-2.log')],{stdio:['ignore','inherit','inherit']})
+  if(!dying)await new Promise(resolve=>setTimeout(resolve,4000))
   at('second start')
   ;({child,said,ms}=await start())
   await new Promise(resolve=>setTimeout(resolve,500))
-  if(mode==='watch'||mode==='quiet'){
+  if(mode==='watch'||mode==='quiet'||dying){
     at('stop')
     await stop(child)
   }
   assert.ok(!said.includes('Preparing Studio'),'The second start prepared Studio again.')
   console.log(`First start ${first} ms with the icon download, second ${ms} ms`)
 
+  // TEMPORARY: upgrades with Studio stopped at a chosen moment before the
+  // setup program asks Restart Manager who uses its files.
+  if(dying){
+    const stampOf=(text,phrase)=>{
+      const line=text.split(/\r?\n/).find(line=>line.includes(phrase))
+      if(!line)return null
+      const [h,m,sec]=line.slice(11,23).split(':')
+      return (+h*3600+ +m*60+ +sec)*1000
+    }
+    const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+    let gap=null
+    // First a plain upgrade to measure the gap, then stops timed around it.
+    for(const shift of [null,-70,-45,-30,-18,-8,4]){
+      let studio
+      if(shift!==null){
+        ;({child:studio}=await start())
+        await sleep(500)
+      }
+      const log=join(root,`setup-${++installs}.log`)
+      const args=['/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',`/DIR=${app}`,`/LOG=${log}`,...mode==='dying-noclose'?['/NOCLOSEAPPLICATIONS']:[]]
+      const began=Date.now()
+      const program=spawn(setup,args,{stdio:'inherit'})
+      const ended=once(program,'exit')
+      let killed='not stopped'
+      if(shift!==null){
+        let seen=0
+        while(!seen&&Date.now()-began<60_000){
+          try{if(fs.readFileSync(log,'utf8').includes('Created temporary directory'))seen=performance.now()}catch{}
+          if(!seen)await new Promise(setImmediate)
+        }
+        while(performance.now()-seen<gap+shift)await new Promise(setImmediate)
+        console.log(`attempt ${installs}: stopping Studio ${studio.pid} now, ${gap+shift} ms after the temporary directory line`)
+        studio.kill()
+        killed=new Date().toISOString().slice(11,23)
+      }
+      const [code]=await ended
+      const text=fs.readFileSync(log,'utf8')
+      const made=stampOf(text,'Created temporary directory'),asked=stampOf(text,"Calling RestartManager's RmGetList")
+      if(shift===null)gap=asked-made
+      const found=text.split(/\r?\n/).filter(line=>/RestartManager|Shutting down|restart applications|could not/i.test(line)).map(line=>line.slice(11))
+      console.log(`attempt ${installs}: shift ${shift}, gap ${asked-made} ms, Studio stopped at ${killed}, setup exit ${code}\n  `+found.join('\n  '))
+      if(studio)await stop(studio)
+    }
+    console.log('Survived every timed upgrade')
+    mark('survived every timed upgrade')
+  }
   // An upgrade replaces what the old version prepared and keeps the designs.
   fs.writeFileSync(join(app,'src','dropped.mjs'),'')
-  const stays=mode!=='watch'&&mode!=='quiet'
+  const stays=mode!=='watch'&&mode!=='quiet'&&!dying
   if(stays)console.log(`Studio ${child.pid} stays running during the upgrade`)
   install()
   if(stays){

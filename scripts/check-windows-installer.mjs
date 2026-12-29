@@ -129,7 +129,7 @@ try{
     await stop(child)
   }
   // TEMPORARY: writes straight to this step's log, also while a setup program runs.
-  const watch=spawn('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',join(import.meta.dirname,'windows','rm-watch.ps1'),'-App',app,'-Seconds','75'],{stdio:['ignore','inherit','inherit']})
+  const watch=spawn('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',join(import.meta.dirname,'windows','rm-watch.ps1'),'-App',app,'-Seconds','75','-Log',join(root,'setup-2.log')],{stdio:['ignore','inherit','inherit']})
   await new Promise(resolve=>setTimeout(resolve,4000))
   at('second start')
   ;({child,said,ms}=await start())

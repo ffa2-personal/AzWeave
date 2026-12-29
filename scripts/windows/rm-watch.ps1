@@ -1,6 +1,6 @@
 # TEMPORARY diagnostics: prints which programs Windows Restart Manager says use
 # the installed .exe files, whenever the answer changes. It only asks.
-param([string]$App,[int]$Seconds=90)
+param([string]$App,[int]$Seconds=90,[string]$Log='')
 $code=@'
 using System; using System.Runtime.InteropServices; using System.Collections.Generic;
 public static class Rm {
@@ -35,6 +35,7 @@ public static class Rm {
 '@
 Add-Type -TypeDefinition $code
 $last=$null
+$read=0
 $end=(Get-Date).AddSeconds($Seconds)
 $stamp={ (Get-Date).ToUniversalTime().ToString('HH:mm:ss.fff') }
 $files=@(Get-ChildItem -LiteralPath $App -Recurse -File -ErrorAction SilentlyContinue | Where-Object {$_.Extension -in '.exe','.dll','.chm'} | ForEach-Object FullName)
@@ -49,6 +50,21 @@ while((Get-Date) -lt $end){
     }
     $last=$now
   }
-  Start-Sleep -Milliseconds 40
+  # The setup program's own log, as it is written.
+  if($Log -and (Test-Path -LiteralPath $Log)){
+    try{
+      $stream=[System.IO.File]::Open($Log,'Open','Read','ReadWrite,Delete')
+      try{
+        $null=$stream.Seek($read,'Begin')
+        $reader=New-Object System.IO.StreamReader($stream)
+        $text=$reader.ReadToEnd()
+        $read=$stream.Length
+      }finally{$stream.Dispose()}
+      foreach($line in $text -split "`r?`n"){
+        if($line -match 'RestartManager|Shutting down|application|Deleting file|Deleting directory: .*\\app\\(src|bin)$|Exception|failed|denied|in use'){"[$(& $stamp)] setup: $line"}
+      }
+    }catch{"[$(& $stamp)] setup log: $($_.Exception.Message)"}
+  }
+  Start-Sleep -Milliseconds 30
 }
 "[$(& $stamp)] RM watch ended"

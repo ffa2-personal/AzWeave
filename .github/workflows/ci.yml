@@ -37,4 +37,5 @@ jobs:
       - name: Programs after the check
         if: always()
         shell: pwsh
-        run: Get-CimInstance Win32_Process | Sort-Object CreationDate | Select-Object -Last 40 | ForEach-Object { "$($_.CreationDate.ToString('HH:mm:ss')) $($_.ProcessId) parent $($_.ParentProcessId) $($_.Name) :: $($_.CommandLine)" }
+        run: |
+          Get-CimInstance Win32_Process | Sort-Object CreationDate | Select-Object -Last 40 | ForEach-Object { "$($_.CreationDate.ToString('HH:mm:ss')) $($_.ProcessId) parent $($_.ParentProcessId) $($_.Name) :: $($_.CommandLine)" }

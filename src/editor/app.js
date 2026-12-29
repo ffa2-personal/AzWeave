@@ -677,7 +677,7 @@ async function load(n,confirmed=false){
   $('#azure').disabled=!name
   $('#refs').disabled=!name
   studio.loaded(name)
-  studio.copyOf(name&&doc.origin)
+  studio.copyOf(name&&doc.origin,doc.text)
   list()
   schedule(true)
 }
@@ -864,7 +864,7 @@ async function exportDiagram(format){
     if(hosted&&format===sourceFormat(name)){
       try{
         const {origin}=await api('read',{name})
-        if(origin)text=stampCopy(text,origin)
+        if(origin){studio.handedOver(text);text=stampCopy(text,origin)}
       }catch{/* The download matters more than its origin. */}
     }
     blob=new Blob([text],{type:'text/plain'})

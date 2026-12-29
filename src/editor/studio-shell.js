@@ -4,6 +4,8 @@ import {since} from '../core/azweave.mjs'
 import {workshopAdoption} from './enable-workshop.js'
 import {isD2Name} from '../core/d2-source.mjs'
 import {isAzWeave} from '../core/formats.mjs'
+import {sha256} from '../core/digest.mjs'
+import {returnRequest} from '../core/studio-origin.mjs'
 import {createElement,StickyNote,Type,Users,SquareDashed,Layers,TextQuote} from 'lucide'
 
 const doc=document.body
@@ -178,21 +180,53 @@ export function setupStudioShell(app){
   button(status,'AzWeave Studio',exec('more'),'PanelRight')
   const stats=add(status,'span','previewStats')
   const issues=button(status,'Open questions',exec('review'),'CircleHelp')
-  // A design opened from a link is a copy. Say so, and how its edits get back.
-  let origin
+  // A design opened from a link is a copy. Say so, say whether its edits have
+  // left this browser, and give them back in one step.
+  let origin,opened,label
+  const returned=()=>{try{return JSON.parse(localStorage.getItem('studio.returned'))||{}}catch{return {}}}
+  const copyStates={same:['No edits yet','You have not changed this copy.'],
+    edited:['Edits not returned','Your latest edits are only in this browser.'],
+    returned:['Edits exported','You copied or downloaded your latest edits. Studio cannot see whether your assistant saved them.']}
+  function copyState(){
+    const text=app.source(),revision=sha256(text)
+    return text===opened||revision===origin.revision?'same':returned()[current()]===revision?'returned':'edited'
+  }
+  function showCopy(){
+    if(!origin||copied.hidden)return
+    const state=copyState()
+    copied.dataset.state=state
+    copied.querySelector('span').textContent=label+' · '+copyStates[state][0]
+  }
+  function handedOver(text=app.source()){
+    if(!origin)return
+    localStorage.setItem('studio.returned',JSON.stringify({...returned(),[current()]:sha256(text)}))
+    showCopy()
+  }
   const copied=button(status,'Copy',()=>{
-    const panel=dialog('This is a copy')
-    add(panel,'p','','You are editing a copy of “'+origin.name+'”. Your edits are saved in this browser only. They do not change the original, and the assistant that opened this copy cannot see them.')
-    add(panel,'p','','To bring your edits back:')
-    const steps=add(panel,'ol')
-    for(const step of ['Download the source file.','Give the file to that assistant.','Ask it to compare the file with the original and show you the changes before it saves.'])add(steps,'li','',step)
-    button(panel,'Download source',()=>{popup.close();app.exportDiagram(isD2Name(current())?'d2':'azweave')},'Download','primary')
+    const panel=dialog('Return your edits'),state=copyState()
+    add(panel,'p','',copyStates[state][1]+' “'+origin.name+'”, the original, does not change until your assistant saves your edits.')
+    add(panel,'p','','Copy your edits and paste them into the chat with that assistant. The request is included: it asks the assistant to show you the changes before it saves.')
+    add(panel,'p','','Your assistant’s provider can read the whole design, including decisions and speaker notes. Attached documentation is not included.')
+    const message=add(panel,'p','copyMessage')
+    message.setAttribute('role','status')
+    button(panel,'Copy edits for assistant',async()=>{
+      const text=app.source()
+      try{await navigator.clipboard.writeText(returnRequest(text,origin))}
+      catch{message.textContent='The browser did not allow copying. Download the file instead.';return}
+      handedOver(text)
+      message.textContent='Copied. Paste it into the chat with your assistant.'
+    },'FileText','primary')
+    button(panel,'Download file',()=>{popup.close();app.exportDiagram(isD2Name(current())?'d2':'azweave')},'Download','outline')
   },'FileText','copyState')
   copied.hidden=true
-  function copyOf(from){
+  function copyOf(from,text){
     origin=from
     copied.hidden=!from
-    if(from)copied.querySelector('span').textContent='Copy of '+from.name.replace(/\.(?:d2|azweave)$/,'')
+    if(!from)return
+    label='Copy of '+from.name.replace(/\.(?:d2|azweave)$/,'')
+    // The editor normalizes line breaks, so compare with the text it holds.
+    opened=sha256(text)===from.revision?app.source():null
+    showCopy()
   }
   $('#exploreTitle').textContent='Views'
   doc.classList.toggle('evening',localStorage.getItem('preview.dark')==='true')
@@ -200,6 +234,7 @@ export function setupStudioShell(app){
   status.append($('#status'))
   let counted={}
   function refresh(){
+    showCopy()
     const page=doc.dataset.page
     for(const b of nav.children){
       const k=({requirements:'review',handoff:'deliver'})[page]||page
@@ -255,5 +290,5 @@ export function setupStudioShell(app){
     }
   })
   refresh()
-  return {refresh,copyOf,run,commands,available,workshopReady:adoption.ready}
+  return {refresh,copyOf,handedOver,run,commands,available,workshopReady:adoption.ready}
 }

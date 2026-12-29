@@ -35,7 +35,7 @@ ${parts.join('\n\n')}
 
 ## Finish
 
-Validate expected IDs and edges, run \`review_design\` and \`check_layout\` and address warnings before proposing a save. If the server is read-only or saving was not requested, return the draft without writing. Never bypass MCP permissions. After an authorized save, use \`inspect_diagram\` to verify the result. Report remaining uncertainties. Never infer baseline approval from a design request.
+Validate expected IDs and edges, run \`check_draft\` and address its blockers and warnings before proposing a save. If the server is read-only or saving was not requested, return the draft without writing. Never bypass MCP permissions. After an authorized save, use \`inspect_diagram\` to verify the result. Report remaining uncertainties. Never infer baseline approval from a design request.
 `
 }
 

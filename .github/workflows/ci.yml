@@ -1,39 +1,19 @@
+# TEMPORARY: diagnostics for the Windows installer check stall. Not for main.
 name: Verify AzWeave
 on:
-  push:
-    branches: [main]
   pull_request:
-# Supersede only older revisions of this PR. Every main push runs independently.
 concurrency:
   group: verify-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
-  verify:
-    strategy:
-      matrix:
-        include:
-          - os: ubuntu-latest
-            node: 22
-          - os: windows-latest
-            node: 24
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: ${{ matrix.node }}
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: npm test
-      - run: node scripts/check-mcp-package.mjs
   installer:
-    name: Windows installer
+    name: Windows installer ${{ matrix.try }}
+    strategy:
+      fail-fast: false
+      matrix:
+        try: [1, 2, 3, 4, 5, 6, 7, 8]
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -50,41 +30,11 @@ jobs:
         shell: pwsh
         run: if(-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")){ choco install innosetup --no-progress -y }
       - run: npm run build:windows
-      # Installs for the runner's user, starts Studio, saves a design and uninstalls.
-      - shell: pwsh
+      - name: Check the installer
+        shell: pwsh
+        timeout-minutes: 12
         run: node scripts/check-windows-installer.mjs (Get-ChildItem dist-windows\*.exe).FullName
-      - uses: actions/upload-artifact@v7
-        with:
-          name: AzWeave-Setup
-          path: dist-windows/*.exe
-          retention-days: 7
-          if-no-files-found: error
-  studio:
-    name: Studio / ${{ matrix.name }}
-    runs-on: windows-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Studio
-            command: npm run test:browser
-          - name: Workflows and rollback
-            command: npm run test:parity
-          - name: Browser edition
-            command: npm run test:hosted
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-          # The rollback job builds pinned ancestors from local Git objects.
-          fetch-depth: ${{ matrix.command == 'npm run test:parity' && '0' || '1' }}
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: ${{ matrix.command }}
-        env:
-          AZWEAVE_DIR: ${{ runner.temp }}/isolated-library
+      - name: Programs after the check
+        if: always()
+        shell: pwsh
+        run: Get-CimInstance Win32_Process | Sort-Object CreationDate | Select-Object -Last 40 | ForEach-Object { "$($_.CreationDate.ToString('HH:mm:ss')) $($_.ProcessId) parent $($_.ParentProcessId) $($_.Name) :: $($_.CommandLine)" }

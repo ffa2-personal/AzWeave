@@ -26,7 +26,14 @@ const port=await new Promise(resolve=>{
 })
 // A stall must fail with the stage it is in. A job that only times out leaves no log.
 let stage='start'
-const at=name=>console.log(`[${new Date().toISOString().slice(11,19)}] ${stage=name}`)
+// TEMPORARY: a stalled job keeps no log, so each stage is also an annotation.
+let count=0
+const mark=text=>{if(process.env.GITHUB_ACTIONS)console.log(`::${count++%2?'warning':'notice'} title=stage ${String(count).padStart(2,'0')}::${text}`)}
+const at=name=>{
+  console.log(`[${new Date().toISOString().slice(11,19)}] ${stage=name}`)
+  mark(name)
+}
+process.on('exit',code=>mark(`exit ${code} at ${stage}`))
 setTimeout(()=>{
   console.error(`The check did not finish in 10 minutes. It stopped at: ${stage}`)
   process.exit(1)

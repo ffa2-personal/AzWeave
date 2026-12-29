@@ -179,7 +179,7 @@ export function summarySections({nodes,flows,findings=[],model,traced,policy,asO
 
   // review() marks a finding that a record already covers (trackedBy in records.mjs).
   add('Questions to discuss',findings.filter(f=>!f.tracked).map(f=>
-    `- ${inline(f.question)} (${[f.ids.map(code).join(', '),f.pillar].filter(Boolean).join(' · ')})${f.sources?.[0]?' '+link(f.sources[0]):''}`).join('\n'))
+    `- ${inline(f.question)} (${[f.ids.map(code).join(', '),f.pillar,f.likely&&'may be covered by '+code(f.likely.id)].filter(Boolean).join(' · ')})${f.sources?.[0]?' '+link(f.sources[0]):''}`).join('\n'))
 
   const services=nodes.filter(n=>n.declared||(n.service&&!n.group)).map(({id,label,service,declared={}})=>({...declared,id,label,
     service:service?.title??declared.resourceType??declared.service}))

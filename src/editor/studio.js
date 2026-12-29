@@ -560,6 +560,7 @@ export function setupStudio(app){
   showPanel(false)
   return {
     list,design,inspect,leave,page,outline,openView,openBoard,insertService,added:id=>pendingService=id,dialog,
+    copyOf:origin=>shell.copyOf(origin),
     showView:review.showView,viewReady:review.viewReady,trace:review.trace,
     flowConnect(from,to,ordinary){
       if(!ordinary&&!/^# @flowchart /m.test(app.source())){

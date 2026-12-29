@@ -677,6 +677,7 @@ async function load(n,confirmed=false){
   $('#azure').disabled=!name
   $('#refs').disabled=!name
   studio.loaded(name)
+  studio.copyOf(name&&doc.origin)
   list()
   schedule(true)
 }

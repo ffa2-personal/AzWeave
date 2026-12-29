@@ -178,6 +178,22 @@ export function setupStudioShell(app){
   button(status,'AzWeave Studio',exec('more'),'PanelRight')
   const stats=add(status,'span','previewStats')
   const issues=button(status,'Open questions',exec('review'),'CircleHelp')
+  // A design opened from a link is a copy. Say so, and how its edits get back.
+  let origin
+  const copied=button(status,'Copy',()=>{
+    const panel=dialog('This is a copy')
+    add(panel,'p','','You are editing a copy of “'+origin.name+'”. Your edits are saved in this browser only. They do not change the original, and the assistant that opened this copy cannot see them.')
+    add(panel,'p','','To bring your edits back:')
+    const steps=add(panel,'ol')
+    for(const step of ['Download the source file.','Give the file to that assistant.','Ask it to compare the file with the original and show you the changes before it saves.'])add(steps,'li','',step)
+    button(panel,'Download source',()=>{popup.close();app.exportDiagram(isD2Name(current())?'d2':'azweave')},'Download','primary')
+  },'FileText','copyState')
+  copied.hidden=true
+  function copyOf(from){
+    origin=from
+    copied.hidden=!from
+    if(from)copied.querySelector('span').textContent='Copy of '+from.name.replace(/\.(?:d2|azweave)$/,'')
+  }
   $('#exploreTitle').textContent='Views'
   doc.classList.toggle('evening',localStorage.getItem('preview.dark')==='true')
   $('#fileSwitch').after($('#createDiagram'),nav)
@@ -239,5 +255,5 @@ export function setupStudioShell(app){
     }
   })
   refresh()
-  return {refresh,run,commands,available,workshopReady:adoption.ready}
+  return {refresh,copyOf,run,commands,available,workshopReady:adoption.ready}
 }

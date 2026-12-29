@@ -57,6 +57,13 @@ export async function checkLinks(browser){
     assert.equal(await ask.count(),0,'A reload does not ask again.')
     if(await $('#draftNotice').count())await click('#draftNotice .primary')
 
+    // The status bar says that this is a copy and how its edits get back.
+    const copyState=$('.copyState')
+    await copyState.filter({hasText:'Copy of Orders é'}).click()
+    assert.match(await $('#studioDialog').textContent(),/saved in this browser only[\s\S]*do not change the original/)
+    const [sent]=await Promise.all([page.waitForEvent('download'),$('#studioDialog').getByRole('button',{name:'Download source'}).click()])
+    assert.deepEqual(readCopy(fs.readFileSync(await sent.path(),'utf8')),{text:native,origin:{name:'Orders é.azweave',revision:sha256(native)}})
+
     // The same link again adds a copy and keeps the edited original.
     await code('\n# my edit\n')
     await visit(url)

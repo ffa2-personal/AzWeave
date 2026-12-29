@@ -18,7 +18,9 @@ Studio and MCP edit the same library. Wait for **Saved locally** before checking
 
 1. **Brief.** Ask at most two questions at a time, only if the answer changes the recommendation. For a quick sketch, or when the user says no questions, ask the user none and state your assumptions. Still end with the question for the customer in step 4.
 2. **Research.** Map caller → dependency before drawing: `research-dependencies-before-design`.
-3. **Draft and check.** Compile with `expectedNodes` and `expectedEdges` from that map, never from the draft. If `coverage` is `unknown`, tell the user the connections were not checked. Then run `review_design` with `detail: "summary"` and `check_layout`. A clean compile or layout does not mean ready.
+3. **Draft and check.** Compile with `expectedNodes` and `expectedEdges` from that map, never from the draft. If `coverage` is `unknown`, tell the user the connections were not checked. Then run `review_design` with `detail: "summary"` and `check_layout`. A clean compile or layout does not mean ready. All of these read the declared diagram, never deployed Azure resources. Say so when you report a result.
+
+   If the client refuses a tool call or waits for approval, name the tool, ask the user to approve it in the client and repeat the same call. Do not report a result or a save that did not happen.
 4. **Report.** Lead with blockers and `conflicts`, then `ask`, why it matters and the `remaining` count, as in `endReplyWith`. This applies to a quick sketch too. With a requirements companion, always run `evaluate_architecture` and report failed checks and uncovered requirements.
 5. **Save.** Only in a write session. Use the latest revision. For a changed answer, retire the old assumption, refresh the map, show `compare_designs` and ask before saving. For a new file, pass the earlier name as `revises`. If the result has `recheck`, repeat the checks and lead with its `ask`. Then `inspect_diagram`.
 
@@ -149,7 +151,7 @@ questions: {
 
 In a write session, use `record_question` and `record_decision` on a saved `.azweave` file instead of resending it with `update_diagram`. Each call adds or updates one record, changes only that record's lines and takes the current `revision`. Use the `revision` it returns for the next call.
 
-1. Call `review_design` with the file `name`. A finding with `tracked: {kind, id, status}` is already covered by that decision or question. Raise only the findings without `tracked`, and only those that matter to the brief.
+1. Call `review_design` with the file `name`. A finding with `tracked: {kind, id, status}` is already covered by that decision or question. Raise only the findings without `tracked`, and only those that matter to the brief. A finding with `likely` may repeat an open question that has no `rule`: compare the two, then link them with `rule` or raise both. For a finding with `via`, set `on` to the caller.
 2. For each one, call `record_question` with the finding's `question` as `text`, its `id` as `rule` and its target as `on`: the single node in `ids`, or `"src -> dst"` when the finding is about the one connection from `ids[0]` to `ids[1]` (its evidence names that connection). Omit `on` when the finding lists several services.
 
    ```json

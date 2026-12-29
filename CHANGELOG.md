@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Review follows a call through VNet integration, network boundaries, private endpoints and firewalls. An API that reaches Azure SQL through a private endpoint gets the same identity and permission questions as one connected directly. The finding names the hops in `via`. Authentication declared on any hop counts as the API's, so review no longer calls its identity unused or asks which identity the private endpoint has.
+
+- Review counts a concern once. An open question without a rule that seems to ask what a finding asks is shown as one item, marked `match: "likely"`, and the finding stays listed. The two rules about App Service access to SQL are one item.
+
+- It is clearer where a design is and what was checked. Previews return `saved: false`, `open_in_studio` returns the state of each copy, and Studio shows **Copy of …** with the steps to bring edits back. Compile, topology and review results say that they read the declared diagram, not deployed Azure resources. The guides explain what to do when a client asks for approval.
+
 - The MCP package installs where a company npm feed does not yet offer `@d2lang/d2` 0.5.1. It takes the newest 0.5 release the feed has, from 0.5.0 up.
 
 - Typing in the Markdown, text or code dialog in Studio no longer makes it jump. The last preview stays in place until the next one is ready, and the dialog keeps its size and position. A long note stays readable in the preview, which scrolls instead of shrinking the text.

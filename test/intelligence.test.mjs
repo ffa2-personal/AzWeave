@@ -243,7 +243,10 @@ test('identity questions compare a declared identity with authenticated calls',a
   const [missing,...rest]=await identity(orders.replace(/^\s*identity:.*\n/m,''))
   assert.deepEqual([missing.id,missing.ids,rest.length],['auth-without-identity',['api','db'],0])
   assert.equal(missing.question,'Which managed identity does api use to reach db?')
-  const [unused,...more]=await identity(orders.replace(/^\s*authentication:.*\n/m,''))
+  // For a call to SQL, the dependency question already asks how the app signs in.
+  const silent=orders.replace(/^\s*authentication:.*\n/m,'')
+  assert.deepEqual((await declared(silent)).filter(f=>f.id==='identity-unused'),[])
+  const [unused,...more]=await identity(silent.replace('azure.sql-database','azure.storage-account'))
   assert.deepEqual([unused.id,unused.ids,more.length],['identity-unused',['api'],0])
   assert.equal(unused.question,'Which connections from api use its system-assigned identity?')
   // The caller is the arrow's source; a shape without a service has no identity to declare.

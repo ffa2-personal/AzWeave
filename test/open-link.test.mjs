@@ -167,3 +167,22 @@ test('pages left by an earlier server are removed',async t=>{
   await link()
   assert.deepEqual([fs.existsSync(old),fs.existsSync(recent)],[false,true])
 })
+
+test('opening a design says where each copy is and how edits return',async t=>{
+  const states=async flags=>{
+    const {call}=await start(t,flags)
+    return Promise.all([{name:'Orders.azweave'},{text:'a -> b\n',format:'d2'}].map(async args=>(await call({...args,includeLink:true})).structuredContent.state))
+  }
+  const [saved,draft]=await states([])
+  assert.deepEqual([saved.library,saved.studio,draft.library],['saved','separate-copy','not-saved'])
+  assert.match(saved.bringBack,/compare_studio_copy[\s\S]*save_studio_copy/)
+  assert.match(draft.bringBack,/create_diagram/)
+  // A read-only session has no tool that saves, so it names none.
+  for(const state of await states(['--read-only']))assert.doesNotMatch(JSON.stringify(state),/save_studio_copy|create_diagram/)
+})
+test('previews say that nothing is saved and what was checked',async t=>{
+  const {client}=await start(t)
+  const {structuredContent:result}=await client.callTool({name:'compile_azweave',arguments:{text:source}})
+  assert.equal(result.saved,false)
+  assert.match(result.scope,/Declared diagram only[\s\S]*deployed Azure resources/)
+})

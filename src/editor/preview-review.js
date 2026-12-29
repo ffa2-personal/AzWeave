@@ -213,6 +213,8 @@ export function setupReviewPreview(app){
       const record=data.model[tracked.kind+'s'].find(r=>r.id===tracked.id)
       link(card,record.text||record.title,'Tracked '+tracked.kind+' · '+tracked.status,()=>openView(tracked.kind+'s',tracked.id),'Link')
     }else{
+      const near=f.likely&&data.model.questions.find(q=>q.id===f.likely.id)
+      if(near)link(card,near.text,'May already ask this · '+near.status,()=>openView('questions',near.id),'Link')
       edit('Track question',()=>forms.record(data,'question',{finding:f}),'CircleHelp').classList.add('saveAnswer')
       edit('Record decision',()=>forms.record(data,'decision',{finding:f}),'CheckCircle2')
     }
@@ -235,6 +237,7 @@ export function setupReviewPreview(app){
         openView(finding.pillar==='Dependencies'?'dependencies':'review',keyOf(finding)),'ArrowRight','outline')
     }
     if(remaining)add(box,'p','reviewMore',counts(remaining,'more item')+' to confirm')
+    add(box,'p','reviewMore','Reads the declared diagram, not deployed Azure resources.')
   }
   function rows(view,data,id){
     const {model,findings=[],dependencies}=data

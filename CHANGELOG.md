@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New assistant connections start with 25 core MCP tools instead of 70 ([AW-54](docs/specs/AW-54-mcp-core.md)). Start the server with `--tools=core`, or check **Include specialist tools** in **Connect assistant** for the full set. Existing connections keep every tool. The two visual edit tools take a much shorter input description, which makes the full list about a quarter smaller for everyone. `service_catalog` also finds the icon of a Microsoft product that has no profile.
+
 - Azure boxes no longer lose their icons without a word. A box labelled with a Microsoft service that the source never declares used to render without an icon, and review asked nothing about it. `check_draft`, the compile and save results and `render_diagram` now name each one with the exact line to add, so the assistant can fix it before showing the drawing.
 
 - `notes_to_azweave` creates a design from a meeting summary or transcript for any Azure workload, not only the Orders pilot ([AW-53](docs/specs/AW-53-meeting-to-design.md)). It keeps what the customer said, what is proposed and what is assumed apart, and ends with the first question to ask. With a saved design it also shows which earlier decisions and assumptions the meeting puts in doubt. The notes limit is 120,000 characters, up from 20,000. Pasting notes into the chat leads to the same steps.

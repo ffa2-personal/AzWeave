@@ -8,7 +8,7 @@ In AzWeave Studio open **Studio menu → Settings → Connect assistant**. Studi
 
 1. Follow [installation](INSTALL.md) through `npm ci` and `npm run build` to prepare the icon catalogs for MCP. Run `npm start` to use the editor's setup dialog.
 2. Open **Settings → Connect assistant** and pick a client. Check the displayed library and leave editing off for read-only access. Choose **Add to…** to register `azweave` in that client's user settings. The checkbox selects the permissions for the next installation; changing it alone does not update an existing client.
-3. Start a new GitHub Copilot, Codex or Claude Code session, or quit and restart Claude Desktop. Use **Copy prompt** in AzWeave and paste it into the assistant. Confirm it calls `azweave_reference`, `get_template`, `compile_azweave` and `validate_d2`.
+3. Start a new GitHub Copilot, Codex or Claude Code session, or quit and restart Claude Desktop. Use **Copy prompt** in AzWeave and paste it into the assistant. Confirm it calls `get_agent_guide`, `azweave_reference` and `check_draft`.
 4. **Test local MCP** runs a temporary local server with the selected access mode, checks tool discovery and compiles a sample. This verifies AzWeave independently of the chosen client. To verify the client's actual permissions, ask it to call `get_agent_guide` and report `readOnly`.
 
 Automatic registration uses `copilot mcp add`, `codex mcp add` or `claude mcp add --scope user`. Claude Desktop on Windows and macOS uses a settings merge with a backup of the original at `claude_desktop_config.json.azweave.bak`. If an existing Claude Code entry prevents a change, use `claude mcp remove --scope user azweave` before adding it again. For GitHub Copilot use `copilot mcp remove azweave`. **Manual setup** includes configuration for clients not detected on your PATH. On Windows, automatic setup detects native Copilot, Codex and Claude executables; other wrappers, such as npm's `copilot.cmd`, can use manual setup.
@@ -22,7 +22,7 @@ The editor need not be open for stdio. The client starts the process; don't past
   "mcpServers": {
     "azweave": {
       "command": "node",
-      "args": ["C:/Projects/AzWeave/mcp.mjs", "--read-only"],
+      "args": ["C:/Projects/AzWeave/mcp.mjs", "--read-only", "--tools=core"],
       "env": {"AZWEAVE_DIR": "C:/Projects/AzWeave/Diagrams"}
     }
   }
@@ -32,12 +32,25 @@ The editor need not be open for stdio. The client starts the process; don't past
 Replace both paths. For GitHub Copilot in VS Code or the terminal, register the same local server with [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers):
 
 ```powershell
-copilot mcp add azweave --env AZWEAVE_DIR=C:/Projects/AzWeave/Diagrams '--' node C:/Projects/AzWeave/mcp.mjs --read-only
+copilot mcp add azweave --env AZWEAVE_DIR=C:/Projects/AzWeave/Diagrams '--' node C:/Projects/AzWeave/mcp.mjs --read-only --tools=core
 ```
 
 For **Manual setup** without Copilot CLI, add `"type": "local"` and `"tools": ["*"]` to the `azweave` entry and save it in `~/.copilot/mcp-config.json`.
 
 For ChatGPT web or Microsoft 365 Copilot see [authenticated Streamable HTTP](../README.md#optional-streamable-http). A cloud client cannot connect directly to your machine's loopback address. Never expose the editor as an MCP endpoint.
+
+### Core and full tool sets
+
+New connections start with **25 core tools**, 17 of them read-only: enough to prepare, check, save, revise and hand over a design. Assistants choose better from a shorter list.
+
+| Start the server with | Tools |
+| --- | --- |
+| `--tools=core` | The core set. **Connect assistant** and the commands on this page use it. |
+| `--tools=all`, or no option | Every tool. Adds visual editing, baselines, contracts, journeys, attached documentation and format conversion. Connections made earlier have no option and do not change. |
+
+In **Connect assistant**, check **Include specialist tools** for the full set. The Claude Code plugin always includes it, because its commands use specialist tools. To switch an existing connection, remove it and add it again. `get_agent_guide` returns `tools: "core"` and `toolNote` in a core session, so the assistant knows what to use when the guide names a tool it does not have. `--read-only` works with either set. The core is a starting point, not a security boundary.
+
+Release 1.1.0-preview.8 ignores `--tools` and offers every tool. The option takes effect from the next release.
 
 ## Connect without a clone
 
@@ -50,7 +63,7 @@ Use this to draft with an assistant and edit at [azweave.com](https://azweave.co
 Install [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers) and run this in PowerShell. On macOS or Linux leave out `cmd /c`.
 
 ```powershell
-copilot mcp add azweave '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz
+copilot mcp add azweave '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz --tools=core
 ```
 
 Copilot CLI and the Copilot harness in VS Code [read the same file](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration), `~/.copilot/mcp-config.json`. Start a new session in either one. In VS Code check **Chat: Open Customizations → MCP Servers**.
@@ -58,19 +71,19 @@ Copilot CLI and the Copilot harness in VS Code [read the same file](https://code
 **Claude Code on Windows**
 
 ```powershell
-claude mcp add azweave --scope user '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz
+claude mcp add azweave --scope user '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz --tools=core
 ```
 
 **Claude Code on macOS or Linux**
 
 ```sh
-claude mcp add azweave --scope user -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz
+claude mcp add azweave --scope user -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz --tools=core
 ```
 
 **Codex**
 
 ```sh
-codex mcp add azweave -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz
+codex mcp add azweave -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz --tools=core
 ```
 
 **Claude Desktop.** Add this to `claude_desktop_config.json`, then quit and restart. On macOS use `"command": "npx"` and remove `"/c", "npx"` from `args`.
@@ -80,7 +93,7 @@ codex mcp add azweave -- npx -y --allow-remote=root https://github.com/ffa2-pers
   "mcpServers": {
     "azweave": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "--allow-remote=root", "https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz"]
+      "args": ["/c", "npx", "-y", "--allow-remote=root", "https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz", "--tools=core"]
     }
   }
 }

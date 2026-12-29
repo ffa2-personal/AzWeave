@@ -90,7 +90,7 @@ const server = http.createServer((req,res)=>writer.run({action:'studio'},async()
       else if(action==='installAssistant'||action==='testAssistant'){
         if(req.headers.origin!==url)fail('Use Connect assistant in the local editor.',403)
         const options=JSON.parse(body)
-        result=action==='installAssistant'?await install(dir,options):await testLocal(dir,options.write)
+        result=action==='installAssistant'?await install(dir,options):await testLocal(dir,options.write,options.all)
       }
       else if(['list','legacy','read','save','create','rename','delete'].includes(action)){
         const data=JSON.parse(body)

@@ -1,6 +1,6 @@
 # AW-54 A core set of MCP tools
 
-**Priority** To be confirmed · **Size** S for steps 1 and 2, M for step 3 · **Depends on** AW-50, AW-53 · **Status** Proposed, not started
+**Priority** To be confirmed · **Size** S for steps 1 and 2, M for step 3 · **Depends on** AW-50, AW-53 · **Status** Approved by the owner on 29 December 2026 and built. The live runs are not done
 
 [Roadmap](../ROADMAP.md) · [Delivery status and shared rules](README.md) · Builds on the [capability review](AW-50-capability-review.md)
 
@@ -36,7 +36,7 @@ The MCP server is growing faster than the evidence that it helps. It had 68 tool
 | Keep decisions, questions and assumptions | `record_decision`, `record_question`, `set_intent` |
 | Show it and hand it over | `design_summary`, `render_diagram`, `open_in_studio`, `compare_studio_copy`, `save_studio_copy` |
 
-That is 25 tools, 17 of them read-only, and 29% of today's size. `check_draft` makes it possible: one call covers compiling, review and layout for both formats.
+That is 25 tools, 17 of them read-only, and 29% of the size before this change. `check_draft` makes it possible: one call covers compiling, review and layout for both formats.
 
 ## What can wait until it is needed
 
@@ -59,6 +59,20 @@ That is 25 tools, 17 of them read-only, and 29% of today's size. `check_draft` m
    - The guide and prompts must not send a core session to a tool it does not have.
 
 **Merge candidates, only after evidence.** `d2_snippets` into `d2_reference`. `list_mermaid_files` into `list_diagrams`. `propose_design` into `check_draft` and `evaluate_architecture`, once its remaining checks are covered. Each changes a public contract and needs its own compatibility review.
+
+## Result
+
+| Tool list on 29 December 2026 | Before | After |
+| --- | ---: | ---: |
+| Every tool, write session | 144,713 characters | 107,653 |
+| Every tool, read-only | 89,046 characters | 73,524 |
+| Core, write session | | 42,827 |
+| Core, read-only | | 27,089 |
+
+- **Icons.** `search_icons` is not in the core. `service_catalog` returns the icon when a product has no profile, so a core session can still find it.
+- **Prompts.** The core offers six of the ten prompts. `learn_d2`, `repair_d2`, `workshop_story` and `polish_diagram` need specialist tools.
+- **Claude Code plugin.** It keeps every tool, because its commands use specialist ones.
+- **Tool descriptions.** Five core descriptions still mention a specialist tool. `toolNote` in `get_agent_guide` says what to use instead.
 
 ## Alternatives
 

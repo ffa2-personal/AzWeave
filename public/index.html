@@ -384,11 +384,12 @@
   <div id="localSetup">
     <div id="accessCard">
       <label><input type="checkbox" id="writeAccess">Allow diagram editing</label>
+      <label><input type="checkbox" id="allTools">Include specialist tools</label>
       <div id="accessSummary"></div>
       <div id="setupLibrary"></div>
     </div>
     <p id="setupHelp"></p>
-    <p id="pluginHelp" hidden>Choose the plugin for MCP, two skills and four commands, or add just the MCP server. Use one setup to avoid duplicate tools.</p>
+    <p id="pluginHelp" hidden>Choose the plugin for MCP, two skills and four commands, or add just the MCP server. The plugin always includes the specialist tools. Use one setup to avoid duplicate tools.</p>
     <div class="setupButtons">
       <button id="installPlugin" class="primary" hidden>Install plugin</button>
       <button id="installAssistant" class="primary"></button>
@@ -410,7 +411,7 @@
   </div>
   <div id="setupTry">
     <b>Try in your assistant</b>
-    <p id="setupPrompt">Use AzWeave’s azweave_reference and get_template with template "azweave". Compile the example with compile_azweave. Explain the authentication and recovery targets, then validate the compiled D2 with validate_d2. Do not save changes.</p>
+    <p id="setupPrompt">Use AzWeave’s get_agent_guide and azweave_reference. Draft an Orders API on App Service that saves to Azure SQL with managed identity, and check it with check_draft. Explain the first question to ask the customer. Do not save changes.</p>
     <button id="copyPrompt" class="outline">Copy prompt</button>
   </div>
   <p class="fine">Your assistant may send diagram content to its provider when using these tools.</p>

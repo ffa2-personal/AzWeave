@@ -50,7 +50,7 @@ Follow the [roadmap](../ROADMAP.md) for wave exit tests and the [product directi
 | Done on `eval/architecture-benchmark` | [AW-52 G1, G4–G9](AW-52-gaps.md) | Prohibited connections, questions already answered, reviewed-evidence expiry, save log, renames, Spec Kit questions, export omissions | P0–P2 | S–M each | AW-51A, AW-51F, AW-30 | Seven gaps closed or narrowed in [PR 82](https://github.com/ffa2-personal/AzWeave/pull/82): 1 of 9 seeded defects is still missed and no control raises a finding. |
 | Next after 2C | [AW-52 wave B: G2, G3](AW-52-gaps.md#batch-2) | Decisions the design contradicts, assumptions and reopening | P0 | M each | AW-51B | Planned, decisions recorded, not started. Then the [follow-ups](AW-52-gaps.md#follow-ups-from-the-merged-gaps): private ways in for a prohibited entry point, and coalesced Studio save logs. |
 | Built, live runs open | [AW-53](AW-53-meeting-to-design.md) | From a meeting to a design | P0 proposed | S + S, then M | AW-09, AW-34, AW-50. Slice C needs G3 | From a summary or transcript, create a checked design with its questions and findings, or show what a later meeting changes and puts in doubt. |
-| Proposed | [AW-54](AW-54-mcp-core.md) | A core set of MCP tools | To be confirmed | S, then M | AW-50, AW-53 | New connections start with the 25 tools an SE uses. The full set stays available, and a limit stops the core from growing. |
+| Built, live runs open | [AW-54](AW-54-mcp-core.md) | A core set of MCP tools | To be confirmed | S, then M | AW-50, AW-53 | New connections start with the 25 tools an SE uses. The full set stays available, and a limit stops the core from growing. |
 | Trial · scripted run done | [AW-51D](AW-51-review.md#aw-51d) | Azure MCP discovery | P0 | S | AW-50 web control | No adapter: Cloud Architect added a turn and no Azure advice. Failure cases and an SE run remain. |
 | Trial | [AW-51E](AW-51-review.md#aw-51e) | Studio usability | P1 | S | AW-50 | Record where an SE loses context and propose the smallest fix. |
 | After 2C | [AW-51F](AW-51-review.md#aw-51f) | Evidence gaps | P1 | M | AW-51B | Test one additional comparison at a time with freshness and provenance. |
@@ -194,7 +194,8 @@ Follow [AGENTS.md](../../AGENTS.md). In particular:
 6. **Tests**: use `node:test` with synthetic fixtures and an isolated `AZWEAVE_DIR`. Never use `Diagrams/` as a fixture.
 7. **Shared evaluation**. Reuse SDA readiness and versioned inputs. Keep Studio and MCP results consistent. Treat external companions as user-supplied data and make any proposed changes explicit. No diagram, manifest or evidence content may trigger automatic file or network reads.
 8. [Choose Studio, MCP or both](#choosing-studio-mcp-or-both) for each user task. Record the decision and its acceptance tests in the spec.
-9. **Done when:** `npm run build` and `npm test` pass. Editor changes must also pass `npm run test:browser`. Add a `CHANGELOG.md` entry.
+9. **MCP size.** A new capability first tries the agent guide, a prompt or an existing tool. A new [core tool](AW-54-mcp-core.md) replaces one: the limit is 25, and a test holds it.
+10. **Done when:** `npm run build` and `npm test` pass. Editor changes must also pass `npm run test:browser`. Add a `CHANGELOG.md` entry.
 
 ## Choosing Studio, MCP or both
 

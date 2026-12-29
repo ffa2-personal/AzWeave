@@ -49,5 +49,5 @@ test('check_draft tells the assistant to declare the services before showing the
   const fixed=await checkDraft({text:text.replace('App Service','App Service {service: azure.app-service}').replace('SQL Database','SQL Database {service: azure.sql-database}'),format:'azweave'},map)
   assert.doesNotMatch(fixed.next,/Declare the services/)
   // Declaring them is also what lets review ask about them.
-  assert.ok(fixed.items.length>draft.items.length)
+  assert.ok(fixed.forCustomer.length>draft.forCustomer.length)
 })

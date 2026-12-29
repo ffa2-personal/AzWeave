@@ -2,6 +2,7 @@ import {$,add,button,link,icon,statusIcon} from './studio-controls.js'
 import {isAzWeave,stem} from '../core/formats.mjs'
 import {since} from '../core/azweave.mjs'
 import {overdue,trackedBy} from '../core/records.mjs'
+import {openLists} from '../intelligence/priorities.mjs'
 import {endpoints} from '../core/traceability.mjs'
 import {parseSpec} from '../core/architecture-spec.mjs'
 import {reviewForms} from './preview-review-forms.js'
@@ -236,7 +237,10 @@ export function setupReviewPreview(app){
       button(box,recorded?'Open question':'Open finding',()=>recorded?openView('questions',ask.record):
         openView(finding.pillar==='Dependencies'?'dependencies':'review',keyOf(finding)),'ArrowRight','outline')
     }
-    if(remaining)add(box,'p','reviewMore',counts(remaining,'more item')+' to confirm')
+    if(remaining){
+      const {forCustomer,forUs}=openLists({priorities,findings,model}),others=forCustomer.length-(ask?1:0)
+      add(box,'p','reviewMore',[others&&counts(others,'more question')+' for the customer',forUs.length&&counts(forUs.length,'topic')+' for us'].filter(Boolean).join(' · '))
+    }
     add(box,'p','reviewMore','Reads the declared diagram, not deployed Azure resources.')
   }
   function rows(view,data,id){

@@ -1,6 +1,6 @@
 import {collisions,pathPoints} from './collisions.mjs'
 import {pins} from './d2-source.mjs'
-import {readableWindow} from './legibility.mjs'
+import {readableWindow,wideDrawing} from './legibility.mjs'
 import {d2Icon} from './azure.js'
 import {blankIcon} from './blank-icon.mjs'
 import {escapeId,decodeXml as decode} from './svg-xml.mjs'
@@ -216,6 +216,9 @@ export function layoutIssues(result,text='',board=false){
       long?'shorten-label':'resize',long?`Shorten the label ${JSON.stringify(byId.get(icon.id).label)}, or use "shape: image" for a standalone icon with the label beneath.`:
         `Remove the explicit width and height from "${icon.id}", or use "shape: image" for a standalone icon with the label beneath.`)
   }
+  const wide=!board&&wideDrawing(result.svg)
+  if(wide)add('too-wide',[],`The drawing is ${wide.width}x${wide.height}, so its smallest text is only about ${wide.pixels} px high when fitted across a ${readableWindow[0]} px window.`,
+    'reflow','Change the direction, break long labels over two lines, or stack containers. Render it again and look at the picture.')
   if(board&&result.small){
     const {ids,pixels}=result.small
     add('small-text',ids,`Text is only about ${pixels} px high when this board is fitted to a ${readableWindow.join(' × ')} window: ${quote(ids.slice(0,10))}${ids.length>10?` and ${ids.length-10} more`:''}.`,

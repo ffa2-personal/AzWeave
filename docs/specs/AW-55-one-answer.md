@@ -1,6 +1,6 @@
 # AW-55 One answer settles what it covers
 
-**Priority** To be confirmed · **Size** M · **Depends on** AW-53, AW-54. Slice B shares language 0.8 with [G2](AW-52-gaps.md#g2) · **Status** Proposed, not started
+**Priority** To be confirmed · **Size** M · **Depends on** AW-53, AW-54. **Status** Approved by the owner on 29 December 2026 and built. Live rerun in progress
 
 [Roadmap](../ROADMAP.md) · [Delivery status and shared rules](README.md)
 
@@ -78,11 +78,11 @@ Review on the squad's five final designs would show 80 customer entries, not 111
 2. **One optional argument.** `record_decision` and `record_question` accept `settles`, a list of references. In one save the server:
    - writes the decision, or the answer,
    - marks each listed question answered, with the answer and a link to the decision,
-   - lists the rules it covers on the decision.
+   - adds an answered question for each review finding it covers, linked to the decision.
 3. **The result** has `closed`, `stillOpen` and the default next question.
 4. **What is refused.** An unknown or already closed reference, and declared values that contradict each other: change the design instead. A proposed decision closes nothing.
 5. **Partly answered.** The question stays open with a narrower text. The old wording stays in the save log's summary by ID.
-6. **Language 0.8.** `rule` on a decision may list several rules, such as `rule: "restore, web-baseline"`. Files on 0.7 and older keep their meaning.
+6. **No language change.** The first draft of this spec listed several rules on one decision in language 0.8. The hosted Studio refuses a version it does not know, so a new design could not have opened there until it was redeployed. Each covered finding gets an answered question instead, with its `rule` and a link to the decision. Every version since 0.2 holds that.
 7. **Agreement.** An answer settles what the customer said. It never turns the assistant's own proposal into an agreement.
 
 The assistant can still send one `update_diagram` with everything. It then writes the same links itself, and the result reports `closed` and `stillOpen` too.
@@ -116,7 +116,7 @@ Add to [From a meeting to a design](../AGENT_GUIDE.md#from-a-meeting-to-a-design
 3. A question recorded from the customer is offered before a general check.
 4. One `record_decision` call with four references closes exactly those four. Everything else is byte for byte the same.
 5. An unknown reference, a closed one, a contradiction and a proposed decision close nothing, and the error says why.
-6. A 0.7 file keeps its meaning. A list of rules in it gets a diagnostic.
+6. The language version of the file does not change.
 7. MCP and Studio return the same topics, order and counts for the same file.
 8. **Live rerun.** The customer personas see only the saved questions and answer in their own words: some answers cover several questions, some only part, one contradicts an earlier answer. Pass when:
    - at least 90% of the items the persona meant to answer are closed,

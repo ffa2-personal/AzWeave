@@ -1,7 +1,7 @@
 // Boxes that name a Microsoft service but never declare it. They render without
 // an icon and Review asks nothing about them, so say how to declare them. The
 // name is only a hint: the service is never set from a label.
-import {services,catalogEntry} from './services.mjs'
+import {services,catalogEntry,findServices,findIcons} from './services.mjs'
 
 const plain=text=>text.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
 const brand=/^(?:azure|microsoft|fabric|power) /
@@ -37,7 +37,7 @@ const add=(name,service)=>{if(![name,name.replace(/s$/,'')].some(n=>everyday.has
 for(const [id,list] of Object.entries(common))for(const name of list)add(name,catalogEntry(id))
 for(const service of services){
   const words=plain(service.service.split('.')[1]),title=plain(service.title),family=service.service.split('.')[0]
-  for(const name of [title,words,title.replace(/s$/,''),title.replace(brand,'')])if(name.includes(' ')||name===title||name===words)add(name,service)
+  for(const name of [title,words,title.replace(/s$/,''),title.replace(/ies$/,'y'),title.replace(brand,'')])if(name.includes(' ')||name===title||name===words)add(name,service)
   if(['azure','fabric'].includes(family))add(family+' '+words.replace(brand,''),service)
 }
 const longest=[...names].sort((a,b)=>b[0].length-a[0].length)
@@ -46,6 +46,18 @@ export function namedService(label){
   const text=` ${plain(label)} `
   if(place.test(text)&&!/ private dns zones? /.test(text))return
   return longest.find(([name])=>text.includes(` ${name} `)||text.includes(` ${name}s `))?.[1]
+}
+
+// Search as people name a service: the one they mean first, then the rest of the
+// catalog, then artwork for a product without a profile.
+export function searchServices(query){
+  if(!query)return findServices(query)
+  const meant=namedService(query),found=findServices(query)
+  const all=meant?[meant,...found.filter(service=>service!==meant)]:found
+  if(all.length)return all
+  const single=query.replace(/ies\b/g,'y').replace(/s\b/g,'')
+  const again=single===query?[]:findServices(single)
+  return again.length?again:findIcons(query)
 }
 
 const drawn=new Set(['rectangle','square','cylinder','queue','package','cloud','hexagon','stored-data','stored_data','oval','circle'])

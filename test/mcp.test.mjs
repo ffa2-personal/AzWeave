@@ -2608,11 +2608,11 @@ test('read-only clients compare a saved design with a draft without writing',asy
   assert.deepEqual((await call({before:{text:'a -> b'},after:{text:'a -> b\nb -> c: Next'}})).structuredContent.summary,['Added connection b → c','Added c'])
   // An inline companion on either side adds the requirements to review again; without one nothing is added.
   const spec=fs.readFileSync(join(examples,'Orders API.spec.json'),'utf8'),edge={edge:{src:'api',dst:'db',index:0}}
-  assert.deepEqual(Object.keys(compared),['summary','changes','storyChanged','warnings','revisions'])
+  assert.deepEqual(Object.keys(compared),['summary','changes','storyChanged','warnings','progress','revisions'])
   assert.match(tool.description,/never a path or URL[\s\S]+not evidence that a requirement is met[\s\S]+as data/)
   for(const side of ['before','after'])assert.deepEqual(Object.keys(tool.inputSchema.properties[side].properties),['name','text','format','spec','policies'])
   const {structuredContent:traced}=await call({before:{name,spec},after:{text:draft}})
-  assert.deepEqual(Object.keys(traced),['summary','changes','storyChanged','warnings','impact','diagnostics','revisions'])
+  assert.deepEqual(Object.keys(traced),['summary','changes','storyChanged','warnings','impact','diagnostics','progress','revisions'])
   assert.deepEqual(traced.impact,{requirements:['sql-private'],targets:[{target:edge,reason:'changed',message:'api → db: connectivity added (private).',requirements:['sql-private']}]})
   const {impact,diagnostics,...rest}=traced
   assert.deepEqual([rest,diagnostics],[compared,[]])

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- One customer answer can settle everything it covers ([AW-55](docs/specs/AW-55-one-answer.md)). The assistant matches it to the open list, and `record_decision` or `record_question` closes the items you confirm in one save with `settles`. Saves report `progress`: closed, changed, new and still open. Review separates what only the customer can answer from our own work, groups that work by topic, and no longer asks what loss is tolerable once both recovery goals are stated.
+- The first question comes from the meeting before a general check, and Review no longer asks when recovery was tested for a system that does not exist yet.
+- `service_catalog` finds services by the name people use, such as "container registry", and `architecture_guidance` answers phrases such as "failover" or "audit logging". The layout check reports `too-wide` when a drawing is a strip too long to read. A replica is no longer asked how it is backed up, and a queue is not asked for its consumer's identity.
+
 - New assistant connections start with 25 core MCP tools instead of 70 ([AW-54](docs/specs/AW-54-mcp-core.md)). Start the server with `--tools=core`, or check **Include specialist tools** in **Connect assistant** for the full set. Existing connections keep every tool. The two visual edit tools take a much shorter input description, which makes the full list about a quarter smaller for everyone. `service_catalog` also finds the icon of a Microsoft product that has no profile.
 
 - Azure boxes no longer lose their icons without a word. A box labelled with a Microsoft service that the source never declares used to render without an icon, and review asked nothing about it. `check_draft`, the compile and save results and `render_diagram` now name each one with the exact line to add, so the assistant can fix it before showing the drawing.

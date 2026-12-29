@@ -61,6 +61,7 @@ function compare({services,connections,requirements},shielded,settled,logical){
   const recovery=['recovery-time','recovery-point'].filter(key=>durationSeconds(requirements[key],key)!==null).map(key=>`${key} ${requirements[key]}`).join(', ')
   const percent=/^\d+(?:\.\d+)?%?$/.test(availability)?parseFloat(availability):NaN
   const identities=new Map(services.map(s=>[s.id,s.identity]))
+  const messaging=new Set(services.filter(s=>profile(s.icon)?.role==='Messaging').map(s=>s.id))
   const calls=(c,id)=>c.arrow!=='--'&&(c.src===id||(c.arrow==='<->'&&c.dst===id))
   // An arrow can also follow the data, so the service that signs in may be its
   // destination. "managed-identity" does not say whose: count it for the
@@ -90,6 +91,8 @@ function compare({services,connections,requirements},shielded,settled,logical){
         // Either end of a bidirectional connection can be the caller.
         const callers=arrow==='<->'?[src,dst]:[src],pair=JSON.stringify([src,dst])
         if(authentication!=='managed-identity'||arrow==='--'||seen.has(pair)||!callers.every(id=>identities.has(id)&&!identities.get(id)))continue
+        // Messages follow the arrow, but the consumer signs in to the queue.
+        if(messaging.has(src)&&identities.get(dst))continue
         seen.add(pair)
         add([src,dst],`Declared: managed-identity authentication from ${src} to ${dst}, no identity.`,{src,dst},undefined,via)
       }
@@ -116,7 +119,7 @@ function compare({services,connections,requirements},shielded,settled,logical){
     }else for(const s of services){
       if(match&&![match].flat().includes(profile(s.icon)?.role))continue
       const found=evidence[rule.id](s)
-      const copy=found&&rule.id==='backup-target'&&replica(s)
+      const copy=found&&['backup-target','rpo-redundancy'].includes(rule.id)&&replica(s)
       if(copy)settled.push(settledBy(rule,[s.id],`Declared: ${copy.id} (region ${copy.region}) is connected to ${s.id} (region ${s.region}) and is the same service.`))
       else if(found)add([s.id],found,{...s,availability,rpo,residency})
     }
@@ -190,15 +193,23 @@ export async function review(text,options={}){
         const owners=model.boundaries.filter(b=>b.owner&&!validateField('owner',b.owner)&&f.ids.includes(b.id))
         if(owners.length)f.evidence+=' Declared boundary owners: '+owners.map(b=>`${b.id}: ${b.owner}`).join(', ')+'.'
       }
+      if(f.id==='web-baseline'&&model.requirements.availability&&!validateField('availability',model.requirements.availability))f.audience='team'
       if(f.id==='restore'&&recovery.length){
         f.evidence+=declared(recovery)
-        f.question='When was recovery tested against these targets?'
+        // With both targets stated, how to meet them is our work.
+        const stated=key=>recovery.some(([k])=>k===key)
+        if(stated('recovery-time')&&stated('recovery-point')){
+          f.audience='team'
+          f.question='How does each data store meet these targets, and who will test a restore?'
+        }else if(stated('recovery-time'))f.question='How much data can the business lose?'
+        else if(stated('recovery-point'))f.question='How long can the business be without this system?'
       }
       if(f.id==='capacity'&&performance.length){
         const {throughput,latency}=Object.fromEntries(performance)
         const target=throughput&&latency?`${throughput} at ${latency}`:throughput?`throughput of ${throughput}`:`latency of ${latency}`
         f.evidence+=declared(performance)
         f.question=`How was ${target} validated?`
+        if(throughput&&latency)f.audience='team'
       }
     }
     findings.push(...compare(model,nodes.some(n=>recoveryServices.includes(n.service?.icon)),settled,paths.calls(model.connections)))

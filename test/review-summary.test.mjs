@@ -32,13 +32,15 @@ test('a summary keeps every open item, a valid layout does not hide them, and it
   assert.equal(full.findings.length,6)
   assert.deepEqual(brief.items.map(i=>i.rule).sort(),full.findings.map(f=>f.id).sort())
   assert.deepEqual([brief.ask,brief.remaining],[full.priorities.ask,5])
-  assert.equal(brief.endReplyWith,`Ask the customer first: ${brief.ask.question} ${brief.ask.why} 5 more open items.`)
+  assert.equal(brief.endReplyWith,`Ask the customer first: ${brief.ask.question} ${brief.ask.why} ${brief.forCustomer.length-1} more questions for the customer and ${brief.forUs.length} topics for us.`)
   assert.match(brief.endReplyNote,/customer[\s\S]*no questions/)
   for(const item of brief.items)assert.match(item.question,/\?/)
   assert.match(brief.notChecked.join(' '),/check_layout[\s\S]*evaluate_architecture/)
   assert.match(brief.more,/detail.*full/)
-  assert.ok(JSON.stringify(brief).length<=2600,JSON.stringify(brief).length+' characters')
-  assert.ok(JSON.stringify(brief).length*5<JSON.stringify(full).length)
+  // Every finding is in one of the two lists.
+  assert.deepEqual([...brief.forCustomer,...brief.forUs.flatMap(t=>t.checks)].map(i=>i.ref).sort(),full.findings.map(f=>f.id).sort())
+  assert.ok(JSON.stringify(brief).length<=3800,JSON.stringify(brief).length+' characters')
+  assert.ok(JSON.stringify(brief).length*4<JSON.stringify(full).length)
 })
 
 test('conflicts, compile warnings and services outside the dependency rules survive in the summary',async t=>{
@@ -81,7 +83,8 @@ test('a D2 draft gets the same open items, and the summary says its dependencies
 test('the closing line counts one item correctly and is left out when nothing is open for the customer',()=>{
   const ask={question:'How long?',why:'It sets the design.',audience:'customer',ids:[]}
   const report=priorities=>({priorities:{conflicts:[],items:[],agreed:[],proposed:[],...priorities},findings:[],warnings:[]})
-  assert.equal(summarize(report({ask,remaining:1})).endReplyWith,'Ask the customer first: How long? It sets the design. 1 more open item.')
+  const other={title:'Who?',question:'Who?',ids:[],record:'who',audience:'customer',rank:1}
+  assert.equal(summarize(report({ask,remaining:1,items:[{...ask,record:'long',title:'How long?',rank:1},other]})).endReplyWith,'Ask the customer first: How long? It sets the design. 1 more question for the customer.')
   assert.equal(summarize(report({ask,remaining:0})).endReplyWith,'Ask the customer first: How long? It sets the design.')
   assert.ok(!('endReplyWith' in summarize(report({ask:null,remaining:2}))))
 })

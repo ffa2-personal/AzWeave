@@ -16,22 +16,34 @@ export const ranking={
   observability:customer(3),'landing-zone':customer(3),governance:customer(3),'analytics-cost':customer(3),
   'rag-evaluation':customer(3),'identity-unused':team(3),'flow-labels':team(3),isolated:team(3)
 }
+// Two rules that ask about the same access. The first open one speaks for both.
+const sameConcern={'app-sql-identity':'managed-sql'}
 const closed={question:['answered','dropped'],decision:['agreed']}
 
 export function prioritize(findings,model,settled=[]){
   const questions=model?.questions??[],decisions=model?.decisions??[],used=new Set(),items=[]
   for(const f of findings){
-    const {tracked}=f
+    const {tracked,likely}=f
     if(tracked&&closed[tracked.kind].includes(tracked.status))continue
     // Dependency rules name prerequisites that the delivery team confirms.
     const place=f.state==='contradicted'?team(0):ranking[f.id]??team(2)
-    const record=tracked?.kind==='question'&&questions.find(q=>q.id===tracked.id)
+    const guess=!tracked&&place.rank>0&&likely
+    const record=(tracked?.kind==='question'||guess)&&questions.find(q=>q.id===(tracked??likely).id)
+    const twin=place.rank>0&&items.find(i=>i.rule===sameConcern[f.id]&&i.ids.join()===f.ids.join())
+    if(twin&&(!record||!twin.record||twin.record===record.id)){
+      twin.also=[...twin.also??[],f.id]
+      if(record&&!twin.record){
+        used.add(record.id)
+        Object.assign(twin,{question:record.text,record:record.id,...(guess&&{match:'likely'})})
+      }
+      continue
+    }
     if(record){
       if(used.has(record.id))continue
       used.add(record.id)
     }
     items.push({rule:f.id,title:f.title,question:record?.text||f.question,why:f.rationale,ids:f.ids,
-      ...(f.operation&&{operation:f.operation}),...(record&&{record:record.id}),...place})
+      ...(f.operation&&{operation:f.operation}),...(record&&{record:record.id}),...(record&&guess&&{match:'likely'}),...place})
   }
   // A question someone chose to record matters even if no rule asks it. When a
   // declared fact settled its rule, it keeps that rule's place until someone closes it.
@@ -115,19 +127,20 @@ export function raisedByChange({before,after,components,connections,services}){
 // warning and gap stays, and so does a note of what this review never checks.
 export function summarize({priorities,findings,settled,warnings,dependencies,model}){
   const {conflicts,ask,remaining,items,agreed,proposed}=priorities
-  const question=item=>model?.questions?.find(q=>q.id===item.record)?.text??
-    findings.find(f=>f.id===item.rule&&f.operation===item.operation&&f.ids.join()===item.ids.join())?.question
+  const finding=item=>findings.find(f=>f.id===item.rule&&f.operation===item.operation&&f.ids.join()===item.ids.join())
+  const question=item=>model?.questions?.find(q=>q.id===item.record)?.text??finding(item)?.question
   // Assistants told "no questions" dropped this one, although it is for the customer.
   const closing=ask&&{endReplyWith:`Ask the customer first: ${ask.question} ${ask.why}${remaining?` ${remaining} more open item${remaining===1?'':'s'}.`:''}`,
     endReplyNote:'For the user to ask their customer. Include it even in a quick sketch or when the user wants no questions.'}
   return {...closing,conflicts:conflicts.map(({rule,title,ids})=>({rule,title,ids})),ask,remaining,
     items:items.map(item=>({...(item.rule&&{rule:item.rule}),...(item.record&&{record:item.record}),...(item.operation&&{operation:item.operation}),
-      question:question(item),ids:item.ids,audience:item.audience})),
+      ...(item.also&&{also:item.also}),question:question(item),...(item.match&&{match:item.match,reviewQuestion:finding(item)?.question}),
+      ids:item.ids,...(finding(item)?.via&&{via:finding(item).via}),audience:item.audience})),
     agreed,proposed,
     // Questions a declared fact already answers, for the reviewer to check. Not open items.
     ...(settled?.length&&{settled:settled.map(({id,ids,fact})=>({rule:id,ids,fact}))}),
     warnings,outsideDependencyRules:dependencies?.unsupported??null,
-    notChecked:['Layout: check_layout.','Requirements in a companion: evaluate_architecture.',
+    notChecked:['Deployed Azure resources: this reads the declared diagram only.','Layout: check_layout.','Requirements in a companion: evaluate_architecture.',
       // Dependency rules read declared services, which only .azweave has.
       ...(dependencies?[]:['Service dependencies: only .azweave declares services. Use architecture_guidance.'])],
     more:'Evidence and sources: finding: "<rule>". Everything: detail: "full".'}

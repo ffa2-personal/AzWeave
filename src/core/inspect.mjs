@@ -17,10 +17,11 @@ export const inspectTopology=(text,options)=>inspectSource(text,options,'topolog
 
 // A draft checked against nothing has not passed. Connections must be listed,
 // even as an empty list, because components alone don't say who calls whom.
+export const declaredScope='Declared diagram only. Coverage compares the drawn nodes and connections with the expected ones. It does not check live Azure configuration or connectivity, or inspect deployed Azure resources.'
 export function withCoverage({expectationsMet,...result},{expectedNodes,expectedEdges}){
   const supplied=!!(expectedNodes?.length||expectedEdges?.length)
   const coverage=supplied&&!expectationsMet?'missing':supplied&&expectedEdges?'matched':'unknown'
-  return {...result,expectationsMet:supplied?expectationsMet:null,coverage,
+  return {...result,expectationsMet:supplied?expectationsMet:null,coverage,scope:declaredScope,
     ...(coverage==='unknown'&&{coverageNote:'Topology is unchecked. Supply expectedNodes and expectedEdges from a dependency map prepared independently of this draft, or tell the user that coverage is unknown.'})}
 }
 

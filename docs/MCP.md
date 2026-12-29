@@ -95,6 +95,7 @@ Diagrams are saved in `Documents/AzWeave` inside your user folder, such as `C:\U
 Ask the assistant to open the design in Studio. `open_in_studio` opens your browser, and Studio asks **Add to this browser?** before it keeps a copy. Opening the same design again adds a numbered copy.
 
 - **Privacy.** The design travels in the part of the link that browsers do not send to the server. Anyone with the link can read it, including speaker notes and recorded decisions. [Attached documentation](AZWEAVE.md#attached-documentation) is left out unless you ask for it to be included. Studio then lists how many notes and snippets come with the design before you add it. Your assistant's provider still sees whatever the assistant reads.
+- **Which copy is which.** A result with `saved: false` is a preview. `open_in_studio` returns `state`, which says whether the library holds the design and that Studio has a separate copy. In Studio, the status bar shows **Copy of …** for a design opened from a link. Choose it for the steps to return your edits and a download button.
 - **Bringing edits back.** The assistant cannot see later edits in Studio. Download the source file and give it back. The download ends with an `# @origin` line that names the version it came from. `compare_studio_copy` shows what changed, and `save_studio_copy` replaces the saved design once you agree. If both copies changed or the returned origin names a different file, nothing is saved. A matching revision alone cannot override a stamped filename mismatch. Check `canSave` before offering to save. If the source changed with an empty summary, inspect the changes locally. Source comments are included in links. Notes attached in Studio are not part of the file.
 - **Size.** A link holds up to 1,000,000 characters, far more than the largest example. Import the file in Studio if a design is larger.
 
@@ -246,6 +247,8 @@ Optionally pass `retainClarifications` as a subset of `clarifications`. Up to 50
 The response contains `text`, `companion`, the independent `map`, `source`, assumptions, clarifications, shape and edge IDs, requirement traceability, checks, findings, dependencies, layout issues, warnings, errors and `canCreate`. Invalid inputs can return a tool error. For a revised draft pass the returned companion as `spec` and the candidate as `text`. Candidate source supplies its own goals. A creatable draft can still have unresolved questions and failing checks. No approval is implied.
 
 ## Dependency coverage
+
+**Calls through the network.** Review follows a call through private endpoints, network boundaries, virtual networks, firewalls and plain shapes named as VNet integration, a subnet or a private endpoint. `api -> integration -> pe -> db` gets the same identity questions as `api -> db`. The finding has `ids` for the two ends and `via` for the hops. `authentication` on any of the hops belongs to the caller, never to the private endpoint. Declare a permission on the same connection. To record a question about such a finding, set `on` to the caller, because no single connection joins the two ends. Expected connections, retired connections and requirement checks still compare only the connections you draw.
 
 For an AzWeave base view, `review_design` adds `dependencies` with `revision`, `results`, `gaps` and `unsupported` service IDs. [Revision 1](../knowledge/dependencies.json) covers two explicit directed paths, checked 2026-12-19.
 
@@ -810,6 +813,8 @@ questions: {
 
 `review_design` then reports the finding as tracked. A finding is tracked when a decision or question has the finding's `id` as `rule`, and its `on` names one of the finding's `ids`, names the connection `ids[0] -> ids[1]`, or is absent. `tracked` is `{kind, id, status}`. A decision that is not superseded is reported before a question that is not dropped; superseded and dropped records are reported only when nothing else matches. Untracked findings have no `tracked` property.
 
+An open question without a `rule` can still ask what a finding asks. When they share a target and enough distinctive words (service names do not count), the finding carries `likely: {kind, id, status}` and the pair is one item, with `match: "likely"`, your question as `question` and the finding's own as `reviewQuestion`. This is a guess from shared words, so check that both ask the same thing. If they do, add the finding's `id` as `rule` with `record_question`. If not, raise both. Two rules about the same access, such as `managed-sql` and `app-sql-identity`, are also one item, with the second in `also`. `findings` always lists every finding.
+
 ## Resources and prompts
 
 Resources: `azweave://docs/azweave`, `azweave://docs/d2`, `azweave://docs/agent-guide`, `azweave://templates/d2`. Clients supporting tools only can use `azweave_reference`, `d2_reference`, `get_agent_guide` and `get_template`.
@@ -971,6 +976,7 @@ To learn which requirements a change touches, add the [companion](AZWEAVE.md#req
 - **Server starts with no terminal output:** stdio waits for a client. Run `npm test` for a real client/server handshake in a temporary library.
 - **Unknown tool or no prompts:** restart the client process after updates. Confirm its absolute path and check which MCP features the client supports. Ask it to list AzWeave tools.
 - **The library appears empty:** compare `AZWEAVE_DIR` with **Open local folder**. Original Mermaid files appear under `list_mermaid_files`, not `list_diagrams`.
+- **A tool call is refused or waits for approval:** your assistant app asks for permission, not AzWeave, so the server cannot approve a call or see that it was blocked. Approve the named tool in the app, then ask the assistant to repeat the same call. In a session that cannot show prompts, such as a background or scheduled run, allow the AzWeave tools in the app's settings first. Tools that only read are marked read-only. A server started with `--read-only` offers no tools that change the library.
 - **Missing write tools:** check `--read-only`. A read-only client can still draft, format and validate.
 - **Unknown argument:** the call used an argument the tool does not define, so nothing was done. Use only the accepted arguments listed in the message, or read the tool's input schema. An argument from a newer guide means the server is older: update it and restart the client.
 - **Revision conflict:** read the latest version and reapply only your intended change. Never reuse a stale document with a new revision.

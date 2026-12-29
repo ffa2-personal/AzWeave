@@ -4,19 +4,20 @@ import {profile,serviceProperty} from './services.mjs'
 import {checks,patterns,modelChecks,recoveryServices} from './guidance.mjs'
 import {geographyOf,residencyCode,regionName} from './regions.mjs'
 import {durationSeconds,validateField,since} from '../core/azweave.mjs'
-import {trackedBy} from '../core/records.mjs'
+import {trackedBy,likelyRecords} from '../core/records.mjs'
+import {networkPaths} from './network-paths.mjs'
 import {networkEvidence} from '../core/architecture-views.mjs'
 import {dependencyReport} from './dependencies.mjs'
 import {prioritize} from './priorities.mjs'
 
-function evaluate(nodes,flows,sequence){
-  const findings=[],paths=[]
+function evaluate(nodes,flows,sequence,paths){
+  const findings=[],calls=[]
   const services=nodes.filter(n=>n.service&&!n.group)
   const connected=new Set(flows.flatMap(e=>[e.src,e.dst]))
   const byId=new Map(services.map(n=>[n.id,n.service]))
   const matches=(id,keys)=>keys.includes(byId.get(id)?.icon)||keys.includes(byId.get(id)?.role)
   for(const {match,...rule} of checks){
-    const add=(ids,evidence)=>(match.src?paths:findings).push({...rule,ids,evidence})
+    const add=(ids,evidence,via)=>(match.src?calls:findings).push({...rule,ids,...(via&&{via}),evidence})
     if(match==='unlabeled'){
       for(const e of flows)if(!e.label)add([e.src,e.dst],'Unlabeled connection.')
     }else if(match==='isolated'){
@@ -35,6 +36,11 @@ function evaluate(nodes,flows,sequence){
         seen.add(pair)
         add([src,dst],`Direct connection: ${src} → ${dst}.`)
       }
+      // Restricting direct access is about the direct connection alone.
+      if(!sequence&&rule.id!=='front-door-origin')for(const {id} of services)if(matches(id,from))for(const [dst,{via}] of paths(id)){
+        if(!matches(dst,to)||seen.has(JSON.stringify([id,dst])))continue
+        add([id,dst],`Through the network: ${[id,...via,dst].join(' → ')}.`,via)
+      }
     }else{
       const keys=[match].flat()
       const matched=services.filter(n=>matches(n.id,keys))
@@ -42,14 +48,14 @@ function evaluate(nodes,flows,sequence){
     }
   }
   // Lead with evidence from actual paths before general service questions.
-  return [...paths,...findings]
+  return [...calls,...findings]
 }
 // A declared fact that answers a rule's question. These are listed apart from
 // the findings, so that a reviewer can check the fact without being asked again.
 const settledBy=({id,title},ids,fact)=>({id,title,ids,fact})
 // Compare declared requirements with declared fields. An invalid target or an
 // unknown region or residency value yields no finding.
-function compare({services,connections,requirements},shielded,settled){
+function compare({services,connections,requirements},shielded,settled,logical){
   const {availability,'recovery-point':rpo,'data-residency':residency}=requirements
   const geography=residencyCode(residency),seconds=durationSeconds(rpo,'recovery-point')
   const recovery=['recovery-time','recovery-point'].filter(key=>durationSeconds(requirements[key],key)!==null).map(key=>`${key} ${requirements[key]}`).join(', ')
@@ -72,20 +78,20 @@ function compare({services,connections,requirements},shielded,settled){
     'residency-unplaced':s=>geography&&!s.region&&`Declared: data-residency ${residency}, no region.`,
     'availability-redundancy':s=>percent>=99.9&&percent<=100&&unprotected(s)&&`Declared: availability ${availability}, ${s.redundancy?'redundancy '+s.redundancy:'no redundancy'}.`,
     'rpo-redundancy':s=>seconds!==null&&seconds<=3600&&!s.redundancy&&`Declared: recovery-point ${rpo}, no redundancy.`,
-    'identity-unused':s=>s.identity&&!connections.some(c=>c.authentication&&(calls(c,s.id)||receives(c,s)))&&`Declared: identity ${s.identity}, no connection shown using it.`,
+    'identity-unused':s=>s.identity&&!logical.some(c=>c.authentication&&(calls(c,s.id)||receives(c,s)))&&`Declared: identity ${s.identity}, no connection shown using it.`,
     'backup-target':()=>recovery&&!shielded&&`Declared: ${recovery}, no backup or recovery service shown.`
   }
   const findings=[]
   for(const {match,...rule} of modelChecks){
-    const add=(ids,found,values,operation)=>findings.push({...rule,ids,...(operation&&{operation}),evidence:found,question:rule.question.replace(/\{(\w+)\}/g,(_,key)=>values[key])})
+    const add=(ids,found,values,operation,via)=>findings.push({...rule,ids,...(via&&{via}),...(operation&&{operation}),evidence:found,question:rule.question.replace(/\{(\w+)\}/g,(_,key)=>values[key])})
     if(rule.id==='auth-without-identity'){
       const seen=new Set()
-      for(const {src,dst,arrow,authentication} of connections){
+      for(const {src,dst,arrow,authentication,via} of logical){
         // Either end of a bidirectional connection can be the caller.
         const callers=arrow==='<->'?[src,dst]:[src],pair=JSON.stringify([src,dst])
         if(authentication!=='managed-identity'||arrow==='--'||seen.has(pair)||!callers.every(id=>identities.has(id)&&!identities.get(id)))continue
         seen.add(pair)
-        add([src,dst],`Declared: managed-identity authentication from ${src} to ${dst}, no identity.`,{src,dst})
+        add([src,dst],`Declared: managed-identity authentication from ${src} to ${dst}, no identity.`,{src,dst},undefined,via)
       }
     }else if(rule.id==='repeat-delivery'){
       const seen=new Set()
@@ -128,8 +134,9 @@ export async function review(text,options={}){
   const suggestions=[]
   const ids=new Set(nodes.map(n=>n.id))
   const flows=edges.filter(e=>ids.has(e.src)&&ids.has(e.dst))
-  const findings=evaluate(nodes,flows,sequence),settled=[]
-  const dependencies=model?dependencyReport(model,shapes,flows):undefined
+  const paths=networkPaths(nodes,flows,model)
+  const findings=evaluate(nodes,flows,sequence,paths),settled=[]
+  const dependencies=model?dependencyReport(model,shapes,flows,sequence?undefined:paths):undefined
   if(model){
     const goals=Object.entries(model.requirements)
     const recovery=goals.filter(([key])=>['recovery-time','recovery-point','availability'].includes(key))
@@ -143,8 +150,11 @@ export async function review(text,options={}){
       const drop=()=>findings.splice(findings.indexOf(f),1)
       if(f.id==='managed-sql'){
         const [caller,database]=f.ids
-        const between=model.connections.filter(c=>c.authentication&&((c.src===caller&&c.dst===database)||(c.src===database&&c.dst===caller)))
-        const managed=between.filter(c=>c.authentication==='managed-identity'&&c.arrow!=='--'&&(c.src===caller||c.arrow==='<->'))
+        const routed=paths(caller).get(database)?.pairs??[]
+        const on=(c,[src,dst])=>c.src===src&&c.dst===dst||c.src===dst&&c.dst===src
+        // A shared hop also carries calls that name another service as their scope.
+        const between=model.connections.filter(c=>c.authentication&&(on(c,f.ids)||(!c.scope||c.scope===database)&&routed.some(pair=>on(c,pair))))
+        const managed=between.filter(c=>c.authentication==='managed-identity'&&c.arrow!=='--'&&(c.src===caller||c.arrow==='<->'||c.dst!==caller&&routed.some(([src,dst])=>c.src===src&&c.dst===dst)))
         // Every authenticated connection between the two, in either direction, must be the caller's own grant on this database.
         if(managed.length&&between.every(c=>c.authentication==='managed-identity'&&c.principal===caller&&c.scope===database)){
           settled.push(settledBy(f,f.ids,'Declared: '+managed.map(c=>`permission ${c.action} for ${caller} on ${database} (operation ${c.operation})`).join(', ')+'.'))
@@ -191,13 +201,18 @@ export async function review(text,options={}){
         f.question=`How was ${target} validated?`
       }
     }
-    findings.push(...compare(model,nodes.some(n=>recoveryServices.includes(n.service?.icon)),settled))
+    findings.push(...compare(model,nodes.some(n=>recoveryServices.includes(n.service?.icon)),settled,paths.calls(model.connections)))
+    // A caller that reaches SQL without saying how is asked about that path, so
+    // do not also say that its identity has no use.
+    const asked=new Set(dependencies.results.filter(r=>r.trigger==='authentication'&&r.state==='unconfirmed'&&r.facts.identity).map(r=>r.ids[0]))
+    for(const f of findings.filter(f=>f.id==='identity-unused'&&asked.has(f.ids[0])))findings.splice(findings.indexOf(f),1)
     findings.push(...dependencies.results.filter(r=>r.state==='unconfirmed'||r.state==='contradicted'))
     // Findings a decision or question already covers stay listed, marked for dimming or filtering.
     for(const f of findings){
       const tracked=trackedBy(f,model)
       if(tracked)f.tracked=tracked
     }
+    for(const [f,likely] of likelyRecords(findings,model))f.likely=likely
   }
   for(const {id,service,group} of nodes){
     if(!service||group)continue
@@ -216,5 +231,5 @@ export async function review(text,options={}){
       suggestions.push({...rule,src:id,dst,target,evidence:`${id} uses ${service.title}.`,create:!targets.length,d2:`${declaration}${id} -> ${dst}: "${label}"`})
     }
   }
-  return {priorities:prioritize(findings,model,settled),nodes,flows,suggestions,findings,settled,warnings,boards,model,dependencies,scope:'Base diagram only. Questions describe design decisions to verify, not deployment failures.'}
+  return {priorities:prioritize(findings,model,settled),nodes,flows,suggestions,findings,settled,warnings,boards,model,dependencies,scope:'Base diagram only, as declared in the source. Questions describe design decisions to verify, not deployment failures. Nothing was compared with deployed Azure resources.'}
 }

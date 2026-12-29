@@ -61,7 +61,7 @@ export const checks=[
     'web-baseline','Compare the App Service baseline','web recovery','The web application must continue serving through a zone outage.',
     'Redundant compute alone cannot meet an end-to-end availability target. Compare the database, ingress and network paths too.'),
   check({src:'azure:app-services',dst:'azure:sql-database'},'Security','Can the application use managed identity with a least-privileged database user?',
-    'managed-sql','Review App Service authentication to SQL','identity access','App Service directly accesses Azure SQL Database, and the design does not declare the application\'s permission on that database for every authenticated call.',
+    'managed-sql','Review App Service authentication to SQL','identity access','App Service accesses Azure SQL Database, directly or through network hops, and the design does not declare the application\'s permission on that database for every authenticated call.',
     'Managed identity removes application-managed database passwords. The database still needs an authorized principal and suitable grants.'),
   check('azure-boundary','Governance','Which responsibilities belong to the platform team and which to the workload team?',
     'landing-zone','Clarify landing zone ownership','landing governance','An Azure workload is being onboarded into a governed environment.',

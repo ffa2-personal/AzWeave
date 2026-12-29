@@ -1,6 +1,6 @@
 # AW-54 A core set of MCP tools
 
-**Priority** To be confirmed · **Size** S for steps 1 and 2, M for step 3 · **Depends on** AW-50, AW-53 · **Status** Approved by the owner on 29 December 2026 and built. The live runs are not done
+**Priority** To be confirmed · **Size** S for steps 1 and 2, M for step 3 · **Depends on** AW-50, AW-53 · **Status** Approved by the owner on 29 December 2026 and built. One pair of [live runs](AW-53-live-runs.md#core-against-all-tools) is done
 
 [Roadmap](../ROADMAP.md) · [Delivery status and shared rules](README.md) · Builds on the [capability review](AW-50-capability-review.md)
 

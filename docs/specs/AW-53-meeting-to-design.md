@@ -1,6 +1,6 @@
 # AW-53 From a meeting to a design
 
-**Priority** P0 proposed · **Size** S per slice A and B, M for slice C · **Depends on** AW-09, AW-34, AW-50. Slice C also needs [G3](AW-52-gaps.md#g3) · **Status** Slices A and B are built. The synthetic meetings and the live runs are not. Slice C waits for G3
+**Priority** P0 proposed · **Size** S per slice A and B, M for slice C · **Depends on** AW-09, AW-34, AW-50. Slice C also needs [G3](AW-52-gaps.md#g3) · **Status** Slices A and B are built. [Live runs](AW-53-live-runs.md) with AI agents are done, in one client. A second client and real Solution Engineers remain. Slice C waits for G3
 
 [Roadmap](../ROADMAP.md) · [Delivery status and shared rules](README.md)
 

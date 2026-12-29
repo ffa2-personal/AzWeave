@@ -35,10 +35,29 @@ One pair of runs on the same retailer, so this is an indication only. The review
 
 15 of the 25 core tools were called. Not called: `review_design`, `set_field`, `rename_node`, `record_decision`, `record_question`, `set_intent`, `design_summary`, `open_in_studio`, `compare_studio_copy` and `save_studio_copy`. The scenario never asked for a handoff, so that says nothing about the last four. The recording tools lost to one `update_diagram` call in every run.
 
+## Questions and findings between the two meetings
+
+Measured on the saved files of the five `.azweave` runs. The `.d2` run cannot hold questions.
+
+| | After meeting 1 | After meeting 2 |
+| --- | ---: | ---: |
+| Recorded questions | 47 | 67 |
+| Answered | 0 | 4 |
+| Open items in Review, questions and findings together | 123 | 146 |
+
+- **The list grows as the customer says more.** No answer closed more than one question.
+- **Answers rarely reach the findings.** 4 of the 87 findings in the final designs were linked to a record. Only a record with the same `rule` clears a finding, and the assistants seldom set one.
+- **One record can name one rule.** A single decision about recovery cannot clear the availability, recovery point and backup findings it settles. A list of rules is not accepted.
+- **Stating a goal can add items.** On a four-service example, recording the recovery time and point raised the open items from 6 to 10. The question about tolerable loss stayed open, and four checks per data store were added.
+- **The same question repeats per service.** `backup-target` appeared three times in one design and `repeat-delivery` five times in another.
+
+**Limit.** Each second meeting was written before the design existed, so the customer could not reply to the questions the assistant had asked. These runs did not test whether an answer to several questions is recognised as such. The next run should let the customer answer the saved questions.
+
 ## What to fix
 
 | # | Finding | Seen in |
 | --- | --- | --- |
+| 0 | One answer cannot settle the questions and findings it covers, and the open list grows with every meeting. See the section above | 5 of 5 |
 | 1 | `check_draft` tells the assistant to lead with "When was recovery tested against these targets?" for a system that does not exist, ahead of the questions from the meeting. Every assistant overrode it. The remaining count, up to 35, means little to a customer | 4 of 6. The hospital and the startup got another generic question |
 | 2 | The layout check misses what makes a picture unreadable: tiny connection captions, very wide strips, labels outside their box. It reports `tiny-icon` instead | 6 of 6 |
 | 3 | `service_catalog` misses common names. "container registry" finds nothing, and "azure sql database" lists PostgreSQL first | 4 of 6 |

@@ -18,7 +18,7 @@ Studio and MCP edit the same library. Wait for **Saved locally** before checking
 
 1. **Brief.** Ask at most two questions at a time, only if the answer changes the recommendation. For a quick sketch, or when the user says no questions, ask the user none and state your assumptions. Still end with the question for the customer in step 4.
 2. **Research.** Map caller → dependency before drawing: `research-dependencies-before-design`.
-3. **Draft and check.** Compile with `expectedNodes` and `expectedEdges` from that map, never from the draft. If `coverage` is `unknown`, tell the user the connections were not checked. Then run `review_design` with `detail: "summary"` and `check_layout`. A clean compile or layout does not mean ready. All of these read the declared diagram, never deployed Azure resources. Say so when you report a result.
+3. **Draft and check.** Call `check_draft` with `expectedNodes` and `expectedEdges` from that map, never from the draft. It also reviews and checks the layout. Correct `blockers` first. If `coverage` is `unknown`, tell the user the connections were not checked. Use the separate tools only for detail. No open items does not mean approved. All of these read the declared diagram, never deployed Azure resources. Say so when you report a result.
 
    If the client refuses a tool call or waits for approval, name the tool, ask the user to approve it in the client and repeat the same call. Do not report a result or a save that did not happen.
 4. **Report.** Lead with blockers and `conflicts`, then `ask`, why it matters and the `remaining` count, as in `endReplyWith`. This applies to a quick sketch too. With a requirements companion, always run `evaluate_architecture` and report failed checks and uncovered requirements.

@@ -59,13 +59,27 @@ export async function checkLinks(browser){
 
     // The status bar says that this is a copy and how its edits get back.
     const copyState=$('.copyState')
-    await copyState.filter({hasText:'Copy of Orders é'}).click()
-    assert.match(await $('#studioDialog').textContent(),/saved in this browser only[\s\S]*do not change the original/)
-    const [sent]=await Promise.all([page.waitForEvent('download'),$('#studioDialog').getByRole('button',{name:'Download source'}).click()])
+    await copyState.filter({hasText:'Copy of Orders é · No edits yet'}).click()
+    assert.match(await $('#studioDialog').textContent(),/not changed this copy[\s\S]*does not change until your assistant saves/)
+    const [sent]=await Promise.all([page.waitForEvent('download'),$('#studioDialog').getByRole('button',{name:'Download file'}).click()])
     assert.deepEqual(readCopy(fs.readFileSync(await sent.path(),'utf8')),{text:native,origin:{name:'Orders é.azweave',revision:sha256(native)}})
 
     // The same link again adds a copy and keeps the edited original.
     await code('\n# my edit\n')
+    await copyState.filter({hasText:'Edits not returned'}).click()
+    // One step copies the request and the stamped source. A later edit asks again.
+    await page.evaluate(()=>{navigator.clipboard.writeText=async text=>{window.pasted=text}})
+    await $('#studioDialog').getByRole('button',{name:'Copy edits for assistant'}).click()
+    await $('#studioDialog .copyMessage').filter({hasText:'Copied'}).waitFor()
+    const pasted=await page.evaluate(()=>window.pasted),block=/^(`{3,})\n([\s\S]*)\n\1\n$/m.exec(pasted)
+    assert.match(pasted,/compare_studio_copy[\s\S]*ask before you save/)
+    assert.deepEqual(readCopy(block[2]+'\n'),{text:await stored(page,'Orders é.azweave'),origin:{name:'Orders é.azweave',revision:sha256(native)}})
+    await page.keyboard.press('Escape')
+    await copyState.filter({hasText:'Edits exported'}).waitFor()
+    await page.reload()
+    await copyState.filter({hasText:'Edits exported'}).waitFor()
+    await code('\n# one more\n')
+    await copyState.filter({hasText:'Edits not returned'}).waitFor()
     await visit(url)
     await ask.filter({hasText:'Orders é 2.azweave'}).waitFor()
     await add()

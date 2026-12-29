@@ -9,6 +9,7 @@
     "service_catalog",
     "azure_resource_types",
     "architecture_guidance",
+    "check_draft",
     "review_design",
     "evaluate_architecture",
     "design_summary",

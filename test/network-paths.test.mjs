@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {review} from '../src/intelligence/intelligence.mjs'
 import {summarize} from '../src/intelligence/priorities.mjs'
 import {findingTarget} from '../src/core/records.mjs'
@@ -132,6 +133,27 @@ test('an unrelated question, or one about another component, is not matched',asy
   assert.equal(await count('"Does this use its access, and who will have this access?" {on: api}'),base+1)
   const other=await run(`questions: {q: "${asked}" {on: other}}\nother: Reporting tool\n`+split())
   assert.equal(other.findings.some(f=>f.likely),false)
+})
+
+test('the recorded permissions question from the trial counts once, in any wording',async()=>{
+  const base=(await run(split())).priorities.items.length
+  for(const text of [asked,'What SQL permissions will the managed identity receive?','Which managed identity permissions does SQL need?']){
+    const report=await run(`questions: {q: "${text}" {on: db}}\n`+split())
+    assert.equal(of(report,'managed-sql')[0].likely?.id,'q',text)
+    assert.equal(report.priorities.items.length,base,text)
+  }
+})
+
+test('naming the same service is not asking the same thing',async()=>{
+  // Both name the API and SQL. One is about the network, the other about permissions.
+  const network='"Will the API reach SQL over a private endpoint?" {on: "api -> integration"}'
+  const base=(await run(split())).priorities.items.length
+  const report=await run(`questions: {q: ${network}}\n`+split())
+  assert.equal(report.findings.some(f=>f.likely),false)
+  assert.equal(report.priorities.items.length,base+1)
+  const example=readFileSync(new URL('../examples/Orders platform.azweave',import.meta.url),'utf8')
+  const likely=(await review(example,{format:'azweave'})).findings.filter(f=>f.likely).map(f=>[f.id,f.likely.id])
+  assert.deepEqual(likely,[['capacity','capacity']])
 })
 
 test('two rules about the same access are one open item',async()=>{

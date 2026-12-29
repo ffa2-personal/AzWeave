@@ -18,12 +18,16 @@ function onPath(on,ids,via=[]){
     path.includes(on.src)||path.includes(on.dst)
 }
 
-const words=text=>new Set(text.toLowerCase().match(/[a-z]{3,}/g)?.map(w=>w.replace(/ies$/,'y').replace(/(?:ing|ed|s)$/,''))??[])
-const common=words('about access allow and any app application are azure between can control could data database does each for from has have how into its may most must need not one our service shall should that the their them there these they this through use user uses using was were what when where which who whom why will with would you your')
-// How much two questions share. A common word supports a match but cannot make one.
-function likeness(a,b){
-  const shared=[...words(a)].filter(w=>words(b).has(w))
-  return shared.some(w=>!common.has(w))?shared.filter(w=>!common.has(w)).length+shared.filter(w=>common.has(w)).length/2:0
+const words=text=>new Set(text.toLowerCase().match(/[a-z0-9]{3,}/g)?.map(w=>w.replace(/ies$/,'y').replace(/(?:ing|ed|s)$/,''))??[])
+const common=words('about access against allow api and any app application are azure between can control could data database does each for from has have how into its may most must need not one our server service shall should sql that the their them there these they this through use user uses using was were what when where which who whom why will with would you your')
+// How many distinctive words a question shares with a finding, or 0 when they
+// are a small part of what it asks. Naming the same service does not make two
+// questions the same, so words such as SQL and API do not count. A missed match
+// only repeats a question; a wrong one hides that there are two.
+function likeness(question,finding){
+  const asked=[...words(question)].filter(w=>!common.has(w)),found=words(finding)
+  const shared=asked.filter(w=>found.has(w)).length
+  return shared/asked.length>=0.4?shared:0
 }
 // Open questions without a rule that seem to ask what a finding asks, about the
 // same part of the diagram. This is a guess: callers say so and keep the finding.
@@ -32,7 +36,7 @@ export function likelyRecords(findings,model){
   for(const q of model?.questions??[])if(q.status==='open'&&!q.rule)for(const f of findings){
     if(f.tracked||f.state==='contradicted'||q.on&&!onPath(q.on,f.ids,f.via)||q.on?.operation&&f.operation&&q.on.operation!==f.operation)continue
     const score=likeness(q.text,f.title+' '+f.question)
-    if(score>=(q.on?1.5:3))pairs.push({q,f,score})
+    if(score>=(q.on?2:3))pairs.push({q,f,score})
   }
   const taken=new Set(),matched=new Map()
   for(const {q,f} of pairs.sort((a,b)=>b.score-a.score))if(!taken.has(q)&&!matched.has(f)){

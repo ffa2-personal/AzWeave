@@ -51,7 +51,7 @@ After [installation](INSTALL.md), choose **Settings → [Connect assistant](MCP.
 
 The agent interprets the conversation. Read its interpretation back to the customer: **“We’ve recorded private access as a possibility. Should we make it a requirement?”** Once you’ve confirmed which connections to expect, AzWeave can flag a missing or reversed arrow. It can’t tell whether the agent understood the customer correctly.
 
-If your client offers [MCP prompts](MCP.md#resources-and-prompts), `notes_to_azweave` guides the agent through extracting and checking requirements, decisions and questions. For a full design, use `design_architecture` with `format: azweave` and the brief you reviewed. The agent can also [prepare the next workshop](WORKSHOP_SKILL.md) around unresolved questions.
+If your client offers [MCP prompts](MCP.md#resources-and-prompts), `notes_to_azweave` turns a meeting summary or transcript into a checked design with its decisions and questions, or shows what it changes in a design you name. To start from a written brief, use `design_architecture` with `format: azweave`. The agent can also [prepare the next workshop](WORKSHOP_SKILL.md) around unresolved questions.
 
 **Your data and permissions:** Studio and the checks run locally. A connected agent may send notes and design details to its provider. Share only material you have permission to use. Read-only access lets the agent return drafts. To save changes through AzWeave, enable editing and confirm what you want saved.
 

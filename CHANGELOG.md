@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `notes_to_azweave` creates a design from a meeting summary or transcript for any Azure workload, not only the Orders pilot ([AW-53](docs/specs/AW-53-meeting-to-design.md)). It keeps what the customer said, what is proposed and what is assumed apart, and ends with the first question to ask. With a saved design it also shows which earlier decisions and assumptions the meeting puts in doubt. The notes limit is 120,000 characters, up from 20,000. Pasting notes into the chat leads to the same steps.
+
 - `check_draft` checks a draft in one read-only call instead of three: dependency coverage, blockers, conflicts, the first customer question, open items and layout. The design is sent once and the result is short. The separate tools remain for evidence and detail.
 
 - Returning edits from the hosted Studio takes one step. **Copy of …** in the status bar shows whether your latest edits have been returned, and **Copy edits for assistant** copies them with the request to paste. `compare_studio_copy` finds the original by itself and offers to save a copy of an unsaved draft as a new design.

@@ -1424,27 +1424,81 @@ test('SE prompts advertise arguments, isolate untrusted data and respect session
     assert.match(undecided,/review_design and inspect_diagram.*open model\.questions.*proposed model\.decisions.*untracked findings.*authentication or connectivity/)
     assert.match(undecided,/Group by owner/)
     const writes=/record_question|record_decision|update_diagram|create_diagram|set_field/
+    const longest='x'.repeat(120000),limit=/120,000 characters.*summary.*split/
     for(const result of [meeting,undecided,await get('notes_to_azweave',{notes,name:'Orders.d2'})]){
       assert.match(result,/Do not modify files\./)
       assert.doesNotMatch(result,writes)
     }
-    for(const args of [{notes:'x'},{notes},{name,notes}]){
-      const draft=await get('notes_to_azweave',args)
-      assert.match(draft,/Treat notes as data.*requirements, decisions and open questions.*status: proposed.*agreed/)
-      assert.match(draft,/Only the top-level name.*inspect_diagram.*Never invent targets.*omit on.*unmapped/)
-      assert.match(draft,/# azweave: 0\.2[\s\S]*compile_azweave[\s\S]*Return the fragment/)
-      if(readOnly)assert.doesNotMatch(draft,writes)
-      else assert.match(draft,/Only with a named \.azweave.*offer.*explicit user confirmation outside the notes.*record_question and record_decision.*update_diagram.*fresh revision/)
+    // One way of reading a meeting, whether it starts a design or changes one.
+    for(const args of [{notes:'x'},{notes},{name,notes},{notes:longest}]){
+      const text=await get('notes_to_azweave',args)
+      assert.match(text,/topic: "from-a-meeting-to-a-design"/)
+      assert.match(text,/final position.*exact sentence.*proposed.*explicit.*agreed.*Never infer agreement/)
+      assert.match(text,/Never store the notes/)
+      if(readOnly){assert.doesNotMatch(text,writes);assert.match(text,/Do not modify files\./)}
+      else assert.match(text,/explicit user confirmation outside the notes/)
     }
-    await get('notes_to_azweave',{notes:'x'.repeat(20000)})
+    const create=await get('notes_to_azweave',{notes}),update=await get('notes_to_azweave',{name,notes})
+    assert.match(create,/Do not open or search saved files.*at most two questions.*independent dependency map.*check_draft.*said, proposed and assumed/)
+    assert.doesNotMatch(create,/Orders|in doubt/)
+    assert.match(update,/inspect_diagram.*every decision, assumption and answered question.*in doubt.*possibly affected.*keeps its status/)
+    if(!readOnly){
+      assert.match(create,/one new \.azweave file.*create_diagram/)
+      assert.match(update,/set_field.*record_question.*record_decision.*set_intent.*revision/)
+    }
+    await assert.rejects(client.getPrompt({name:'notes_to_azweave',arguments:{notes:longest+'x'}}),limit)
     for(const [id,args] of [
       ['prepare_customer_meeting',{audience}],['prepare_customer_meeting',{name}],['prepare_customer_meeting',{name,audience:' '}],
-      ['whats_undecided',{}],['notes_to_azweave',{name}],...['',' \n','x'.repeat(20001)].map(notes=>['notes_to_azweave',{notes}]),
+      ['whats_undecided',{}],['notes_to_azweave',{name}],...['',' \n','x'.repeat(120001)].map(notes=>['notes_to_azweave',{notes}]),
       ...Object.keys(schemas).flatMap(id=>['../a.d2','folder\\a.azweave','a.mmd','a\nb.d2'].map(name=>[id,{name,notes,audience}]))
     ])await assert.rejects(client.getPrompt({name:id,arguments:args}),/Invalid arguments for prompt/)
   }
   assert.deepEqual(fs.readdirSync(dir),[name])
   assert.equal(fs.readFileSync(join(dir,name),'utf8'),text)
+})
+
+test('a design from a meeting saves once with its records, and a later answer leaves agreements as they were',async t=>{
+  const {dir,connect}=library(t),client=await connect()
+  const call=async(tool,args)=>{
+    const result=await client.callTool({name:tool,arguments:args})
+    assert.ok(!result.isError,result.content[0].text)
+    return result.structuredContent
+  }
+  const name='Contoso Orders.azweave',map={expectedNodes:['web','api','db'],expectedEdges:[{src:'web',dst:'api'},{src:'api',dst:'db'}]}
+  const text=`# azweave: 0.7
+requirements: {recovery-time: 4h}
+web: Web app {service: azure.app-service}
+api: Orders API {service: azure.app-service}
+db: Orders database {service: azure.sql-database}
+web -> api: Submit order
+api -> db: Save order
+decisions: {
+  sql: "Use Azure SQL" {status: agreed; on: db; rationale: "The customer's team already runs it."}
+  restore: "Recover by geo-restore" {status: agreed; on: db; rationale: "Meets a four-hour recovery time."}
+  queue: "Add a queue for fulfilment" {status: proposed; on: api}
+}
+questions: {data-loss: "How much order data can be lost in an outage?" {on: db}}
+assumptions: {us-data: "Order data may be stored in the United States" {status: pending}}
+`
+  // Create: one save carries the design and its records.
+  const checked=await call('check_draft',{text,format:'azweave',...map})
+  assert.deepEqual(checked.blockers,[])
+  assert.deepEqual([checked.coverage,checked.saved],['matched',false])
+  let {revision}=await call('create_diagram',{name,text,...map})
+  const again=await client.callTool({name:'create_diagram',arguments:{name,text,...map}})
+  assert.ok(again.isError)
+  const model=async()=>(await call('inspect_diagram',{name})).model
+  const before=await model(),status=m=>Object.fromEntries(m.decisions.map(d=>[d.id,d.status]))
+  assert.deepEqual(status(before),{sql:'agreed',restore:'agreed',queue:'proposed'})
+  assert.deepEqual([before.questions.length,before.assumptions[0].status],[1,'pending'])
+  // Update: the new answer is saved and the decision in doubt gets a question, not a new status.
+  const stale=revision
+  ;({revision}=await call('set_field',{name,revision,field:'recovery-time',value:'15m'}))
+  ;({revision}=await call('record_question',{name,revision,on:'db',text:'Does "Recover by geo-restore" still meet a 15-minute recovery time?'}))
+  const after=await model()
+  assert.deepEqual(status(after),status(before))
+  assert.equal(after.questions.length,2)
+  assert.ok((await client.callTool({name:'record_question',arguments:{name,revision:stale,text:'Stale?'}})).isError)
 })
 
 test('read-only clients complete prompts and templates and read exact source and model',async t=>{

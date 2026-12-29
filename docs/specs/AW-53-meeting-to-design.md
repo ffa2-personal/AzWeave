@@ -1,6 +1,6 @@
 # AW-53 From a meeting to a design
 
-**Priority** P0 proposed · **Size** S per slice A and B, M for slice C · **Depends on** AW-09, AW-34, AW-50. Slice C also needs [G3](AW-52-gaps.md#g3) · **Status** Proposed, not started
+**Priority** P0 proposed · **Size** S per slice A and B, M for slice C · **Depends on** AW-09, AW-34, AW-50. Slice C also needs [G3](AW-52-gaps.md#g3) · **Status** Slices A and B are built. The synthetic meetings and the live runs are not. Slice C waits for G3
 
 [Roadmap](../ROADMAP.md) · [Delivery status and shared rules](README.md)
 
@@ -162,7 +162,7 @@ Raise `notes` from 20,000 to 120,000 characters, about two hours. Above that, th
 
 - [mcp.mjs](../../mcp.mjs): the `notes_to_azweave` instructions and limit. The prompt name and arguments stay the same. The Orders-only branch gives way to the general steps.
 - [Agent guide](../AGENT_GUIDE.md): a section named "From a meeting to a design", and one row in the Essentials table that points to it. The prompt refers to this section, so both routes give the same steps.
-- [azweave-workshop skill](../../plugin/skills/azweave-workshop/SKILL.md): point to the section.
+- [Workshop skill](../WORKSHOP_SKILL.md): point to the section.
 - [MCP reference](../MCP.md), [changelog](../../CHANGELOG.md) and [mcp.test.mjs](../../test/mcp.test.mjs).
 - `test/fixtures/evaluation/meeting/`: two synthetic meetings, a first one with no design and a later one about Northwind Orders. Each has a transcript of 40,000 to 60,000 characters, a one-page summary and an answer key written before the first run.
 

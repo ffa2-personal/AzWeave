@@ -19,6 +19,10 @@ Ask one question at a time. Use the preceding answer to skip questions already s
 
 Example: “We might use a private endpoint” is a proposal. Ask who will verify DNS resolution from the API and by when. Capture an owner or date only when someone supplies it. A diagram cannot establish that the endpoint has been deployed.
 
+## Start from meeting notes
+
+When the user pastes a meeting summary or transcript, read the `from-a-meeting-to-a-design` topic in `get_agent_guide`. It covers creating a design and updating one.
+
 ## Record and close
 
 Return a proposed change list first. In a read-only session, return a validated draft and stop. Never bypass MCP permissions by editing files directly.

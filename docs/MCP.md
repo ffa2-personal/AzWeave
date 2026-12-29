@@ -847,16 +847,16 @@ Over stdio, use `resources/subscribe` and `resources/unsubscribe` with each sour
 | `design_architecture` | `{"brief":"Order tracking API for a retailer","format":"azweave"}` | Optional `mode` defaults to `guided` for consequential questions. Use `"mode":"quick"` to proceed with disclosed assumptions. Both request dependency research, validation and prioritized findings. Format defaults to `d2`. |
 | `review_architecture` | `{"name":"Orders.d2"}` | Evidence-based Well-Architected review; no writes |
 | `prepare_customer_meeting` | `{"name":"Orders API.azweave","audience":"Customer security team"}` | Use `design_summary` and `review_design` to prioritize three open questions with context, node IDs and source URLs, then suggest up to five agenda items. No writes. |
-| `notes_to_azweave` | `{"notes":"Target latency: 200ms. Who owns the API?","name":"Orders API.azweave"}` | Extract requirements, decisions and open questions. Check a v0.2 fragment with `compile_azweave` and list unmapped items. `name` is optional. |
+| `notes_to_azweave` | `{"notes":"We can't be down more than fifteen minutes.","name":"Orders API.azweave"}` | Without `name`, turn a meeting summary or transcript into a checked draft with its decisions, assumptions and questions. With `name`, show what is new, what it puts in doubt and what is unclear. |
 | `whats_undecided` | `{"name":"Orders API.azweave"}` | Group open questions, proposed decisions, untracked findings and connections missing authentication or connectivity by owner. No writes. |
 | `workshop_story` | `{"name":"Orders.d2","audience":"CIO"}` | Build an ordered walkthrough from actual component IDs |
 | `polish_diagram` | `{"name":"Orders.d2"}` | Render, check the layout and fix one issue at a time, re-checking after each. Stops when no issues remain or after three rounds. Read-only sessions return a checked draft. |
 
 Prompts provide instructions to the connected assistant. They do not execute an AI model on the server.
 
-The [SE workflows](AGENT_GUIDE.md#se-workflows) accept a library filename (`.azweave` or `.d2`) with prefix completion. Supply a nonblank `audience` for meeting preparation. Paste `notes` inline (1–20,000 characters, nonblank). The prompt includes these arguments as untrusted JSON data. Remove sensitive details before sending them to your assistant.
+The [SE workflows](AGENT_GUIDE.md#se-workflows) accept a library filename (`.azweave` or `.d2`) with prefix completion. Supply a nonblank `audience` for meeting preparation. Paste `notes` inline (up to 120,000 characters, nonblank, about two hours of transcript). The prompt includes these arguments as untrusted JSON data. Remove sensitive details before sending them to your assistant.
 
-`notes_to_azweave` returns a draft in read-only sessions, without a filename or with a `.d2` file. In a write session with a named `.azweave` file, the assistant can offer to apply the checked changes after you review them. Confirm separately in the conversation. Getting the prompt never modifies the library.
+`notes_to_azweave` follows [From a meeting to a design](AGENT_GUIDE.md#from-a-meeting-to-a-design). Pasting notes into the chat without the prompt leads to the same steps. In a write session the assistant can offer to save a new design, or the changes you accept in a named `.azweave` file. Confirm separately in the conversation. Read-only sessions and `.d2` files get the reply only. Longer notes than the limit are refused, never cut. Getting the prompt never modifies the library.
 
 ## Smoke test: a valid diagram can still be wrong
 

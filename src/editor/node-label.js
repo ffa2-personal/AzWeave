@@ -68,7 +68,14 @@ export function editLabel(node,{dialog,api,source,current,commit,create}){
         if(token!==version)return
         const svg=buildD2(result)
         svg.setAttribute('aria-label','Rendered label')
+        // Real size, so a long note scrolls instead of shrinking.
+        const {width,height}=svg.viewBox.baseVal
+        svg.setAttribute('width',width)
+        svg.setAttribute('height',height)
+        const {scrollTop,scrollLeft}=preview
+        const typingAtEnd=content.selectionStart===content.value.length
         preview.replaceChildren(svg)
+        preview.scrollTo(scrollLeft,typingAtEnd?preview.scrollHeight:scrollTop)
       }catch(e){if(token===version)preview.textContent=e.message}
     },220)
   }

@@ -31,6 +31,32 @@ async function steadyTyping(page,label){
   assert.equal(sizes.length,1,'The dialog moved or resized while typing: '+sizes.join(', '))
 }
 
+// A long note keeps its text size. The preview scrolls and follows typing at the end.
+async function readableLength(page,label){
+  const preview=page.locator('.labelPreview')
+  const drawn=async text=>{
+    await page.waitForFunction(text=>document.querySelector('.labelPreview > svg')?.textContent.includes(text),text)
+    return preview.evaluate(p=>({scale:p.querySelector('svg').getScreenCTM().a,top:p.scrollTop,left:p.scrollLeft,
+      end:p.scrollHeight-p.clientHeight,wide:p.scrollWidth-p.clientWidth}))
+  }
+  const list=Array.from({length:30},(_,i)=>'- Point '+i).join('\n')
+  await label.fill('Short')
+  const short=await drawn('Short')
+  await label.fill(list)
+  const long=await drawn('Point 29')
+  assert.equal(long.scale,short.scale,'A long note shrank in the preview')
+  assert.ok(long.end>0&&Math.abs(long.top-long.end)<=1,'The preview did not follow the end of the note')
+  // An edit further up leaves the reader's place alone.
+  await preview.evaluate(p=>{p.scrollTop=40})
+  await label.evaluate(t=>t.setSelectionRange(2,2))
+  await label.pressSequentially('First ')
+  assert.equal((await drawn('First Point 0')).top,40)
+  await label.fill('A long line '.repeat(30)+'finished')
+  const line=await drawn('finished')
+  assert.equal(line.scale,short.scale)
+  assert.ok(line.wide>0&&line.left===0)
+}
+
 export async function checkLabels(browser,base,dir){
   const page=await browser.newPage({viewport:{width:1440,height:900}})
   const errors=[]
@@ -68,6 +94,7 @@ export async function checkLabels(browser,base,dir){
       assert.equal(await label.inputValue(),'**Orders**')
       await dialog.locator('.labelPreview .md-native').waitFor()
       await steadyTyping(page,label)
+      await readableLength(page,label)
       await label.fill('**Orders**')
       await dialog.getByText('Save label').click()
       await saved('markdown')

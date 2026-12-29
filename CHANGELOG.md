@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Azure boxes no longer lose their icons without a word. A box labelled with a Microsoft service that the source never declares used to render without an icon, and review asked nothing about it. `check_draft`, the compile and save results and `render_diagram` now name each one with the exact line to add, so the assistant can fix it before showing the drawing.
+
 - `notes_to_azweave` creates a design from a meeting summary or transcript for any Azure workload, not only the Orders pilot ([AW-53](docs/specs/AW-53-meeting-to-design.md)). It keeps what the customer said, what is proposed and what is assumed apart, and ends with the first question to ask. With a saved design it also shows which earlier decisions and assumptions the meeting puts in doubt. The notes limit is 120,000 characters, up from 20,000. Pasting notes into the chat leads to the same steps.
 
 - `check_draft` checks a draft in one read-only call instead of three: dependency coverage, blockers, conflicts, the first customer question, open items and layout. The design is sent once and the result is short. The separate tools remain for evidence and detail.

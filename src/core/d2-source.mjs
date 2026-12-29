@@ -123,7 +123,7 @@ steps: {
   style.fill: "#EFF8FF"
   style.border-radius: 12
   app: Application subnet
-  data: Private endpoint
+  data: Private endpoint {icon: "azure:private-endpoints"}
   app -> data: TLS
 }`,
   'Sequence':`$id: Request {

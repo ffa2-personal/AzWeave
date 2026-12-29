@@ -15,8 +15,10 @@ export async function checkDraft({text,format},map={}){
   const {issues,total,crossingTotal,notes}=await checkLayout({text,format})
   const blockers=[...compiled.warnings.filter(w=>kinds[w.code]).map(({code,id,message})=>({kind:kinds[code],id,message})),
     ...conflicts.map(({rule,title,ids})=>({kind:'conflict',id:rule,message:title,ids}))]
-  const status=blockers.length?'blocked':items.length||total||compiled.coverage==='unknown'?'open-items':'no-open-items'
-  const steps=[blockers.length&&'Correct the blockers and check again.',
+  const undeclared=compiled.warnings.some(w=>w.code==='undeclared_service')
+  const status=blockers.length?'blocked':items.length||total||undeclared||compiled.coverage==='unknown'?'open-items':'no-open-items'
+  const steps=[undeclared&&'Declare the services named in warnings, so they show their icons and review covers them, and check again.',
+    blockers.length&&'Correct the blockers and check again.',
     compiled.coverage==='unknown'&&'Supply expectedNodes and expectedEdges from a dependency map prepared independently of this draft, or tell the user that the connections were not checked.',
     total&&'Fix the layout issues that hurt reading.',ask&&'End the reply with the question for the customer.'].filter(Boolean)
   return {...(endReplyWith&&{endReplyWith,endReplyNote}),status,blockers,next:steps.join(' ')||'Nothing is open in these checks. This is not an approval.',

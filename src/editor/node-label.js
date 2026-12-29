@@ -57,8 +57,9 @@ export function editLabel(node,{dialog,api,source,current,commit,create}){
     language.parentElement.hidden=label.format!=='code'
     content.spellcheck=label.format!=='code'
     hint.textContent=label.format==='code'?'Code is displayed only. Ctrl+Enter to save.':'Ctrl+Enter to save.'
-    preview.textContent=label.content?'Rendering preview…':'No visible label'
-    if(!label.content)return
+    if(!label.content){preview.textContent='No visible label';return}
+    // Keep the last drawing until the next one is ready, so typing never blanks it.
+    if(!preview.hasChildNodes())preview.textContent='Rendering preview…'
     timer=setTimeout(async()=>{
       if(!form.isConnected||!popup.open)return
       try{
@@ -67,7 +68,14 @@ export function editLabel(node,{dialog,api,source,current,commit,create}){
         if(token!==version)return
         const svg=buildD2(result)
         svg.setAttribute('aria-label','Rendered label')
+        // Real size, so a long note scrolls instead of shrinking.
+        const {width,height}=svg.viewBox.baseVal
+        svg.setAttribute('width',width)
+        svg.setAttribute('height',height)
+        const {scrollTop,scrollLeft}=preview
+        const typingAtEnd=content.selectionStart===content.value.length
         preview.replaceChildren(svg)
+        preview.scrollTo(scrollLeft,typingAtEnd?preview.scrollHeight:scrollTop)
       }catch(e){if(token===version)preview.textContent=e.message}
     },220)
   }

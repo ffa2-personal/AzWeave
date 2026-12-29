@@ -132,8 +132,11 @@ export function d2Connectors(svg,ids){
   }
   return {move:(x,y)=>updates.forEach(fn=>fn(x,y)),restore:()=>restores.forEach(fn=>fn())}
 }
-export function setupD2(editor,api,notify,refit,semantic){
+export function setupD2(editor,api,notify,refit,semantic,file=()=>undefined){
   const source=()=>editor.state.doc.toString()
+  // Sources to arrange again with their layout engine. Every other edit is
+  // drawn on the arrangement shown before (src/core/arrangement.mjs).
+  const fresh=new Set()
   function replace(text){
     $('#codeTab').click()
     editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:text},selection:{anchor:text.length},scrollIntoView:true,annotations:isolateHistory.of('full')})
@@ -266,17 +269,24 @@ export function setupD2(editor,api,notify,refit,semantic){
       e.target.value=layoutOf(source())
       return compare()
     }
-    const code=unpin(source()).replace(/^# @layout (tala|elk|dagre)[ \t]*\r?\n?/m,'')
-    replace(`# @layout ${e.target.value}\n`+code)
+    const code=`# @layout ${e.target.value}\n`+unpin(source()).replace(/^# @layout (tala|elk|dagre)[ \t]*\r?\n?/m,'')
+    fresh.add(code)
+    replace(code)
   }
   // Only the "# @routing" line changes: positions, ports and layout stay.
   $('#d2Routing').onchange=e=>replace(setRouting(source(),e.target.value,semantic()))
   return {
+    arrangeAgain(text){fresh.add(text)},
     // `wait` asks again for a layout the server is still arranging.
     async render(text,wait=false){
-      const result=await api('d2',wait?{text,wait}:{text})
+      const again=fresh.has(text)
+      // The file name keeps each diagram's arrangement to itself.
+      const result=await api('d2',{text,name:file(),...wait?{wait}:{},...again?{fresh:true}:{}})
+      if(again&&!result.pending)fresh.delete(text)
       result.warnings=(result.warnings||[]).map(w=>w.message)
       const element=buildD2(result)
+      // Drawn on an earlier arrangement: Reapply layout arranges it again.
+      if(result.kept)element.dataset.kept=''
       return {element,pending:!!result.pending,arranged:result.layout,layout:(result.model?'AzWeave':'D2')+' · '+(element.querySelector('[data-lane]')?'Swimlanes':Object.keys(pins(text)).length?'Manual':result.layout.toUpperCase()),engine:'d2',warnings:result.warnings}
     },
     icon({id,selected,title,icon}){

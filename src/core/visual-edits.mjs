@@ -305,12 +305,13 @@ function plan(text,before,edit){
 
 export async function previewVisual({text,format,revision},edit){
   const boards=edit.kind==='board'
-  // Checks of a block, an explanatory link or a removal read names and links,
-  // not where shapes are, so ELK stands in for a slow TALA layout. Only a new
-  // block placed beside a pinned drawing without a position reads its extent.
+  // Checks of a block, an explanatory link, a removal, a connection label or a
+  // shared style read names, labels and links, not where shapes are, so ELK
+  // stands in for a slow TALA layout. Only a new block placed beside a pinned
+  // drawing without a position reads its extent.
   const {op,position}=edit.action||{}
   const fast=['content','explanation'].includes(edit.kind)&&!(op==='create'&&!position&&Object.keys(manualPins(text)).length)||
-    ['component','connection'].includes(edit.kind)&&op==='remove'
+    ['component','connection'].includes(edit.kind)&&op==='remove'||['connectionLabel','style'].includes(edit.kind)
   // A resize reads where shapes are, which every manual position fixes, and
   // their sizes, which ELK gives as TALA would (arrangement.mjs).
   const sized=edit.kind==='size'&&layoutOf(text)==='tala'&&Object.keys(manualPins(text)).length>0

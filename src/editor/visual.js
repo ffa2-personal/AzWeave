@@ -15,7 +15,7 @@ const $=s=>document.querySelector(s)
 const NS='http://www.w3.org/2000/svg'
 const esc=value=>window.CSS?.escape?CSS.escape(value):value.replace(/["\\]/g,'\\$&')
 
-export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,panBy,refit,flowConnect,flowRemove,format,onConnect,onSelect,onEdge,inspected,dialog}){
+export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,panBy,refit,flowConnect,flowRemove,format,onConnect,onSelect,onEdge,inspected,dialog,arrangeAgain}){
   let editMode=false,selected=null,svg=null,drag=null,link=null,renderedCode=''
   let offset=[0,0],anchor=null
   let selection=new Set()
@@ -187,7 +187,7 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
     arranger.hidden=selection.size<2
     for(const option of arranger.querySelectorAll('option[value$="3"]'))option.disabled=selection.size<3
     hint.hidden=!!selected
-    $('#resetLayoutBtn').hidden=lanes||!/^# @azweave /m.test(source())
+    $('#resetLayoutBtn').hidden=lanes||!/^# @azweave /m.test(source())&&svg?.dataset.kept===undefined
     hint.textContent=lanes?laneNotice:'Shift+click or Shift+drag to select. Click an arrow to adjust.'
     if(selected){
       const node=nodeEl(selected)
@@ -610,18 +610,26 @@ export function setupVisual(editor,{notify,api,openIcons,getCanvas,holdViewport,
   $('#resetLayoutBtn').onclick=()=>{
     if([...locks].some(id=>nodeEl(id)))return notify('Unlock fixed nodes before reapplying the layout.')
     const code=source(),count=Object.keys(pins(code)).length,engine=layoutOf(code).toUpperCase()
-    if(!count)return
+    if(!count&&svg?.dataset.kept===undefined)return
     const panel=dialog(`Reapply the ${engine} layout?`)
-    add(panel,'p','',`${engine} arranges the whole diagram again. The ${count} position${count===1?'':'s'} set by dragging or inserting will be discarded, `+
-      'so components may move far from where you put them. A large diagram can take a while to arrange.')
-    add(panel,'p','fine','Connection points, routing and sizes stay. Undo restores your positions.')
+    if(count){
+      add(panel,'p','',`${engine} arranges the whole diagram again. The ${count} position${count===1?'':'s'} set by dragging or inserting will be discarded, `+
+        'so components may move far from where you put them. A large diagram can take a while to arrange.')
+      add(panel,'p','fine','Connection points, routing and sizes stay. Undo restores your positions.')
+    }else{
+      add(panel,'p','',`Edits since this diagram was arranged were drawn where they fit, without arranging it again. ${engine} arranges the whole diagram, `+
+        'so components may move. A large diagram can take a while to arrange.')
+      add(panel,'p','fine','Connection points, routing and sizes stay. The source does not change.')
+    }
     const row=add(panel,'div','labelActions')
     button(row,'Keep my positions',()=>$('#studioDialog').close(),null,'outline')
     button(row,'Reapply layout',()=>{
       $('#studioDialog').close()
       if(source()!==code)return notify('The diagram changed. Choose Reapply layout again.')
-      replace(unpin(code),true)
-      notify(`Arranging with ${engine}. Undo restores your positions.`)
+      const next=unpin(code)
+      arrangeAgain(next)
+      replace(next,true)
+      notify(count?`Arranging with ${engine}. Undo restores your positions.`:`Arranging with ${engine}.`)
     },null,'primary').dataset.reapply=''
   }
   document.addEventListener('keydown',e=>{

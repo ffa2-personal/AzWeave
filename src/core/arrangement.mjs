@@ -50,27 +50,34 @@ function members(shapes){
 
 // The geometry TALA gives a new leaf, from ELK's, or null when only TALA can
 // tell. Sizes and labels inside a shape are the same in both engines, as is an
-// image with its label below it. TALA puts the label of a shape with an icon
-// outside the box, so the box loses the room ELK keeps for the label. ELK may
-// also stretch a shape for its connectors, so that holds only for a shape
-// without connectors, as a service is when it is added.
+// image with its label below it, a table and a class. A TALA layout gives a
+// person without a size of its own the usual size. TALA puts the label of a
+// shape with an icon outside the box, so the box loses the room ELK keeps for
+// the label. ELK may also stretch a shape for its connectors; TALA's height
+// for a shape with an icon then follows from its label alone, as measured:
+// twice the label's height and 28.
 const labelGap=5,none=new Set()
-function settle(s,linked){
-  if(['person','sql_table','class'].includes(s.type))return null
-  if(s.type==='image')return s.labelPosition==='OUTSIDE_BOTTOM_CENTER'?{iconPosition:''}:null
-  if(!s.icon)return String(s.labelPosition||'').startsWith('OUTSIDE')?null:{}
-  if(linked.has(s.id)||s.labelPosition!=='INSIDE_TOP_CENTER'||!s.label)return null
-  return {height:s.height-s.labelHeight-labelGap,labelPosition:'OUTSIDE_BOTTOM_CENTER'}
-}
 const sizeOf=attribute=>{
   const value=Number(attribute?.value)
   return attribute?.value!==undefined&&Number.isFinite(value)?value:null
 }
+function settle(s,linked,object){
+  if(['sql_table','class'].includes(s.type))return {}
+  if(s.type==='person'){
+    const {width,height}=object?.attributes||{}
+    return {width:sizeOf(width)??personSize[0],height:sizeOf(height)??personSize[1]}
+  }
+  if(s.type==='image')return s.labelPosition==='OUTSIDE_BOTTOM_CENTER'?{iconPosition:''}:null
+  if(!s.icon)return String(s.labelPosition||'').startsWith('OUTSIDE')?null:{}
+  if(s.labelPosition!=='INSIDE_TOP_CENTER'||!s.label)return null
+  const height=linked.has(s.id)?2*s.labelHeight+28:s.height-s.labelHeight-labelGap
+  return {height,labelPosition:'OUTSIDE_BOTTOM_CENTER'}
+}
 // The box TALA gives a leaf, connected or not, from ELK's. TALA keeps the
 // width or height the source sets on a shape with an icon exactly, where ELK
 // may stretch it for its connectors.
-function talaBox(s,object){
-  const box=settle(s,none)
+function talaBox(s,object,linked=none){
+  const box=settle(s,linked,object)
   if(!box||!s.icon||s.type==='image')return box
   const {width,height}=object?.attributes||{}
   if(sizeOf(width)!==null)box.width=sizeOf(width)
@@ -81,8 +88,9 @@ function talaBox(s,object){
 // every leaf takes the box TALA would give it.
 export function talaSizes(compiled){
   const {diagram}=compiled,objects=objectsOf(compiled),inside=members(diagram.shapes)
+  const linked=new Set(diagram.connections.flatMap(e=>[e.src,e.dst]))
   diagram.shapes.forEach((s,i)=>{
-    if(!inside.has(s.id))Object.assign(s,talaBox(s,objects?.[i]))
+    if(!inside.has(s.id))Object.assign(s,talaBox(s,objects?.[i],linked))
   })
 }
 
@@ -92,25 +100,29 @@ export function talaSizes(compiled){
 // leaf, and a group is fitted to its contents again.
 const depthFields=['level','fill','fontSize']
 const withoutDepth=own=>Object.fromEntries(Object.entries(own).filter(([key])=>!depthFields.includes(key)))
-// What changed in a shape that has an earlier arrangement, apart from its ID:
-// null when anything but its label, the size its source sets or its depth did.
+// Paint, links and tooltips never change the box TALA gives a shape.
+const paintFields=['fill','stroke','strokeDash','strokeWidth','opacity','color','animated','shadow','borderRadius','blend','tooltip','link']
+const unpainted=own=>Object.fromEntries(Object.entries(own).filter(([key])=>!paintFields.includes(key)))
+// What changed in a shape that has an earlier arrangement, apart from its ID,
+// its paint and its depth: its label, the size its source sets, or anything
+// else, such as its kind or icon, which TALA sizes as a new shape.
 function change(before,shape,object){
   const [was,...wasSize]=JSON.parse(before),[now,...nowSize]=JSON.parse(identity(shape,object))
   const moved=was.level!==now.level
-  const rest=({id,label,labelWidth,labelHeight,...other})=>JSON.stringify(moved?withoutDepth(other):other)
-  if(rest(was)!==rest(now))return null
+  const rest=({id,label,labelWidth,labelHeight,...other})=>JSON.stringify(unpainted(moved?withoutDepth(other):other))
+  const reshaped=rest(was)!==rest(now)
   const relabelled=was.label!==now.label||was.labelWidth!==now.labelWidth||was.labelHeight!==now.labelHeight
   const sized=JSON.stringify(wasSize)!==JSON.stringify(nowSize)
-  return {same:!relabelled&&!sized,sized,lines:was.labelHeight===now.labelHeight}
+  return {same:!reshaped&&!relabelled&&!sized,reshaped,sized,lines:was.labelHeight===now.labelHeight}
 }
 // A relabelled or resized leaf keeps its place. TALA sizes it as a new one,
 // except that an icon shape whose label keeps its lines and whose size is
 // automatic keeps its height: ELK may have stretched it for its connectors.
 // TALA placed its label outside the box, and the label stays on that side.
-function resettle(s,old,object,{sized,lines}){
-  const box=talaBox(s,object)
+function resettle(s,old,object,{sized,lines},linked){
+  const box=talaBox(s,object,linked)
   if(!box)return null
-  if(s.icon&&s.type!=='image'&&!sized&&lines&&sizeOf(object?.attributes?.height)===null)box.height=old.height
+  if(s.icon&&s.type!=='image'&&!sized&&lines&&old.labelPosition?.startsWith('OUTSIDE')&&sizeOf(object?.attributes?.height)===null)box.height=old.height
   const outside=position=>String(position||'').startsWith('OUTSIDE')
   if(outside(old.labelPosition)&&outside(box.labelPosition??s.labelPosition))box.labelPosition=old.labelPosition
   return {...pick(old,['pos']),...box}
@@ -146,70 +158,140 @@ function underCurrentIds(candidate,diagram,objects){
   }
 }
 
-export function captureArrangement(compiled){
+export function captureArrangement(compiled,text){
   const {diagram}=compiled,objects=objectsOf(compiled)
   return {
     shapes:Object.fromEntries(diagram.shapes.map((s,i)=>[s.id,{...pick(s,shapeFields),identity:identity(s,objects?.[i])}])),
     edges:Object.fromEntries(diagram.connections.map(e=>[e.id,{id:e.id,src:e.src,dst:e.dst,...pick(e,edgeFields)}])),
+    settings:settingsOf(text),
     groups:Object.fromEntries([...members(diagram.shapes)].map(([id,list])=>[id,list.sort()]))
   }
 }
 
+// Where a new shape without a position goes, given where every placed shape
+// is: below the members of the group it joins, in a row, or to the right of
+// the drawing, in a column, as Studio places an inserted block. Each new group
+// between the shape and that group leaves room for the group's padding and
+// title, which are fitted around it afterwards.
+const gap=48,padding=[32,90]
+function place(diagram,fresh,added,up,at){
+  const shapes=new Map(diagram.shapes.map(s=>[s.id,s])),placed=diagram.shapes.filter(s=>at.has(s.id))
+  const extent=list=>list.length?{
+    left:Math.min(...list.map(s=>at.get(s.id)[0])),top:Math.min(...list.map(s=>at.get(s.id)[1])),
+    right:Math.max(...list.map(s=>at.get(s.id)[0]+s.width)),bottom:Math.max(...list.map(s=>at.get(s.id)[1]+s.height))}:null
+  const anchors=new Map()
+  for(const id of fresh){
+    let anchor=up.get(id),depth=0
+    while(anchor&&(added.has(anchor)||!shapes.has(anchor)))anchor=up.get(anchor)
+    for(let group=up.get(id);group&&group!==anchor;group=up.get(group))depth++
+    if(!anchors.has(anchor))anchors.set(anchor,[])
+    anchors.get(anchor).push({id,depth,parent:up.get(id)})
+  }
+  const all=extent(placed)||{left:0,top:0,right:-gap,bottom:0},result={}
+  for(const [anchor,list] of anchors){
+    const inside=anchor&&extent(placed.filter(s=>s.id.startsWith(anchor+'.')))
+    let x,y,previous
+    if(!anchor){x=all.right+64;y=all.top}
+    else if(inside){x=inside.left;y=inside.bottom+gap}
+    else{const g=shapes.get(anchor);x=g.pos.x+padding[0];y=g.pos.y+padding[1]}
+    for(const {id,depth,parent} of list){
+      const s=shapes.get(id)
+      if(previous&&previous!==parent)anchor?x+=padding[0]*2:y+=padding[1]
+      result[id]=[Math.round(x+depth*padding[0]),Math.round(y+depth*padding[1])]
+      if(anchor)x+=s.width+gap+depth*padding[0]*2
+      else y+=s.height+gap+depth*padding[1]
+      previous=parent
+    }
+  }
+  return result
+}
+// The settings in the source that arrange shapes: directions, grids and
+// `near`. A diagram whose settings changed is arranged again.
+const settingsOf=text=>JSON.stringify((String(text).match(/^[ \t]*(?:[\w.\-"]+\.)?(?:direction|grid-rows|grid-columns|grid-gap|vertical-gap|horizontal-gap|near)[ \t]*:.*$/gm)||[]).map(line=>line.trim()))
+
 // `compiled` is a fresh ELK compile of the new source. If one of the
-// candidates fits, its geometry replaces ELK's in place and the groups whose
-// contents changed are returned, to be fitted to their contents again.
+// candidates fits, its geometry replaces ELK's in place. Returned are the
+// groups whose contents changed, to be fitted to their contents again, and a
+// position for every shape that has no manual one: where it was drawn, or a
+// place for a new shape. Those positions are drawn, never saved. A diagram
+// with such shapes keeps an arrangement only if at least half of its shapes
+// are unchanged from it, so another diagram never borrows it.
 export function keepArrangement(compiled,candidates,positions,text){
   const {diagram}=compiled,objects=objectsOf(compiled)
   // Boards, sequences and swimlanes are arranged by rules of their own.
   if(!objects||['layers','scenarios','steps'].some(kind=>diagram[kind]?.length)||
     /^\s*(?:layout:\s*sequence|shape:\s*sequence[-_]diagram)\b/m.test(text)||/^# @flowchart .*"lanes"/m.test(text))return null
   const inside=members(diagram.shapes),up=parents(diagram.shapes),linked=new Set(diagram.connections.flatMap(e=>[e.src,e.dst]))
+  const settings=settingsOf(text)
   for(const candidate of candidates){
     if(!candidate?.shapes)continue
-    const earlier=underCurrentIds(candidate,diagram,objects),geometry=new Map(),changed=new Set()
+    const earlier=underCurrentIds(candidate,diagram,objects),geometry=new Map(),changed=new Set(),fresh=new Set(),added=new Set()
+    let leaves=0,unchanged=0,unpinned=false
     const fits=diagram.shapes.every((s,i)=>{
       const old=earlier.shapes[s.id],leaf=!inside.has(s.id)
-      // TALA's placement shows only where a shape has no manual position.
-      if(leaf&&!Object.hasOwn(positions,s.id))return false
       const how=old&&change(old.identity,s,objects[i])
-      const box=!old?leaf&&settle(s,linked):!how?null:
-        how.same||!leaf&&!how.sized?pick(old,shapeFields):leaf&&resettle(s,old,objects[i],how)
+      // A group is fitted to its members; a new one is fitted from nothing.
+      const box=!leaf?old?pick(old,shapeFields):{}:!old?settle(s,linked,objects[i]):
+        how.same?pick(old,shapeFields):resettle(s,old,objects[i],how,linked)
       if(!box)return false
       geometry.set(s.id,box)
-      if(old&&!how.same)changed.add(s.id)
+      if(!old||!how.same)changed.add(s.id)
+      if(!old)added.add(s.id)
+      if(!leaf)return true
+      leaves++
+      if(how?.same)unchanged++
+      if(!Object.hasOwn(positions,s.id)){
+        unpinned=true
+        if(!old)fresh.add(s.id)
+      }
       return true
     })&&diagram.connections.every(e=>{
-      // A new connector is routed between the pinned shapes like every other.
+      // A new connector is routed between the placed shapes like every other.
       const old=earlier.edges[e.id]
       return !old||old.src===e.src&&old.dst===e.dst
     })
-    if(!fits)continue
+    if(!fits||unpinned&&(candidate.settings!==settings||unchanged*2<leaves||!unchanged))continue
     for(const s of diagram.shapes)Object.assign(s,geometry.get(s.id))
     for(const e of diagram.connections)if(earlier.edges[e.id])Object.assign(e,pick(earlier.edges[e.id],edgeFields))
+    // Shapes without a manual position stay where they were drawn.
+    const at=new Map(),drawn={}
+    for(const s of diagram.shapes){
+      if(inside.has(s.id)||fresh.has(s.id))continue
+      const pinned=positions[s.id]
+      at.set(s.id,pinned||[s.pos.x,s.pos.y])
+      if(!pinned)drawn[s.id]=[s.pos.x,s.pos.y]
+    }
+    Object.assign(drawn,place(diagram,fresh,added,up,at))
     // Groups fit their contents again when the contents or a member's size changed.
     const stale=new Set([...inside].filter(([id,list])=>JSON.stringify(list.sort())!==JSON.stringify(earlier.groups[id]||[])).map(([id])=>id))
     for(const id of changed)if(!inside.has(id))for(let group=up.get(id);group;group=up.get(group))stale.add(group)
-    return {stale}
+    return {stale,positions:drawn}
   }
   return null
 }
 
-// The newest arrangements Studio drew, most recent first. A preview result
-// carries its arrangement for the cache; the editor never receives it.
-export function arrangementLog(size=3){
+// The newest arrangements Studio drew, most recent first, each with the file
+// it was drawn for. Only that file's arrangements are offered for its next
+// edit, so a diagram is arranged by TALA the first time it is shown. A preview
+// result carries its arrangement for the cache; the editor never receives it,
+// only `kept` when the drawing was made on an earlier arrangement.
+export function arrangementLog(size=8){
   const list=[]
   return {
-    note(key,arrangement){
+    note(key,arrangement,name){
       if(!arrangement)return
       const i=list.findIndex(item=>item.key===key)
       if(i>=0)list.splice(i,1)
-      list.unshift({key,arrangement})
+      list.unshift({key,arrangement,name})
       list.length=Math.min(list.length,size)
     },
-    get candidates(){return list.map(item=>item.arrangement)}
+    candidates(name){return list.filter(item=>item.name===name).map(item=>item.arrangement)}
   }
 }
 export function withoutArrangement(result){
-  if(result&&typeof result==='object')delete result.arrangement
+  if(result&&typeof result==='object'){
+    if(result.arrangement?.reused)result.kept=true
+    delete result.arrangement
+  }
   return result
 }

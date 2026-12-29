@@ -72,19 +72,11 @@ test('an edit that a kept arrangement cannot show is arranged again',async()=>{
   const candidates=[arranged.arrangement]
   const reused=async source=>(await runD2({text:source,arrangement:true,candidates})).arrangement.reused??false
   assert.equal(await reused(moved),true)
-  // Not every shape has a position yet: TALA places the rest.
-  assert.equal(await reused(pin(text,{'zone0.s0':[0,0]})),false)
-  // Only TALA can size a person.
-  const people=text+'customer: Customer {shape: person}\ncustomer -> zone0.s0\n',shown=await runD2({text:people,arrangement:true})
-  const person=pinAll(people,shown)
-  assert.equal((await runD2({text:person,arrangement:true,candidates:[shown.arrangement]})).arrangement.reused,true)
-  assert.equal((await runD2({text:person.replace('Customer {','Customer of the bank {'),arrangement:true,candidates:[shown.arrangement]})).arrangement.reused,undefined)
-  // A changed icon is arranged again.
-  assert.equal(await reused(moved.replace('icon: "azure:function-apps"','icon: "azure:key-vaults"')),false)
-  // ELK stretches a shape for its connectors, so a service added together
-  // with a connection has a size only TALA can tell.
-  const service=pin(moved.replace(/\n# @azweave /,'\nextra: Extra {icon: "azure:key-vaults"}\nextra -> zone0.s0\n# @azweave '),{...pins(moved),extra:[0,0]})
-  assert.equal(await reused(service),false)
+  // Another diagram never borrows the arrangement of this one.
+  assert.equal(await reused('direction: right\na: Web {icon: "azure:app-services"}\nb: Data {icon: "azure:sql-database"}\na -> b\n'),false)
+  assert.equal(await reused(text.replace(/Service/g,'Component')),false)
+  // A new direction arranges the diagram again.
+  assert.equal(await reused(text.replace('direction: right','direction: down')),false)
   // Boards are arranged by TALA too.
   assert.equal(await reused(moved.replace(/\n# @azweave /,'\nlayers: {detail: {x -> y}}\n# @azweave ')),false)
   // Another layout engine has nothing to keep.
@@ -245,6 +237,62 @@ for(const format of ['azweave','d2']){
   })
 }
 
+for(const format of ['azweave','d2']){
+  test(`edits that TALA used to size keep the arrangement of a ${format} TALA diagram`,async()=>{
+    const text=largeDiagram(format==='azweave',2,4)+'customer: Customer {shape: person}\ncustomer -> zone0.s0: HTTPS\n'
+    const arranged=await runD2({text,sourceFormat:format,arrangement:true})
+    const moved=pinAll(text,arranged)
+    const before=await runD2({text:moved,sourceFormat:format,arrangement:true,candidates:[arranged.arrangement]})
+    const service=format==='azweave'?'extra: Extra {service: azure.key-vault}':'extra: Extra {icon: "azure:key-vaults"}'
+    const cases=[
+      ['a relabelled person','customer',moved.replace('Customer {','Customer of the bank {')],
+      ['a new icon','zone0.s1',format==='azweave'?moved.replace('service: azure.functions','service: azure.key-vault'):moved.replace('icon: "azure:function-apps"','icon: "azure:key-vaults"')],
+      ['a service added with a connection','extra',add(moved,service+'\nextra -> zone0.s0',{extra:[0,-200]})]
+    ]
+    for(const [step,id,source] of cases){
+      const result=await runD2({text:source,sourceFormat:format,arrangement:true,candidates:[before.arrangement]})
+      assert.equal(result.arrangement.reused,true,step)
+      // It takes the size a new TALA layout gives it, where it was or where it is pinned.
+      const fresh=await runD2({text:source,sourceFormat:format})
+      assert.deepEqual(box(result,id).slice(1),box(fresh,id).slice(1),step)
+      assert.deepEqual(box(result,id)[0],pins(source)[id]?{x:pins(source)[id][0],y:pins(source)[id][1]}:box(before,id)[0],step)
+      assert.deepEqual(others(result,id),others(before,id),step)
+    }
+  })
+
+  test(`Code edits on an unpinned ${format} TALA diagram keep the arrangement it showed`,async()=>{
+    const text=largeDiagram(format==='azweave',2,4)
+    const shown=await runD2({text,sourceFormat:format,arrangement:true})
+    const service=(id,kind)=>format==='azweave'?`${id}: New ${id} {service: azure.${kind}}`:`${id}: New ${id} {icon: "azure:${kind}s"}`
+    // Every shape already drawn stays where TALA put it, and nothing is pinned.
+    const relabelled=text.replace('Service 1.2','Orders API')
+    const first=await runD2({text:relabelled,sourceFormat:format,arrangement:true,candidates:[shown.arrangement]})
+    assert.equal(first.arrangement.reused,true)
+    assert.deepEqual(others(first,'zone0.s1'),others(shown,'zone0.s1'))
+    assert.deepEqual(box(first,'zone0.s1')[0],box(shown,'zone0.s1')[0])
+    // New services go below the group they join, or to the right of the drawing, and new groups fit them.
+    const grown=relabelled.replace(/^zone1: Zone 2 \{\n/m,m=>m+'  '+service('cache','key-vault')+'\n  cache -> s0\n')+
+      service('edge','key-vault')+'\nedge -> zone0.s0\nzone9: New zone {\n  '+service('a','key-vault')+'\n  '+service('b','key-vault')+'\n  a -> b\n}\n'
+    const second=await runD2({text:grown,sourceFormat:format,arrangement:true,candidates:[first.arrangement]})
+    assert.equal(second.arrangement.reused,true)
+    const at=id=>second.shapes.find(s=>s.id===id),end=s=>[s.pos.x+s.width,s.pos.y+s.height]
+    for(const [id] of others(first,'-'))assert.deepEqual(box(second,id),box(first,id),id)
+    const zone=first.shapes.filter(s=>s.id.startsWith('zone1.'))
+    assert.ok(at('zone1.cache').pos.y>=Math.max(...zone.map(s=>end(s)[1])),'below the members of zone1')
+    const right=Math.max(...first.shapes.map(s=>end(s)[0]))
+    for(const id of ['edge','zone9'])assert.ok(at(id).pos.x>right,`${id} is right of the drawing`)
+    for(const s of second.shapes)for(const o of second.shapes.filter(o=>o.id.startsWith(s.id+'.')))
+      assert.ok(o.pos.x>=s.pos.x&&o.pos.y>=s.pos.y&&end(o)[0]<=end(s)[0]&&end(o)[1]<=end(s)[1],`${s.id} holds ${o.id}`)
+    const fresh=await runD2({text:grown,sourceFormat:format})
+    for(const id of ['zone1.cache','edge','zone9.a'])assert.deepEqual(box(second,id).slice(1),box(fresh,id).slice(1),id)
+    // The next edit keeps the new services where they were placed, and the source has no positions.
+    const third=await runD2({text:grown.replace('Service 2.2','Gateway'),sourceFormat:format,arrangement:true,candidates:[second.arrangement]})
+    assert.equal(third.arrangement.reused,true)
+    for(const id of ['zone1.cache','edge','zone9.a','zone9'])assert.deepEqual(box(third,id),box(second,id),id)
+    assert.deepEqual(pins(grown),{})
+  })
+}
+
 test("Studio's check of a new service reads a pinned TALA diagram without TALA",async()=>{
   const text=largeDiagram(false,2,4)
   const moved=pinAll(text,await runD2({text}))
@@ -268,6 +316,11 @@ test('a group fits its contents again when a shape inside it is removed',async()
   assert.equal(box('zone0').pos.x+box('zone0').width,Math.max(...inside.map(s=>s.pos.x+s.width))+32,'zone0 shrinks to its contents')
   const zone1=arranged.shapes.find(s=>s.id==='zone1')
   assert.deepEqual([box('zone1').pos,box('zone1').width],[zone1.pos,zone1.width],'zone1 is unchanged')
+  // The next edit draws zone0 as it was fitted.
+  const next=await runD2({text:removed.replace('Service 2.1','Gateway'),arrangement:true,candidates:[result.arrangement]})
+  assert.equal(next.arrangement.reused,true)
+  const later=next.shapes.find(s=>s.id==='zone0')
+  assert.deepEqual([later.pos,later.width,later.height],[box('zone0').pos,box('zone0').width,box('zone0').height])
 })
 
 test('Studio draws a move from the arrangement it showed, and the editor never receives it',async t=>{
@@ -299,7 +352,28 @@ test('Studio draws a move from the arrangement it showed, and the editor never r
   assert.equal(stored().length,3)
 })
 
-test('a person keeps the size TALA gave it, unless the source sets one',async()=>{
+test('Studio draws a Code edit from the arrangement it showed, and Reapply layout asks TALA again',async t=>{
+  const cache=fs.mkdtempSync(join(tmpdir(),'azweave-tala-'))
+  t.after(()=>fs.rmSync(cache,{recursive:true,force:true}))
+  const text=largeDiagram(true,2,4)
+  // Studio names the file, so the diagrams shown in other tests are not offered.
+  const shown=await preview({text,sourceFormat:'azweave',name:'Orders.azweave',wait:true},{cache})
+  assert.equal(shown.kept,undefined)
+  // No position is set, yet the edit is drawn on what was shown, in time and without a stand-in.
+  const edited=text.replace('Service 1.2','Orders API')
+  const kept=await preview({text:edited,sourceFormat:'azweave',name:'Orders.azweave'},{cache,draw:()=>assert.fail('drew a stand-in')})
+  assert.equal(kept.kept,true)
+  assert.equal(kept.pending,undefined)
+  assert.deepEqual(others(kept,'zone0.s1'),others(shown,'zone0.s1'))
+  // Reapply layout arranges the same source with TALA, and that drawing is the one kept.
+  const fresh=await preview({text:edited,sourceFormat:'azweave',name:'Orders.azweave',fresh:true,wait:true},{cache})
+  assert.equal(fresh.kept,undefined)
+  assert.deepEqual(drawing(fresh),drawing(await runD2({text:edited,sourceFormat:'azweave'})))
+  const again=await preview({text:edited,sourceFormat:'azweave',name:'Orders.azweave'},{cache,draw:()=>assert.fail('drew a stand-in')})
+  assert.deepEqual(again,fresh)
+})
+
+test('a person keeps the size TALA gave it, or takes the size its source sets',async()=>{
   for(const format of ['azweave','d2']){
     const text=largeDiagram(format==='azweave',2,4)+'customer: Customer {shape: person}\ncustomer -> zone0.s0: HTTPS\n'
     const arranged=await runD2({text,sourceFormat:format,arrangement:true})
@@ -308,7 +382,10 @@ test('a person keeps the size TALA gave it, unless the source sets one',async()=
     const kept=await runD2({text:moved,sourceFormat:format,arrangement:true,candidates})
     assert.equal(kept.arrangement.reused,true,format)
     assert.deepEqual(drawing(kept),drawing(await runD2({text:moved,sourceFormat:format})),format)
+    // A size in the source is drawn on the arrangement, as TALA draws it.
     const sized=moved.replace('customer: Customer {shape: person','customer: Customer {shape: person; width: 90; height: 100')
-    assert.equal((await runD2({text:sized,sourceFormat:format,arrangement:true,candidates})).arrangement.reused,undefined,format)
+    const resized=await runD2({text:sized,sourceFormat:format,arrangement:true,candidates:[kept.arrangement]})
+    assert.equal(resized.arrangement.reused,true,format)
+    assert.deepEqual(box(resized,'customer'),[box(kept,'customer')[0],90,100],format)
   }
 })

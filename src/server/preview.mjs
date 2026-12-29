@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import {join} from 'node:path'
 import {createHash} from 'node:crypto'
 import {Worker} from 'node:worker_threads'
-import {layoutOf,pins} from '../core/d2-source.mjs'
+import {layoutOf} from '../core/d2-source.mjs'
 import {runD2,rememberPreview} from '../core/d2-engine.mjs'
 import {arrangementLog,withoutArrangement} from '../core/arrangement.mjs'
 
@@ -86,7 +86,7 @@ function arrange(key,request,budget,folder){
         if(message?.result){
           rememberPreview(request,message.result)
           remember(key,message.result,folder)
-          shown.note(key,message.result.arrangement)
+          shown.note(key,message.result.arrangement,request.name)
         }
         resolve(message?.result??null)
       }
@@ -107,6 +107,8 @@ function arrange(key,request,budget,folder){
 // TALA gets `timeout` to answer directly. After that the caller receives an
 // ELK preview marked `pending` while TALA carries on for up to `budget`; the
 // same request with `wait` then resolves once TALA has finished or given up.
+// An edit is drawn on an arrangement shown earlier when one fits, so TALA runs
+// when a diagram is first shown, or when `fresh` asks to arrange it again.
 export async function preview(request,{timeout=2500,budget=180000,cache,draw=runD2}={}){
   if(typeof request.text!=='string'||request.format||request.move||request.check||request.compare)return runD2(request)
   if(layoutOf(request.text)!=='tala'){
@@ -114,15 +116,17 @@ export async function preview(request,{timeout=2500,budget=180000,cache,draw=run
     rememberPreview(request,result)
     return result
   }
-  const {wait,...source}=request
+  const {wait,fresh,...source}=request
   const key=keyOf(source)
   const reuse=stored=>{
-    shown.note(key,stored.arrangement)
+    shown.note(key,stored.arrangement,source.name)
     return withoutArrangement(stored)
   }
+  // `fresh` asks for TALA's own layout, never a drawing kept from an earlier one.
+  const usable=stored=>stored&&!(fresh&&stored.arrangement?.reused)
   const stored=recall(key,cache)
-  if(stored)return reuse(stored)
-  const candidates=Object.keys(pins(source.text)).length?shown.candidates:[]
+  if(usable(stored))return reuse(stored)
+  const candidates=fresh?[]:shown.candidates(source.name)
   const done=arrange(key,{...source,arrangement:true,...candidates.length?{candidates}:{}},budget,cache)
   let timer
   const result=await (wait?done:Promise.race([done,new Promise(resolve=>{timer=setTimeout(resolve,timeout)})]))
@@ -133,7 +137,7 @@ export async function preview(request,{timeout=2500,budget=180000,cache,draw=run
   // where it stands now. A finished layout needs no stand-in, and asking again
   // for a stopped one would restart it over the newer request.
   const finished=result===undefined&&recall(key,cache)
-  if(finished)return reuse(finished)
+  if(usable(finished))return reuse(finished)
   rememberPreview(source,fallback)
   fallback.warnings??=[]
   if(result===undefined&&job?.key===key){

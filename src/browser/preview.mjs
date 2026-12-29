@@ -1,4 +1,4 @@
-import {layoutOf,pins} from '../core/d2-source.mjs'
+import {layoutOf} from '../core/d2-source.mjs'
 import {arrangementLog,withoutArrangement} from '../core/arrangement.mjs'
 import {createEngine} from './engine.mjs'
 
@@ -7,8 +7,8 @@ import {createEngine} from './engine.mjs'
 const keepRecent=20
 
 export function createPreview({engine,source,timeout=2500,budget=180000,tala=createEngine(source)}){
-  // Each finished layout keeps the arrangement it was drawn from, and a fully
-  // pinned edit of a drawing shown last is drawn on it.
+  // Each finished layout keeps the arrangement it was drawn from, and an edit
+  // of a drawing shown last is drawn on it unless `fresh` asks for TALA.
   const recent=new Map(),shown=arrangementLog()
   function remember(key,result){
     recent.delete(key)
@@ -24,7 +24,7 @@ export function createPreview({engine,source,timeout=2500,budget=180000,tala=cre
     const mine=job={key},timer=setTimeout(()=>{if(job===mine)tala.stop()},budget)
     mine.done=tala.call('layout',request).then(async result=>{
       remember(key,result)
-      shown.note(key,result.arrangement)
+      shown.note(key,result.arrangement,request.name)
       await engine.call('remember',{request,result})
       return result
     },error=>{
@@ -42,17 +42,19 @@ export function createPreview({engine,source,timeout=2500,budget=180000,tala=cre
   return async function preview(request){
     if(typeof request.text!=='string'||request.format||request.move||request.check||request.compare)return engine.call('layout',request)
     if(layoutOf(request.text)!=='tala')return engine.call('draw',{request})
-    const {wait,...source}=request
+    const {wait,fresh,...source}=request
     const key=JSON.stringify(source),stored=recent.get(key)
     const reuse=stored=>{
-      shown.note(key,stored.arrangement)
+      shown.note(key,stored.arrangement,source.name)
       return withoutArrangement(structuredClone(stored))
     }
-    if(stored){
+    // `fresh` asks for TALA's own layout, never a drawing kept from an earlier one.
+    const usable=stored=>stored&&!(fresh&&stored.arrangement?.reused)
+    if(usable(stored)){
       remember(key,stored)
       return reuse(stored)
     }
-    const candidates=Object.keys(pins(source.text)).length?shown.candidates:[]
+    const candidates=fresh?[]:shown.candidates(source.name)
     const done=arrange(key,{...source,arrangement:true,...candidates.length?{candidates}:{}})
     let timer
     const result=await (wait?done:Promise.race([done,new Promise(resolve=>{timer=setTimeout(resolve,timeout)})]))
@@ -63,7 +65,7 @@ export function createPreview({engine,source,timeout=2500,budget=180000,tala=cre
     // where it stands now. A finished layout needs no stand-in, and asking again
     // for a stopped one would restart it over the newer request.
     const finished=result===undefined&&recent.get(key)
-    if(finished)return reuse(finished)
+    if(usable(finished))return reuse(finished)
     fallback.warnings??=[]
     if(result===undefined&&job?.key===key){
       fallback.pending=true

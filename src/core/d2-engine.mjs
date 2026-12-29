@@ -109,9 +109,9 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
     }
     // A move or rename reads keys and connections, never where shapes are.
     const layout=previewLayout==='elk'||move?'elk':layoutOf(text)
-    // A fully pinned edit can keep an earlier TALA arrangement; see arrangement.mjs.
+    // An edit can keep an earlier TALA arrangement; see arrangement.mjs.
     let kept=null,quick=null
-    if(layout==='tala'&&candidates?.length&&!check&&!nodeLabel&&!move&&!compare&&Object.keys(pins(text)).length){
+    if(layout==='tala'&&candidates?.length&&!check&&!nodeLabel&&!move&&!compare){
       quick=await engine.compile(d2,{layout:'elk',pad:32}).catch(()=>null)
       kept=quick&&keepArrangement(quick,candidates,pins(text),text)
     }
@@ -149,9 +149,9 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
     }
     if(!once&&!kept)({diagram,renderOptions,graph}=await sizePeople(engine,d2,{layout,pad:32},first))
     if(asTala&&layout==='elk'&&layoutOf(text)==='tala')talaSizes({diagram,graph})
-    if(arrangement&&layout==='tala')extra.arrangement={...captureArrangement({diagram,graph}),...kept?{reused:true}:{}}
     extra.warnings.push(...linkWarnings(diagram,graph.ast),...await deprecations(engine,d2,!semantic))
-    const positions=pins(text)
+    // Shapes without a manual position stay where a kept arrangement drew them.
+    const positions={...kept?.positions,...pins(text)}
     const nodes=new Map(diagram.shapes.map(s=>[s.id,s]))
     // The renderer collapses column endpoints to the parent table. Retain
     // the actual row selected by the compiler without changing shape IDs.
@@ -219,6 +219,8 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
       group.pos={x,y}
       moved.add(id)
     }
+    // The arrangement as drawn, before connectors are routed between the shapes.
+    if(arrangement&&layout==='tala')extra.arrangement={...captureArrangement({diagram,graph},text),...kept?{reused:true}:{}}
     const ports=readPorts(text),manual=!!lanes||Object.keys(positions).length>0
     // The clear router owns every path and caption; boxes stay where they are.
     const clear=(!!lanes||routingOf(text,semantic)==='clear')&&!check&&!sequence

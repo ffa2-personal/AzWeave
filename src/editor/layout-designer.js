@@ -53,7 +53,8 @@ export function setupCanvasTools({graph,dialog,api,current,source,editor,conflic
           check()
           const {text,summary,verify,blocked}=draft()
           result.textContent='Rendering preview…'
-          const response=await api('d2',{text})
+          // A grid arranges shapes again; shared styles keep the arrangement shown.
+          const response=await api('d2',{text,...designer===grid?{fresh:true}:{}})
           if(ticket!==version||!fields.isConnected||!popup.open)return
           check()
           if(layoutSignature({shapes:[...base.nodes.values()],edges:base.edges})!==layoutSignature({...response,model:undefined}))

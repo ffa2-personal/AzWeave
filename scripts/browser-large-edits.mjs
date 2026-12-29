@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import {readFileSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
-// A move, a new note, service or connection, a removal, a new label or a new
-// size, or a move into another group or out of one, on a large TALA diagram
-// that is already arranged keeps that arrangement: no new layout runs,
+// An edit in Code before anything is pinned, a move, a new note, service or
+// connection, a removal, a new label or a new size, or a move into another
+// group or out of one, on a large TALA diagram that is already arranged keeps
+// that arrangement: no new layout runs, until Reapply layout asks for one,
 // and the drawing is back within a few seconds. Prints the timings so a
 // regression is visible in the log.
 const kinds=[
@@ -87,9 +88,37 @@ export async function checkLargeEdits(browser,base,dir,{report=console.log,limit
       await $('#drawing g[data-id="zone0.s0"]').waitFor()
       const opened=await settle(start)
       report(`${ext} open: ${Math.round(opened.settled)} ms`,JSON.stringify(opened.calls))
+
+      // Edit the source before anything is pinned: the new service is drawn
+      // beside the arrangement shown, and no position is saved.
+      await $('button[data-mode=split]').click()
+      const service=semantic?'extra: Extra {service: azure.key-vault}':'extra: Extra {icon: "azure:key-vaults"}'
+      start=await now()
+      await $('#editor .cm-content').fill(readFileSync(path,'utf8')+service+'\nextra -> zone0.s0\n')
+      await $('#drawing g[data-id="extra"]').waitFor()
+      const coded=await drawn(start),code=await settle(start)
+      results.push({ext,action:'code',drawn:Math.round(coded),settled:Math.round(code.settled),calls:code.calls})
+      report(`${ext} code: drawn ${Math.round(coded)} ms, settled ${Math.round(code.settled)} ms`,JSON.stringify(code.calls))
+      assert.doesNotMatch(readFileSync(path,'utf8'),/^# @azweave /m,'an edit in Code sets no positions')
+      await $('button[data-mode=canvas]').click()
       if(await $('#inspector').isHidden())await $('#modebar [data-action=inspector]').click().catch(()=>{})
       if(!await $('#preview.editing').count())await $('button[data-tool=select]').click()
       await $('#preview.editing').waitFor()
+      // Reapply layout offers TALA's own arrangement, and the source stays as it is.
+      if(await $('#designTools').isHidden())await $('[data-action=tools]').click()
+      const unpinned=readFileSync(path,'utf8')
+      await $('#resetLayoutBtn').click()
+      await $('#studioDialog h2').filter({hasText:'Reapply the TALA layout?'}).waitFor()
+      assert.match(await $('#studioDialog').textContent(),/drawn where they fit/)
+      start=await now()
+      await $('#studioDialog [data-reapply]').click()
+      // The layout request follows the edit's short pause; settle once it is sent.
+      await page.waitForFunction(since=>window.__largeEdits.calls.some(c=>c.action==='d2'&&c.start>=since),start,{polling:50})
+      const fresh=await settle(start)
+      assert.ok(fresh.calls.some(c=>c.action==='d2'&&(c.wait||c.pending||c.layout==='tala')),'TALA arranges again')
+      assert.equal(readFileSync(path,'utf8'),unpinned,'arranging again changes no source')
+      report(`${ext} reapply unpinned: settled ${Math.round(fresh.settled)} ms`,JSON.stringify(fresh.calls))
+      await $('#resetLayoutBtn').waitFor({state:'hidden'})
 
       // Drag one service.
       const node=$('#drawing g[data-id="zone1.s4"]')

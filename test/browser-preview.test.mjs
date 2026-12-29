@@ -59,7 +59,7 @@ test('a TALA layout stopped while ELK is drawn is not reported as pending',async
   assert.deepEqual(calls,['tala '+text,'tala '+newer])
 })
 
-test('a fully pinned edit offers the arrangements shown last, which the page never receives',async()=>{
+test('an edit offers the arrangements shown last, which the page never receives',async()=>{
   const requests=[]
   let settle
   const tala={call:(action,request)=>{requests.push(request);return new Promise(resolve=>settle=resolve)},stop(){}}
@@ -75,6 +75,37 @@ test('a fully pinned edit offers the arrangements shown last, which the page nev
   const pinned=text+'\n# @azweave {"version":1,"positions":{"a":[0,0],"b":[0,200]}}'
   const moved=preview({text:pinned})
   settle({...layout,arrangement:{...arrangement,reused:true}})
-  assert.deepEqual(await moved,layout)
+  // The page hears only that the drawing was kept.
+  assert.deepEqual(await moved,{...layout,kept:true})
   assert.deepEqual(requests[1].candidates,[arrangement])
+  // An edit without positions is offered them too.
+  const edited=preview({text:text+'\nb -> c'})
+  settle({...layout,arrangement:{...arrangement,reused:true}})
+  assert.deepEqual(await edited,{...layout,kept:true})
+  assert.equal(requests[2].candidates.length,2)
+  // Reapply layout asks for TALA: no arrangement is offered, and the kept drawing is not the answer.
+  const again=preview({text:text+'\nb -> c',fresh:true})
+  settle({...layout,arrangement})
+  assert.deepEqual(await again,layout)
+  assert.equal(requests[3].candidates,undefined)
+  assert.equal(requests[3].fresh,undefined)
+  assert.deepEqual(await preview({text:text+'\nb -> c'}),layout)
+  assert.equal(requests.length,4)
+  // Another file is arranged by TALA the first time it is shown.
+  const other=preview({text:text+'\nb -> c',name:'Other.d2'})
+  settle({...layout,arrangement})
+  await other
+  assert.equal(requests[4].candidates,undefined)
+})
+
+test('Reapply layout on a slow diagram shows a stand-in, never the drawing kept before',async()=>{
+  const {preview,calls,finish}=setup()
+  assert.equal((await preview({text})).pending,true)
+  finish({...layout,arrangement:{shapes:{},edges:{},groups:{},reused:true}})
+  await new Promise(setImmediate)
+  assert.equal((await preview({text})).kept,true)
+  const again=await preview({text,fresh:true})
+  assert.equal(again.pending,true)
+  assert.equal(again.kept,undefined)
+  assert.deepEqual(calls,['tala '+text,'tala '+text])
 })

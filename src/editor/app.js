@@ -144,7 +144,7 @@ function state(doc){
 }
 const editor=new EditorView({parent:$('#editor'),state:state('')})
 historyButtons(editor.state)
-const d2=setupD2(editor,api,notify,()=>{auto=true;focused=null},()=>isAzWeave(name))
+const d2=setupD2(editor,api,notify,()=>{auto=true;focused=null},()=>isAzWeave(name),()=>name)
 const explorer=setupExplorer({
   project:text=>api('d2',{text,sourceFormat:'d2'}),selectView,buildD2,actions:routeActions,notify,
   outline:(...args)=>studio.outline(...args),applyGeometry(xml){
@@ -282,6 +282,10 @@ const visual=setupVisual(editor,{
   flowConnect:(...args)=>studio.flowConnect(...args),onSelect:id=>studio.selectNode(id),onEdge:id=>studio.selectEdge(id),inspected:()=>studio.inspected,
   flowRemove:ids=>studio.flowRemove(ids),onConnect:(from,to)=>studio.connected(from,to),format:()=>sourceFormat(name),
   dialog:title=>studio.dialog(title),
+  arrangeAgain:text=>{
+    d2.arrangeAgain(text)
+    if(text===source())schedule()
+  },
   holdViewport:()=>{auto=false;focused=null},
   refit:()=>{auto=true;focused=null},
   panBy:(dx,dy)=>{x+=dx;y+=dy;transform()}

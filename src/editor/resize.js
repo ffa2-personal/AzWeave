@@ -1,6 +1,8 @@
 import {smallestSize,largestSize} from '../core/sizing.mjs'
 import {groupKey} from '../core/group-source.mjs'
 import {blockType} from '../core/content-blocks.mjs'
+import {pin} from '../core/d2-source.mjs'
+import {d2Positions} from './d2-view.js'
 
 const NS='http://www.w3.org/2000/svg'
 const make=(tag,attrs)=>{
@@ -20,7 +22,9 @@ export function setupResize({api,notify,format,view,source,current,toSvg,locks,b
   async function apply(id,action){
     const original=source()
     if(!current())throw Error('Wait for the preview to finish.')
-    const draft=await api('studioPreview',{text:original,format:format(),edit:{kind:'size',id,action}})
+    // Every component keeps the place it has on screen, as after a drag.
+    const text=pin(original,d2Positions(view()))
+    const draft=await api('studioPreview',{text,format:format(),edit:{kind:'size',id,action}})
     if(source()!==original||!current())throw Error('The diagram changed. Select the component again.')
     commit(draft.text)
     return draft.size

@@ -24,6 +24,21 @@ const port=await new Promise(resolve=>{
     probe.close(()=>resolve(port))
   })
 })
+// A stall must fail with the stage it is in. A job that only times out leaves no log.
+let stage='start'
+const at=name=>console.log(`[${new Date().toISOString().slice(11,19)}] ${stage=name}`)
+setTimeout(()=>{
+  console.error(`The check did not finish in 10 minutes. It stopped at: ${stage}`)
+  process.exit(1)
+},600_000).unref()
+// A setup program or uninstaller that waits for something never returns by itself.
+function run(file,args,minutes){
+  try{execFileSync(file,args,{stdio:'inherit',timeout:minutes*60_000})}
+  catch(error){throw error.code==='ETIMEDOUT'?Error(`${file} did not finish in ${minutes} minutes, at: ${stage}`):error}
+}
+const get=(address,options)=>fetch(address,{...options,signal:AbortSignal.timeout(120_000)}).catch(error=>{
+  throw error.name==='TimeoutError'?Error(`${address} did not answer in 2 minutes, at: ${stage}`):error
+})
 const env={...process.env,USERPROFILE:home,HOME:home,AZWEAVE_PORT:String(port)}
 for(const name of ['AZWEAVE_DIR','AZWEAVE_ICON_ARCHIVES'])delete env[name]
 const url=`http://127.0.0.1:${port}`
@@ -31,25 +46,36 @@ async function start(){
   const began=Date.now(),child=spawn(join(app,'node.exe'),[join(app,'start.mjs')],{cwd:root,env,stdio:['ignore','pipe','inherit']})
   let said=''
   child.stdout.setEncoding('utf8').on('data',text=>said+=text)
-  while(!said.includes('AzWeave is running')){
-    assert.equal(child.exitCode,null,'Studio stopped:\n'+said)
-    assert.ok(Date.now()-began<300_000,'Studio did not start:\n'+said)
-    await new Promise(resolve=>setTimeout(resolve,200))
+  try{
+    while(!said.includes('AzWeave is running')){
+      assert.equal(child.exitCode,null,'Studio stopped:\n'+said)
+      assert.ok(Date.now()-began<300_000,'Studio did not start:\n'+said)
+      await new Promise(resolve=>setTimeout(resolve,200))
+    }
+  }catch(error){
+    // A Studio left running keeps its folder in use.
+    child.kill()
+    throw error
   }
   return {child,said,ms:Date.now()-began}
 }
 async function stop(child){
   child.kill()
-  if(child.exitCode===null)await once(child,'exit')
+  if(child.exitCode!==null||child.signalCode!==null)return
+  let timer
+  const late=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(`Studio did not stop in 1 minute, at: ${stage}`)),60_000)})
+  await Promise.race([once(child,'exit'),late]).finally(()=>clearTimeout(timer))
 }
 const post=async(action,body)=>{
-  const res=await fetch(`${url}/api/${action}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+  at('ask '+action)
+  const res=await get(`${url}/api/${action}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
   assert.equal(res.status,200,await res.clone().text())
   return res.json()
 }
 let installed=false
 function install(){
-  execFileSync(setup,['/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',`/DIR=${app}`],{stdio:'inherit'})
+  at('install')
+  run(setup,['/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',`/DIR=${app}`],5)
   installed=true
 }
 try{
@@ -60,12 +86,14 @@ try{
   for(const name of ['azure.json','microsoft.json'])assert.ok(fs.readFileSync(join(app,'generated',name),'utf8').includes(blankIcon),`The installer holds artwork in ${name}.`)
   assert.equal(fs.existsSync(join(app,'public','app.js')),false)
 
+  at('first start')
   let {child,said,ms}=await start()
   const first=ms
   try{
     assert.ok(said.includes(`Files: ${library}`),said)
     assert.ok(!fs.readFileSync(join(app,'generated','azure.json'),'utf8').includes(blankIcon),'The icons did not arrive:\n'+said)
-    for(const name of ['','app.js','offline.html','inter.woff2'])assert.equal((await fetch(`${url}/${name}`)).status,200,name)
+    at('read pages')
+    for(const name of ['','app.js','offline.html','inter.woff2'])assert.equal((await get(`${url}/${name}`)).status,200,name)
     const text='# azweave: 0.4\napi: "Orders API" {service: azure.app-service}\n'
     await post('create',{name:'Orders.azweave',text})
     assert.equal(fs.readFileSync(join(library,'Orders.azweave'),'utf8'),text)
@@ -73,12 +101,17 @@ try{
     assert.match(svg,/<image href="azure:app-services"/)
     // The drawing names its icons and Studio's bundle supplies the artwork.
     const [{src}]=JSON.parse(fs.readFileSync(join(app,'generated','azure.json'),'utf8'))
-    assert.ok((await (await fetch(url+'/app.js')).text()).includes(src.slice(-200)),'Studio was built without the icons.')
+    assert.ok((await (await get(url+'/app.js')).text()).includes(src.slice(-200)),'Studio was built without the icons.')
     // Connect assistant must point at the installed Node.js and server.
     const setupInfo=JSON.stringify(await post('setup',{}))
     assert.ok(setupInfo.includes(JSON.stringify(join(app,'node.exe')).slice(1,-1)),setupInfo.slice(0,400))
-  }finally{await stop(child)}
+  }finally{
+    at('stop')
+    await stop(child)
+  }
+  at('second start')
   ;({child,said,ms}=await start())
+  at('stop')
   await stop(child)
   assert.ok(!said.includes('Preparing Studio'),'The second start prepared Studio again.')
   console.log(`First start ${first} ms with the icon download, second ${ms} ms`)
@@ -88,12 +121,15 @@ try{
   install()
   assert.equal(fs.existsSync(join(app,'src','dropped.mjs')),false,'The upgrade kept a file of the old version.')
   assert.equal(fs.existsSync(join(app,'public','app.js')),false)
+  at('start after the upgrade')
   ;({child,said}=await start())
+  at('stop')
   await stop(child)
   assert.ok(said.includes('Preparing Studio'),said)
   assert.ok(fs.existsSync(join(library,'Orders.azweave')),'Upgrading removed a design.')
 
-  execFileSync(join(app,'unins000.exe'),['/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'],{stdio:'inherit'})
+  at('uninstall')
+  run(join(app,'unins000.exe'),['/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'],3)
   // The uninstaller finishes from a copy of itself.
   for(let n=0;n<100&&fs.existsSync(app);n++)await new Promise(resolve=>setTimeout(resolve,300))
   installed=false
@@ -102,6 +138,8 @@ try{
   assert.ok(fs.existsSync(join(library,'Orders.azweave')),'Uninstalling removed a design.')
   console.log(`Checked ${setup}`)
 }finally{
-  if(installed&&fs.existsSync(join(app,'unins000.exe')))spawnSync(join(app,'unins000.exe'),['/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'])
+  at('clean up')
+  if(installed&&fs.existsSync(join(app,'unins000.exe')))spawnSync(join(app,'unins000.exe'),['/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'],{timeout:180_000})
   fs.rmSync(root,{recursive:true,force:true,maxRetries:20,retryDelay:300})
+  at('finished')
 }

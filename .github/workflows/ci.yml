@@ -13,14 +13,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        try: [1, 2, 3, 4, 5, 6]
-        mode: [dying]
-        include:
-          - {try: 1, mode: dying-apart}
-          - {try: 2, mode: dying-apart}
-          - {try: 3, mode: dying-apart}
-          - {try: 1, mode: dying-noclose}
-          - {try: 2, mode: dying-noclose}
+        try: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        mode: [fixed]
     runs-on: windows-latest
     timeout-minutes: 20
     steps:

@@ -154,7 +154,7 @@ try{
     const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
     let gap=null
     // First a plain upgrade to measure the gap, then stops timed around it.
-    for(const shift of [null,-70,-45,-30,-18,-8,4]){
+    for(const shift of [null,null,-110,-80,-55,-35,-20,-8]){
       let studio
       if(shift!==null){
         ;({child:studio}=await start())
@@ -167,22 +167,19 @@ try{
       const ended=once(program,'exit')
       let killed='not stopped'
       if(shift!==null){
-        let seen=0
-        while(!seen&&Date.now()-began<60_000){
-          try{if(fs.readFileSync(log,'utf8').includes('Created temporary directory'))seen=performance.now()}catch{}
-          if(!seen)await new Promise(setImmediate)
-        }
-        while(performance.now()-seen<gap+shift)await new Promise(setImmediate)
-        console.log(`attempt ${installs}: stopping Studio ${studio.pid} now, ${gap+shift} ms after the temporary directory line`)
+        while(Date.now()-began<gap+shift)await new Promise(setImmediate)
         studio.kill()
         killed=new Date().toISOString().slice(11,23)
+        console.log(`attempt ${installs}: stopped Studio ${studio.pid} ${Date.now()-began} ms after the setup program started`)
       }
       const [code]=await ended
       const text=fs.readFileSync(log,'utf8')
-      const made=stampOf(text,'Created temporary directory'),asked=stampOf(text,"Calling RestartManager's RmGetList")
-      if(shift===null)gap=asked-made
+      // Log times are local and whole hours from UTC.
+      const asked=stampOf(text,"Calling RestartManager's RmGetList"),made=began%86_400_000
+      const took=asked===null?null:((asked-made)%3_600_000+3_600_000)%3_600_000
+      if(shift===null)gap=took
       const found=text.split(/\r?\n/).filter(line=>/RestartManager|Shutting down|restart applications|could not/i.test(line)).map(line=>line.slice(11))
-      console.log(`attempt ${installs}: shift ${shift}, gap ${asked-made} ms, Studio stopped at ${killed}, setup exit ${code}\n  `+found.join('\n  '))
+      console.log(`attempt ${installs}: shift ${shift}, Restart Manager asked ${took} ms after the start, Studio stopped at ${killed}, setup exit ${code}\n  `+found.join('\n  '))
       if(studio)await stop(studio)
     }
     console.log('Survived every timed upgrade')

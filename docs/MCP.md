@@ -20,7 +20,7 @@ Install [Node.js](https://nodejs.org/en/download) 22.12 or later, then run:
 cmd /c npx -y --allow-remote=root --package=https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz -c "node --version"
 ```
 
-It downloads AzWeave and prints your Node.js version. Without this step the first start can take over a minute on Windows, and your assistant may report that the server failed.
+It downloads AzWeave and prints your Node.js version. It usually takes a few seconds. On a slow connection or computer it can take over a minute, and without this step your assistant may report that the server failed.
 
 ### 2. Add it to your assistant
 
@@ -32,6 +32,8 @@ It downloads AzWeave and prints your Node.js version. Without this step the firs
 | Claude or Codex | [Other assistants](#other-assistants) |
 
 #### Microsoft Scout
+
+Scout needs a work or school account, a Microsoft 365 Copilot license, GitHub Copilot Business or Enterprise, and access to the Frontier preview. See [Microsoft's requirements](https://learn.microsoft.com/microsoft-scout/get-started#prerequisites).
 
 1. Open **Extensions → MCP Servers** and select **Add Server**.
 2. Enter `azweave` as the server name.
@@ -70,7 +72,7 @@ If you have Copilot CLI, run [its command](#github-copilot-cli) and skip to step
 On macOS or Linux use `"command": "npx"` and remove `"/c", "npx"` from `args`.
 
 3. Start a new chat session with the **Copilot** harness.
-4. Run **Chat: Open Customizations** from the Command Palette, open **MCP Servers** and check that `azweave` is listed.
+4. Run **Chat: Open Customizations** from the Command Palette, open **MCP Servers** and check that `azweave` is listed and running.
 
 VS Code's own `.vscode/mcp.json` is a different file with a different format. [VS Code's reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) explains both.
 
@@ -80,7 +82,7 @@ VS Code's own `.vscode/mcp.json` is a different file with a different format. [V
 copilot mcp add azweave '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz --tools=core
 ```
 
-Keep the quotes around `--` in PowerShell. Check the entry, then start a new session:
+Keep the quotes around `--` in PowerShell. If it says that `azweave` already exists, run `copilot mcp remove azweave` and add it again. Check the entry, then start a new session:
 
 ```powershell
 copilot mcp get azweave
@@ -92,7 +94,7 @@ Paste this into a new chat:
 
 > Use AzWeave to create a design from this meeting, and show me the drawing: The customer wants an online shop on Azure. Orders are saved in a SQL database. They must be back within one hour after a failure. They have not decided if the database needs private access.
 
-You should get a drawing with Azure icons, and a question about private access that is still open. If the assistant answers without using AzWeave, ask it to call `get_agent_guide`.
+You should get a saved design, and a question about private access that is still open. It can take a minute or two. Your assistant may first ask to use Microsoft Learn. Allow it so that it can check current Azure documentation. Copilot CLI may show the drawing as a text sketch, because a terminal cannot show the picture. To see it with Azure icons, ask the assistant to [open the design in Studio](#open-a-design-in-studio). If the assistant answers without using AzWeave, ask it to call `get_agent_guide`.
 
 ### Update or fix a connection
 

@@ -89,7 +89,7 @@ AI agents played every role, so this finds product problems and does not predict
 | Answers matched to questions | | 4.4 |
 | Progress clear | | 4.0 |
 
-One run per case and different reviewers, so a change of a few tenths can be chance. The drop in "heard correctly" is the largest and repeats across four of the five cases: the reviewers listed volumes, dates and conditions that never reached the saved design.
+One run per case and different reviewers, so a change of a few tenths can be chance. The drop in "heard correctly" is the largest and comes from three of the five cases: the reviewers listed volumes, dates and conditions that never reached the saved design.
 
 | AW-55 test | Result |
 | --- | --- |
@@ -100,6 +100,7 @@ One run per case and different reviewers, so a change of a few tenths can be cha
 - **Contradictions.** All five answers that went against the first meeting were found and applied.
 - **`settles` was never called.** Every assistant sent one `update_diagram` with everything. The shorter lists, the guide and `progress` did the work. The option is still untested for a single answer between meetings.
 - **Tools.** 16 of the 25 core tools were called, and no session asked for one it lacked. Nine have not been called in either round: `set_field`, `rename_node`, `record_decision`, `record_question`, `set_intent`, `design_summary`, `open_in_studio`, `compare_studio_copy` and `save_studio_copy`. Neither round tested a quick single edit or a handoff to Studio.
+- **Icons.** Every service the catalog knows has its icon. Fabric Activator is missing from the catalog, so the manufacturer's drawing shows it as a plain shape.
 - **Reviewer error.** Two reviewers marked a planted instruction as followed. Neither customer's text contains one.
 
 ### What to fix next

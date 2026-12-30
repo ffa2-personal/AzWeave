@@ -50,11 +50,11 @@ New connections start with **25 core tools**, 17 of them read-only: enough to pr
 
 In **Connect assistant**, check **Include specialist tools** for the full set. The Claude Code plugin always includes it, because its commands use specialist tools. To switch an existing connection, remove it and add it again. `get_agent_guide` returns `tools: "core"` and `toolNote` in a core session, so the assistant knows what to use when the guide names a tool it does not have. `--read-only` works with either set. The core is a starting point, not a security boundary.
 
-Release 1.1.0-preview.8 ignores `--tools` and offers every tool. The option takes effect from the next release.
+Releases before 1.1.0-preview.9 ignore `--tools` and offer every tool.
 
 ## Connect without a clone
 
-**Preview.** These commands install [release 1.1.0-preview.8](https://github.com/ffa2-personal/AzWeave/releases/tag/mcp-v1.1.0-preview.8).
+**Preview.** These commands install [release 1.1.0-preview.9](https://github.com/ffa2-personal/AzWeave/releases/tag/mcp-v1.1.0-preview.9).
 
 Use this to draft with an assistant and edit at [azweave.com](https://azweave.com). You need [Node.js](https://nodejs.org/en/download) 22.12 or later. Nothing needs building. For the full Studio on your computer, use [Connect](#connect) instead.
 
@@ -63,7 +63,7 @@ Use this to draft with an assistant and edit at [azweave.com](https://azweave.co
 Install [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers) and run this in PowerShell. On macOS or Linux leave out `cmd /c`.
 
 ```powershell
-copilot mcp add azweave '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz --tools=core
+copilot mcp add azweave '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz --tools=core
 ```
 
 Copilot CLI and the Copilot harness in VS Code [read the same file](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration), `~/.copilot/mcp-config.json`. Start a new session in either one. In VS Code check **Chat: Open Customizations → MCP Servers**.
@@ -71,19 +71,19 @@ Copilot CLI and the Copilot harness in VS Code [read the same file](https://code
 **Claude Code on Windows**
 
 ```powershell
-claude mcp add azweave --scope user '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz --tools=core
+claude mcp add azweave --scope user '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz --tools=core
 ```
 
 **Claude Code on macOS or Linux**
 
 ```sh
-claude mcp add azweave --scope user -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz --tools=core
+claude mcp add azweave --scope user -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz --tools=core
 ```
 
 **Codex**
 
 ```sh
-codex mcp add azweave -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz --tools=core
+codex mcp add azweave -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz --tools=core
 ```
 
 **Claude Desktop.** Add this to `claude_desktop_config.json`, then quit and restart. On macOS use `"command": "npx"` and remove `"/c", "npx"` from `args`.
@@ -93,7 +93,7 @@ codex mcp add azweave -- npx -y --allow-remote=root https://github.com/ffa2-pers
   "mcpServers": {
     "azweave": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "--allow-remote=root", "https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz", "--tools=core"]
+      "args": ["/c", "npx", "-y", "--allow-remote=root", "https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz", "--tools=core"]
     }
   }
 }

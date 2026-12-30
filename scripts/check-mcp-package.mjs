@@ -19,9 +19,9 @@ const address=`http://127.0.0.1:${site.address().port}/azweave-mcp.tgz`
 const npx=process.platform==='win32'?['cmd',['/c','npx']]:['npx',[]]
 const env={...process.env,HOME:root,USERPROFILE:root,npm_config_cache:join(root,'cache')}
 for(const name of ['AZWEAVE_DIR','AZWEAVE_ICON_ARCHIVES'])delete env[name]
-async function start(){
+async function start(...flags){
   const began=Date.now(),client=new Client({name:'npx-check',version:'1'})
-  await client.connect(new StdioClientTransport({command:npx[0],args:[...npx[1],'-y','--allow-remote=root',address],cwd:root,env}),{timeout:180_000})
+  await client.connect(new StdioClientTransport({command:npx[0],args:[...npx[1],'-y','--allow-remote=root',address,...flags],cwd:root,env}),{timeout:180_000})
   return {client,ms:Date.now()-began}
 }
 const text='# azweave: 0.4\napi: "Orders API" {service: azure.app-service}\n'
@@ -42,6 +42,13 @@ try{
   const svg=await picture(client),images=[...svg.matchAll(/data:image\/svg\+xml;base64,([\w+/=]+)/g)].map(([,data])=>Buffer.from(data,'base64').length)
   await client.close()
   assert.ok(images.some(size=>size>200),'The icons did not arrive by the second start.')
+  // The published commands ask for the core tools.
+  ;({client}=await start('--tools=core'))
+  assert.equal((await client.listTools()).tools.length,25)
+  const {structuredContent:{revision}}=await client.callTool({name:'create_diagram',arguments:{name:'Kept.azweave',text}})
+  const kept=await client.callTool({name:'update_diagram',arguments:{name:'Kept.azweave',revision,text:text+'worker: Worker\napi -> worker\n'}})
+  assert.equal(kept.structuredContent?.drawing,'kept',kept.content[0].text)
+  await client.close()
   console.log(`First start ${first} ms with an empty cache, second ${ms} ms`)
 }finally{
   site.close()

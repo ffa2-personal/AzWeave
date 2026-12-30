@@ -10,14 +10,14 @@ If you run AzWeave Studio on your computer, open **Studio menu → Settings → 
 
 Set up AzWeave once for **Microsoft Scout**, **GitHub Copilot in VS Code** or **GitHub Copilot CLI**. The assistant drafts and checks the design on your computer, and you can edit it at [azweave.com](https://azweave.com). Nothing needs cloning or building. For the full Studio on your computer, use [Connect](#connect) instead.
 
-**Preview.** This page installs [release 1.1.0-preview.9](https://github.com/ffa2-personal/AzWeave/releases/tag/mcp-v1.1.0-preview.9). The commands are for PowerShell on Windows. On macOS or Linux leave out `cmd /c`.
+**Preview.** This page installs [release 1.1.0-preview.10](https://github.com/ffa2-personal/AzWeave/releases/tag/mcp-v1.1.0-preview.10). The commands are for PowerShell on Windows. On macOS or Linux leave out `cmd /c`.
 
 ### 1. Download AzWeave
 
 Install [Node.js](https://nodejs.org/en/download) 22.12 or later, then run:
 
 ```powershell
-cmd /c npx -y --allow-remote=root --package=https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz -c "node --version"
+cmd /c npx -y --allow-remote=root --package=https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.10/azweave-mcp-1.1.0-preview.10.tgz -c "node --version"
 ```
 
 It downloads AzWeave and prints your Node.js version. It usually takes a few seconds. On a slow connection or computer it can take over a minute, and without this step your assistant may report that the server failed.
@@ -40,7 +40,7 @@ Scout needs a work or school account, a Microsoft 365 Copilot license, GitHub Co
 3. Select **Command**, for a server that runs on your computer, and enter:
 
 ```text
-cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz --tools=core
+cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.10/azweave-mcp-1.1.0-preview.10.tgz --tools=core
 ```
 
 If Scout asks for the arguments separately, the command is `cmd` and the arguments are everything after it.
@@ -62,7 +62,7 @@ If you have Copilot CLI, run [its command](#github-copilot-cli) and skip to step
     "azweave": {
       "type": "local",
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "--allow-remote=root", "https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz", "--tools=core"],
+      "args": ["/c", "npx", "-y", "--allow-remote=root", "https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.10/azweave-mcp-1.1.0-preview.10.tgz", "--tools=core"],
       "tools": ["*"]
     }
   }
@@ -79,7 +79,7 @@ VS Code's own `.vscode/mcp.json` is a different file with a different format. [V
 #### GitHub Copilot CLI
 
 ```powershell
-copilot mcp add azweave '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz --tools=core
+copilot mcp add azweave '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.10/azweave-mcp-1.1.0-preview.10.tgz --tools=core
 ```
 
 Keep the quotes around `--` in PowerShell. If it says that `azweave` already exists, run `copilot mcp remove azweave` and add it again. Check the entry, then start a new session:
@@ -110,19 +110,19 @@ Diagrams are saved in `Documents/AzWeave` inside your user folder, such as `C:\U
 **Claude Code on Windows**
 
 ```powershell
-claude mcp add azweave --scope user '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz --tools=core
+claude mcp add azweave --scope user '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.10/azweave-mcp-1.1.0-preview.10.tgz --tools=core
 ```
 
 **Claude Code on macOS or Linux**
 
 ```sh
-claude mcp add azweave --scope user -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz --tools=core
+claude mcp add azweave --scope user -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.10/azweave-mcp-1.1.0-preview.10.tgz --tools=core
 ```
 
 **Codex**
 
 ```sh
-codex mcp add azweave -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz --tools=core
+codex mcp add azweave -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.10/azweave-mcp-1.1.0-preview.10.tgz --tools=core
 ```
 
 **Claude Desktop.** Add this to `claude_desktop_config.json`, then quit and restart. On macOS use `"command": "npx"` and remove `"/c", "npx"` from `args`.
@@ -132,7 +132,7 @@ codex mcp add azweave -- npx -y --allow-remote=root https://github.com/ffa2-pers
   "mcpServers": {
     "azweave": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "--allow-remote=root", "https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz", "--tools=core"]
+      "args": ["/c", "npx", "-y", "--allow-remote=root", "https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.10/azweave-mcp-1.1.0-preview.10.tgz", "--tools=core"]
     }
   }
 }

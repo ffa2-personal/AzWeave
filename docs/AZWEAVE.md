@@ -58,6 +58,30 @@ After rendering, `unmatched-node` means a declared service or boundary has no co
 | `boundary` | What a group represents, such as a network boundary. Group membership comes from D2 nesting. |
 | `address-space` | One IPv4 CIDR range, such as `10.0.0.0/16`. |
 
+When a design uses two regions or a regional standby, draw one container per region so the picture shows where each resource is. Global services such as Front Door stay outside:
+
+```d2
+# azweave: 0.7
+edge: Front Door {service: azure.front-door}
+primary: Primary region {
+  boundary: region
+  shop: Shop {service: azure.app-service}
+  orders: Orders {service: azure.sql-database}
+  shop -> orders: Save orders
+}
+recovery: Recovery region {
+  boundary: region
+  shop: Shop {service: azure.app-service}
+  orders: Orders {service: azure.sql-database}
+  shop -> orders: Save after failover
+}
+edge -> primary.shop: Send requests
+edge -> recovery.shop: Send after failover
+primary.orders -> recovery.orders: Replicate
+```
+
+Keep generic labels until someone names the regions. Then add `region` to each regional service as well, because Review and checks do not read it from the container. Review does not ask for the grouping: two services of the same kind can also be separate workloads in one region.
+
 ### Service catalog
 
 Service identifiers come from the reviewed [catalog](../knowledge/catalog.json). Each identifier is named after the product (`azure.service-bus`, `azure.functions`), not its icon file. Identifiers used by earlier releases, such as `azure.azure-service-bus` or `azure.function-apps`, remain valid aliases. They produce the same icon and an `alias-service` hint. Search **Design → Service** or call `service_catalog` for current identifiers.

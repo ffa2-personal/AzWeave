@@ -109,7 +109,7 @@ function arrange(key,request,budget,folder){
 // same request with `wait` then resolves once TALA has finished or given up.
 // An edit is drawn on an arrangement shown earlier when one fits, so TALA runs
 // when a diagram is first shown, or when `fresh` asks to arrange it again.
-export async function preview(request,{timeout=2500,budget=180000,cache,draw=runD2}={}){
+export async function preview(request,{timeout=2500,budget=180000,cache,draw=runD2,kept}={}){
   if(typeof request.text!=='string'||request.format||request.move||request.check||request.compare)return runD2(request)
   if(layoutOf(request.text)!=='tala'){
     const result=await runD2(request)
@@ -126,7 +126,11 @@ export async function preview(request,{timeout=2500,budget=180000,cache,draw=run
   const usable=stored=>stored&&!(fresh&&stored.arrangement?.reused)
   const stored=recall(key,cache)
   if(usable(stored))return reuse(stored)
-  const candidates=fresh?[]:shown.candidates(source.name)
+  // The picture kept beside the file comes after what Studio itself has shown.
+  // Arranging again on purpose replaces it.
+  if(fresh&&source.name)kept?.drop(source.name)
+  const beside=!fresh&&source.name?kept?.read(source.name)?.arrangement:null
+  const candidates=fresh?[]:[...shown.candidates(source.name),...beside?[beside]:[]]
   const done=arrange(key,{...source,arrangement:true,...candidates.length?{candidates}:{}},budget,cache)
   let timer
   const result=await (wait?done:Promise.race([done,new Promise(resolve=>{timer=setTimeout(resolve,timeout)})]))

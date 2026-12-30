@@ -829,6 +829,12 @@ questions: {
 
 An open question without a `rule` can still ask what a finding asks. When they share a target and enough distinctive words (service names do not count), the finding carries `likely: {kind, id, status}` and the pair is one item, with `match: "likely"`, your question as `question` and the finding's own as `reviewQuestion`. This is a guess from shared words, so check that both ask the same thing. If they do, add the finding's `id` as `rule` with `record_question`. If not, raise both. Two rules about the same access, such as `managed-sql` and `app-sql-identity`, are also one item, with the second in `also`. `findings` always lists every finding.
 
+### The picture stays the same between versions
+
+`update_diagram` draws the new source on the picture of the saved design: every component that was there keeps its place, and new ones are added beside or below. `drawing` in the result is `kept`, or `rearranged` when the change is too large, such as another `direction` or mostly new components. It is left out when only records changed.
+
+Pass `revises` with a draft to `render_diagram` or `check_draft` to see the picture before saving. The kept picture is stored beside the design as `<file>.layout.json`. It holds geometry and labels, moves and is removed with the design, and can be deleted at any time. Studio on the same computer draws on it too, and **Reapply layout** replaces it. A copy opened at azweave.com does not carry it, so it is arranged again there.
+
 ### One answer that settles several items
 
 A customer's answer often covers more than the question that was asked. The assistant matches it to the open list, shows the user what it settles, and saves it once with `settles` on `record_decision` (status `agreed`) or `record_question` (status `answered`):

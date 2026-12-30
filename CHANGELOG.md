@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A design keeps its picture when an assistant updates it. Components that were there stay in place and new ones are added around them, in MCP and in Studio on the same computer. `render_diagram` and `check_draft` accept `revises` to show a draft that way before it is saved.
+- Customer facts without a field, such as volumes and dates, go in a Markdown note at the bottom of the drawing. It moves nothing else, appears in the design summary, and a comparison says which fact changed.
 - One customer answer can settle everything it covers ([AW-55](docs/specs/AW-55-one-answer.md)). The assistant matches it to the open list, and `record_decision` or `record_question` closes the items you confirm in one save with `settles`. Saves report `progress`: closed, changed, new and still open. Review separates what only the customer can answer from our own work, groups that work by topic, and no longer asks what loss is tolerable once both recovery goals are stated.
 - The first question comes from the meeting before a general check, and Review no longer asks when recovery was tested for a system that does not exist yet.
 - `service_catalog` finds services by the name people use, such as "container registry", and `architecture_guidance` answers phrases such as "failover" or "audit logging". The layout check reports `too-wide` when a drawing is a strip too long to read. A replica is no longer asked how it is backed up, and a queue is not asked for its consumer's identity.

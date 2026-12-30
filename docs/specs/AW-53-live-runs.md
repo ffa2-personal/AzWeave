@@ -75,6 +75,8 @@ AI agents played every role, so this finds product problems and does not predict
 
 ## Second round, after AW-55
 
+**Fixed since:** findings 1 and 2 [below](#what-to-fix-next), on 30 December 2026. An update keeps the earlier picture, which fits three of the five designs of this round (the other two changed the drawing direction, which the guide now advises against), and customer facts have a note on the drawing. Not rerun with agents.
+
 **30 December 2026 · Five runs, core tools only.** The same five customers and first meetings. This time each customer read the questions saved in the design and answered in their own words at the second meeting. A fresh assistant session applied the answers. The startup no longer asked for a `.d2` file, because D2 cannot hold questions.
 
 | Average of the five core runs | First round | Second round |

@@ -9,10 +9,10 @@ import {summarize,itemRef} from '../intelligence/priorities.mjs'
 const kinds={missing_expected_node:'missing-component',missing_expected_edge:'missing-connection'}
 const shown=5
 
-export async function checkDraft({text,format},map={}){
+export async function checkDraft({text,format,candidates},map={}){
   const compiled=withCoverage(await inspect(text,{format,...map}),map)
   const {endReplyWith,endReplyNote,conflicts,ask,items,forCustomer,forUs,agreed,proposed,settled,outsideDependencyRules,notChecked}=summarize(await review(text,{format}))
-  const {issues,total,crossingTotal,notes}=await checkLayout({text,format})
+  const {issues,total,crossingTotal,notes}=await checkLayout({text,format,candidates})
   const blockers=[...compiled.warnings.filter(w=>kinds[w.code]).map(({code,id,message})=>({kind:kinds[code],id,message})),
     ...conflicts.map(({rule,title,ids})=>({kind:'conflict',id:rule,message:title,ids}))]
   const undeclared=compiled.warnings.some(w=>w.code==='undeclared_service')

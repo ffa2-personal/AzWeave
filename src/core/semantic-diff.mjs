@@ -27,6 +27,20 @@ const same=(a,b)=>stable(a)===stable(b)
 const symbol={'->':'→','<-':'←','--':'—','<->':'↔'}
 const arrowOf=e=>e.srcArrow==='none'?e.dstArrow==='none'?'--':'->':e.dstArrow==='none'?'<-':'<->'
 const flow=({src,dst,arrow,operation})=>operation?`${operation} (${src} → ${dst})`:`${src} ${symbol[arrow]??'→'} ${dst}`
+// A note is a list of facts, so say which ones changed. A line with the same
+// words before its colon, or that differs only in its figures, is the same fact.
+function noteChanges(id,from,to){
+  const read=text=>String(text??'').split(/\r?\n/).map(s=>s.replace(/^\s*(?:[-*]|\d+\.)\s+/,'').trim()).filter(s=>s&&!s.startsWith('#'))
+  if(![from,to].some(text=>/^\s*[-*]\s/m.test(text??'')))return
+  const was=read(from),now=read(to),gone=was.filter(s=>!now.includes(s)),fresh=now.filter(s=>!was.includes(s))
+  const topic=s=>s.includes(':')?s.slice(0,s.indexOf(':')):s.replace(/[\d.,]+/g,'#'),result=[]
+  for(const s of gone){
+    const i=fresh.findIndex(other=>topic(other)===topic(s))
+    result.push(i<0?`${id}: removed "${s}"`:`${id}: "${s}" → "${fresh.splice(i,1)[0]}"`)
+  }
+  result.push(...fresh.map(s=>`${id}: added "${s}"`))
+  return result.length?result:undefined
+}
 const title=key=>key.charAt(0).toUpperCase()+key.slice(1).replaceAll('-',' ')
 const show=value=>typeof value==='string'?value:value&&typeof value==='object'&&('node' in value||'src' in value)?targetLabel(value):stable(value)
 const quote=value=>typeof value==='string'?JSON.stringify(value):show(value)
@@ -262,6 +276,11 @@ export async function compareDesigns(before,after){
     if(field==='parent')summary.push(to?`Moved ${id} into ${to}`:`Moved ${id} out of ${from}`)
     // The icon follows the declared service, which already has its own line.
     else if(field!=='icon'||!reidentified.has(id)&&!declared.has(id)){
+      const notes=field==='label'&&noteChanges(id,from,to)
+      if(notes){
+        summary.push(...notes)
+        continue
+      }
       const text=line(id,field,from,to,field==='label'?quote:show)
       summary.push(field==='icon'?mark({node:id},text):text)
     }

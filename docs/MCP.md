@@ -2,9 +2,152 @@
 
 Use AzWeave as a local language reference, compiler and diagram library for semantic `.azweave` and standard `.d2` files. No model training, web retrieval or cloud service is required by the server. The client must connect to it and make tool calls. If your client has no MCP support, attach [AZWEAVE.md](AZWEAVE.md), [D2.md](D2.md) and [AGENT_GUIDE.md](AGENT_GUIDE.md) to the conversation instead.
 
-In AzWeave Studio open **Studio menu → Settings → Connect assistant**. Studio and MCP share the same file store. Undo history and unsubmitted forms stay local to the browser. Wait for **Saved locally** before inspecting edits, and refresh the revision before a write.
+**Start here:** [set up Microsoft Scout, VS Code or GitHub Copilot CLI](#connect-without-a-clone).
+
+If you run AzWeave Studio on your computer, open **Studio menu → Settings → Connect assistant**. Studio and MCP share the same file store. Undo history and unsubmitted forms stay local to the browser. Wait for **Saved locally** before inspecting edits, and refresh the revision before a write.
+
+## Connect without a clone
+
+Set up AzWeave once for **Microsoft Scout**, **GitHub Copilot in VS Code** or **GitHub Copilot CLI**. The assistant drafts and checks the design on your computer, and you can edit it at [azweave.com](https://azweave.com). Nothing needs cloning or building. For the full Studio on your computer, use [Connect](#connect) instead.
+
+**Preview.** This page installs [release 1.1.0-preview.9](https://github.com/ffa2-personal/AzWeave/releases/tag/mcp-v1.1.0-preview.9). The commands are for PowerShell on Windows. On macOS or Linux leave out `cmd /c`.
+
+### 1. Download AzWeave
+
+Install [Node.js](https://nodejs.org/en/download) 22.12 or later, then run:
+
+```powershell
+cmd /c npx -y --allow-remote=root --package=https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz -c "node --version"
+```
+
+It downloads AzWeave and prints your Node.js version. Without this step the first start can take over a minute on Windows, and your assistant may report that the server failed.
+
+### 2. Add it to your assistant
+
+| You use | Do this |
+| --- | --- |
+| Microsoft Scout | [Add it in Extensions](#microsoft-scout) |
+| GitHub Copilot in VS Code | [Add it to your Copilot settings](#github-copilot-in-vs-code) |
+| GitHub Copilot CLI | [Run one command](#github-copilot-cli). VS Code gets it too. |
+| Claude or Codex | [Other assistants](#other-assistants) |
+
+#### Microsoft Scout
+
+1. Open **Extensions → MCP Servers** and select **Add Server**.
+2. Enter `azweave` as the server name.
+3. Select **Command**, for a server that runs on your computer, and enter:
+
+```text
+cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz --tools=core
+```
+
+If Scout asks for the arguments separately, the command is `cmd` and the arguments are everything after it.
+
+4. Select **Add**, then start a new chat.
+
+Scout is a preview and its screens can change. These steps follow [Microsoft's example](https://learn.microsoft.com/microsoft-agent-365/business-analytics/advanced/cowork-plugin#microsoft-scout) for a remote server and have not been tried in Scout with AzWeave yet. If you cannot add a server, [your administrator may have turned it off](https://learn.microsoft.com/microsoft-scout/manage-group-policy).
+
+#### GitHub Copilot in VS Code
+
+If you have Copilot CLI, run [its command](#github-copilot-cli) and skip to step 3. Both read `~/.copilot/mcp-config.json`.
+
+1. Open `C:\Users\you\.copilot\mcp-config.json`, or create it. On macOS or Linux it is `~/.copilot/mcp-config.json`.
+2. Add `azweave` and save. If the file already lists servers, add only the `azweave` entry inside `mcpServers`.
+
+```json
+{
+  "mcpServers": {
+    "azweave": {
+      "type": "local",
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "--allow-remote=root", "https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz", "--tools=core"],
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+On macOS or Linux use `"command": "npx"` and remove `"/c", "npx"` from `args`.
+
+3. Start a new chat session with the **Copilot** harness.
+4. Run **Chat: Open Customizations** from the Command Palette, open **MCP Servers** and check that `azweave` is listed.
+
+VS Code's own `.vscode/mcp.json` is a different file with a different format. [VS Code's reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) explains both.
+
+#### GitHub Copilot CLI
+
+```powershell
+copilot mcp add azweave '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz --tools=core
+```
+
+Keep the quotes around `--` in PowerShell. Check the entry, then start a new session:
+
+```powershell
+copilot mcp get azweave
+```
+
+### 3. Try it
+
+Paste this into a new chat:
+
+> Use AzWeave to create a design from this meeting, and show me the drawing: The customer wants an online shop on Azure. Orders are saved in a SQL database. They must be back within one hour after a failure. They have not decided if the database needs private access.
+
+You should get a drawing with Azure icons, and a question about private access that is still open. If the assistant answers without using AzWeave, ask it to call `get_agent_guide`.
+
+### Update or fix a connection
+
+- **Update.** Each version has its own address. Remove `azweave`, then repeat steps 1 and 2 with the new address. In Copilot CLI use `copilot mcp remove azweave`.
+- **The server failed to start.** Run step 1 again and start a new session. If step 1 fails, the message says why, such as an old Node.js version or a blocked download.
+- **Icons are blank.** They download from Microsoft in the background at the first start. Start a new session.
+- **npm refuses the address.** npm 12 needs `--allow-remote=root` to run a package from a web address. Your company may also block downloads from GitHub.
+
+Diagrams are saved in `Documents/AzWeave` inside your user folder, such as `C:\Users\you\Documents\AzWeave`. This stays the same when OneDrive moves your Documents folder. Set `AZWEAVE_DIR` to an absolute path to use another folder, or add `--read-only` after the address to remove the editing tools.
+
+### Other assistants
+
+**Claude Code on Windows**
+
+```powershell
+claude mcp add azweave --scope user '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz --tools=core
+```
+
+**Claude Code on macOS or Linux**
+
+```sh
+claude mcp add azweave --scope user -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz --tools=core
+```
+
+**Codex**
+
+```sh
+codex mcp add azweave -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz --tools=core
+```
+
+**Claude Desktop.** Add this to `claude_desktop_config.json`, then quit and restart. On macOS use `"command": "npx"` and remove `"/c", "npx"` from `args`.
+
+```json
+{
+  "mcpServers": {
+    "azweave": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "--allow-remote=root", "https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz", "--tools=core"]
+    }
+  }
+}
+```
+
+### Open a design in Studio
+
+Ask the assistant to open the design in Studio. `open_in_studio` opens your browser, and Studio asks **Add to this browser?** before it keeps a copy. Opening the same design again adds a numbered copy.
+
+- **Privacy.** The design travels in the part of the link that browsers do not send to the server. Anyone with the link can read it, including speaker notes and recorded decisions. [Attached documentation](AZWEAVE.md#attached-documentation) is left out unless you ask for it to be included. Studio then lists how many notes and snippets come with the design before you add it. Your assistant's provider still sees whatever the assistant reads.
+- **Which copy is which.** A result with `saved: false` is a preview. `open_in_studio` returns `state`, which says whether the library holds the design and that Studio has a separate copy. In Studio, the status bar shows **Copy of …** for a design opened from a link. It also says whether your latest edits have been returned.
+- **Bringing edits back.** The assistant cannot see later edits in Studio. Choose **Copy of … → Copy edits for assistant** and paste into the chat, or choose **Download file** and attach it. Both end with an `# @origin` line that names the version they came from, so the assistant finds the original by itself. **Edits exported** means that you copied or downloaded them. Studio cannot see whether they were saved. `compare_studio_copy` shows what changed, and `save_studio_copy` replaces the saved design once you agree. If both copies changed or the returned origin names a different file, nothing is saved. If the design was opened from an unsaved draft, `state` is `not-saved` and the assistant can offer to save it as a new design. A matching revision alone cannot override a stamped filename mismatch. Check `canSave` before offering to save. If the source changed with an empty summary, inspect the changes locally. Source comments are included in links. Notes attached in Studio are not part of the file.
+- **Size.** A link holds up to 1,000,000 characters, far more than the largest example. Import the file in Studio if a design is larger.
 
 ## Connect
+
+Use this if you run Studio on your computer from a checkout or the Windows installer. With the installer, start at step 2.
 
 1. Follow [installation](INSTALL.md) through `npm ci` and `npm run build` to prepare the icon catalogs for MCP. Run `npm start` to use the editor's setup dialog.
 2. Open **Settings → Connect assistant** and pick a client. Check the displayed library and leave editing off for read-only access. Choose **Add to…** to register `azweave` in that client's user settings. The checkbox selects the permissions for the next installation; changing it alone does not update an existing client.
@@ -51,66 +194,6 @@ New connections start with **25 core tools**, 17 of them read-only: enough to pr
 In **Connect assistant**, check **Include specialist tools** for the full set. The Claude Code plugin always includes it, because its commands use specialist tools. To switch an existing connection, remove it and add it again. `get_agent_guide` returns `tools: "core"` and `toolNote` in a core session, so the assistant knows what to use when the guide names a tool it does not have. `--read-only` works with either set. The core is a starting point, not a security boundary.
 
 Releases before 1.1.0-preview.9 ignore `--tools` and offer every tool.
-
-## Connect without a clone
-
-**Preview.** These commands install [release 1.1.0-preview.9](https://github.com/ffa2-personal/AzWeave/releases/tag/mcp-v1.1.0-preview.9).
-
-Use this to draft with an assistant and edit at [azweave.com](https://azweave.com). You need [Node.js](https://nodejs.org/en/download) 22.12 or later. Nothing needs building. For the full Studio on your computer, use [Connect](#connect) instead.
-
-**GitHub Copilot in VS Code or the terminal**
-
-Install [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers) and run this in PowerShell. On macOS or Linux leave out `cmd /c`.
-
-```powershell
-copilot mcp add azweave '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz --tools=core
-```
-
-Copilot CLI and the Copilot harness in VS Code [read the same file](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration), `~/.copilot/mcp-config.json`. Start a new session in either one. In VS Code check **Chat: Open Customizations → MCP Servers**.
-
-**Claude Code on Windows**
-
-```powershell
-claude mcp add azweave --scope user '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz --tools=core
-```
-
-**Claude Code on macOS or Linux**
-
-```sh
-claude mcp add azweave --scope user -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz --tools=core
-```
-
-**Codex**
-
-```sh
-codex mcp add azweave -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz --tools=core
-```
-
-**Claude Desktop.** Add this to `claude_desktop_config.json`, then quit and restart. On macOS use `"command": "npx"` and remove `"/c", "npx"` from `args`.
-
-```json
-{
-  "mcpServers": {
-    "azweave": {
-      "command": "cmd",
-      "args": ["/c", "npx", "-y", "--allow-remote=root", "https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.9/azweave-mcp-1.1.0-preview.9.tgz", "--tools=core"]
-    }
-  }
-}
-```
-
-npm 12 needs `--allow-remote=root` to run a package from a web address. The first start takes about 20 seconds while npm installs the server. If the client gives up, start it again. Icons download from Microsoft in the background, so drawings show them from the second start.
-
-Diagrams are saved in `Documents/AzWeave` inside your user folder, such as `C:\Users\you\Documents\AzWeave`. This stays the same when OneDrive moves your Documents folder. Set `AZWEAVE_DIR` to an absolute path to use another folder, or add `--read-only` after the address to remove the editing tools. To update, replace the address with a newer release.
-
-### Open a design in Studio
-
-Ask the assistant to open the design in Studio. `open_in_studio` opens your browser, and Studio asks **Add to this browser?** before it keeps a copy. Opening the same design again adds a numbered copy.
-
-- **Privacy.** The design travels in the part of the link that browsers do not send to the server. Anyone with the link can read it, including speaker notes and recorded decisions. [Attached documentation](AZWEAVE.md#attached-documentation) is left out unless you ask for it to be included. Studio then lists how many notes and snippets come with the design before you add it. Your assistant's provider still sees whatever the assistant reads.
-- **Which copy is which.** A result with `saved: false` is a preview. `open_in_studio` returns `state`, which says whether the library holds the design and that Studio has a separate copy. In Studio, the status bar shows **Copy of …** for a design opened from a link. It also says whether your latest edits have been returned.
-- **Bringing edits back.** The assistant cannot see later edits in Studio. Choose **Copy of … → Copy edits for assistant** and paste into the chat, or choose **Download file** and attach it. Both end with an `# @origin` line that names the version they came from, so the assistant finds the original by itself. **Edits exported** means that you copied or downloaded them. Studio cannot see whether they were saved. `compare_studio_copy` shows what changed, and `save_studio_copy` replaces the saved design once you agree. If both copies changed or the returned origin names a different file, nothing is saved. If the design was opened from an unsaved draft, `state` is `not-saved` and the assistant can offer to save it as a new design. A matching revision alone cannot override a stamped filename mismatch. Check `canSave` before offering to save. If the source changed with an empty summary, inspect the changes locally. Source comments are included in links. Notes attached in Studio are not part of the file.
-- **Size.** A link holds up to 1,000,000 characters, far more than the largest example. Import the file in Studio if a design is larger.
 
 ## Local plugin and skills
 

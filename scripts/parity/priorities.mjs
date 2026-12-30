@@ -66,7 +66,7 @@ export default async function run({browser,dir,env,origin}){
       const {priorities}=await call('review_design')
       await tab('review')
       assert.equal(await $('.reviewFirst strong').textContent(),priorities.ask.question)
-      assert.match(await $('.reviewFirst .reviewMore').textContent(),new RegExp('^'+priorities.remaining+' '))
+      assert.match(await $('.reviewFirst .reviewMore').textContent(),/more questions? for the customer|topics? for us/)
       // Studio lists dependency findings in their own tab.
       const {findings}=await call('review_design')
       const own=priorities.items.filter(i=>i.rule&&findings.some(f=>f.id===i.rule&&f.pillar!=='Dependencies')).map(i=>i.title)

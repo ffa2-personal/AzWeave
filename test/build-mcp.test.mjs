@@ -130,3 +130,18 @@ test('a stalled icon download does not hold up the server',{timeout:30_000},asyn
   await call('list_diagrams')
   assert.ok(Date.now()-began<5000,`${Date.now()-began} ms`)
 })
+
+test('an update keeps the picture in the installed package too',async t=>{
+  for(const path of files.filter(path=>path.endsWith('.mjs')))
+    for(const [,worker] of fs.readFileSync(join(installed,path),'utf8').matchAll(/new Worker\(new URL\('([^']+)'/g))
+      assert.ok(fs.existsSync(join(installed,path,'..',worker)),`${path} starts ${worker}, which is not in the package`)
+  const {client}=await start(t,['--tools=core'])
+  const call=async(name,args)=>{
+    const result=await client.callTool({name,arguments:args})
+    assert.ok(!result.isError,result.content[0].text)
+    return result.structuredContent
+  }
+  const name='Kept.azweave',text='# azweave: 0.7\na: A\nb: B\nc: C\na -> b -> c\n'
+  const {revision}=await call('create_diagram',{name,text})
+  assert.equal((await call('update_diagram',{name,revision,text:text+'d: D\nc -> d\n'})).drawing,'kept')
+})

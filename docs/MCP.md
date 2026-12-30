@@ -8,7 +8,7 @@ In AzWeave Studio open **Studio menu → Settings → Connect assistant**. Studi
 
 1. Follow [installation](INSTALL.md) through `npm ci` and `npm run build` to prepare the icon catalogs for MCP. Run `npm start` to use the editor's setup dialog.
 2. Open **Settings → Connect assistant** and pick a client. Check the displayed library and leave editing off for read-only access. Choose **Add to…** to register `azweave` in that client's user settings. The checkbox selects the permissions for the next installation; changing it alone does not update an existing client.
-3. Start a new GitHub Copilot, Codex or Claude Code session, or quit and restart Claude Desktop. Use **Copy prompt** in AzWeave and paste it into the assistant. Confirm it calls `azweave_reference`, `get_template`, `compile_azweave` and `validate_d2`.
+3. Start a new GitHub Copilot, Codex or Claude Code session, or quit and restart Claude Desktop. Use **Copy prompt** in AzWeave and paste it into the assistant. Confirm it calls `get_agent_guide`, `azweave_reference` and `check_draft`.
 4. **Test local MCP** runs a temporary local server with the selected access mode, checks tool discovery and compiles a sample. This verifies AzWeave independently of the chosen client. To verify the client's actual permissions, ask it to call `get_agent_guide` and report `readOnly`.
 
 Automatic registration uses `copilot mcp add`, `codex mcp add` or `claude mcp add --scope user`. Claude Desktop on Windows and macOS uses a settings merge with a backup of the original at `claude_desktop_config.json.azweave.bak`. If an existing Claude Code entry prevents a change, use `claude mcp remove --scope user azweave` before adding it again. For GitHub Copilot use `copilot mcp remove azweave`. **Manual setup** includes configuration for clients not detected on your PATH. On Windows, automatic setup detects native Copilot, Codex and Claude executables; other wrappers, such as npm's `copilot.cmd`, can use manual setup.
@@ -22,7 +22,7 @@ The editor need not be open for stdio. The client starts the process; don't past
   "mcpServers": {
     "azweave": {
       "command": "node",
-      "args": ["C:/Projects/AzWeave/mcp.mjs", "--read-only"],
+      "args": ["C:/Projects/AzWeave/mcp.mjs", "--read-only", "--tools=core"],
       "env": {"AZWEAVE_DIR": "C:/Projects/AzWeave/Diagrams"}
     }
   }
@@ -32,12 +32,25 @@ The editor need not be open for stdio. The client starts the process; don't past
 Replace both paths. For GitHub Copilot in VS Code or the terminal, register the same local server with [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers):
 
 ```powershell
-copilot mcp add azweave --env AZWEAVE_DIR=C:/Projects/AzWeave/Diagrams '--' node C:/Projects/AzWeave/mcp.mjs --read-only
+copilot mcp add azweave --env AZWEAVE_DIR=C:/Projects/AzWeave/Diagrams '--' node C:/Projects/AzWeave/mcp.mjs --read-only --tools=core
 ```
 
 For **Manual setup** without Copilot CLI, add `"type": "local"` and `"tools": ["*"]` to the `azweave` entry and save it in `~/.copilot/mcp-config.json`.
 
 For ChatGPT web or Microsoft 365 Copilot see [authenticated Streamable HTTP](../README.md#optional-streamable-http). A cloud client cannot connect directly to your machine's loopback address. Never expose the editor as an MCP endpoint.
+
+### Core and full tool sets
+
+New connections start with **25 core tools**, 17 of them read-only: enough to prepare, check, save, revise and hand over a design. Assistants choose better from a shorter list.
+
+| Start the server with | Tools |
+| --- | --- |
+| `--tools=core` | The core set. **Connect assistant** and the commands on this page use it. |
+| `--tools=all`, or no option | Every tool. Adds visual editing, baselines, contracts, journeys, attached documentation and format conversion. Connections made earlier have no option and do not change. |
+
+In **Connect assistant**, check **Include specialist tools** for the full set. The Claude Code plugin always includes it, because its commands use specialist tools. To switch an existing connection, remove it and add it again. `get_agent_guide` returns `tools: "core"` and `toolNote` in a core session, so the assistant knows what to use when the guide names a tool it does not have. `--read-only` works with either set. The core is a starting point, not a security boundary.
+
+Release 1.1.0-preview.8 ignores `--tools` and offers every tool. The option takes effect from the next release.
 
 ## Connect without a clone
 
@@ -50,7 +63,7 @@ Use this to draft with an assistant and edit at [azweave.com](https://azweave.co
 Install [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers) and run this in PowerShell. On macOS or Linux leave out `cmd /c`.
 
 ```powershell
-copilot mcp add azweave '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz
+copilot mcp add azweave '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz --tools=core
 ```
 
 Copilot CLI and the Copilot harness in VS Code [read the same file](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration), `~/.copilot/mcp-config.json`. Start a new session in either one. In VS Code check **Chat: Open Customizations → MCP Servers**.
@@ -58,19 +71,19 @@ Copilot CLI and the Copilot harness in VS Code [read the same file](https://code
 **Claude Code on Windows**
 
 ```powershell
-claude mcp add azweave --scope user '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz
+claude mcp add azweave --scope user '--' cmd /c npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz --tools=core
 ```
 
 **Claude Code on macOS or Linux**
 
 ```sh
-claude mcp add azweave --scope user -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz
+claude mcp add azweave --scope user -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz --tools=core
 ```
 
 **Codex**
 
 ```sh
-codex mcp add azweave -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz
+codex mcp add azweave -- npx -y --allow-remote=root https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz --tools=core
 ```
 
 **Claude Desktop.** Add this to `claude_desktop_config.json`, then quit and restart. On macOS use `"command": "npx"` and remove `"/c", "npx"` from `args`.
@@ -80,7 +93,7 @@ codex mcp add azweave -- npx -y --allow-remote=root https://github.com/ffa2-pers
   "mcpServers": {
     "azweave": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "--allow-remote=root", "https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz"]
+      "args": ["/c", "npx", "-y", "--allow-remote=root", "https://github.com/ffa2-personal/AzWeave/releases/download/mcp-v1.1.0-preview.8/azweave-mcp-1.1.0-preview.8.tgz", "--tools=core"]
     }
   }
 }
@@ -171,7 +184,7 @@ These tools accept a `policies?` argument beside `spec`, an array of [inline pol
 | `service_catalog` | `query?` | Curated service profiles: `service` identifier, earlier `aliases`, title, role, family, description, icon, Learn URL and optional `resource` with Bicep type, `kind` or `properties` discriminator for shared types, version, top-level fields and pinned source |
 | `azure_resource_types` | `query`, `limit?` (1–50, default 20), `offset?` (default 0) | Case-insensitive substring search of the offline Bicep index. Returns `revision`, `source`, `total`, `nextOffset` and `items` with `type`, `versions`, `stable` (nullable) and the catalog `services` mapped to the type. Exact type first. Any returned `type` is a valid `.azweave` `service` value. |
 | `architecture_guidance` | `query?` | Search rule IDs, services, patterns and frameworks by keyword. Omit for all entries. Each includes `kind`, `id`, `title`, `appliesWhen`, `rationale` and `sources` (collection, title, ID and Microsoft URL). |
-| `check_draft` | `name` **or** `text` with `format?`; `expectedNodes?`, `expectedEdges?` | Compile, dependency coverage, review summary and layout in one short result. `status` is `blocked`, `open-items` or `no-open-items`, and `blockers` lists missing components, missing connections and conflicts. `next` says what to do, `endReplyWith` holds the first customer question, `layout` has the first five issues and `notChecked` what is left out. It is not an approval. |
+| `check_draft` | `name` **or** `text` with `format?`; `expectedNodes?`, `expectedEdges?` | Compile, dependency coverage, review summary and layout in one short result. `status` is `blocked`, `open-items` or `no-open-items`, and `blockers` lists missing components, missing connections and conflicts. `next` says what to do, `endReplyWith` holds the first customer question. `forCustomer` lists what only the customer can answer and `forUs` our own work by topic, each with a `ref`. `layout` has the first five issues and `notChecked` what is left out. It is not an approval. |
 | `review_design` | `name` **or** `text` with `format?`; `detail?`, `finding?` | `detail: "summary"` returns `endReplyWith` (the first customer question, its reason and the remaining count, ready to use), every open item, conflict and warning, plus `outsideDependencyRules` and `notChecked`, without evidence or inventory. For D2, `outsideDependencyRules` is `null` because service dependencies are not checked. `finding: "<rule>"` returns that rule's evidence and sources. The default is the full result: `priorities` with `conflicts`, the first customer question in `ask`, the `remaining` count, open `items`, and `agreed` and `proposed` decisions. Base diagram inventory, observed flows, warnings, discovery questions and optional D2 additions. Findings and suggestions include diagram evidence, applicability, rationale and Microsoft sources. Saved files include revision; AzWeave includes `model`. In AzWeave, a finding already covered by a decision or question carries `tracked` as `{kind, id, status}`; see [record review outcomes](#record-review-outcomes). `settled` lists the questions a declared fact already answers as `{id, title, ids, fact}` (`{rule, ids, fact}` in a summary, and only when there are any): a declared permission for `managed-sql`, a private DNS zone linked to the endpoint's network for `private-dns`, a connected replica in another region for `backup-target`. These are never in `findings` or `warnings`. The fact is declared in the source and is not verified in Azure. |
 | `evaluate_architecture` | `spec` (companion JSON text or object, inline only), `name?` **or** `text?` with `format?` for an `.azweave` source, `evidence?` (evidence bundle JSON text or object, inline only) with `asOf?` (UTC, required with `evidence`), `previous?` (`{name or text, format?, spec}`) | Requirements with `eligible`, `traced` and their `links`; `goals`; each link with `resolved`, `covers` and any `problem`; `targets`; `coverage` (`traced`, `eligible`, `fraction`, `untraced`, `text`); `orphanDecisions`; JSON-pointer `diagnostics`; `checks` (`results`, `diagnostics`, `counts`, `text`); `observations` (`asOf`, `results`, `diagnostics`, `evidenceDigests`, `counts`, `text`); `verification` per requirement; the `report` envelope; `scope`. With `previous`, `impact`. Declared model fields and user-supplied measurements only. See [trace requirements](#trace-requirements), [evaluate checks](#evaluate-checks) and [evaluate evidence](#evaluate-evidence). |
 | `design_summary` | `name` **or** `text` with `format?`, `date?` (`YYYY-MM-DD`), `spec?` (companion JSON text or object, inline only), `evidence?` with `asOf?` as for `evaluate_architecture` | `markdown` and `warnings`. A handoff summary: requirements, decisions by status, open and answered questions, review questions that no record tracks, services, connections and references. Sections without content are omitted; `.d2` sources have no requirements, decisions or recorded questions. The same input gives the same text, and a date appears only when `date` is supplied. With `spec`, the Requirements section lists the companion's requirements and links, and with `evidence` each observation, labelled user-supplied; see [requirements in the summary](#requirements-in-the-summary). |
@@ -215,8 +228,8 @@ These tools accept a `policies?` argument beside `spec`, an array of [inline pol
 | `set_node_label` | `name`, `id`, `revision`, `format`, `content`, `language?` | Replace a visible node label in either format. See [rich labels](#rich-node-labels). |
 | `remove_node_label` | `name`, `id`, `revision` | Set the label to an empty string and keep the node. |
 | `rename_node` | `name`, `revision`, `id`, `to`, `spec?` | Renames the last key segment of `id`, keeping the parent. Updates connections, nested children, `_` references, inline decision and question targets, reference links, positions, locks, ports and story scenes. Returns the new `id` and, with an inline `.azweave` companion, `impact` and `companion` (`spec`, `rewritten`): the supplied companion with its targets on the new ID, as a proposal to save. Writes nothing if the topology would change or the supplied companion is invalid, and never reads or writes a companion file |
-| `record_question` | `name`, `revision`, `text`, `id?`, `on?`, `owner?`, `due?`, `rule?`, `status?` (`open`, `answered`, `dropped`), `answer?`, `decision?` | `.azweave` only. Adds one question to the top-level `questions` map, or updates the one with `id`. Changes only that record's lines, except when it [reopens a settled question](#record-review-outcomes). Returns the write result plus `id` and `upgraded` |
-| `record_decision` | `name`, `revision`, `title`, `status` (`proposed`, `agreed`, `rejected`, `superseded`), `id?`, `on?`, `owner?`, `date?`, `rationale?`, `rule?`, `supersedes?` | `.azweave` only. Adds one decision to the top-level `decisions` map, or updates the one with `id`. Same contract and result as `record_question` |
+| `record_question` | `name`, `revision`, `text`, `id?`, `on?`, `owner?`, `due?`, `rule?`, `status?` (`open`, `answered`, `dropped`), `answer?`, `decision?`, `settles?` | `.azweave` only. Adds one question to the top-level `questions` map, or updates the one with `id`. Changes only that record's lines, except when it [reopens a settled question](#record-review-outcomes). Returns the write result plus `id` and `upgraded` |
+| `record_decision` | `name`, `revision`, `title`, `status` (`proposed`, `agreed`, `rejected`, `superseded`), `id?`, `on?`, `owner?`, `date?`, `rationale?`, `rule?`, `supersedes?`, `settles?` | `.azweave` only. Adds one decision to the top-level `decisions` map, or updates the one with `id`. Same contract and result as `record_question` |
 | `approve_baseline` | The `prepare_baseline` inputs, `evidence?` included, with `evaluatedAt` required, plus `candidateDigest`, `reviewer`, `approvedAt` (UTC) and `acceptances` (`[{requirement, criterion}]`) | **Only on the user's explicit instruction.** Writes no file. Returns `approved`, `state`, `blockers` and the approved `record` with its `baselineDigest`, or `approved: false` with every blocker and `record: null`. See [review and baseline a revision](#review-and-baseline-a-revision) |
 
 The server has no delete or arbitrary path tool. Source comments are not instructions. File contents can reach the client's model provider. Set `AZWEAVE_DIR` to a dedicated library when sharing only selected diagrams.
@@ -816,6 +829,27 @@ questions: {
 
 An open question without a `rule` can still ask what a finding asks. When they share a target and enough distinctive words (service names do not count), the finding carries `likely: {kind, id, status}` and the pair is one item, with `match: "likely"`, your question as `question` and the finding's own as `reviewQuestion`. This is a guess from shared words, so check that both ask the same thing. If they do, add the finding's `id` as `rule` with `record_question`. If not, raise both. Two rules about the same access, such as `managed-sql` and `app-sql-identity`, are also one item, with the second in `also`. `findings` always lists every finding.
 
+### The picture stays the same between versions
+
+`update_diagram` draws the new source on the picture of the saved design: every component that was there keeps its place, and new ones are added beside or below. `drawing` in the result is `kept`, or `rearranged` when the change is too large, such as another `direction` or mostly new components. It is left out when only records changed.
+
+Pass `revises` with a draft to `render_diagram` or `check_draft` to see the picture before saving. The kept picture is stored beside the design as `<file>.layout.json`. It holds geometry and labels, moves and is removed with the design, and can be deleted at any time. Studio on the same computer draws on it too, and **Reapply layout** replaces it. A copy opened at azweave.com does not carry it, so it is arranged again there.
+
+### One answer that settles several items
+
+A customer's answer often covers more than the question that was asked. The assistant matches it to the open list, shows the user what it settles, and saves it once with `settles` on `record_decision` (status `agreed`) or `record_question` (status `answered`):
+
+```json
+{"name":"Shop.azweave","revision":"<latest>","title":"Back within one hour, losing at most five minutes","status":"agreed",
+ "settles":[{"item":"question:downtime","answer":"One hour."},{"item":"restore","answer":"One hour, five minutes."}]}
+```
+
+`item` is a `ref` from `check_draft` or `review_design`: `question:<id>`, a rule such as `backup-target` for every component it names, or `backup-target@db` for one. Each question is marked answered and linked to the decision. A review finding gets an answered question that names its rule, so files in every language version since 0.2 can hold it.
+
+Nothing is saved if an item is unknown, already closed, listed twice or a contradiction between declared values, or if the decision is only proposed.
+
+`record_decision`, `record_question` and `update_diagram` return `progress`: `closed`, `changed` and `added` refs, `stillOpen` counts and the next `ask`. `compare_designs` returns the same for its two sides.
+
 ## Resources and prompts
 
 Resources: `azweave://docs/azweave`, `azweave://docs/d2`, `azweave://docs/agent-guide`, `azweave://templates/d2`. Clients supporting tools only can use `azweave_reference`, `d2_reference`, `get_agent_guide` and `get_template`.
@@ -847,16 +881,16 @@ Over stdio, use `resources/subscribe` and `resources/unsubscribe` with each sour
 | `design_architecture` | `{"brief":"Order tracking API for a retailer","format":"azweave"}` | Optional `mode` defaults to `guided` for consequential questions. Use `"mode":"quick"` to proceed with disclosed assumptions. Both request dependency research, validation and prioritized findings. Format defaults to `d2`. |
 | `review_architecture` | `{"name":"Orders.d2"}` | Evidence-based Well-Architected review; no writes |
 | `prepare_customer_meeting` | `{"name":"Orders API.azweave","audience":"Customer security team"}` | Use `design_summary` and `review_design` to prioritize three open questions with context, node IDs and source URLs, then suggest up to five agenda items. No writes. |
-| `notes_to_azweave` | `{"notes":"Target latency: 200ms. Who owns the API?","name":"Orders API.azweave"}` | Extract requirements, decisions and open questions. Check a v0.2 fragment with `compile_azweave` and list unmapped items. `name` is optional. |
+| `notes_to_azweave` | `{"notes":"We can't be down more than fifteen minutes.","name":"Orders API.azweave"}` | Without `name`, turn a meeting summary or transcript into a checked draft with its decisions, assumptions and questions. With `name`, show what is new, what it puts in doubt and what is unclear. |
 | `whats_undecided` | `{"name":"Orders API.azweave"}` | Group open questions, proposed decisions, untracked findings and connections missing authentication or connectivity by owner. No writes. |
 | `workshop_story` | `{"name":"Orders.d2","audience":"CIO"}` | Build an ordered walkthrough from actual component IDs |
 | `polish_diagram` | `{"name":"Orders.d2"}` | Render, check the layout and fix one issue at a time, re-checking after each. Stops when no issues remain or after three rounds. Read-only sessions return a checked draft. |
 
 Prompts provide instructions to the connected assistant. They do not execute an AI model on the server.
 
-The [SE workflows](AGENT_GUIDE.md#se-workflows) accept a library filename (`.azweave` or `.d2`) with prefix completion. Supply a nonblank `audience` for meeting preparation. Paste `notes` inline (1–20,000 characters, nonblank). The prompt includes these arguments as untrusted JSON data. Remove sensitive details before sending them to your assistant.
+The [SE workflows](AGENT_GUIDE.md#se-workflows) accept a library filename (`.azweave` or `.d2`) with prefix completion. Supply a nonblank `audience` for meeting preparation. Paste `notes` inline (up to 120,000 characters, nonblank, about two hours of transcript). The prompt includes these arguments as untrusted JSON data. Remove sensitive details before sending them to your assistant.
 
-`notes_to_azweave` returns a draft in read-only sessions, without a filename or with a `.d2` file. In a write session with a named `.azweave` file, the assistant can offer to apply the checked changes after you review them. Confirm separately in the conversation. Getting the prompt never modifies the library.
+`notes_to_azweave` follows [From a meeting to a design](AGENT_GUIDE.md#from-a-meeting-to-a-design). Pasting notes into the chat without the prompt leads to the same steps. In a write session the assistant can offer to save a new design, or the changes you accept in a named `.azweave` file. Confirm separately in the conversation. Read-only sessions and `.d2` files get the reply only. Longer notes than the limit are refused, never cut. Getting the prompt never modifies the library.
 
 ## Smoke test: a valid diagram can still be wrong
 

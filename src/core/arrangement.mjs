@@ -83,9 +83,12 @@ function settle(s,linked,object){
   }
   if(s.type==='image')return s.labelPosition==='OUTSIDE_BOTTOM_CENTER'?{iconPosition:''}:null
   if(!s.icon)return String(s.labelPosition||'').startsWith('OUTSIDE')?null:{}
-  if(s.labelPosition!=='INSIDE_TOP_CENTER'||!s.label)return null
+  // A label the source puts outside stays where the source puts it. ELK keeps
+  // the same room for it inside the box, as measured.
+  const own=String(s.labelPosition||'').startsWith('OUTSIDE')
+  if(!own&&s.labelPosition!=='INSIDE_TOP_CENTER'||!s.label)return null
   const height=linked.has(s.id)?2*s.labelHeight+28:s.height-s.labelHeight-labelGap
-  return {height,labelPosition:'OUTSIDE_BOTTOM_CENTER'}
+  return {height,...(!own&&{labelPosition:'OUTSIDE_BOTTOM_CENTER'})}
 }
 // The box TALA gives a leaf, connected or not, from ELK's. TALA keeps the
 // width or height the source sets on a shape with an icon exactly, where ELK
@@ -240,11 +243,38 @@ function place(diagram,fresh,added,up,at){
   }
   return result
 }
+// A note placed with a constant `near`, outside whatever the other shapes take.
+// The room covers a group's title and padding, a label under a box and a line
+// that runs around them.
+const beyond=110
+function alongEdges(diagram,edged,at,positions){
+  const boxes=diagram.shapes.filter(s=>!edged.has(s.id)&&at[s.id]).map(s=>[...at[s.id],s.width,s.height])
+  if(!boxes.length)return {}
+  const left=Math.min(...boxes.map(b=>b[0])),top=Math.min(...boxes.map(b=>b[1]))
+  const right=Math.max(...boxes.map(b=>b[0]+b[2])),bottom=Math.max(...boxes.map(b=>b[1]+b[3])),used={},result={}
+  for(const s of diagram.shapes){
+    const where=edged.get(s.id)
+    if(!where||Object.hasOwn(positions,s.id))continue
+    const [row,column]=where.split('-'),sides=row==='center'&&column!=='center'
+    const shift=used[where]??0
+    used[where]=shift+s.height+24
+    const x=column==='left'?sides?left-beyond-s.width:left:column==='right'?sides?right+beyond:right-s.width:(left+right-s.width)/2
+    const y=row==='top'?top-beyond-s.height-shift:row==='bottom'?bottom+beyond+shift:(top+bottom-s.height)/2+shift
+    result[s.id]=[Math.round(x),Math.round(y)]
+  }
+  return result
+}
 // The settings in the source that arrange shapes: directions, grids, `near`
 // and whether steps are in swimlanes. A diagram whose settings changed is
 // arranged again.
+// A note at an edge of the drawing is placed after everything else.
+const atEdge=/^(?:top|center|bottom)-(?:left|center|right)$/
+const edgeOf=object=>{
+  const at=(object?.attributes?.near_key?.path??[]).map(part=>Object.values(part)[0]?.value?.[0]?.string).join('.')
+  return atEdge.test(at)?at:null
+}
 const settingsOf=text=>JSON.stringify([
-  ...(String(text).match(/^[ \t]*(?:[\w.\-"]+\.)?(?:direction|grid-rows|grid-columns|grid-gap|vertical-gap|horizontal-gap|near)[ \t]*:.*$/gm)||[]).map(line=>line.trim()),
+  ...(String(text).match(/^[ \t]*(?:[\w.\-"]+\.)?(?:direction|grid-rows|grid-columns|grid-gap|vertical-gap|horizontal-gap|near)[ \t]*:.*$/gm)||[]).map(line=>line.trim()).filter(line=>!/(?:^|\.)near\s*:/.test(line)||!atEdge.test(line.slice(line.indexOf(':')+1).trim())),
   ...(/^# @flowchart .*"lanes":\s*\[\s*\{/m.test(text)?['swimlanes']:[])])
 
 // One board of a fresh ELK compile. If one of the candidates fits, returned is
@@ -258,6 +288,7 @@ const settingsOf=text=>JSON.stringify([
 function planBoard(diagram,objects,candidates,positions,settings){
   const inside=members(diagram.shapes),up=parents(diagram.shapes),linked=new Set(diagram.connections.flatMap(e=>[e.src,e.dst]))
   const ids=new Set(diagram.shapes.map(s=>s.id))
+  const edged=new Map(diagram.shapes.map((s,i)=>[s.id,edgeOf(objects[i])]).filter(([,at])=>at))
   // A sequence inside a diagram is one box to the arrangement. D2 arranges
   // its contents, the same in every engine, so they move with the box.
   const sequences=new Set(diagram.shapes.filter((s,i)=>inside.has(s.id)&&(s.sequenceRole==='container'||isSequence(objects[i].attributes))).map(s=>s.id))
@@ -270,7 +301,7 @@ function planBoard(diagram,objects,candidates,positions,settings){
     const earlier=underCurrentIds(candidate,diagram,objects),geometry=new Map(),changed=new Set(),fresh=new Set(),added=new Set(),shift=new Map()
     let leaves=0,unchanged=0,unpinned=false
     const fits=diagram.shapes.every((s,i)=>{
-      if(within.has(s.id))return true
+      if(within.has(s.id)||edged.has(s.id))return true
       const old=earlier.shapes[s.id],leaf=!inside.has(s.id)
       const how=old&&change(old.identity,s,objects[i])
       if(sequences.has(s.id)){
@@ -330,12 +361,13 @@ function planBoard(diagram,objects,candidates,positions,settings){
       // Shapes without a manual position stay where they were drawn.
       const at=new Map(),drawn={}
       for(const s of diagram.shapes){
-        if(within.has(s.id)||fresh.has(s.id)||inside.has(s.id)&&!sequences.has(s.id))continue
+        if(within.has(s.id)||edged.has(s.id)||fresh.has(s.id)||inside.has(s.id)&&!sequences.has(s.id))continue
         const pinned=!sequences.has(s.id)&&positions[s.id]
         at.set(s.id,pinned||[s.pos.x,s.pos.y])
         if(!pinned&&!sequences.has(s.id))drawn[s.id]=[s.pos.x,s.pos.y]
       }
       Object.assign(drawn,place(diagram,fresh,added,up,at))
+      if(edged.size)Object.assign(drawn,alongEdges(diagram,edged,{...drawn,...Object.fromEntries(at)},positions))
       // Groups fit their contents again when the contents or a member's size changed.
       const group=id=>inside.has(id)&&!sequences.has(id)&&!within.has(id)
       const stale=new Set([...inside].filter(([id,list])=>group(id)&&JSON.stringify(list.sort())!==JSON.stringify(earlier.groups[id]||[])).map(([id])=>id))

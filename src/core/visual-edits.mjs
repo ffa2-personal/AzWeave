@@ -100,15 +100,15 @@ async function readBoard({text,format},key){
   if(!found)throw Error('Unknown or empty board. Use a board key from inspect_visual.')
   return {...found,layout,warnings:warnings.filter(w=>w.board===key)}
 }
-export async function checkLayout({text,format},board){
-  const result=board?await readBoard({text,format},board):await runD2({text,sourceFormat:format,baseOnly:true})
+export async function checkLayout({text,format,candidates},board){
+  const result=board?await readBoard({text,format},board):await runD2({text,sourceFormat:format,baseOnly:true,...candidates?.length&&{candidates}})
   // A board carries its routing report directly.
   if(board&&result.unrouted)result.routing={engine:'clear',...result}
   return {...layoutIssues(result,text,!!board),layout:result.layout,...(board?{board}:{}),shapes:result.shapes.length,connections:result.edges.length}
 }
 
 // Never send the full model as a fallback for a missing or empty projection.
-export async function renderVisual({text,format},{view,board}){
+export async function renderVisual({text,format,candidates},{view,board}){
   if(view&&board)throw Error('Choose a saved view or a board, not both.')
   if(board){
     const {layout,svg,shapes,edges}=await readBoard({text,format},board)
@@ -127,7 +127,8 @@ export async function renderVisual({text,format},{view,board}){
       throw Error('The visible graph changed during layout.')
     return {...result,visible:[...projection.visible.keys()],warnings:[...(result.warnings||[]),...(notice?[notice]:[])]}
   }
-  return runD2({text,sourceFormat:format,baseOnly:true})
+  // On an earlier picture when one is given and still fits.
+  return runD2({text,sourceFormat:format,baseOnly:true,...candidates?.length&&{candidates,arrangement:true}})
 }
 
 function entityChange(text,before,{kind,id,action:a}){

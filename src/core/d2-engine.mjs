@@ -88,8 +88,9 @@ export async function inspectD2(text,sourceFormat,architecture){
 // routingBudget: the router's search steps for the whole file.
 // arrangement: also return the TALA arrangement the drawing was made from.
 // candidates: earlier TALA arrangements to draw a fully pinned edit on.
+// keepOnly: with candidates, return positions: null instead of arranging again when none fits.
 // talaSizes: with previewLayout 'elk' on a TALA diagram, give each leaf TALA's box.
-async function compile(engine,{text,format=false,check=false,move,nodeLabel,sourceFormat='d2',includeD2=false,compare=false,previewLayout,baseOnly=false,routingBudget=fileBudget,includeMembers=false,boardDetails=false,arrangement=false,candidates,talaSizes:asTala=false}){
+async function compile(engine,{text,format=false,check=false,move,nodeLabel,sourceFormat='d2',includeD2=false,compare=false,previewLayout,baseOnly=false,routingBudget=fileBudget,includeMembers=false,boardDetails=false,arrangement=false,candidates,keepOnly=false,talaSizes:asTala=false}){
   if(typeof text!=='string')throw Error('D2 source is required.')
   const semantic=sourceFormat==='azweave'
   const compiled=semantic?compileAzWeave(text):null
@@ -117,6 +118,9 @@ async function compile(engine,{text,format=false,check=false,move,nodeLabel,sour
       rows=quick&&memberPathsOf(quick)
       kept=quick&&keepArrangement(quick,candidates,pins(text),text)
     }
+    // Drawn on the earlier arrangement or not at all: never start another.
+    if(keepOnly&&!kept)return {positions:null}
+    if(keepOnly)extra.positions=kept.positions
     // TALA is slow, so it arranges a diagram with people once. Edits work on
     // the author's own text.
     const once=!kept&&layout==='tala'&&!nodeLabel&&!move?await sizePeopleOnce(engine,d2,{layout,pad:32}):null

@@ -7,6 +7,7 @@ import {readPorts} from './routing.mjs'
 import {canvasState} from './canvas-source.mjs'
 import {d2Icon} from './azure.js'
 import {joins,targetLabel} from './records.mjs'
+import {undeclaredServices} from '../intelligence/named-services.mjs'
 
 export const inspect=(text,options)=>inspectSource(text,options,false)
 // For callers that consume the graph and diagnostics, never its coordinates.
@@ -49,6 +50,7 @@ async function inspectSource(text,{expectedNodes=[],expectedEdges=[],format='d2'
   for(const {node} of refs)if(node&&!ids.has(node))warn('missing_reference_node',node,'Reference target not found. Use the full dotted ID.')
   for(const {id,icon} of shapes)if(icon&&icon!=='embedded'&&!d2Icon(icon))
     warn('unknown_icon',id,`No bundled artwork for ${icon}. Use search_icons.`)
+  warnings.push(...undeclaredServices(diagram,format))
   const {locks,sizes}=canvasState(text)
   for(const id of new Set([...Object.keys(pins(text)),...locks,...sizes.keys()]))
     if(!ids.has(id))warn('stale_canvas_id',id,'Canvas metadata points to a missing shape.')

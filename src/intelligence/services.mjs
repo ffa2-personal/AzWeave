@@ -42,6 +42,8 @@ export function profile(icon){
   const code=d2Icon(icon)?.code
   return services.find(s=>s.icon===code)
 }
+// Artwork for a product without a profile. It has an icon and no review rules.
+export const findIcons=query=>searchIcons(query).slice(0,5).map(({code,title,family})=>({icon:code,service:null,title,family}))
 export function findServices(query=''){
   const matches=new Set(searchIcons(query).map(i=>i.code))
   const term=query.toLowerCase()

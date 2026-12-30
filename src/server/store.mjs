@@ -195,12 +195,14 @@ function library(action,{name,text,revision,to,documentationRevision,items,nodeM
       if(!same&&historyExists(moved))fail('History already exists for this name. Choose a different name.')
       moveTogether(sidecar,next,()=>fs.renameSync(path,dest))
       // The log follows the diagram. Left behind, it is reported and the rename stands.
+      try{fs.renameSync(path+'.layout.json',dest+'.layout.json')}catch{} // The picture kept for it, if any.
       try{if(historyExists(history))fs.renameSync(history,moved)}
       catch(e){return {historyWarning:`The diagram was renamed, but its history could not be moved (${e.code??e.message}).`}}
       return record({event:'renamed',previous:revision,revision,summary:`Renamed "${name}" to "${to}"`},moved)
     }else if(action==='delete'){
       const backup=temporary()
       moveTogether(sidecar,backup,()=>fs.unlinkSync(path))
+      fs.rmSync(path+'.layout.json',{force:true})
       fs.rmSync(backup,{force:true})
       try{fs.rmSync(history,{force:true})}
       catch(e){return {historyWarning:`The diagram was deleted, but its history could not be removed (${e.code??e.message}).`}}

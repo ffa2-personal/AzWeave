@@ -41,6 +41,16 @@ test('every topic named in the default guide opens, and all topics together are 
   assert.match((await read({query:'mandatory requirement companion'})).results.map(r=>r.topic).join(),/requirements/)
 })
 
+test('the short guide leads from pasted meeting notes to the steps for them',async t=>{
+  const {read}=await session(t)
+  const topic='from-a-meeting-to-a-design',start=JSON.stringify(await read({}))
+  assert.match(start,new RegExp(topic))
+  const {markdown}=await read({topic})
+  assert.match(markdown,/What I heard[\s\S]*Proposed design[\s\S]*Ask the customer first/)
+  assert.match(markdown,/Puts in doubt[\s\S]*Possibly affected/)
+  assert.match(markdown,/provider/)
+})
+
 test('links between guide sections use topic names',async t=>{
   const {client}=await session(t)
   const {topic}=(await client.listTools()).tools.find(x=>x.name==='get_agent_guide').inputSchema.properties

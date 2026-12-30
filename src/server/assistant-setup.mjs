@@ -12,9 +12,11 @@ const mac=process.platform==='darwin'
 const desktop=win&&process.env.APPDATA?join(process.env.APPDATA,'Claude','claude_desktop_config.json'):
   mac?join(homedir(),'Library','Application Support','Claude','claude_desktop_config.json'):null
 
-export function entry(dir,write=false){
+// New connections start with the core tools; all includes the specialist ones.
+export function entry(dir,write=false,all=false){
   const args=[join(import.meta.dirname,'..','..','mcp.mjs')]
   if(write!==true)args.push('--read-only')
+  if(all!==true)args.push('--tools=core')
   return {command:process.execPath,args,env:{AZWEAVE_DIR:dir}}
 }
 
@@ -34,7 +36,7 @@ function findClient(client){
 export function setupInfo(dir){
   const clients=['copilot','codex','claude'].filter(id=>findClient(id))
   if(desktop&&fs.existsSync(dirname(desktop)))clients.push('desktop')
-  return {clients,read:entry(dir),write:entry(dir,true)}
+  return {clients,read:entry(dir),write:entry(dir,true),readAll:entry(dir,false,true),writeAll:entry(dir,true,true)}
 }
 export function installArgs(client,config){
   const {command,args,env}=config
@@ -68,7 +70,7 @@ export function mergeDesktop(file,config){
     }else fs.writeFileSync(file,fs.readFileSync(tmp),{flag:'wx',mode:0o600})
   }finally{fs.rmSync(tmp,{force:true})}
 }
-export async function install(dir,{client,write,plugin=false}){
+export async function install(dir,{client,write,all=false,plugin=false}){
   if(plugin){
     if(client!=='claude')throw Error('Plugin installation requires Claude Code.')
     const cli=findClient(client)
@@ -81,7 +83,7 @@ export async function install(dir,{client,write,plugin=false}){
     }
     return {message:`AzWeave plugin installed for Claude Code (${write===true?'editing enabled':'read-only'}). Start a new session and try /azweave:review followed by a filename.`}
   }
-  const config=entry(dir,write)
+  const config=entry(dir,write,all)
   if(client==='desktop'&&desktop&&fs.existsSync(dirname(desktop))){
     mergeDesktop(desktop,config)
     return {message:'Claude Desktop configured. Quit it completely and reopen it.'}
@@ -101,20 +103,19 @@ export async function install(dir,{client,write,plugin=false}){
     'AzWeave registered. Start a new assistant session to load it.'}
 }
 
-export async function testLocal(dir,write){
+export async function testLocal(dir,write,all=false){
   const {Client}=await import('@modelcontextprotocol/sdk/client/index.js')
   const {StdioClientTransport}=await import('@modelcontextprotocol/sdk/client/stdio.js')
   const client=new Client({name:'azweave-setup',version:'1'})
-  const transport=new StdioClientTransport(entry(dir,write))
+  const transport=new StdioClientTransport(entry(dir,write,all))
   try{
     await client.connect(transport,{timeout:10000})
     const {tools}=await client.listTools()
     const has=name=>tools.some(t=>t.name===name)
     if(!has('d2_reference')||has('create_diagram')!==(write===true))throw Error('Unexpected MCP tools or access mode.')
-    const result=await client.callTool({name:'validate_d2',arguments:{text:'client -> api: HTTPS',expectedEdges:[{src:'client',dst:'api'}]}})
-    if(!result.structuredContent?.expectationsMet)throw Error('D2 validation failed.')
-    const preview=await client.callTool({name:'compile_azweave',arguments:{text:'api: API {service: azure.app-service}'}})
-    if(preview.structuredContent?.model?.services[0]?.id!=='api')throw Error('AzWeave validation failed.')
+    const check=async(format,text)=>(await client.callTool({name:'check_draft',arguments:{text,format,expectedEdges:[{src:'client',dst:'api'}]}})).structuredContent
+    if((await check('d2','client -> api: HTTPS'))?.coverage!=='matched')throw Error('D2 validation failed.')
+    if(!(await check('azweave','# azweave: 0.7\nclient -> api: HTTPS\napi: API {service: azure.app-service}'))?.forCustomer.length)throw Error('AzWeave validation failed.')
     return {message:`Local MCP ready · ${tools.length} tools · AzWeave and D2 compile passed. Test the assistant with the prompt below.`}
   }finally{await client.close()}
 }

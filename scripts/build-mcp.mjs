@@ -9,6 +9,7 @@ const root=fileURLToPath(new URL('../',import.meta.url))
 const json=path=>JSON.parse(fs.readFileSync(join(root,path),'utf8'))
 // Files the server reads while running, and what prepares its icons.
 const extra=['LICENSE','THIRD_PARTY_NOTICES.md','docs/AGENT_GUIDE.md','docs/AZWEAVE.md','docs/D2.md','examples/Orders API.azweave','public/offline.html',
+  'src/server/tala-worker.mjs', // Started as a worker, so the server's imports do not show it.
   'scripts/icons.mjs','scripts/import-azure.mjs','scripts/import-microsoft.mjs']
 const artwork=['generated/azure.json','generated/microsoft.json']
 // Used only by the icon scripts, so the server's imports do not show them.

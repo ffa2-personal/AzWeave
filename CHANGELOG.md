@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- A design keeps its picture when an assistant updates it. Components that were there stay in place and new ones are added around them, in MCP and in Studio on the same computer. `render_diagram` and `check_draft` accept `revises` to show a draft that way before it is saved.
+- Customer facts without a field, such as volumes and dates, go in a Markdown note at the bottom of the drawing. It moves nothing else, appears in the design summary, and a comparison says which fact changed.
+- One customer answer can settle everything it covers ([AW-55](docs/specs/AW-55-one-answer.md)). The assistant matches it to the open list, and `record_decision` or `record_question` closes the items you confirm in one save with `settles`. Saves report `progress`: closed, changed, new and still open. Review separates what only the customer can answer from our own work, groups that work by topic, and no longer asks what loss is tolerable once both recovery goals are stated.
+- The first question comes from the meeting before a general check, and Review no longer asks when recovery was tested for a system that does not exist yet.
+- `service_catalog` finds services by the name people use, such as "container registry", and `architecture_guidance` answers phrases such as "failover" or "audit logging". The layout check reports `too-wide` when a drawing is a strip too long to read. A replica is no longer asked how it is backed up, and a queue is not asked for its consumer's identity.
+
+- New assistant connections start with 25 core MCP tools instead of 70 ([AW-54](docs/specs/AW-54-mcp-core.md)). Start the server with `--tools=core`, or check **Include specialist tools** in **Connect assistant** for the full set. Existing connections keep every tool. The two visual edit tools take a much shorter input description, which makes the full list about a quarter smaller for everyone. `service_catalog` also finds the icon of a Microsoft product that has no profile.
+
+- Azure boxes no longer lose their icons without a word. A box labelled with a Microsoft service that the source never declares used to render without an icon, and review asked nothing about it. `check_draft`, the compile and save results and `render_diagram` now name each one with the exact line to add, so the assistant can fix it before showing the drawing.
+
+- `notes_to_azweave` creates a design from a meeting summary or transcript for any Azure workload, not only the Orders pilot ([AW-53](docs/specs/AW-53-meeting-to-design.md)). It keeps what the customer said, what is proposed and what is assumed apart, and ends with the first question to ask. With a saved design it also shows which earlier decisions and assumptions the meeting puts in doubt. The notes limit is 120,000 characters, up from 20,000. Pasting notes into the chat leads to the same steps.
+
 - Studio installs from source where a company npm feed does not yet offer `@d2lang/d2` 0.5.1. Run `node scripts/install.mjs` in place of `npm ci`. It installs 0.5.0 there and leaves the lockfile unchanged.
 
 - `check_draft` checks a draft in one read-only call instead of three: dependency coverage, blockers, conflicts, the first customer question, open items and layout. The design is sent once and the result is short. The separate tools remain for evidence and detail.

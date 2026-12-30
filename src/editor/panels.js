@@ -128,10 +128,10 @@ export function setupPanels(editor,api){
   }
   return async function connectAssistant(){
     const config=await api('setup')
-    const client=$('#client'),write=$('#writeAccess')
+    const client=$('#client'),write=$('#writeAccess'),all=$('#allTools')
     const copy=$('#copyConfig'),install=$('#installAssistant'),test=$('#testAssistant'),status=$('#setupResult')
     const plugin=$('#installPlugin')
-    write.checked=false
+    write.checked=all.checked=false
     const names={copilot:'GitHub Copilot',codex:'Codex',claude:'Claude Code',desktop:'Claude Desktop'}
     const saved=localStorage.getItem('assistant')
     const preferred=saved==='vscode'?'copilot':saved // The name used by earlier versions.
@@ -144,7 +144,7 @@ export function setupPanels(editor,api){
       const id=client.value,cloud=id==='cloud'
       $('#localSetup').hidden=cloud
       $('#cloudSetup').hidden=!cloud
-      const entry=write.checked?config.write:config.read
+      const entry=config[(write.checked?'write':'read')+(all.checked?'All':'')]
       const available=config.clients.includes(id)
       const command=id==='copilot'?'GitHub Copilot CLI':names[id]
       plugin.hidden=$('#pluginHelp').hidden=id!=='claude'||!available
@@ -153,6 +153,7 @@ export function setupPanels(editor,api){
       install.textContent=plugin.hidden?'Add to '+names[id]:'Add MCP only'
       $('#manualSetup').open=!available
       $('#accessSummary').textContent=write.checked?'Read, create and update AzWeave and D2 diagrams, references and stories.':'Read-only. Your assistant can inspect diagrams and validate drafts.'
+      $('#accessSummary').textContent+=all.checked?' Adds visual editing, baselines, contracts and format conversion. More tools make it harder for an assistant to pick the right one.':' Includes the tools for preparing, revising and handing over a design.'
       $('#setupLibrary').textContent=entry.env.AZWEAVE_DIR
       $('#setupHelp').textContent=available?(id==='desktop'?'Adds the azweave entry to Claude Desktop settings and backs up the original.':
         `Uses the installed ${command} command to register AzWeave for your user account. No URL or API key needed.`):
@@ -171,7 +172,7 @@ export function setupPanels(editor,api){
         JSON.stringify({mcpServers:{azweave:id==='copilot'?{type:'local',...entry,tools:['*']}:entry}},null,2)
     }
     client.onchange=()=>{localStorage.setItem('assistant',client.value);display()}
-    write.onchange=display
+    write.onchange=all.onchange=display
     for(const [button,target] of [[copy,$('#config')],[$('#copyPrompt'),$('#setupPrompt')]]){
       button.onclick=async()=>{
         try{await navigator.clipboard.writeText(target.textContent);button.textContent='Copied'}
@@ -179,11 +180,11 @@ export function setupPanels(editor,api){
       }
     }
     async function action(method,withPlugin=false){
-      client.disabled=write.disabled=install.disabled=test.disabled=plugin.disabled=true
+      client.disabled=write.disabled=all.disabled=install.disabled=test.disabled=plugin.disabled=true
       report(withPlugin?'Installing the local plugin…':method==='testAssistant'?'Starting MCP and validating a D2 sample…':'Registering AzWeave…')
-      try{report((await api(method,{client:client.value,write:write.checked,plugin:withPlugin})).message)}
+      try{report((await api(method,{client:client.value,write:write.checked,all:all.checked,plugin:withPlugin})).message)}
       catch(e){report(e.message,true);$('#manualSetup').open=true}
-      finally{client.disabled=write.disabled=install.disabled=test.disabled=plugin.disabled=false}
+      finally{client.disabled=write.disabled=all.disabled=install.disabled=test.disabled=plugin.disabled=false}
     }
     install.onclick=()=>action('installAssistant')
     plugin.onclick=()=>{

@@ -4,6 +4,7 @@ import {join, extname} from 'node:path'
 import {spawn} from 'node:child_process'
 import {api,dir,fail} from './src/server/store.mjs'
 import {writer} from './src/server/history.mjs'
+import {readDrawing,dropDrawing} from './src/server/drawing.mjs'
 import {latestAzWeaveVersion} from './src/core/azweave.mjs'
 import {setupInfo,install,testLocal} from './src/server/assistant-setup.mjs'
 
@@ -15,7 +16,8 @@ const opener=process.platform==='win32'?'explorer.exe':process.platform==='darwi
 const open = target => spawn(opener,[target],{stdio:'ignore',detached:true}).on('error',e=>console.error(e.message)).unref()
 // Finished TALA layouts are kept beside the diagrams. AZWEAVE_TALA_SECONDS
 // bounds one background layout (default 180).
-const tala={cache:join(dir,'.azweave-cache'),budget:(Number(process.env.AZWEAVE_TALA_SECONDS)||180)*1000}
+const tala={cache:join(dir,'.azweave-cache'),budget:(Number(process.env.AZWEAVE_TALA_SECONDS)||180)*1000,
+  kept:{read:readDrawing,drop:dropDrawing}}
 const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png'}
 // Every save made here is recorded in the save log as coming from Studio.
 const server = http.createServer((req,res)=>writer.run({action:'studio'},async()=>{
@@ -90,7 +92,7 @@ const server = http.createServer((req,res)=>writer.run({action:'studio'},async()
       else if(action==='installAssistant'||action==='testAssistant'){
         if(req.headers.origin!==url)fail('Use Connect assistant in the local editor.',403)
         const options=JSON.parse(body)
-        result=action==='installAssistant'?await install(dir,options):await testLocal(dir,options.write)
+        result=action==='installAssistant'?await install(dir,options):await testLocal(dir,options.write,options.all)
       }
       else if(['list','legacy','read','save','create','rename','delete'].includes(action)){
         const data=JSON.parse(body)

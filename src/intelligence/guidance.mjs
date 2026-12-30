@@ -16,7 +16,7 @@ export const checks=[
   check('isolated','Operational excellence','Is this a standalone component or is a dependency missing?',
     'isolated','Check unconnected services','flows','This view is intended to trace an end-to-end request.',
     'An isolated service can hide a dependency. A service inventory can intentionally omit its connections.'),
-  check('Storage','Reliability','What data loss and downtime can the business tolerate? When was a restore last tested?',
+  check('Storage','Reliability','What data loss and downtime can the business tolerate?',
     'restore','Define recovery objectives','recovery','The workload owns durable state that must survive a disruption.',
     'Recovery time and recovery point objectives (RTO and RPO) determine whether restore alone is enough. Test against those targets.'),
   check('Storage','Security','Which identities can read or change the data? What is the minimum access each requires?',
@@ -57,7 +57,7 @@ export const checks=[
   check('fabric:purview','Governance','Who defines classification policy and who remediates exceptions?',
     'governance','Assign governance responsibilities','governance','Multiple teams share responsibility for data governance.',
     'A catalog does not assign accountability. Clarify the authority of the governance team and workload owners.'),
-  check('azure:app-services','Reliability','Which availability target justifies zone redundancy and redundant dependencies?',
+  check('azure:app-services','Reliability','How much of the time must the web application be available, and what does an outage cost?',
     'web-baseline','Compare the App Service baseline','web recovery','The web application must continue serving through a zone outage.',
     'Redundant compute alone cannot meet an end-to-end availability target. Compare the database, ingress and network paths too.'),
   check({src:'azure:app-services',dst:'azure:sql-database'},'Security','Can the application use managed identity with a least-privileged database user?',
@@ -156,9 +156,19 @@ const entries=[...checks,...general,...patterns,...dependencyRules].map(item=>{
   const text=normalize([...keywords,item.question,item.rationale,item.appliesWhen].join(' '))
   return {item,text,title:normalize(item.title)}
 })
+// Words architects use for a subject the entries name differently.
+const synonyms={failover:'recovery',disaster:'recovery',dr:'recovery',outage:'recovery',backup:'recovery',standby:'recovery',
+  audit:'monitoring',logging:'monitoring',logs:'monitoring',alerting:'monitoring',alert:'monitoring',telemetry:'monitoring',
+  vpn:'network',expressroute:'network',hybrid:'network',spike:'demand',spikes:'demand',peak:'demand',scale:'demand',scaling:'demand',
+  queue:'message',queues:'message',idempotent:'duplicate',streaming:'message',login:'identity',signin:'identity',compliance:'governance',residency:'residency'}
+const filler=new Set(['a','an','and','the','of','for','in','on','to','with','azure','microsoft','how','is','what','region','design'])
 export function guidance(query=''){
   const terms=normalize(query).trim().split(/\s+/)
-  return entries.filter(({text})=>terms.every(term=>text.includes(term)))
+  const exact=entries.filter(({text})=>terms.every(term=>text.includes(term)))
     .sort((a,b)=>terms.reduce((sum,t)=>sum+Number(b.title.includes(t))-Number(a.title.includes(t)),0))
-    .map(({item})=>item)
+  if(exact.length)return exact.map(({item})=>item)
+  // Nothing has every word: the entries that share the most, by meaning too.
+  const wanted=terms.filter(t=>!filler.has(t)).map(t=>[t,synonyms[t]].filter(Boolean))
+  return entries.map(entry=>({entry,score:wanted.reduce((sum,words)=>sum+(words.some(w=>entry.title.includes(w))?2:words.some(w=>new RegExp(`\\b${w}`).test(entry.text))?1:0),0)}))
+    .filter(({score})=>score>0).sort((a,b)=>b.score-a.score).slice(0,5).map(({entry})=>entry.item)
 }

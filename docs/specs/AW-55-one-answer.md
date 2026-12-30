@@ -1,6 +1,6 @@
 # AW-55 One answer settles what it covers
 
-**Priority** To be confirmed · **Size** M · **Depends on** AW-53, AW-54. **Status** Approved by the owner on 29 December 2026 and built. Live rerun in progress
+**Priority** To be confirmed · **Size** M · **Depends on** AW-53, AW-54. **Status** Approved by the owner on 29 December 2026 and built. [Live rerun](AW-53-live-runs.md#second-round-after-aw-55) done: 23 of 23 answers applied, 1 question closed too early, and the customer list shrank in 4 of 5 runs
 
 [Roadmap](../ROADMAP.md) · [Delivery status and shared rules](README.md)
 

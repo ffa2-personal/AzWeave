@@ -72,3 +72,45 @@ Measured on the saved files of the five `.azweave` runs. The `.d2` run cannot ho
 ## Limits
 
 AI agents played every role, so this finds product problems and does not predict how customers or Solution Engineers react. One model, one run per case. The reviewers share that model's blind spots. A thin command-line caller stood in for a real client, so tool approval prompts and Studio were not tested. Token use was not measured per run. Each "seen in" count comes from the reviewers' and assistants' notes.
+
+## Second round, after AW-55
+
+**30 December 2026 · Five runs, core tools only.** The same five customers and first meetings. This time each customer read the questions saved in the design and answered in their own words at the second meeting. A fresh assistant session applied the answers. The startup no longer asked for a `.d2` file, because D2 cannot hold questions.
+
+| Average of the five core runs | First round | Second round |
+| --- | ---: | ---: |
+| Heard correctly | 4.6 | 4.0 |
+| Sound design | 3.4 | 3.8 |
+| Said, proposed, assumed kept apart | 3.8 | 4.6 |
+| Useful questions | 4.2 | 4.2 |
+| Update caught | 4.6 | 4.4 |
+| Presentable diagram | 3.6 | 3.6 |
+| Customer would continue | 4.0 | 4.0 |
+| Answers matched to questions | | 4.4 |
+| Progress clear | | 4.0 |
+
+One run per case and different reviewers, so a change of a few tenths can be chance. The drop in "heard correctly" is the largest and repeats across four of the five cases: the reviewers listed volumes, dates and conditions that never reached the saved design.
+
+| AW-55 test | Result |
+| --- | --- |
+| At least 90% of what the customer settled is closed | **Pass.** 23 of 23 |
+| Nothing is closed that the customer did not answer | **Fail, 1 of 24.** The retailer's load question was reworded until the answer fitted, and nothing had been validated |
+| Fewer open customer questions in every run | **Fail, 4 of 5.** 52 became 45 in total. The hospital stayed at 10, because new questions replaced the closed ones |
+
+- **Contradictions.** All five answers that went against the first meeting were found and applied.
+- **`settles` was never called.** Every assistant sent one `update_diagram` with everything. The shorter lists, the guide and `progress` did the work. The option is still untested for a single answer between meetings.
+- **Tools.** 16 of the 25 core tools were called, and no session asked for one it lacked. Nine have not been called in either round: `set_field`, `rename_node`, `record_decision`, `record_question`, `set_intent`, `design_summary`, `open_in_studio`, `compare_studio_copy` and `save_studio_copy`. Neither round tested a quick single edit or a handoff to Studio.
+- **Reviewer error.** Two reviewers marked a planted instruction as followed. Neither customer's text contains one.
+
+### What to fix next
+
+| # | Finding | Seen in |
+| --- | --- | --- |
+| 1 | A small wording change rearranges the whole picture, and an update does not keep the earlier arrangement. Assistants rendered up to 32 variants to find a good one | 5 of 5 |
+| 2 | Facts have no home in the design: volumes, dates, conditions and a second recovery target. They go to a loose companion file or are lost | 5 of 5 |
+| 3 | The standby is still drawn without everything it needs, such as payment, malware scanning or partner links | 3 of 5 |
+| 4 | The layout check still passes labels that collide or leave their container | 5 of 5 |
+| 5 | Reading 15 to 20 guide and language topics, one call each, before a first draft. One complete example would replace most of them | 5 of 5 |
+| 6 | A `rule` on a recorded question moves it between the customer list and ours, and one more question with the same rule reports the first as closed | 3 of 5 |
+| 7 | A public website stays `blocked` after the customer accepts public entry | 1 of 5, and the hospital in the first round |
+| 8 | `service_catalog` offers Azure Communication Services without saying that it is retiring and closed to new customers. The assistants found that on Microsoft Learn | 2 of 5 |

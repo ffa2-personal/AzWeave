@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import {inspect} from '../src/core/inspect.mjs'
 import {checkDraft} from '../src/core/draft-check.mjs'
 import {namedService} from '../src/intelligence/named-services.mjs'
+import {disposeD2} from '../src/core/d2-engine.mjs'
+
+test.after(disposeD2)
 
 const code='undeclared_service'
 const found=async(text,format='d2')=>(await inspect(text,{format})).warnings.filter(w=>w.code===code)

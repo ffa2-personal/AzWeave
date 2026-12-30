@@ -35,6 +35,8 @@ cd AzWeave
 
 Run the block for your operating system from the folder containing `package.json`. Run one command at a time and stop if a command fails. The first install needs network access for npm packages and Microsoft artwork. Review the [icon terms](../THIRD_PARTY_NOTICES.md) before building. On a restricted network, see [icon archives](#connectivity-and-icon-archives).
 
+**Company npm feed behind the public registry?** If `npm ci` fails with `E404` or `ETARGET` for `@d2lang/d2`, run `node scripts/install.mjs` in place of `npm ci`, then continue with the build. It runs `npm ci`, and where the feed has no D2 0.5.1 it installs 0.5.0 instead. Your lockfile is left unchanged. TALA layouts are slower with 0.5.0. Use the same command after each update until the feed has 0.5.1.
+
 ### Windows PowerShell
 
 ```powershell

@@ -206,11 +206,26 @@ export default async function exports({browser,origin,dir,env,base}){
         classic=await downloads(browser,previous,doc,false,base)
       },{today:true})
       const modern=await downloads(browser,origin,doc,true,base)
+      // The summary now lists the notes on the drawing. Require that exact
+      // section once and compare the rest of the original summary unchanged.
+      const notes='## Notes on the drawing\n\n### Public scope\n\n'
+      assert.equal(modern.md.content.split(notes).length,2)
+      assert.ok(!classic.md.content.includes('## Notes on the drawing'))
+      const at=modern.md.content.indexOf(notes)
+      classic.md.content=classic.md.content.slice(0,at)+notes+classic.md.content.slice(at)
       // Phase 11C qualifies workload targets. Require that exact wording and
       // compare every other character of the original summary unchanged.
       if(format==='azweave'){
         const header='| Requirement | Target | Meaning |'
         assert.ok(classic.md.content.includes(header))
+        // AW-55 asks these two in words that fit a design that is not built yet.
+        for(const [before,after] of [
+          ['When was recovery tested against these targets?','How does each data store meet these targets, and who will test a restore?'],
+          ['Which availability target justifies zone redundancy and redundant dependencies?','How much of the time must the web application be available, and what does an outage cost?'],
+        ]){
+          assert.equal(classic.md.content.split(before).length,2)
+          classic.md.content=classic.md.content.replace(before,after)
+        }
         const expected=classic.md.content.replace(header,
           'Provisional design targets. Confirm scope, load and test conditions with the customer unless already covered by an approved baseline.\n\n'+
           '| Requirement | Provisional target | Meaning |')

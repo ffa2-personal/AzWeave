@@ -1708,7 +1708,7 @@ test('local assistant can edit a diagram without overwriting concurrent changes'
   assert.match(exported.structuredContent.text,/flowchart LR/)
   assert.ok(!exported.structuredContent.text.includes('Private'))
   // The save log is the only file the writes above added beside the diagram.
-  assert.deepEqual(fs.readdirSync(dir).sort(),[name,name+'.history.jsonl',legacy])
+  assert.deepEqual(fs.readdirSync(dir).sort(),[name,name+'.history.jsonl',name+'.layout.json',legacy])
   assert.equal(fs.readFileSync(join(dir,legacy),'utf8'),original)
   assert.equal((await call('convert_mermaid',{name:legacy,text:original})).isError,true)
   assert.equal((await call('validate_d2',{text:'A: {'})).isError,true)

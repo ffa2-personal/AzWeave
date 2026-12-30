@@ -130,3 +130,14 @@ test('a stalled icon download does not hold up the server',{timeout:30_000},asyn
   await call('list_diagrams')
   assert.ok(Date.now()-began<5000,`${Date.now()-began} ms`)
 })
+
+test('every file the server starts as a worker is in the package',async t=>{
+  const out=fs.mkdtempSync(join(tmpdir(),'azweave-worker-'))
+  t.after(()=>fs.rmSync(out,{recursive:true,force:true}))
+  await buildMcp(out)
+  const stage=join(out,'stage'),missing=[]
+  for(const path of fs.readdirSync(stage,{recursive:true}).filter(path=>/^(?:mcp\.mjs|src[\\/].*\.mjs)$/.test(path)))
+    for(const [,worker] of fs.readFileSync(join(stage,path),'utf8').matchAll(/new Worker\(new URL\('([^']+)'/g))
+      if(!fs.existsSync(join(stage,path,'..',worker)))missing.push(`${path} → ${worker}`)
+  assert.deepEqual(missing,[])
+})

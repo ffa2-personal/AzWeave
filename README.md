@@ -263,6 +263,8 @@ Studio opens editable diagrams in **Design → Canvas**. Choose **…** for the 
 
 ## Connect an assistant
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/ffa2-personal-azweave-793m6s?v=e8c5ac9e3e8ffefd4dee42ac6243ca31)](https://m8ven.ai/mcp/ffa2-personal-azweave-793m6s?s=readme)
+
 For Claude Code, choose **Connect assistant → Claude Code → Install plugin** to add the local MCP server, design and workshop skills, and four commands. Start a new session and try `/azweave:review Orders API.azweave` with the sample library. See [plugin setup and client variants](docs/MCP.md#local-plugin-and-skills) for VS Code and Codex. MCP clients with prompt support can also prepare a meeting, turn notes into a checked draft or [list unresolved decisions](docs/AGENT_GUIDE.md#se-workflows).
 
 Click **Settings → Connect assistant**, choose your client and select **Add to…**. AzWeave detects supported local installations of GitHub Copilot CLI, Codex, Claude Code and Claude Desktop. Start read-only or check **Allow diagram editing** before adding. Follow the restart instructions, then **Copy prompt** to try the D2 tools. **Test local MCP** verifies the server independently. Local clients launch the server themselves; no hosted URL or running editor is required.
